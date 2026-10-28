@@ -5,7 +5,7 @@ import {
 import { adminApi } from './api';
 import { BiField, BiLines, Card, Empty, Field, ListEditor, PageHead, Pill, Stat, Toggle, btnGhost, btnPrimary, input, label } from './ui';
 import { ProjectEditor, ReviewEditor, blankProject, blankReview } from './editors';
-import { iconOptions, defaultContent, mergeContent, type SiteContent } from '../data/content';
+import { iconOptions, defaultContent, mergeContent, type SiteContent, type TeachingData } from '../data/content';
 import { defaultSiteData, type Project, type SiteSettings, type Testimonial } from '../data/siteData';
 import type { AppointmentSettings, AppointmentType, Booking, Provider } from '../../shared/appointments';
 
@@ -357,6 +357,57 @@ export const ServicesPage = ({ doc, update }: P) => (
     </Card>
   </>
 );
+
+export const TeachingPage = ({ doc, update }: P) => {
+  const t = doc.content.teaching;
+  const set = (patch: Partial<TeachingData>) => setContent(doc, update, { teaching: { ...t, ...patch } });
+  const st = t.settings;
+  const setSt = (patch: Partial<typeof st>) => set({ settings: { ...st, ...patch } });
+  const num = (v: string) => Math.max(0, Number(v) || 0);
+  return (
+    <>
+      <PageHead title="Teaching" sub="The “Teaching Experience” section: your Quran courses and 1-to-1 session plans." action={<ResetBtn onClick={() => setContent(doc, update, { teaching: defaultContent.teaching })} />} />
+      <Card title="Settings">
+        <div className="space-y-4">
+          <Toggle checked={st.open} onChange={open => setSt({ open })}>Accepting new students <span className="text-slate-500">(off = “enrolment paused” notice and “Request a slot” buttons)</span></Toggle>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="TeacherOn (or booking) profile link" className="sm:col-span-2"><input className={input} value={st.profileUrl} onChange={e => setSt({ profileUrl: e.target.value })} placeholder="https://…" /></Field>
+            <Field label="Currency symbol"><input className={input} value={st.currency} onChange={e => setSt({ currency: e.target.value })} placeholder="$" /></Field>
+          </div>
+          <BiField label="Line under the courses heading" value={st.courseNote} onChange={courseNote => setSt({ courseNote })} />
+          <BiField label="Line under the plans heading" value={st.planSubNote} onChange={planSubNote => setSt({ planSubNote })} />
+          <BiField label="Note under the plans (e.g. discount)" value={st.planNote} onChange={planNote => setSt({ planNote })} />
+          <p className="text-xs text-slate-500">Leave a line empty to hide it.</p>
+        </div>
+      </Card>
+      <Card className="mt-6" title="Courses" hint="Group courses such as Quran Revolution.">
+        <ListEditor items={t.courses} onChange={courses => set({ courses })} addLabel="Add course"
+          blank={() => ({ id: 'c' + Date.now().toString(36), visible: true, popular: false, name: '', level: { en: '', bn: '' }, points: { en: [], bn: [] } })}
+          title={c => `${c.name || 'New course'}${c.visible ? '' : ' (hidden)'}`}
+          render={(c, s) => (<>
+            <Field label="Course name"><input className={input} value={c.name} onChange={e => s({ ...c, name: e.target.value })} /></Field>
+            <BiField label="Level badge" value={c.level} onChange={level => s({ ...c, level })} />
+            <BiLines label="What it covers" value={c.points} onChange={points => s({ ...c, points })} />
+            <div className="flex flex-wrap gap-6"><Toggle checked={c.visible} onChange={visible => s({ ...c, visible })}>Visible on the site</Toggle><Toggle checked={c.popular} onChange={popular => s({ ...c, popular })}>Highlight as popular</Toggle></div>
+          </>)} />
+      </Card>
+      <Card className="mt-6" title="1-to-1 live plans" hint="Monthly one-to-one session packages.">
+        <ListEditor items={t.plans} onChange={plans => set({ plans })} addLabel="Add plan"
+          blank={() => ({ id: 'p' + Date.now().toString(36), visible: true, popular: false, name: '', price: 0, days: 1, lessons: 4 })}
+          title={p => `${p.name || 'New plan'} — ${st.currency}${p.price}/month${p.visible ? '' : ' (hidden)'}`}
+          render={(p, s) => (<>
+            <Field label="Plan name"><input className={input} value={p.name} onChange={e => s({ ...p, name: e.target.value })} placeholder="Silver" /></Field>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label={`Price per month (${st.currency})`}><input type="number" min={0} className={input} value={p.price} onChange={e => s({ ...p, price: num(e.target.value) })} /></Field>
+              <Field label="Days per week"><input type="number" min={1} max={7} className={input} value={p.days} onChange={e => s({ ...p, days: num(e.target.value) })} /></Field>
+              <Field label="Lessons per month"><input type="number" min={1} className={input} value={p.lessons} onChange={e => s({ ...p, lessons: num(e.target.value) })} /></Field>
+            </div>
+            <div className="flex flex-wrap gap-6"><Toggle checked={p.visible} onChange={visible => s({ ...p, visible })}>Visible on the site</Toggle><Toggle checked={p.popular} onChange={popular => s({ ...p, popular })}>Highlight as popular</Toggle></div>
+          </>)} />
+      </Card>
+    </>
+  );
+};
 
 export const FaqPage = ({ doc, update }: P) => (
   <>

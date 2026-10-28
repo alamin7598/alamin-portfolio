@@ -11,6 +11,7 @@ import { PlatformCards, AutomationsSection } from './components/Platforms';
 import { JourneySection } from './components/Journey';
 import { SkillsMatrix } from './components/SkillsMatrix';
 import { TrainingTimeline } from './components/Training';
+import { TeachingSection, TeachingBadge } from './components/Teaching';
 import { ReviewsCarousel } from './components/Reviews';
 import { ContactSection } from './components/ContactSection';
 import { Background3D } from './components/Background3D';
@@ -994,6 +995,7 @@ export default function App() {
             { name: 'Journey', href: '#journey' },
             { name: 'Skills', href: '#skills' },
             { name: 'Services', href: '#services' },
+            { name: 'Teaching', href: '#teaching' },
             { name: 'Projects', href: '#projects' },
             { name: 'Feedback', href: '#testimonials' },
             { name: 'Contact', href: '#contact' }
@@ -1031,6 +1033,7 @@ export default function App() {
             { name: 'যাত্রা', href: '#journey' },
             { name: 'দক্ষতা', href: '#skills' },
             { name: 'সার্ভিস', href: '#services' },
+            { name: 'শিক্ষকতা', href: '#teaching' },
             { name: 'প্রজেক্ট', href: '#projects' },
             { name: 'মতামত', href: '#testimonials' },
             { name: 'যোগাযোগ', href: '#contact' }
@@ -1191,7 +1194,7 @@ export default function App() {
         <div className="z-10 w-full max-w-[1680px] mx-auto flex flex-col items-center">
           <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 p-8 md:px-16 md:py-10 rounded-[3rem] shadow-2xl relative isolate overflow-hidden"><HeroCardFx />
             <div className="mb-5 w-full flex justify-center"><GreetingPill lang={language} /></div>
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-6 flex flex-col items-center gap-3"><ArabicSalam lang={language} /><WelcomePill lang={language} /></motion.div>
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-6 flex flex-col items-center gap-3"><ArabicSalam lang={language} /><WelcomePill lang={language} /><TeachingBadge lang={language} /></motion.div>
 
             <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
@@ -1374,6 +1377,9 @@ export default function App() {
       {/* Training & Bootcamp Section */}
       <TrainingTimeline lang={language} list={currentLangData.trainings.list} heading={<SectionHeading subtitle={currentLangData.trainings.subtitle} title={currentLangData.trainings.title} />} />
 
+
+      {/* Teaching Experience Section */}
+      <TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'কুরআন ও ইসলামিক স্টাডিজ' : 'Quran & Islamic Studies'} title={language === 'bn' ? 'শিক্ষকতার অভিজ্ঞতা' : 'Teaching Experience'} />} />
 
       {/* Featured Projects Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="projects" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
