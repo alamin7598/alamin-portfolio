@@ -1,5 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import profileImg from './profile.jpg';
+import logoImg from './logo.jpg';
+import { useSiteData } from './data/store';
+import { ProjectsGallery } from './components/ProjectsSection';
+import { AdminPanel } from './admin/AdminPanel';
+import type { SiteSettings } from './data/siteData';
 import { motion, useScroll, useSpring, animate, useInView, AnimatePresence } from 'motion/react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import {
@@ -204,7 +209,7 @@ const tData = {
       subtitle: "Connect",
       title: "Get in Touch",
       sendMessage: "Send a Message",
-      processSend: "Process & Send",
+      processSend: "Send Message",
       firstName: "First Name",
       lastName: "Last Name",
       emailAddr: "Email Address",
@@ -220,28 +225,28 @@ const tData = {
         role: "Manager - Admin & IT Operations", 
         company: "Heading-West Immigration Services Inc.", 
         period: "Jul.2023 - Present", 
-        location: "Uttara, {currentLangData.profile.locValue}",
+        location: "Uttara, Dhaka, Bangladesh",
         desc: "Specialized in IT infrastructure, security, operations, and organizational administration." 
       },
       { 
         role: "Admin & Head Teacher in Quran & Religious Studies", 
         company: "Iqra Ideal Madrasah", 
         period: "Oct.2020 - Jan.2023", 
-        location: "Khilgaon, {currentLangData.profile.locValue}",
+        location: "Khilgaon, Dhaka, Bangladesh",
         desc: "Administered the institution and led Quranic studies curriculum." 
       },
       { 
         role: "Admin & Head Teacher in Quran & Religious Studies", 
         company: "Alquran Academy", 
         period: "Nov.2018 - Jan.2020", 
-        location: "Mirpur, {currentLangData.profile.locValue}",
+        location: "Mirpur, Dhaka, Bangladesh",
         desc: "Managed academic administration and taught fundamental religious studies." 
       },
       { 
         role: "Imam II (Tarawih Imam)", 
         company: "Baitush Sharp Jam-e-Mosque", 
         period: "Jun.2016 - Jul.2018", 
-        location: "Mirpur, {currentLangData.profile.locValue}",
+        location: "Mirpur, Dhaka, Bangladesh",
         desc: "Served as Tarawih Imam alongside regular prayer responsibilities." 
       }
     ],
@@ -275,29 +280,6 @@ const tData = {
         institution: "Darul Ihsan Trust & Darul Uloom Dhaka", 
         period: "Jul.2007 - Jun.2011", 
         location: "Saver & Mirpur, Dhaka" 
-      }
-    ],
-    projectsList: [
-      { 
-        title: "BPL Dream (SPA)", 
-        desc: "A responsive single-page application for player selection and validation system built with React, Tailwind, and DaisyUI.",
-        tech: ["React", "TailwindCSS", "DaisyUI"],
-        github: "#",
-        live: "#"
-      },
-      { 
-        title: "Countries Explorer", 
-        desc: "Interactive web app integrating REST APIs to display country details with dynamic filtering, dark mode, and state management.",
-        tech: ["React", "REST API", "Recharts"],
-        github: "#",
-        live: "#"
-      },
-      { 
-        title: "AI-Powered Course Dashboard", 
-        desc: "A modern full-stack application featuring role-based access control, secure authentication, and a clean UI.",
-        tech: ["Next.js", "Node.js", "MongoDB"],
-        github: "#",
-        live: "#"
       }
     ],
     testimonialsList: [
@@ -417,7 +399,7 @@ const tData = {
       subtitle: "সংযোগ",
       title: "যোগাযোগ করুন",
       sendMessage: "বার্তা পাঠান",
-      processSend: "প্রক্রিয়া ও পাঠান",
+      processSend: "বার্তা পাঠান",
       firstName: "প্রথম নাম",
       lastName: "শেষ নাম",
       emailAddr: "ইমেইল ঠিকানা",
@@ -425,7 +407,8 @@ const tData = {
     },
     footer: {
       designed: "পেশাদার সততার সাথে ডিজাইন করা হয়েছে",
-      rights: "সর্বস্বত্ব সংরক্ষিত।"
+      rights: "সর্বস্বত্ব সংরক্ষিত।",
+      role: "হাফেজ, প্রশিক্ষক ও আইটি প্রফেশনাল"
     },
     experiences: [
       { 
@@ -489,29 +472,6 @@ const tData = {
         location: "সাভার ও মিরপুর, ঢাকা" 
       }
     ],
-    projectsList: [
-      { 
-        title: "বিপিএল ড্রিম (SPA)", 
-        desc: "রিঅ্যাক্ট, টেইলউইন্ড এবং ডেইজিইউআই দিয়ে তৈরি প্লেয়ার সিলেকশন এবং ভ্যালিডেশন সিস্টেমের জন্য একটি রেসপন্সিভ সিঙ্গেল-পেজ অ্যাপ্লিকেশন।",
-        tech: ["React", "TailwindCSS", "DaisyUI"],
-        github: "#",
-        live: "#"
-      },
-      { 
-        title: "কান্ট্রি এক্সপ্লোরার", 
-        desc: "ডাইনামিক ফিল্টারিং, ডার্ক মোড এবং স্টেট ম্যানেজমেন্ট সহ দেশের বিবরণ প্রদর্শনের জন্য REST APIs সংহত করে ইন্টারেক্টিভ ওয়েব অ্যাপ।",
-        tech: ["React", "REST API", "Recharts"],
-        github: "#",
-        live: "#"
-      },
-      { 
-        title: "এআই-পাওয়ার্ড কোর্স ড্যাশবোর্ড", 
-        desc: "রোল-ভিত্তিক অ্যাক্সেস কন্ট্রোল, নিরাপদ প্রমাণীকরণ এবং একটি ক্লিন ইউআই বৈশিষ্ট্যযুক্ত একটি আধুনিক ফুল-স্ট্যাক অ্যাপ্লিকেশন।",
-        tech: ["Next.js", "Node.js", "MongoDB"],
-        github: "#",
-        live: "#"
-      }
-    ],
     testimonialsList: [
       { name: "রফিকুল ইসলাম", role: "কুরআনের ছাত্র", quote: "আল আমিনের তাজবীদের নির্দেশনা অবিশ্বাস্যভাবে স্পষ্ট এবং ধৈর্যশীল। উনার নির্দেশনায় আমার তেলাওয়াত ব্যাপক উন্নতি হয়েছে।" },
       { name: "সারা আহমেদ", role: "ক্লায়েন্ট", quote: "উনার আইটি সাপোর্ট ত্রুটিহীন। আমাদের সার্ভারের সমস্যা দ্রুত সমাধান করেছেন এবং আমাদের পুরো টিমের জন্য একটি কার্যকরী ওয়ার্কফ্লো সেট আপ করেছেন।" },
@@ -526,28 +486,28 @@ const experiences = [
     role: "Manager - Admin & IT Operations", 
     company: "Heading-West Immigration Services Inc.", 
     period: "Jul.2023 - Present", 
-    location: "Uttara, {currentLangData.profile.locValue}",
+    location: "Uttara, Dhaka, Bangladesh",
     desc: "Specialized in IT infrastructure, security, operations, and organizational administration." 
   },
   { 
     role: "Admin & Head Teacher in Quran & Religious Studies", 
     company: "Iqra Ideal Madrasah", 
     period: "Oct.2020 - Jan.2023", 
-    location: "Khilgaon, {currentLangData.profile.locValue}",
+    location: "Khilgaon, Dhaka, Bangladesh",
     desc: "Administered the institution and led Quranic studies curriculum." 
   },
   { 
     role: "Admin & Head Teacher in Quran & Religious Studies", 
     company: "Alquran Academy", 
     period: "Nov.2018 - Jan.2020", 
-    location: "Mirpur, {currentLangData.profile.locValue}",
+    location: "Mirpur, Dhaka, Bangladesh",
     desc: "Managed academic administration and taught fundamental religious studies." 
   },
   { 
     role: "Imam II (Tarawih Imam)", 
     company: "Baitush Sharp Jam-e-Mosque", 
     period: "Jun.2016 - Jul.2018", 
-    location: "Mirpur, {currentLangData.profile.locValue}",
+    location: "Mirpur, Dhaka, Bangladesh",
     desc: "Served as Tarawih Imam alongside regular prayer responsibilities." 
   }
 ];
@@ -653,30 +613,6 @@ const testimonials = [
   { name: "Mahmud Hasan", role: "Parent", quote: "A dedicated teacher who truly cares about his students' spiritual and academic growth. Highly recommended." }
 ];
 
-const projects = [
-  { 
-    title: "BPL Dream (SPA)", 
-    desc: "A responsive single-page application for player selection and validation system built with React, Tailwind, and DaisyUI.",
-    tech: ["React", "TailwindCSS", "DaisyUI"],
-    github: "#",
-    live: "#"
-  },
-  { 
-    title: "Countries Explorer", 
-    desc: "Interactive web app integrating REST APIs to display country details with dynamic filtering, dark mode, and state management.",
-    tech: ["React", "REST API", "Recharts"],
-    github: "#",
-    live: "#"
-  },
-  { 
-    title: "AI-Powered Course Dashboard", 
-    desc: "A modern full-stack application featuring role-based access control, secure authentication, and a clean UI.",
-    tech: ["Next.js", "Node.js", "MongoDB"],
-    github: "#",
-    live: "#"
-  }
-];
-
 // --- Sub-components ---
 const SectionHeading = ({ title, subtitle }: { title: string, subtitle: string }) => (
   <motion.div 
@@ -695,66 +631,29 @@ const SectionHeading = ({ title, subtitle }: { title: string, subtitle: string }
 );
 
 
-// --- GitHub Heatmap Component ---
-const GithubHeatmap = ({ language }: { language: string }) => {
-  const currentLangData = tData[language as keyof typeof tData];
-  // Generate mock heatmap data for 52 weeks
-  const weeks = Array.from({ length: 52 }, () => 
-    Array.from({ length: 7 }, () => Math.floor(Math.random() * 5))
-  );
 
-  const getColor = (level: number) => {
-    switch (level) {
-      case 0: return 'bg-slate-200 dark:bg-slate-800/50';
-      case 1: return 'bg-fuchsia-900/40';
-      case 2: return 'bg-fuchsia-700/60';
-      case 3: return 'bg-fuchsia-500/80';
-      case 4: return 'bg-fuchsia-400';
-      default: return 'bg-slate-200 dark:bg-slate-800/50';
-    }
-  };
 
+// --- Social links (hidden when URL is empty) ---
+const SocialLinks = ({ s, size, className, big = false }: { s: SiteSettings, size: number, className: string, big?: boolean }) => {
+  const items = [
+    { url: s.linkedin, title: 'LinkedIn', Icon: Linkedin },
+    { url: s.facebook, title: 'Facebook', Icon: Facebook },
+    { url: s.github, title: 'GitHub', Icon: Github },
+    { url: s.instagram, title: 'Instagram', Icon: Instagram },
+    { url: s.whatsapp ? `https://wa.me/${s.whatsapp}` : '', title: 'WhatsApp', Icon: MessageCircle },
+    { url: s.youtube, title: 'YouTube', Icon: Youtube },
+    { url: s.twitter, title: 'X / Twitter', Icon: Twitter },
+    { url: s.website, title: 'Website', Icon: Globe },
+  ].filter(i => i.url);
   return (
-    <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="max-w-6xl mx-auto">
-        <div className="flex items-center gap-4 mb-10">
-          <div className="w-12 h-12 bg-fuchsia-900/20 flex items-center justify-center rounded-xl border border-fuchsia-200 dark:border-fuchsia-900/30">
-            <Github size={24} className="text-fuchsia-500" />
-          </div>
-          <div>
-            <h2 className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white">{currentLangData.github.title}</h2>
-            <p className="text-sm font-bold tracking-widest text-slate-500 uppercase mt-1">{currentLangData.github.subtitle}</p>
-          </div>
-        </div>
-        
-        <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.5 }} className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-8 rounded-2xl overflow-x-auto">
-          <div className="min-w-[800px]">
-            <div className="flex gap-1">
-              {weeks.map((week, i) => (
-                <div key={i} className="flex flex-col gap-1">
-                  {week.map((day, j) => (
-                    <div 
-                      key={j} 
-                      className={`w-3 h-3 rounded-sm ${getColor(day)} hover:ring-1 hover:ring-fuchsia-300 transition-all cursor-pointer`}
-                      title={`${day * 3} contributions`}
-                    />
-                  ))}
-                </div>
-              ))}
-            </div>
-            <div className="mt-6 flex items-center justify-end gap-2 text-xs font-bold text-slate-500">
-              {currentLangData.github.less}
-              <div className="w-3 h-3 rounded-sm bg-slate-200 dark:bg-slate-800/50" />
-              <div className="w-3 h-3 rounded-sm bg-fuchsia-900/40" />
-              <div className="w-3 h-3 rounded-sm bg-fuchsia-700/60" />
-              <div className="w-3 h-3 rounded-sm bg-fuchsia-500/80" />
-              <div className="w-3 h-3 rounded-sm bg-fuchsia-400" />
-              {currentLangData.github.more}
-            </div>
-          </div>
-        </motion.div>
-      </div>
-    </motion.section>
+    <div className={className}>
+      {items.map(({ url, title, Icon }) => (
+        <a key={title} href={url} target="_blank" rel="noreferrer" title={title} aria-label={title}
+          className={`${big ? 'w-10 h-10 bg-slate-200 dark:bg-[#090226]' : 'w-8 h-8 bg-slate-100 dark:bg-[#090226]'} rounded-full flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 hover:bg-slate-300 dark:hover:bg-[#130545] transition-colors border border-slate-300 dark:border-slate-800`}>
+          <Icon size={size} />
+        </a>
+      ))}
+    </div>
   );
 };
 
@@ -848,9 +747,8 @@ const Spotlight = () => {
 
 
 
-const WhatsAppWidget = ({ currentLangData, language }: { currentLangData: any, language: string }) => {
+const WhatsAppWidget = ({ language, phoneNumber }: { language: string, phoneNumber: string }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const phoneNumber = "8801850539299";
   
   const templates = language === "bn" ? [
     "আসসালামু আলাইকুম, আমি আপনার সার্ভিস সম্পর্কে জানতে চাই।",
@@ -913,7 +811,7 @@ const WhatsAppWidget = ({ currentLangData, language }: { currentLangData: any, l
   );
 };
 
-const AiChatbotWidget = ({ currentLangData, language }: { currentLangData: any, language: string }) => {
+const AiChatbotWidget = ({ language, settings }: { language: string, settings: SiteSettings }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<{role: 'user'|'bot', text: string}[]>([
     { role: 'bot', text: language === 'bn' ? 'আসসালামু আলাইকুম! আমি আল আমিনের এআই অ্যাসিস্ট্যান্ট। আমি আপনাকে কীভাবে সাহায্য করতে পারি?' : 'Assalamu Alaikum! I am Al Amin\'s AI Assistant. How can I help you?' }
@@ -946,7 +844,7 @@ const AiChatbotWidget = ({ currentLangData, language }: { currentLangData: any, 
       } else if (lowerInput.includes('hello') || lowerInput.includes('hi') || lowerInput.includes('সালাম')) {
          reply = language === 'bn' ? 'ওয়ালাইকুম আসসালাম! বলুন কীভাবে সহায়তা করতে পারি?' : 'Hello! How can I assist you today?';
       } else if (lowerInput.includes('contact') || lowerInput.includes('যোগাযোগ')) {
-         reply = language === 'bn' ? 'আপনি আমার সাথে সরাসরি WhatsApp (+8801850539299) অথবা Email (alaminbd7598@gmail.com) এর মাধ্যমে যোগাযোগ করতে পারেন।' : 'You can contact me directly via WhatsApp (+8801850539299) or Email (alaminbd7598@gmail.com).';
+         reply = language === 'bn' ? 'আপনি আমার সাথে সরাসরি WhatsApp (' + settings.phone + ') অথবা Email (' + settings.email + ') এর মাধ্যমে যোগাযোগ করতে পারেন।' : 'You can contact me directly via WhatsApp (' + settings.phone + ') or Email (' + settings.email + ').';
       }
       setMessages(prev => [...prev, { role: 'bot', text: reply }]);
     }, 1000);
@@ -1029,6 +927,13 @@ const AiChatbotWidget = ({ currentLangData, language }: { currentLangData: any, 
 };
 
 export default function App() {
+  const site = useSiteData();
+  const [route, setRoute] = useState(() => window.location.hash);
+  useEffect(() => {
+    const onHash = () => setRoute(window.location.hash);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(true); // default to dark mode
@@ -1051,9 +956,6 @@ export default function App() {
     }
   }, [toastMessage]);
 
-  const [projectFilter, setProjectFilter] = useState('All');
-  const allTechs = ['All', ...Array.from(new Set(projects.flatMap(p => p.tech)))];
-  const filteredProjects = projectFilter === 'All' ? projects : projects.filter(p => p.tech.includes(projectFilter));
   
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 100, damping: 30, restDelta: 0.001 });
@@ -1097,6 +999,18 @@ export default function App() {
   }, []);
 
   
+  const handleResume = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    try {
+      const r = await fetch('/Al_Amin_Resume.pdf', { method: 'HEAD' });
+      if (r.ok && (r.headers.get('content-type') || '').includes('pdf')) {
+        const a = document.createElement('a'); a.href = '/Al_Amin_Resume.pdf'; a.download = 'Al_Amin_Resume.pdf'; a.click();
+        return;
+      }
+    } catch { /* fall through to print */ }
+    window.print();
+  };
+
   const validateForm = (e: React.FormEvent) => {
     e.preventDefault();
     let valid = true;
@@ -1113,7 +1027,7 @@ export default function App() {
     if (!formData.email.trim()) {
         newErrors.email = language === 'en' ? 'Email is required' : 'ইমেইল আবশ্যক';
         valid = false;
-    } else if (!/^[^s@]+@[^s@]+.[^s@]+$/.test(formData.email)) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
         newErrors.email = language === 'en' ? 'Invalid email format' : 'ইমেইল সঠিক নয়';
         valid = false;
     }
@@ -1125,7 +1039,10 @@ export default function App() {
     setFormErrors(newErrors);
     
     if (valid) {
-        setToastMessage(language === 'en' ? 'Message sent successfully!' : 'সফলভাবে বার্তা পাঠানো হয়েছে!');
+        const subject = encodeURIComponent(`Portfolio enquiry from ${formData.firstName} ${formData.lastName}`.trim());
+        const body = encodeURIComponent(`${formData.message}\n\n— ${formData.firstName} ${formData.lastName}\n${formData.email}`);
+        window.location.href = `mailto:${site.data.settings.email}?subject=${subject}&body=${body}`;
+        setToastMessage(language === 'en' ? 'Opening your email app to send the message…' : 'বার্তা পাঠাতে আপনার ইমেইল অ্যাপ খুলছে…');
         setFormData({ firstName: '', lastName: '', email: '', message: '' });
     }
   };
@@ -1135,10 +1052,12 @@ export default function App() {
         nav: [
             { name: 'Home', href: '#home' },
             { name: 'Profile', href: '#profile' },
+            { name: 'Resume', href: '#resume' },
             { name: 'Journey', href: '#journey' },
             { name: 'Skills', href: '#skills' },
             { name: 'Projects', href: '#projects' },
-            { name: 'Feedback', href: '#testimonials' }
+            { name: 'Feedback', href: '#testimonials' },
+            { name: 'Contact', href: '#contact' }
         ],
         hero: {
             greeting: "I'm",
@@ -1169,10 +1088,12 @@ export default function App() {
     nav: [
             { name: 'হোম', href: '#home' },
             { name: 'প্রোফাইল', href: '#profile' },
+            { name: 'রেজুমে', href: '#resume' },
             { name: 'যাত্রা', href: '#journey' },
             { name: 'দক্ষতা', href: '#skills' },
             { name: 'প্রজেক্ট', href: '#projects' },
-            { name: 'মতামত', href: '#testimonials' }
+            { name: 'মতামত', href: '#testimonials' },
+            { name: 'যোগাযোগ', href: '#contact' }
         ],
         
     }
@@ -1191,6 +1112,10 @@ export default function App() {
     { name: 'Contact', href: '#contact' },
   ];
 
+  if (route === '#admin') {
+    return <AdminPanel data={site.data} save={site.save} reset={site.reset} exit={() => { window.location.hash = ''; window.scrollTo(0, 0); }} />;
+  }
+
   return (
     <div className={`min-h-screen bg-slate-50 dark:bg-[#030014] text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${language === 'bn' ? 'font-bengali' : 'font-sans'}`}>
       
@@ -1201,8 +1126,8 @@ export default function App() {
       <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white dark:bg-[#05011a]/95 backdrop-blur-md border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 shadow-lg' : 'bg-transparent py-6'}`}>
         <div className="max-w-6xl mx-auto px-6 flex justify-between items-center">
           <a href="#home" className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-fuchsia-600 rounded-lg flex items-center justify-center font-bold text-black text-xl overflow-hidden shrink-0 border border-fuchsia-300 dark:border-fuchsia-900/50">
-              <img src={profileImg} alt="Al Amin" className="w-full h-full object-cover" onError={(e) => {
+            <div className="w-10 h-10 bg-fuchsia-600 rounded-full ring-2 ring-fuchsia-500/60 flex items-center justify-center font-bold text-black text-xl overflow-hidden shrink-0">
+              <img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
                 (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
               }} />
@@ -1210,8 +1135,8 @@ export default function App() {
             </div>
             <div className="flex flex-col leading-none">
               <div className="flex items-center gap-2">
-                <span className="text-lg font-display font-bold tracking-tight text-slate-900 dark:text-white uppercase">{currentLangData.hero.name}</span>
-                <span className="hidden lg:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-green-500/10 border border-green-500/20 text-[9px] font-bold text-green-600 dark:text-green-400 uppercase tracking-widest">
+                <span className="text-lg font-display font-bold tracking-tight text-slate-900 dark:text-white uppercase whitespace-nowrap">{currentLangData.hero.name}</span>
+                <span className="hidden 2xl:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-green-500/10 border border-green-500/20 text-[9px] font-bold text-green-600 dark:text-green-400 uppercase tracking-widest">
                   <span className="relative flex h-1.5 w-1.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
@@ -1223,17 +1148,17 @@ export default function App() {
           </a>
           
           {/* Desktop Nav */}
-          <div className="hidden md:flex items-center gap-6">
+          <div className="hidden xl:flex items-center gap-5">
             {t.nav.map((link) => (
               <a 
                 key={link.name} 
                 href={link.href}
-                className="text-[11px] font-bold text-slate-600 dark:text-slate-400 hover:text-fuchsia-400 transition-colors uppercase tracking-widest"
+                className="text-[11px] font-bold text-slate-600 dark:text-slate-400 hover:text-fuchsia-400 transition-colors uppercase tracking-widest whitespace-nowrap"
               >
                 {link.name}
               </a>
             ))}
-            <a href="#contact" className="ml-2 p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded group transition-all"><div className="px-5 py-2 bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white group-hover:bg-transparent group-hover:text-white rounded text-[11px] font-bold tracking-wider transition-all h-full flex items-center justify-center">{currentLangData.nav.letsTalk}</div></a>
+            <a href="#contact" className="ml-2 p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded group transition-all"><div className="px-5 py-2 whitespace-nowrap bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white group-hover:bg-transparent group-hover:text-white rounded text-[11px] font-bold tracking-wider transition-all h-full flex items-center justify-center">{currentLangData.nav.letsTalk}</div></a>
             <button
               onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')}
               className="ml-2 w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-fuchsia-500 transition-colors"
@@ -1258,7 +1183,7 @@ export default function App() {
           </div>
 
           {/* Mobile Nav Toggle */}
-          <div className="md:hidden flex items-center gap-4">
+          <div className="xl:hidden flex items-center gap-4">
             <button
               onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')}
               className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-fuchsia-500 transition-colors"
@@ -1293,13 +1218,13 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 top-[76px] bg-black/20 dark:bg-black/50 backdrop-blur-sm z-40 md:hidden"
+              className="fixed inset-0 top-[76px] bg-black/20 dark:bg-black/50 backdrop-blur-sm z-40 xl:hidden"
               onClick={() => setMobileMenuOpen(false)}
             />
             <motion.div 
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-            className="md:hidden absolute top-full left-0 w-full bg-white dark:bg-[#05011a] border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 px-6 flex flex-col gap-4 shadow-xl z-50 rounded-b-2xl"
+            className="xl:hidden absolute top-full left-0 w-full bg-white dark:bg-[#05011a] border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 px-6 flex flex-col gap-4 shadow-xl z-50 rounded-b-2xl"
           >
             {t.nav.map((link) => (
               <a 
@@ -1330,7 +1255,7 @@ export default function App() {
             transition={{ opacity: { duration: 0.5 }, scale: { duration: 0.5 }, y: { repeat: Infinity, duration: 4, ease: "easeInOut" } }}
             className="mb-8 w-28 h-28 md:w-36 md:h-36 rounded-2xl overflow-hidden border border-fuchsia-300 dark:border-fuchsia-900/50 flex items-center justify-center bg-white dark:bg-[#090226] mx-auto shadow-xl shadow-fuchsia-900/20"
           >
-            <img src={profileImg} alt="Al Amin" className="w-full h-full object-cover" onError={(e) => {
+            <img src={profileImg} alt="Al Amin" className="w-full h-full object-cover object-top" onError={(e) => {
               (e.target as HTMLImageElement).style.display = 'none';
               (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
             }} />
@@ -1361,7 +1286,7 @@ export default function App() {
             transition={{ delay: 0.6 }}
             className="flex flex-wrap items-center justify-center gap-4 mt-2"
           >
-            <a href="/Al_Amin_Resume.pdf" download className="group p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-lg shadow-lg shadow-fuchsia-900/20 tracking-widest uppercase transition-all hover:scale-105 active:scale-95">
+            <a href="/Al_Amin_Resume.pdf" download onClick={handleResume} className="group p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-lg shadow-lg shadow-fuchsia-900/20 tracking-widest uppercase transition-all hover:scale-105 active:scale-95">
               <div className="flex items-center justify-center gap-2 px-7 py-3 bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white group-hover:bg-transparent group-hover:text-white text-xs font-bold rounded-lg transition-all h-full">
                 <Download size={16} className="group-hover:-translate-y-0.5 transition-transform" />
                 {currentLangData.hero.downloadCV}
@@ -1414,7 +1339,7 @@ export default function App() {
                   </div>
                   <div>
                     <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{currentLangData.profile.email}</p>
-                    <a href="mailto:alaminbd7598@gmail.com" className="text-sm font-medium text-slate-800 dark:text-slate-200 hover:text-fuchsia-400 break-all">alaminbd7598@gmail.com</a>
+                    <a href={`mailto:${site.data.settings.email}`} className="text-sm font-medium text-slate-800 dark:text-slate-200 hover:text-fuchsia-400 break-all">{site.data.settings.email}</a>
                   </div>
                 </div>
                 
@@ -1424,7 +1349,7 @@ export default function App() {
                   </div>
                   <div>
                     <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{currentLangData.profile.phone}</p>
-                    <a href="tel:+8801850539299" className="text-sm font-medium text-slate-800 dark:text-slate-200 hover:text-fuchsia-400">+880 1850-539299</a>
+                    <a href={`tel:${site.data.settings.phone.replace(/[^\d+]/g, '')}`} className="text-sm font-medium text-slate-800 dark:text-slate-200 hover:text-fuchsia-400">{site.data.settings.phone}</a>
                   </div>
                 </div>
 
@@ -1434,7 +1359,7 @@ export default function App() {
                   </div>
                   <div>
                     <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{currentLangData.profile.location}</p>
-                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200">H-30, R-16, S-12, Uttara, Dhaka-1230</p>
+                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{site.data.settings.address}</p>
                   </div>
                 </div>
 
@@ -1464,7 +1389,7 @@ export default function App() {
                   </div>
                   <div>
                     <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{(currentLangData.profile as any).website}</p>
-                    <a href="http://www.alamin.us" target="_blank" rel="noreferrer" className="text-sm font-medium text-slate-800 dark:text-slate-200 hover:text-fuchsia-400">www.alamin.us</a>
+                    <a href={site.data.settings.website} target="_blank" rel="noreferrer" className="text-sm font-medium text-slate-800 dark:text-slate-200 hover:text-fuchsia-400">{site.data.settings.website.replace(/^https?:\/\//, '')}</a>
                   </div>
                 </div>
               </div>
@@ -1643,7 +1568,7 @@ export default function App() {
                     <Code size={40} className="text-slate-900 dark:text-white" />
                  </div>
                  <h4 className="font-display text-xl font-bold text-slate-900 dark:text-white mb-2">{language === "bn" ? "ক্রমাগত বৃদ্ধি" : "Continuous Growth"}</h4>
-                 <p className="text-sm text-slate-600 dark:text-slate-400">Embracing the AI-First approach to build robust, scalable applications.</p>
+                 <p className="text-sm text-slate-600 dark:text-slate-400">{language === "bn" ? "শক্তিশালী ও স্কেলেবল অ্যাপ্লিকেশন তৈরিতে এআই-ফার্স্ট পদ্ধতি গ্রহণ করছি।" : "Embracing the AI-First approach to build robust, scalable applications."}</p>
                </div>
             </div>
           </div>
@@ -1780,117 +1705,7 @@ export default function App() {
         <div className="max-w-6xl mx-auto">
           <SectionHeading subtitle={currentLangData.projects.subtitle} title={currentLangData.projects.title} />
 
-          {/* Project Stats Widget */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-50px" }}
-              className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-6 rounded-2xl flex items-center gap-6 relative overflow-hidden group hover:border-fuchsia-400 dark:hover:border-fuchsia-500/50 transition-colors shadow-sm hover:shadow-md"
-            >
-              <HoverGlowBackground />
-              <div className="w-14 h-14 rounded-full bg-fuchsia-900/20 flex items-center justify-center shrink-0 border border-fuchsia-200 dark:border-fuchsia-900/30">
-                <FolderGit2 size={24} className="text-fuchsia-500" />
-              </div>
-              <div>
-                <div className="text-3xl font-display font-bold text-slate-900 dark:text-white">
-                  <AnimatedCounter from={0} to={42} />+
-                </div>
-                <div className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mt-1">{currentLangData.projects.totalRepos}</div>
-              </div>
-            </motion.div>
-            
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-50px" }}
-              transition={{ delay: 0.1 }}
-              className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-6 rounded-2xl flex items-center gap-6 relative overflow-hidden group hover:border-fuchsia-400 dark:hover:border-fuchsia-500/50 transition-colors shadow-sm hover:shadow-md"
-            >
-              <HoverGlowBackground />
-              <div className="w-14 h-14 rounded-full bg-fuchsia-900/20 flex items-center justify-center shrink-0 border border-fuchsia-200 dark:border-fuchsia-900/30">
-                <Star size={24} className="text-fuchsia-500" />
-              </div>
-              <div>
-                <div className="text-3xl font-display font-bold text-slate-900 dark:text-white">
-                  <AnimatedCounter from={0} to={128} />
-                </div>
-                <div className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mt-1">{currentLangData.projects.totalStars}</div>
-              </div>
-            </motion.div>
-            
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-50px" }}
-              transition={{ delay: 0.2 }}
-              className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-6 rounded-2xl flex items-center gap-6 relative overflow-hidden group hover:border-fuchsia-400 dark:hover:border-fuchsia-500/50 transition-colors shadow-sm hover:shadow-md"
-            >
-              <HoverGlowBackground />
-              <div className="w-14 h-14 rounded-full bg-fuchsia-900/20 flex items-center justify-center shrink-0 border border-fuchsia-200 dark:border-fuchsia-900/30">
-                <Clock size={24} className="text-fuchsia-500" />
-              </div>
-              <div>
-                <div className="text-3xl font-display font-bold text-slate-900 dark:text-white">
-                  <AnimatedCounter from={0} to={1500} />+
-                </div>
-                <div className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mt-1">{currentLangData.projects.hoursCoding}</div>
-              </div>
-            </motion.div>
-          </div>
-
-          <div className="flex flex-wrap gap-2 mb-8">
-            {allTechs.map((tech) => (
-              <button
-                key={tech}
-                onClick={() => setProjectFilter(tech)}
-                className={`px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border ${
-                  projectFilter === tech 
-                    ? 'bg-fuchsia-600 text-black border-fuchsia-600' 
-                    : 'bg-white dark:bg-[#090226] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-fuchsia-500/50 hover:text-fuchsia-500'
-                }`}
-              >
-                {tech}
-              </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {currentLangData.projectsList.filter(p => projectFilter === 'ALL' || p.tech.includes(projectFilter)).map((project, i) => (
-              <motion.div 
-                key={i}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-50px" }}
-                transition={{ duration: 0.5, delay: i * 0.1 }}
-                className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden group hover:border-fuchsia-400 dark:hover:border-fuchsia-500/50 transition-colors shadow-sm hover:shadow-md relative"
-              >
-                <HoverGlowBackground />
-                <div className="h-48 bg-slate-200 dark:bg-slate-800 relative overflow-hidden flex items-center justify-center">
-                  <Code size={48} className="text-slate-400 dark:text-slate-600 group-hover:scale-110 transition-transform duration-500" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-100 dark:from-[#090226] to-transparent opacity-50"></div>
-                </div>
-                <div className="p-6">
-                  <h4 className="font-display text-xl font-bold text-slate-900 dark:text-white mb-2">{project.title}</h4>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 mb-6 min-h-[60px]">{project.desc}</p>
-                  
-                  <div className="flex flex-wrap gap-2 mb-6">
-                    {project.tech.map((t, idx) => (
-                      <span key={idx} className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 rounded border border-slate-200 dark:border-slate-800">{t}</span>
-                    ))}
-                  </div>
-                  
-                  <div className="flex items-center gap-4 pt-4 border-t border-slate-200 dark:border-slate-800/50">
-                    <a href={project.live} className="flex items-center gap-1.5 text-xs font-bold text-fuchsia-600 hover:text-fuchsia-500 transition-colors uppercase tracking-wider">
-                      <ExternalLink size={14} /> Live Demo
-                    </a>
-                    <a href={project.github} className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 transition-colors uppercase tracking-wider">
-                      <Github size={14} /> Source
-                    </a>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
+          <ProjectsGallery projects={site.data.projects} lang={language} />
 
           {/* Project Lifecycle Timeline */}
           <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.5 }} className="mt-16 bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-8 rounded-2xl">
@@ -1935,7 +1750,7 @@ export default function App() {
         </div>
       </motion.section>
 
-      <GithubHeatmap language={language} />
+
 
       {/* Testimonials Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="testimonials" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
@@ -1989,9 +1804,7 @@ export default function App() {
                   </div>
                   <div className="pt-1">
                     <div className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{(currentLangData.contact as any).directCall}</div>
-                    <a href="tel:+8801850539299" className="text-base font-bold text-slate-800 dark:text-slate-200 hover:text-fuchsia-400 transition-colors">
-                      +880 1850-539299
-                    </a>
+                    <a href={`tel:${site.data.settings.phone.replace(/[^\d+]/g, '')}`} className="text-base font-bold text-slate-800 dark:text-slate-200 hover:text-fuchsia-400 transition-colors">{site.data.settings.phone}</a>
                   </div>
                 </div>
 
@@ -2001,9 +1814,7 @@ export default function App() {
                   </div>
                   <div className="pt-1">
                     <div className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{(currentLangData.contact as any).emailInq}</div>
-                    <a href="mailto:alaminbd7598@gmail.com" className="text-base font-bold text-slate-800 dark:text-slate-200 hover:text-fuchsia-400 transition-colors break-all">
-                      alaminbd7598@gmail.com
-                    </a>
+                    <a href={`mailto:${site.data.settings.email}`} className="text-base font-bold text-slate-800 dark:text-slate-200 hover:text-fuchsia-400 transition-colors break-all">{site.data.settings.email}</a>
                   </div>
                 </div>
 
@@ -2013,20 +1824,7 @@ export default function App() {
                   </div>
                   <div className="pt-1">
                     <div className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{(currentLangData.contact as any).socialWeb}</div>
-                    <div className="flex items-center gap-4 mt-2">
-                      <a href="#" className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#090226] flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 hover:bg-slate-200 dark:hover:bg-[#130545] transition-colors border border-slate-300 dark:border-slate-800">
-                        <Linkedin size={14} />
-                      </a>
-                      <a href="#" className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#090226] flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 hover:bg-slate-200 dark:hover:bg-[#130545] transition-colors border border-slate-300 dark:border-slate-800">
-                        <Facebook size={14} />
-                      </a>
-                      <a href="#" className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#090226] flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 hover:bg-slate-200 dark:hover:bg-[#130545] transition-colors border border-slate-300 dark:border-slate-800">
-                        <Twitter size={14} />
-                      </a>
-                      <a href="http://www.alamin.us" target="_blank" rel="noreferrer" className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#090226] flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 hover:bg-slate-200 dark:hover:bg-[#130545] transition-colors border border-slate-300 dark:border-slate-800">
-                        <Globe size={14} />
-                      </a>
-                    </div>
+                    <SocialLinks s={site.data.settings} size={14} className="flex items-center gap-4 mt-2" />
                   </div>
                 </div>
               </div>
@@ -2068,41 +1866,20 @@ export default function App() {
       <motion.footer initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} className="px-8 py-8 bg-slate-50 dark:bg-[#030014] border-t border-slate-200 dark:border-slate-200 dark:border-slate-800/30 flex flex-col items-center justify-center text-center relative overflow-hidden group">
         <HoverGlowBackground />
         <div className="relative z-10 w-full flex flex-col items-center justify-center text-center">
-        <div className="w-12 h-12 bg-fuchsia-900/20 text-fuchsia-500 rounded-xl overflow-hidden flex items-center justify-center font-bold text-xl mb-5 border border-fuchsia-200 dark:border-fuchsia-900/30">
-          <img src={profileImg} alt="Al Amin" className="w-full h-full object-cover" onError={(e) => {
+        <div className="w-14 h-14 bg-fuchsia-900/20 text-fuchsia-500 rounded-full ring-2 ring-fuchsia-500/50 overflow-hidden flex items-center justify-center font-bold text-xl mb-5 border border-fuchsia-200 dark:border-fuchsia-900/30">
+          <img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" onError={(e) => {
             (e.target as HTMLImageElement).style.display = 'none';
             (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
           }} />
           <span className="hidden">AA</span>
         </div>
-        <div className="flex flex-wrap justify-center gap-4 mb-5">
-          <a href="#" className="w-10 h-10 rounded-full bg-slate-200 dark:bg-[#090226] flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 hover:bg-slate-300 dark:hover:bg-[#130545] transition-colors border border-slate-300 dark:border-slate-800" title="LinkedIn">
-            <Linkedin size={18} />
-          </a>
-          <a href="#" className="w-10 h-10 rounded-full bg-slate-200 dark:bg-[#090226] flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 hover:bg-slate-300 dark:hover:bg-[#130545] transition-colors border border-slate-300 dark:border-slate-800" title="Facebook">
-            <Facebook size={18} />
-          </a>
-          <a href="#" className="w-10 h-10 rounded-full bg-slate-200 dark:bg-[#090226] flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 hover:bg-slate-300 dark:hover:bg-[#130545] transition-colors border border-slate-300 dark:border-slate-800" title="GitHub">
-            <Github size={18} />
-          </a>
-          <a href="#" className="w-10 h-10 rounded-full bg-slate-200 dark:bg-[#090226] flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 hover:bg-slate-300 dark:hover:bg-[#130545] transition-colors border border-slate-300 dark:border-slate-800" title="Instagram">
-            <Instagram size={18} />
-          </a>
-          <a href="#" className="w-10 h-10 rounded-full bg-slate-200 dark:bg-[#090226] flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 hover:bg-slate-300 dark:hover:bg-[#130545] transition-colors border border-slate-300 dark:border-slate-800" title="WhatsApp">
-            <MessageCircle size={18} />
-          </a>
-          <a href="#" className="w-10 h-10 rounded-full bg-slate-200 dark:bg-[#090226] flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 hover:bg-slate-300 dark:hover:bg-[#130545] transition-colors border border-slate-300 dark:border-slate-800" title="YouTube">
-            <Youtube size={18} />
-          </a>
-          <a href="#" className="w-10 h-10 rounded-full bg-slate-200 dark:bg-[#090226] flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 hover:bg-slate-300 dark:hover:bg-[#130545] transition-colors border border-slate-300 dark:border-slate-800" title="Twitter/X">
-            <Twitter size={18} />
-          </a>
-        </div>
+        <SocialLinks s={site.data.settings} size={18} className="flex flex-wrap justify-center gap-4 mb-5" big />
         <div className="text-[11px] text-slate-500 font-bold tracking-wider uppercase mb-2">
           © {new Date().getFullYear()} AL AMIN • {currentLangData.footer.designed}
         </div>
         <div className="text-[10px] text-slate-600 uppercase tracking-widest mt-1 font-bold">{(currentLangData.footer as any).role || 'Hafez, Instructor & IT Professional'}
         </div>
+        <a href="#admin" className="mt-4 text-[10px] uppercase tracking-widest text-slate-500 hover:text-fuchsia-500 transition-colors">Admin</a>
       </div>
       </motion.footer>
 
@@ -2122,8 +1899,8 @@ export default function App() {
 
       {/* Floating Action Buttons */}
       <div className="fixed bottom-6 right-6 z-[100] flex flex-col-reverse gap-4 items-end pointer-events-none">
-        <WhatsAppWidget currentLangData={currentLangData} language={language} />
-        <AiChatbotWidget currentLangData={currentLangData} language={language} />
+        <WhatsAppWidget language={language} phoneNumber={site.data.settings.whatsapp} />
+        <AiChatbotWidget language={language} settings={site.data.settings} />
         <AnimatePresence>
           {showScroll && (
             <motion.button
