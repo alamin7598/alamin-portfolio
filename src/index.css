@@ -7,6 +7,15 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-bengali: "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+  /* Slightly larger small/body sizes site-wide for readability (defaults: 12 / 14 / 16 / 18px) */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.6rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.75rem;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.8rem;
 }
 
 
@@ -122,3 +131,7 @@ body {
   .hero-star { width: 140%; color: rgba(217,70,239,.16); }
   .hero-aurora { filter: blur(50px); }
 }
+
+/* Dashboard light mode: the admin UI is authored dark, so invert it (and flip media back). */
+html.admin-light { filter: invert(1) hue-rotate(180deg); }
+html.admin-light img, html.admin-light video { filter: invert(1) hue-rotate(180deg); }

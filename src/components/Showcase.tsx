@@ -49,7 +49,7 @@ export const BioStatement = ({ lang, stats }: { lang: Lang; stats: { years: numb
       <div className="mx-auto max-w-[1520px]">
         <div className="grid gap-8 lg:grid-cols-12">
           <div className="lg:col-span-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/40 bg-fuchsia-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-300">
+            <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/40 bg-fuchsia-500/10 px-3 py-1 text-[12.5px] font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-300">
               <span className="h-1.5 w-1.5 rounded-full bg-fuchsia-500" />{bn ? 'সংক্ষিপ্ত পরিচিতি' : 'Biography'}
             </span>
           </div>
@@ -69,7 +69,7 @@ export const BioStatement = ({ lang, stats }: { lang: Lang; stats: { years: numb
               <div className="font-display text-5xl font-bold tracking-tight text-slate-300 dark:text-white/30 md:text-6xl">
                 <span className="bg-gradient-to-br from-fuchsia-400 to-amber-300 bg-clip-text text-transparent"><Counter to={t.v} suffix={t.s} /></span>
               </div>
-              <div className="mt-2 text-sm font-medium text-slate-500 dark:text-slate-400">{t.l}</div>
+              <div className="mt-2 text-sm font-medium text-slate-500 dark:text-slate-300">{t.l}</div>
             </motion.div>
           ))}
         </div>
@@ -155,7 +155,7 @@ export const TechOrbit = ({ lang, logo, heading }: { lang: Lang; logo: string; h
     <section id="stack" className="relative overflow-hidden px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
       <div className="mx-auto max-w-[1520px]">
         {heading}
-        <p className="mx-auto -mt-6 mb-10 max-w-2xl text-center text-sm leading-relaxed text-slate-600 dark:text-slate-400 md:text-base">
+        <p className="mx-auto -mt-6 mb-10 max-w-2xl text-center text-sm leading-relaxed text-slate-600 dark:text-slate-300 md:text-base">
           {bn
             ? <>আমি এমন টিম ও ক্লায়েন্টদের সাথে কাজ করতে আগ্রহী যারা <span className="font-bold text-purple-500">দ্রুত, সহজলভ্য ও এআই-সহায়ক</span> ডিজিটাল পণ্যকে গুরুত্ব দেন।</>
             : <>I enjoy working with teams and clients who value <span className="font-bold text-purple-500">fast, accessible, AI-assisted</span> digital products.</>}
@@ -175,7 +175,7 @@ export const TechOrbit = ({ lang, logo, heading }: { lang: Lang; logo: string; h
                         <div className="orbit-counter" style={{ animationDuration: `${ring.dur}s`, animationDirection: ri % 2 ? 'normal' : 'reverse' }}>
                           <div className="group relative -ml-6 -mt-6 flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-[#1a0640]/90 shadow-lg backdrop-blur transition-transform hover:scale-125" style={{ color: it.color, boxShadow: `0 0 18px ${it.color}55` }}>
                             {Icon ? <Icon size={20} /> : <span className="text-[13px] font-extrabold">{it.text}</span>}
-                            <span className="pointer-events-none absolute -bottom-7 whitespace-nowrap rounded bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">{it.label}</span>
+                            <span className="pointer-events-none absolute -bottom-7 whitespace-nowrap rounded bg-black/80 px-2 py-0.5 text-[13px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">{it.label}</span>
                           </div>
                         </div>
                       </div>

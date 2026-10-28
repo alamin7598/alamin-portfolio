@@ -33,7 +33,7 @@ const todayIn = (tz: string) => {
 };
 
 const inputCls = 'w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0b0220] px-4 py-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition focus:border-fuchsia-500 focus:ring-2 focus:ring-fuchsia-500/20';
-const label = 'mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-slate-500';
+const label = 'mb-1.5 block text-[13px] font-bold uppercase tracking-widest text-slate-500';
 
 /* ---------- confirmation ---------- */
 const Confirmation = ({ lang, booking, token, fallback, onAnother }: { lang: Lang; booking: PublicBooking; token: string; fallback: boolean; onAnother: () => void }) => {
@@ -46,7 +46,7 @@ const Confirmation = ({ lang, booking, token, fallback, onAnother }: { lang: Lan
     <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="mx-auto max-w-2xl text-center">
       <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500"><CheckCircle2 size={34} /></span>
       <h3 className="mt-4 font-display text-2xl font-bold text-slate-900 dark:text-white">{bn ? 'অ্যাপয়েন্টমেন্ট নিশ্চিত হয়েছে!' : 'Your appointment is confirmed!'}</h3>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{bn ? 'এই লিংকটি সংরক্ষণ করুন — সময় হলে এখান থেকেই জয়েন করবেন।' : 'Save this page — join the call from here when it is time.'}</p>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">{bn ? 'এই লিংকটি সংরক্ষণ করুন — সময় হলে এখান থেকেই জয়েন করবেন।' : 'Save this page — join the call from here when it is time.'}</p>
 
       <div className="mt-6 rounded-2xl border border-fuchsia-300/40 dark:border-fuchsia-500/20 bg-white dark:bg-[#12042b]/80 p-5 text-left shadow-lg shadow-fuchsia-900/10">
         <div className="font-display text-lg font-bold text-slate-900 dark:text-white">{booking.typeTitle[lang]}</div>
@@ -59,13 +59,13 @@ const Confirmation = ({ lang, booking, token, fallback, onAnother }: { lang: Lan
           className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/30 transition hover:brightness-110">
           <Video size={18} />{bn ? 'মিটিংয়ে জয়েন করুন' : 'Join the meeting'}
         </a>
-        <div className="mt-2 break-all rounded-lg bg-slate-100 dark:bg-white/5 px-3 py-2 text-xs text-slate-500 dark:text-slate-400">{booking.meeting.joinUrl}</div>
+        <div className="mt-2 break-all rounded-lg bg-slate-100 dark:bg-white/5 px-3 py-2 text-xs text-slate-500 dark:text-slate-300">{booking.meeting.joinUrl}</div>
         <div className="mt-3 flex flex-wrap gap-2">
           <button onClick={copy} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-white/10 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-400"><Copy size={14} />{copied ? (bn ? 'কপি হয়েছে' : 'Copied') : (bn ? 'লিংক কপি' : 'Copy link')}</button>
           <a href={`/api/appointments?action=ics&token=${token}`} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-white/10 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-400"><CalendarPlus size={14} />{bn ? 'ক্যালেন্ডারে যোগ' : 'Add to calendar'}</a>
           <a href={manage} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-white/10 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-400">{bn ? 'পরিবর্তন / বাতিল' : 'Manage / cancel'}</a>
         </div>
-        {fallback && <p className="mt-3 text-[11px] text-amber-600 dark:text-amber-400">{bn ? 'নোট: নির্বাচিত মিটিং সার্ভিসে সমস্যা হওয়ায় বিকল্প ভিডিও লিংক দেওয়া হয়েছে।' : 'Note: the preferred meeting service was unavailable, so a backup video link was created.'}</p>}
+        {fallback && <p className="mt-3 text-[12.5px] text-amber-600 dark:text-amber-400">{bn ? 'নোট: নির্বাচিত মিটিং সার্ভিসে সমস্যা হওয়ায় বিকল্প ভিডিও লিংক দেওয়া হয়েছে।' : 'Note: the preferred meeting service was unavailable, so a backup video link was created.'}</p>}
       </div>
       <button onClick={onAnother} className="mt-5 text-xs font-bold text-fuchsia-600 dark:text-fuchsia-400 hover:underline">{bn ? 'আরেকটি বুক করুন' : 'Book another'}</button>
     </motion.div>
@@ -106,7 +106,7 @@ const ServicePicker = ({ lang, types, value, onPick }: { lang: Lang; types: Appo
         className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition-all ${open ? 'border-fuchsia-500 ring-2 ring-fuchsia-500/20' : 'border-slate-200 dark:border-white/10 hover:border-fuchsia-400'} bg-white dark:bg-[#0b0220]`}>
         <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: value.color }} />
         <span className="min-w-0 flex-1 text-sm font-bold text-slate-900 dark:text-white">{value.title[lang]}</span>
-        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${value.price || value.priceText ? 'bg-amber-400/20 text-amber-600 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'}`}>{priceTag(value, bn)}</span>
+        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12.5px] font-bold ${value.price || value.priceText ? 'bg-amber-400/20 text-amber-600 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'}`}>{priceTag(value, bn)}</span>
         <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
@@ -114,7 +114,7 @@ const ServicePicker = ({ lang, types, value, onPick }: { lang: Lang; types: Appo
         <div role="listbox" className="absolute left-0 right-0 z-30 mt-2 max-h-[22rem] overflow-y-auto rounded-2xl border border-fuchsia-300/40 dark:border-fuchsia-500/30 bg-white dark:bg-[#12042b] p-2 shadow-2xl shadow-fuchsia-900/30">
           {groups.map(g => (
             <div key={g.key} className="mb-1 last:mb-0">
-              <div className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">{g.title}</div>
+              <div className="px-3 pb-1 pt-2 text-[13px] font-bold uppercase tracking-widest text-slate-400">{g.title}</div>
               {g.items.map(t => {
                 const on = t.id === value.id;
                 return (
@@ -122,8 +122,8 @@ const ServicePicker = ({ lang, types, value, onPick }: { lang: Lang; types: Appo
                     className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${on ? 'bg-fuchsia-500/15' : 'hover:bg-slate-100 dark:hover:bg-white/5'}`}>
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: t.color }} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-slate-900 dark:text-white">{t.title[lang]}{t.badge?.[lang] && <span className="ml-2 rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2 py-0.5 align-middle text-[9px] font-bold uppercase tracking-wider text-white">{t.badge[lang]}</span>}</span>
-                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">{num(t.duration, bn)} {bn ? 'মিনিট' : 'min'} · {providerLabel(t.provider, bn)}</span>
+                      <span className="block text-sm font-semibold text-slate-900 dark:text-white">{t.title[lang]}{t.badge?.[lang] && <span className="ml-2 rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2 py-0.5 align-middle text-[12.5px] font-bold uppercase tracking-wider text-white">{t.badge[lang]}</span>}</span>
+                      <span className="block text-[12.5px] text-slate-500 dark:text-slate-300">{num(t.duration, bn)} {bn ? 'মিনিট' : 'min'} · {providerLabel(t.provider, bn)}</span>
                     </span>
                     <span className="shrink-0 text-xs font-bold text-slate-600 dark:text-slate-300">{priceTag(t, bn)}</span>
                     {on && <Check size={15} className="shrink-0 text-fuchsia-500" />}
@@ -137,7 +137,7 @@ const ServicePicker = ({ lang, types, value, onPick }: { lang: Lang; types: Appo
 
       <div className="mt-3 rounded-2xl border border-fuchsia-300/30 dark:border-fuchsia-500/20 bg-fuchsia-500/5 p-4">
         <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{value.desc[lang]}</p>
-        <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+        <div className="mt-3 flex flex-wrap gap-2 text-[12.5px] font-semibold text-slate-600 dark:text-slate-300">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 dark:bg-white/10 px-3 py-1"><Clock size={12} className="text-fuchsia-500" />{num(value.duration, bn)} {bn ? 'মিনিট' : 'min'}</span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 dark:bg-white/10 px-3 py-1"><Video size={12} className="text-fuchsia-500" />{providerLabel(value.provider, bn)}</span>
           <span className={`inline-flex items-center rounded-full px-3 py-1 ${value.price || value.priceText ? 'bg-amber-400/20 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}`}>{value.price || value.priceText ? `${bn ? 'ফি' : 'Fee'} ${priceTag(value, bn)}` : (bn ? 'সম্পূর্ণ ফ্রি' : 'Completely free')}</span>
@@ -255,7 +255,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                     <span className="text-sm font-bold text-slate-900 dark:text-white">{monthName}</span>
                     <button type="button" disabled={!canNext} onClick={() => step(1)} aria-label="Next month" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-30"><ChevronRight size={18} /></button>
                   </div>
-                  <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-slate-400">{wd.map(w => <span key={w}>{w}</span>)}</div>
+                  <div className="grid grid-cols-7 gap-1 text-center text-[13px] font-bold uppercase text-slate-400">{wd.map(w => <span key={w}>{w}</span>)}</div>
                   <div className={`mt-1 grid grid-cols-7 gap-1 ${loadingDays ? 'opacity-50' : ''}`}>
                     {cells.map((d, i) => {
                       if (!d) return <span key={i} />;
@@ -315,7 +315,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                   {busy ? <Loader2 size={18} className="animate-spin" /> : <CalendarPlus size={18} />}
                   {bn ? 'অ্যাপয়েন্টমেন্ট নিশ্চিত করুন' : 'Confirm appointment'}
                 </button>
-                <p className="mt-2 text-center text-[11px] text-slate-400">{bn ? 'নিশ্চিত হওয়ার সাথে সাথে মিটিং লিংক পাবেন।' : 'You get the meeting link the moment you confirm.'}{type?.price || type?.priceText ? (bn ? ` ফি: ${priceTag(type, true)}।` : ` Fee: ${priceTag(type, false)}.`) : ''}</p>
+                <p className="mt-2 text-center text-[12.5px] text-slate-400">{bn ? 'নিশ্চিত হওয়ার সাথে সাথে মিটিং লিংক পাবেন।' : 'You get the meeting link the moment you confirm.'}{type?.price || type?.priceText ? (bn ? ` ফি: ${priceTag(type, true)}।` : ` Fee: ${priceTag(type, false)}.`) : ''}</p>
               </form>
             </div>
           </div>
@@ -353,7 +353,7 @@ export const BookingPage = ({ token, lang, exit }: { token: string; lang: Lang; 
         {state === 'missing' && <div className="rounded-2xl border border-white/10 bg-white/5 p-8 text-center"><XCircle className="mx-auto text-red-400" size={32} /><p className="mt-3 text-sm">{bn ? 'এই অ্যাপয়েন্টমেন্ট পাওয়া যায়নি।' : 'We could not find this appointment.'}</p></div>}
         {state === 'ok' && b && (
           <div className="rounded-3xl border border-fuchsia-500/20 bg-[#12042b]/80 p-6 shadow-2xl shadow-fuchsia-900/30 sm:p-8">
-            <span className={`inline-flex rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-widest ${b.status === 'confirmed' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-red-500/15 text-red-300'}`}>
+            <span className={`inline-flex rounded-full px-3 py-1 text-[13px] font-bold uppercase tracking-widest ${b.status === 'confirmed' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-red-500/15 text-red-300'}`}>
               {b.status === 'confirmed' ? (bn ? 'নিশ্চিত' : 'Confirmed') : (bn ? 'বাতিল' : 'Cancelled')}
             </span>
             <h1 className="mt-3 font-display text-2xl font-bold text-white">{b.typeTitle[lang]}</h1>

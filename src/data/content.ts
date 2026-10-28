@@ -35,11 +35,14 @@ export type TeachingSettings = {
 };
 export type TeachingData = { settings: TeachingSettings; courses: TeachingCourse[]; plans: TeachingPlan[] };
 
-export type MediaCategory = 'prayer' | 'recitation' | 'class';
-export type MediaItem = { id: string; category: MediaCategory; title: Bi; desc: Bi; url: string; duration: string };
+/** Admin-defined group for videos or photos. Order in the array = order on the site. */
+export type MediaCategory = { id: string; name: Bi };
+export type MediaItem = { id: string; category: string; title: Bi; desc: Bi; url: string; duration: string };
+/** `src` is a URL served by /api/gallery (uploaded from the dashboard) or any https image link. */
+export type PhotoItem = { id: string; category: string; title: Bi; src: string };
 
 export type SiteContent = {
-  media: { heading: Bi; text: Bi; items: MediaItem[] };
+  media: { heading: Bi; text: Bi; categories: MediaCategory[]; items: MediaItem[]; photoHeading: Bi; photoCategories: MediaCategory[]; photos: PhotoItem[] };
   heroRoles: Bi<string[]>;
   services: ServiceItem[];
   faqs: FaqItem[];
@@ -56,6 +59,17 @@ export const defaultContent: SiteContent = {
   media: {
     heading: b('Watch & Listen', 'দেখুন ও শুনুন'),
     text: b('Salah teaching, Quran recitations and recorded classes — straight from my YouTube channel.', 'নামাজ শিক্ষা, কুরআন তিলাওয়াত ও ক্লাসের রেকর্ড — সরাসরি আমার ইউটিউব চ্যানেল থেকে।'),
+    categories: [
+      { id: 'prayer', name: b('Salah teaching', 'নামাজ শিক্ষা') },
+      { id: 'recitation', name: b('Quran recitation', 'কুরআন তিলাওয়াত') },
+      { id: 'class', name: b('Class recordings', 'ক্লাস রেকর্ডিং') },
+    ],
+    photoHeading: b('Photo gallery', 'ফটো গ্যালারি'),
+    photoCategories: [
+      { id: 'classes', name: b('Classes', 'ক্লাস') },
+      { id: 'events', name: b('Events & moments', 'অনুষ্ঠান ও মুহূর্ত') },
+    ],
+    photos: [],
     items: [
       { id: 'm1', category: 'prayer', url: '', duration: '24:10', title: b('Complete Salah guide: from Wudu to Salam', 'নামাজ শেখার পূর্ণাঙ্গ গাইড: ওযু থেকে সালাম'), desc: b('Step-by-step prayer practice with the correct postures and recitations.', 'সঠিক দাঁড়ানো, রুকু, সিজদা ও পঠনসহ ধাপে ধাপে নামাজ শিক্ষা।') },
       { id: 'm2', category: 'prayer', url: '', duration: '11:45', title: b('Fajr prayer, step by step', 'ফজরের নামাজ: ধাপে ধাপে'), desc: b('Learn the two sunnah and two fard rak’ahs of Fajr with a live demonstration.', 'ফজরের ২ রাকআত সুন্নত ও ২ রাকআত ফরজ সরাসরি দেখে শিখুন।') },
@@ -169,7 +183,13 @@ export const defaultContent: SiteContent = {
 
 /** Merge saved content over defaults, section by section (a missing section falls back to the default). */
 export const mergeContent = (saved?: Partial<SiteContent> | null): SiteContent => ({
-  media: saved?.media ? { ...defaultContent.media, ...saved.media } : defaultContent.media,
+  media: (() => {
+    const m = { ...defaultContent.media, ...(saved?.media || {}) };
+    if (!Array.isArray(m.categories) || !m.categories.length) m.categories = defaultContent.media.categories;
+    if (!Array.isArray(m.photoCategories)) m.photoCategories = defaultContent.media.photoCategories;
+    if (!Array.isArray(m.photos)) m.photos = [];
+    return m;
+  })(),
   heroRoles: saved?.heroRoles?.en?.length ? saved.heroRoles : defaultContent.heroRoles,
   services: saved?.services ?? defaultContent.services,
   faqs: saved?.faqs ?? defaultContent.faqs,

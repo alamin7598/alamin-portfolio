@@ -1,5 +1,6 @@
 import { handle, json, readBody, origin, HttpError, type Req, type Res } from './_lib/http.js';
 import { isConfigured, getDoc, putDoc, ConflictError } from './_lib/store.js';
+import { randomBytes } from 'node:crypto';
 import {
   assertNotLocked, clearFails, createFirstPassword, endSession, isAdmin, loadAuth, recordFail, requireAdmin,
   safeEqual, setPassword, signToken, startSession, verifyPassword, verifyToken,
@@ -146,6 +147,17 @@ export default handle(async (req: Req, res: Res) => {
     if (JSON.stringify(clean).length > 950_000) throw new HttpError(413, 'Site data is too large (remove big images).', 'too_large');
     await putDoc(SITE, clean);
     return json(res, 200, { ok: true, site: clean });
+  }
+
+  /* ---- gallery images: stored as their own docs (kept out of the site JSON), served by /api/gallery ---- */
+  if (action === 'photo_upload' && req.method === 'POST') {
+    const body = await readBody(req);
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(body?.dataUrl || ''));
+    if (!m) throw new HttpError(400, 'Upload a JPG, PNG or WebP image.', 'bad_image');
+    if (m[2].length > 1_100_000) throw new HttpError(413, 'Image is too large.', 'too_large');
+    const id = randomBytes(12).toString('hex');
+    await putDoc(`gallery/${id}.json`, { mime: m[1], b64: m[2] });
+    return json(res, 200, { id, url: `/api/gallery?id=${id}` });
   }
 
   if (action === 'bookings' && req.method === 'GET') return json(res, 200, { bookings: await listBookings() });

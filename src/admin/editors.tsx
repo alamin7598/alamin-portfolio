@@ -3,7 +3,7 @@ import { ImageIcon, Save, Upload, X } from 'lucide-react';
 import { categories, type CategoryId, type Project, type Testimonial } from '../data/siteData';
 
 export const input = 'w-full rounded-lg border border-slate-700 bg-[#0d0436] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-fuchsia-500 focus:outline-none';
-export const label = 'block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5';
+export const label = 'block text-[13px] font-bold uppercase tracking-widest text-slate-400 mb-1.5';
 export const btn = 'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition-colors';
 export const btnPrimary = `${btn} bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white hover:opacity-90`;
 export const btnGhost = `${btn} border border-slate-700 text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-400`;
