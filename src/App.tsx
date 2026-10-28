@@ -770,7 +770,7 @@ const WhatsAppWidget = ({ language, phoneNumber }: { language: string, phoneNumb
       </AnimatePresence>
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="w-14 h-14 bg-[#25D366] hover:bg-[#1ebd5a] text-white rounded-full flex items-center justify-center shadow-lg shadow-green-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
+        className="w-12 h-12 sm:w-14 sm:h-14 bg-[#25D366] hover:bg-[#1ebd5a] text-white rounded-full flex items-center justify-center shadow-lg shadow-green-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
       >
         {isOpen ? <X size={24} /> : (
           <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" viewBox="0 0 16 16">
@@ -889,7 +889,7 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
       </AnimatePresence>
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="w-14 h-14 bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-700 hover:to-purple-700 text-white rounded-full flex items-center justify-center shadow-lg shadow-fuchsia-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
+        className="w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-700 hover:to-purple-700 text-white rounded-full flex items-center justify-center shadow-lg shadow-fuchsia-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
       >
         {isOpen ? <X size={24} /> : <Sparkles size={28} />}
       </button>
@@ -1061,7 +1061,7 @@ export default function App() {
       {/* Navigation */}
       <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white dark:bg-[#05011a]/95 backdrop-blur-md border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 shadow-lg' : 'bg-transparent py-6'}`}>
         <div className="max-w-[1720px] mx-auto px-6 flex justify-between items-center">
-          <a href="#home" className="flex items-center gap-3 shrink-0 mr-6">
+          <a href="#home" className="flex items-center gap-3 shrink-0 mr-2 sm:mr-6">
             <div className="w-10 h-10 bg-fuchsia-600 rounded-full ring-2 ring-fuchsia-500 shadow-lg shadow-fuchsia-500/40 flex items-center justify-center font-bold text-black text-xl overflow-hidden shrink-0">
               <img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
@@ -1080,7 +1080,6 @@ export default function App() {
                   {(currentLangData.nav as any).available}
                 </span>
               </div>
-              <span className="mt-1 hidden text-[10px] font-semibold uppercase tracking-widest text-amber-500 dark:text-amber-300 sm:block">{language === 'bn' ? 'হাফেজ • ওয়েব ইঞ্জিনিয়ার' : 'Hafez • Web Engineer'}</span>
             </div>
           </a>
           
@@ -1120,7 +1119,7 @@ export default function App() {
           </div>
 
           {/* Mobile Nav Toggle */}
-          <div className="xl:hidden flex items-center gap-4">
+          <div className="xl:hidden flex items-center gap-2 sm:gap-4">
             <button
               onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')}
               className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-fuchsia-500 transition-colors"
@@ -1298,7 +1297,7 @@ export default function App() {
                 {currentLangData.experiences.map((exp, i) => (
                   <div key={i} className="relative pl-8">
                     <div className={`absolute top-0 -left-[9px] w-4 h-4 rounded-full border-4 border-[#05011a] ${i === 0 ? 'bg-fuchsia-500' : 'bg-slate-600'}`}></div>
-                    <div className="relative bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 py-6 pr-6 pl-24 rounded-xl hover:border-fuchsia-300 dark:border-fuchsia-900/50 transition-colors"><Icon3D className="absolute left-5 top-6" icon={expIcons[i % expIcons.length][0]} from={expIcons[i % expIcons.length][1]} to={expIcons[i % expIcons.length][2]} />
+                    <div className="relative bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 py-6 px-5 sm:pr-6 sm:pl-24 rounded-xl hover:border-fuchsia-300 dark:border-fuchsia-900/50 transition-colors"><Icon3D className="relative mb-4 sm:mb-0 sm:absolute sm:left-5 sm:top-6" icon={expIcons[i % expIcons.length][0]} from={expIcons[i % expIcons.length][1]} to={expIcons[i % expIcons.length][2]} />
                       <div className="flex flex-col md:flex-row md:items-start md:justify-between mb-2 gap-2">
                         <h4 className="text-base font-bold text-slate-900 dark:text-white">{exp.role}</h4>
                         <span className="shrink-0 inline-block px-3 py-1 bg-fuchsia-900/20 text-fuchsia-500 text-[10px] font-bold rounded-full uppercase tracking-wider h-fit">
@@ -1329,7 +1328,7 @@ export default function App() {
                 {currentLangData.education.map((edu, i) => (
                   <div key={i} className="relative pl-8">
                     <div className="absolute top-0 -left-[9px] w-4 h-4 rounded-full border-4 border-[#05011a] bg-slate-600"></div>
-                    <div className="relative bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 py-6 pr-6 pl-24 rounded-xl hover:border-fuchsia-300 dark:border-fuchsia-900/50 transition-colors"><Icon3D className="absolute left-5 top-6" icon={eduIcons[i % eduIcons.length][0]} from={eduIcons[i % eduIcons.length][1]} to={eduIcons[i % eduIcons.length][2]} />
+                    <div className="relative bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 py-6 px-5 sm:pr-6 sm:pl-24 rounded-xl hover:border-fuchsia-300 dark:border-fuchsia-900/50 transition-colors"><Icon3D className="relative mb-4 sm:mb-0 sm:absolute sm:left-5 sm:top-6" icon={eduIcons[i % eduIcons.length][0]} from={eduIcons[i % eduIcons.length][1]} to={eduIcons[i % eduIcons.length][2]} />
                       <div className="flex flex-col md:flex-row md:items-start md:justify-between mb-2 gap-2">
                         <h4 className="text-base font-bold text-slate-900 dark:text-white pr-4">{edu.degree}</h4>
                         <span className="shrink-0 inline-block px-3 py-1 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[10px] font-bold rounded-full uppercase tracking-wider h-fit">
@@ -1375,43 +1374,23 @@ export default function App() {
           <ProjectsGallery projects={site.data.projects} lang={language} />
 
           {/* Project Lifecycle Timeline */}
-          <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.5 }} className="mt-16 bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-8 rounded-2xl">
+          <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.5 }} className="mt-16 bg-white dark:bg-[#12042b]/80 border border-slate-200 dark:border-white/10 p-6 sm:p-8 rounded-2xl backdrop-blur">
             <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-8 text-center uppercase tracking-widest font-display">{currentLangData.projects.lifecycle}</h3>
-            <div className="relative border-l-2 border-fuchsia-200 dark:border-fuchsia-900/30 ml-4 md:ml-1/2 space-y-8 pb-4">
-              
-              <div className="relative pl-8 md:pl-0">
-                <div className="md:w-1/2 md:pr-12 md:text-right relative">
-                  <div className="absolute left-0 md:left-auto md:-right-2 w-4 h-4 rounded-full bg-fuchsia-500 border-4 border-white dark:border-[#090226] top-1"></div>
-                  <h4 className="font-bold text-slate-900 dark:text-white">{currentLangData.projects.concept}</h4>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">{currentLangData.projects.conceptDesc}</p>
-                </div>
-              </div>
-
-              <div className="relative pl-8 md:pl-0">
-                <div className="md:w-1/2 md:ml-auto md:pl-12 relative">
-                  <div className="absolute left-0 md:-left-2 w-4 h-4 rounded-full bg-slate-400 dark:bg-slate-600 border-4 border-white dark:border-[#090226] top-1 hover:bg-fuchsia-500 transition-colors"></div>
-                  <h4 className="font-bold text-slate-900 dark:text-white">{currentLangData.projects.prototyping}</h4>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">{currentLangData.projects.prototypingDesc}</p>
-                </div>
-              </div>
-
-              <div className="relative pl-8 md:pl-0">
-                <div className="md:w-1/2 md:pr-12 md:text-right relative">
-                  <div className="absolute left-0 md:left-auto md:-right-2 w-4 h-4 rounded-full bg-slate-400 dark:bg-slate-600 border-4 border-white dark:border-[#090226] top-1 hover:bg-fuchsia-500 transition-colors"></div>
-                  <h4 className="font-bold text-slate-900 dark:text-white">{currentLangData.projects.fullstack}</h4>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">{currentLangData.projects.fullstackDesc}</p>
-                </div>
-              </div>
-
-              <div className="relative pl-8 md:pl-0">
-                <div className="md:w-1/2 md:ml-auto md:pl-12 relative">
-                  <div className="absolute left-0 md:-left-2 w-4 h-4 rounded-full bg-fuchsia-500 border-4 border-white dark:border-[#090226] top-1"></div>
-                  <h4 className="font-bold text-slate-900 dark:text-white">{currentLangData.projects.deployment}</h4>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">{currentLangData.projects.deploymentDesc}</p>
-                </div>
-              </div>
-
-            </div>
+            <ol className="relative space-y-8 pb-2">
+              <span aria-hidden className="absolute bottom-0 left-[7px] top-1 w-0.5 bg-fuchsia-200 dark:bg-fuchsia-900/40 md:left-1/2 md:-ml-px" />
+              {[
+                [currentLangData.projects.concept, currentLangData.projects.conceptDesc],
+                [currentLangData.projects.prototyping, currentLangData.projects.prototypingDesc],
+                [currentLangData.projects.fullstack, currentLangData.projects.fullstackDesc],
+                [currentLangData.projects.deployment, currentLangData.projects.deploymentDesc],
+              ].map(([title, desc], idx) => (
+                <li key={idx} className={`relative pl-9 md:w-1/2 md:pl-0 ${idx % 2 === 0 ? 'md:pr-12 md:text-right' : 'md:ml-auto md:pl-12'}`}>
+                  <span className={`absolute left-0 top-1 h-4 w-4 rounded-full border-4 border-white dark:border-[#12042b] ${idx === 0 || idx === 3 ? 'bg-fuchsia-500' : 'bg-slate-400 dark:bg-slate-500'} ${idx % 2 === 0 ? 'md:left-auto md:-right-2' : 'md:-left-2'}`} />
+                  <h4 className="font-bold text-slate-900 dark:text-white">{title}</h4>
+                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{desc}</p>
+                </li>
+              ))}
+            </ol>
           </motion.div>
 
         </div>
@@ -1490,7 +1469,7 @@ export default function App() {
       </motion.div>
 
       {/* Floating Action Buttons */}
-      <div className="fixed bottom-6 right-6 z-[100] flex flex-col-reverse gap-4 items-end pointer-events-none">
+      <div className="fixed bottom-4 right-3 sm:bottom-6 sm:right-6 z-[100] flex flex-col-reverse gap-3 sm:gap-4 items-end pointer-events-none">
         <WhatsAppWidget language={language} phoneNumber={site.data.settings.whatsapp} />
         <AiChatbotWidget language={language} settings={site.data.settings} />
         <AnimatePresence>
@@ -1501,7 +1480,7 @@ export default function App() {
               exit={{ opacity: 0, scale: 0.5 }}
               transition={{ duration: 0.3 }}
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className={`w-14 h-14 p-[2px] bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-full shadow-xl shadow-fuchsia-900/20 hover:scale-110 transition-all flex items-center justify-center shrink-0 pointer-events-auto`}
+              className={`w-12 h-12 sm:w-14 sm:h-14 p-[2px] bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-full shadow-xl shadow-fuchsia-900/20 hover:scale-110 transition-all flex items-center justify-center shrink-0 pointer-events-auto`}
             >
               <div className="w-full h-full rounded-full bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white flex items-center justify-center transition-all hover:bg-transparent hover:text-white">
                 <ArrowUp size={24} />
