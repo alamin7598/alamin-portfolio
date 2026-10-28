@@ -37,9 +37,9 @@ export const SkillsMatrix = ({ lang, radar, groups, core, heading, domainTitle, 
               <h3 className="mb-2 text-center text-lg font-bold text-slate-900 dark:text-white">{domainTitle}</h3>
               <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <RadarChart cx="50%" cy="50%" outerRadius="72%" data={radar}>
+                  <RadarChart cx="50%" cy="50%" outerRadius="62%" margin={{ top: 8, right: 36, bottom: 8, left: 36 }} data={radar}>
                     <PolarGrid stroke="#a855f7" strokeOpacity={0.3} />
-                    <PolarAngleAxis dataKey="subject" tick={{ fill: '#94a3b8', fontSize: 11 }} />
+                    <PolarAngleAxis dataKey="subject" tick={{ fill: '#94a3b8', fontSize: 10 }} />
                     <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
                     <Radar name="Al Amin" dataKey="A" stroke="#d946ef" fill="#d946ef" fillOpacity={0.4} />
                   </RadarChart>

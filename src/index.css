@@ -117,3 +117,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .hero-aurora, .hero-grid, .hero-star, .hero-sweep, .hero-border, .hero-spark { animation: none; }
 }
+
+@media (max-width: 767px) {
+  .hero-star { width: 140%; color: rgba(217,70,239,.16); }
+  .hero-aurora { filter: blur(50px); }
+}
