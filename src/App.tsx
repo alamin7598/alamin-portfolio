@@ -5,6 +5,7 @@ import { useSiteData } from './data/store';
 import { ProjectsGallery } from './components/ProjectsSection';
 import { AdminPanel } from './admin/AdminPanel';
 import { ProfileCard } from './components/ProfileCard';
+import { JourneySection } from './components/Journey';
 import { SkillsMatrix } from './components/SkillsMatrix';
 import { TrainingTimeline } from './components/Training';
 import { ReviewsCarousel } from './components/Reviews';
@@ -514,14 +515,6 @@ const courses = [
   { name: "Imam Refresher & Training Course", institution: "Islamic Foundation Bangladesh", duration: "2 Months, Jan.2020", loc: "Agargaon, Dhaka" },
   { name: "Teachers Training In Tajweed, Qurat & Hifzul Quran", institution: "Markazut Tahfiz Foundation", duration: "1.5 Months, Jan.2016", loc: "Jatrabari, Dhaka" },
   { name: "Professional Software & Office Management", institution: "Computer World, Bangladesh", duration: "6 Months, Jan.2018", loc: "Mirpur, Dhaka" }
-];
-
-const learningSkills = [
-  { name: "Frontend Engineering (React, Next.js, Tailwind CSS)", pct: 10, icon: MonitorPlay, color: "text-blue-400" },
-  { name: "Backend APIs & Database (Node.js, Express, MongoDB)", pct: 8, icon: Database, color: "text-purple-400" },
-  { name: "TypeScript & ES6+ Advanced Concepts", pct: 5, icon: Code, color: "text-indigo-400" },
-  { name: "AI-Assisted Coding (Cursor, Agentic Dev, AI Tools)", pct: 10, icon: Sparkles, color: "text-fuchsia-400" },
-  { name: "Authentication, Security & Payment Integration", pct: 5, icon: Zap, color: "text-pink-400" }
 ];
 
 const skillBars = [
@@ -1358,62 +1351,7 @@ export default function App() {
       </motion.section>
 
       {/* Learning Journey Section */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="journey" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 relative overflow-hidden">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-4xl h-[400px] bg-purple-600/10 blur-[100px] rounded-full pointer-events-none"></div>
-        <div className="max-w-[1360px] mx-auto relative z-10">
-          <div className="mb-12">
-            <h2 className="text-purple-500 text-xs font-bold uppercase tracking-widest mb-2 flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-purple-500"></span>{language === "bn" ? "বর্তমান ফোকাস" : "Current Focus"}</h2>
-            <h3 className="text-3xl font-display font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
-              <Sparkles className="text-fuchsia-500" size={28} /> {language === "bn" ? "এআই-চালিত ফুল স্ট্যাক ওয়েব ইঞ্জিনিয়ারিং" : "AI-Driven Full Stack Web Engineering"}</h3>
-            <p className="text-slate-600 dark:text-slate-400 mt-4 max-w-2xl text-sm leading-relaxed">
-              {language === 'bn' 
-                ? <><span className="text-slate-900 dark:text-white font-bold">প্রোগ্রামিং হিরো</span>-এর সাথে আমি সম্প্রতি একটি বিস্তৃত বুটক্যাম্প শুরু করেছি আধুনিক ওয়েব ইঞ্জিনিয়ারিং শেখার জন্য। এআই-চালিত ওয়ার্কফ্লো এবং Next.js থেকে শুরু করে MongoDB এবং রোল-বেসড অ্যাক্সেস কন্ট্রোল (RBAC) সবকিছু এক্সপ্লোর করছি।</>
-                : <>I have recently started a comprehensive bootcamp with <span className="text-slate-900 dark:text-white font-bold">Programming Hero</span> to master modern web engineering. Exploring everything from AI-assisted workflows and Next.js to MongoDB and role-based access control.</>
-              }
-            </p>
-          </div>
-
-          <div className="grid lg:grid-cols-2 gap-8">
-            <div className="space-y-6">
-              {learningSkills.map((skill, idx) => (
-                <div key={idx} className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-6 rounded-2xl relative overflow-hidden group hover:border-fuchsia-400 dark:hover:border-fuchsia-500/50 transition-colors shadow-sm hover:shadow-md"
-                >
-                  <HoverGlowBackground />
-                  <div className="absolute inset-0 bg-gradient-to-r from-fuchsia-900/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                  <div className="flex items-center justify-between mb-4 relative z-10">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center border border-slate-200 dark:border-slate-800 ${skill.color}`}>
-                        <skill.icon size={18} />
-                      </div>
-                      <span className="text-sm font-bold text-slate-800 dark:text-slate-200">{skill.name}</span>
-                    </div>
-                    <span className="text-xs font-bold text-fuchsia-400 bg-fuchsia-900/20 px-2.5 py-1 rounded-full">{skill.pct}%</span>
-                  </div>
-                  <div className="h-2 w-full bg-slate-200 dark:bg-[#130545] rounded-full overflow-hidden border border-slate-200 dark:border-slate-200 dark:border-slate-800/50 relative z-10">
-                    <motion.div 
-                      initial={{ width: 0 }}
-                      whileInView={{ width: `${skill.pct}%` }}
-                      transition={{ duration: 1.5, ease: 'easeOut', delay: idx * 0.1 }}
-                      className={`h-full rounded-full ${skill.color.replace('text-', 'bg-')}`}
-                    ></motion.div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="hidden lg:flex items-center justify-center bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-8 rounded-2xl relative overflow-hidden">
-               <div className="absolute inset-0 opacity-20 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-fuchsia-900 via-[#090226] to-[#090226]"></div>
-               <div className="text-center relative z-10">
-                 <div className="w-24 h-24 mx-auto mb-6 bg-gradient-to-br from-fuchsia-500 to-purple-600 rounded-2xl flex items-center justify-center shadow-2xl shadow-fuchsia-900/50">
-                    <Code size={40} className="text-slate-900 dark:text-white" />
-                 </div>
-                 <h4 className="font-display text-xl font-bold text-slate-900 dark:text-white mb-2">{language === "bn" ? "ক্রমাগত বৃদ্ধি" : "Continuous Growth"}</h4>
-                 <p className="text-sm text-slate-600 dark:text-slate-400">{language === "bn" ? "শক্তিশালী ও স্কেলেবল অ্যাপ্লিকেশন তৈরিতে এআই-ফার্স্ট পদ্ধতি গ্রহণ করছি।" : "Embracing the AI-First approach to build robust, scalable applications."}</p>
-               </div>
-            </div>
-          </div>
-        </div>
-      </motion.section>
+      <JourneySection lang={language} />
 
       {/* Skills Matrix Section */}
       <SkillsMatrix lang={language} radar={radarData} groups={skillBars} core={currentLangData.skills.coreSkills} domainTitle={currentLangData.skills.domain} coreTitle={currentLangData.skills.core} heading={<SectionHeading subtitle={currentLangData.skills.subtitle} title={currentLangData.skills.title} />} />
