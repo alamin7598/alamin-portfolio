@@ -6,6 +6,7 @@ import { ProjectsGallery } from './components/ProjectsSection';
 const AdminApp = lazy(() => import('./admin/AdminApp').then(m => ({ default: m.AdminApp })));
 import { AppointmentSection, BookingPage } from './components/Appointment';
 import { MediaSection } from './components/MediaSection';
+import { LegalPage } from './components/LegalPage';
 import { SiteContext } from './data/siteContext';
 import { ProfileCard } from './components/ProfileCard';
 import { PlatformCards, AutomationsSection } from './components/Platforms';
@@ -22,10 +23,10 @@ import { ServicesSection, FaqSection } from './components/Services';
 import type { SiteSettings } from './data/siteData';
 import { motion, useScroll, useSpring, animate, useInView, AnimatePresence } from 'motion/react';
 import {
-  Menu, X, Download, Phone, Mail, MapPin, Globe, Calendar, Heart, Share2,
+  Menu, X, Download, Phone, Mail, MapPin, Globe, Calendar, CalendarCheck, Heart, Share2,
   Briefcase, GraduationCap, Award, CheckCircle2, ChevronRight,
   Code, Database, Zap, MonitorPlay, Sparkles,
-  Moon, Sun, Quote, ExternalLink, Github, Printer, Filter, Languages, Linkedin, Facebook, Twitter, Instagram, Youtube, MessageCircle, ArrowUp, Star, Clock, FolderGit2, Type
+  Moon, Sun, Quote, ExternalLink, Github, Printer, Filter, Languages, Lock, Linkedin, Facebook, Twitter, Instagram, Youtube, MessageCircle, ArrowUp, Star, Clock, FolderGit2, Type
 } from 'lucide-react';
 
 
@@ -856,14 +857,14 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
               
               {messages.length === 1 && (
                 <div className="flex flex-col gap-2 mt-4 pt-2">
-                  <span className="text-xs text-slate-400 dark:text-slate-500 font-medium px-1">
+                  <span className="text-xs text-slate-400 dark:text-slate-400 font-medium px-1">
                     {language === 'bn' ? 'সাধারণ জিজ্ঞাসা:' : 'Suggested queries:'}
                   </span>
                   {suggestions.map((suggestion, idx) => (
                     <button 
                       key={idx}
                       onClick={() => handleSend(suggestion)}
-                      className="text-left text-[12px] bg-white dark:bg-[#0d0436] border border-fuchsia-200 dark:border-fuchsia-900/50 hover:bg-fuchsia-50 dark:hover:bg-fuchsia-900/20 text-slate-700 dark:text-slate-300 hover:text-fuchsia-600 dark:hover:text-fuchsia-400 p-2 rounded-lg transition-colors shadow-sm"
+                      className="text-left text-[13px] bg-white dark:bg-[#0d0436] border border-fuchsia-200 dark:border-fuchsia-900/50 hover:bg-fuchsia-50 dark:hover:bg-fuchsia-900/20 text-slate-700 dark:text-slate-300 hover:text-fuchsia-600 dark:hover:text-fuchsia-400 p-2 rounded-lg transition-colors shadow-sm"
                     >
                       {suggestion}
                     </button>
@@ -1061,6 +1062,10 @@ export default function App() {
 
   const leave = () => { window.location.hash = ''; window.scrollTo(0, 0); };
   if (route === '#admin') return <Suspense fallback={null}><AdminApp exit={leave} /></Suspense>;
+  if (route === '#terms' || route === '#privacy') {
+    const kind = route === '#terms' ? 'terms' : 'privacy';
+    return <LegalPage kind={kind} lang={language} settings={site.data.settings} exit={leave} other={() => { window.location.hash = kind === 'terms' ? '#privacy' : '#terms'; }} />;
+  }
   if (route.startsWith('#booking/')) return <BookingPage token={route.slice(9)} lang={language} exit={leave} />;
 
   return (
@@ -1084,7 +1089,7 @@ export default function App() {
             <div className="flex flex-col leading-none">
               <div className="flex items-center gap-2">
                 <span className="text-lg font-display font-bold tracking-tight text-slate-900 dark:text-white uppercase whitespace-nowrap">{currentLangData.hero.name}</span>
-                <span className="hidden 2xl:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-green-500/10 border border-green-500/20 text-[9px] font-bold text-green-600 dark:text-green-400 uppercase tracking-widest">
+                <span className="hidden 2xl:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-green-500/10 border border-green-500/20 text-[12.5px] font-bold text-green-600 dark:text-green-400 uppercase tracking-widest">
                   <span className="relative flex h-1.5 w-1.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
@@ -1101,12 +1106,12 @@ export default function App() {
               <a 
                 key={link.name} 
                 href={link.href}
-                className="text-[11px] font-bold text-slate-600 dark:text-slate-400 hover:text-fuchsia-400 transition-colors uppercase tracking-widest whitespace-nowrap"
+                className="text-[12.5px] font-bold text-slate-600 dark:text-slate-300 hover:text-fuchsia-400 transition-colors uppercase tracking-widest whitespace-nowrap"
               >
                 {link.name}
               </a>
             ))}
-            <a href="#appointment" className="ml-2 p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded group transition-all"><div className="px-5 py-2 whitespace-nowrap bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white group-hover:bg-transparent group-hover:text-white rounded text-[11px] font-bold tracking-wider transition-all h-full flex items-center justify-center">{currentLangData.nav.letsTalk}</div></a>
+            <a href="#appointment" className="ml-2 p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded group transition-all"><div className="px-5 py-2 whitespace-nowrap bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white group-hover:bg-transparent group-hover:text-white rounded text-[12.5px] font-bold tracking-wider transition-all h-full flex items-center justify-center">{currentLangData.nav.letsTalk}</div></a>
             <button
               onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')}
               className="ml-2 w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-fuchsia-500 transition-colors"
@@ -1179,7 +1184,7 @@ export default function App() {
                 key={link.name} 
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className="text-[11px] font-bold uppercase tracking-widest py-2 text-slate-600 dark:text-slate-400 hover:text-fuchsia-400 transition-colors"
+                className="text-[12.5px] font-bold uppercase tracking-widest py-2 text-slate-600 dark:text-slate-300 hover:text-fuchsia-400 transition-colors"
               >
                 {link.name}
               </a>
@@ -1277,7 +1282,7 @@ export default function App() {
             <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
               <Award className="text-fuchsia-500" /> {(currentLangData.profile as any).highlights}
             </h3>
-            <div className="grid gap-5 md:grid-cols-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            <div className="grid gap-6 md:grid-cols-2 text-base text-slate-700 dark:text-slate-200 leading-[1.8]">
               {currentLangData.profile.aboutTexts.map((t, i) => (
                 <p key={i} className="flex gap-3">
                   <ChevronRight size={18} className="text-fuchsia-500 shrink-0 mt-0.5" />
@@ -1312,7 +1317,7 @@ export default function App() {
                     <div className="relative bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 py-6 px-5 sm:pr-6 sm:pl-24 rounded-xl hover:border-fuchsia-300 dark:border-fuchsia-900/50 transition-colors"><Icon3D className="relative mb-4 sm:mb-0 sm:absolute sm:left-5 sm:top-6" icon={expIcons[i % expIcons.length][0]} from={expIcons[i % expIcons.length][1]} to={expIcons[i % expIcons.length][2]} />
                       <div className="flex flex-col md:flex-row md:items-start md:justify-between mb-2 gap-2">
                         <h4 className="text-base font-bold text-slate-900 dark:text-white">{exp.role}</h4>
-                        <span className="shrink-0 inline-block px-3 py-1 bg-fuchsia-900/20 text-fuchsia-500 text-[10px] font-bold rounded-full uppercase tracking-wider h-fit">
+                        <span className="shrink-0 inline-block px-3 py-1 bg-fuchsia-900/20 text-fuchsia-500 text-[13px] font-bold rounded-full uppercase tracking-wider h-fit">
                           {exp.period}
                         </span>
                       </div>
@@ -1320,7 +1325,7 @@ export default function App() {
                       <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-3 font-medium">
                         <MapPin size={12} /> {exp.location}
                       </div>
-                      {exp.desc && <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{exp.desc}</p>}
+                      {exp.desc && <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{exp.desc}</p>}
                     </div>
                   </div>
                 ))}
@@ -1343,7 +1348,7 @@ export default function App() {
                     <div className="relative bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 py-6 px-5 sm:pr-6 sm:pl-24 rounded-xl hover:border-fuchsia-300 dark:border-fuchsia-900/50 transition-colors"><Icon3D className="relative mb-4 sm:mb-0 sm:absolute sm:left-5 sm:top-6" icon={eduIcons[i % eduIcons.length][0]} from={eduIcons[i % eduIcons.length][1]} to={eduIcons[i % eduIcons.length][2]} />
                       <div className="flex flex-col md:flex-row md:items-start md:justify-between mb-2 gap-2">
                         <h4 className="text-base font-bold text-slate-900 dark:text-white pr-4">{edu.degree}</h4>
-                        <span className="shrink-0 inline-block px-3 py-1 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[10px] font-bold rounded-full uppercase tracking-wider h-fit">
+                        <span className="shrink-0 inline-block px-3 py-1 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[13px] font-bold rounded-full uppercase tracking-wider h-fit">
                           {edu.period}
                         </span>
                       </div>
@@ -1408,7 +1413,7 @@ export default function App() {
                 <li key={idx} className={`relative pl-9 md:w-1/2 md:pl-0 ${idx % 2 === 0 ? 'md:pr-12 md:text-right' : 'md:ml-auto md:pl-12'}`}>
                   <span className={`absolute left-0 top-1 h-4 w-4 rounded-full border-4 border-white dark:border-[#12042b] ${idx === 0 || idx === 3 ? 'bg-fuchsia-500' : 'bg-slate-400 dark:bg-slate-500'} ${idx % 2 === 0 ? 'md:left-auto md:-right-2' : 'md:-left-2'}`} />
                   <h4 className="font-bold text-slate-900 dark:text-white">{title}</h4>
-                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{desc}</p>
+                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{desc}</p>
                 </li>
               ))}
             </ol>
@@ -1432,42 +1437,69 @@ export default function App() {
       {/* Footer */}
       <motion.footer initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} className="px-6 pt-14 pb-8 bg-slate-100 dark:bg-[#07011a]/80 border-t border-slate-200 dark:border-fuchsia-900/30 relative overflow-hidden">
         <div className="max-w-[1520px] mx-auto">
-          <div className="grid gap-10 md:grid-cols-4">
-            <div className="md:col-span-2">
-              <div className="flex items-center gap-3">
-                <div className="w-14 h-14 rounded-full ring-2 ring-fuchsia-500/50 overflow-hidden shrink-0 bg-fuchsia-900/20">
-                  <img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" />
+          {(() => {
+            const bn = language === 'bn';
+            const set = site.data.settings;
+            const head = 'text-[12.5px] font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-400 mb-4';
+            const lnk = 'hover:text-fuchsia-500 transition-colors';
+            const groups: { title: string; links: { label: string; href: string }[] }[] = [
+              { title: bn ? 'এক্সপ্লোর' : 'Explore', links: [
+                { label: bn ? 'হোম' : 'Home', href: '#home' }, { label: bn ? 'প্রোফাইল' : 'Profile', href: '#profile' }, { label: bn ? 'যাত্রা' : 'Journey', href: '#journey' },
+                { label: bn ? 'দক্ষতা' : 'Skills', href: '#skills' }, { label: bn ? 'প্রজেক্ট' : 'Projects', href: '#projects' }, { label: bn ? 'মতামত' : 'Feedback', href: '#testimonials' },
+              ] },
+              { title: bn ? 'সেবা ও শিক্ষা' : 'Learn & services', links: [
+                { label: bn ? 'কুরআন ও তাজবীদ ক্লাস' : 'Quran & Tajweed classes', href: '#teaching' }, { label: bn ? 'ভিডিও ও ছবি' : 'Videos & photos', href: '#media' },
+                { label: bn ? 'আমার সার্ভিস' : 'Services', href: '#services' }, { label: bn ? 'প্রশ্নোত্তর' : 'FAQ', href: '#faq' }, { label: bn ? 'অ্যাপয়েন্টমেন্ট বুক করুন' : 'Book an appointment', href: '#appointment' },
+              ] },
+            ];
+            return (
+              <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
+                <div className="lg:col-span-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-14 h-14 rounded-full ring-2 ring-fuchsia-500/50 overflow-hidden shrink-0 bg-fuchsia-900/20"><img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" /></div>
+                    <div>
+                      <div className="font-display text-lg font-bold text-slate-900 dark:text-white">{currentLangData.hero.name}</div>
+                      <div className="text-xs font-semibold text-amber-600 dark:text-amber-300">{(currentLangData.footer as any).role || 'Hafez, Instructor & IT Professional'}</div>
+                    </div>
+                  </div>
+                  <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-600 dark:text-slate-300">{bn ? 'ইসলামী শিক্ষা, আইটি অপারেশনস ও এআই-চালিত ওয়েব ডেভেলপমেন্টে পেশাদারিত্বের সাথে সেবা দিচ্ছি।' : 'Delivering professional excellence across Islamic instruction, IT operations and AI-driven web development.'}</p>
+                  <SocialLinks s={set} size={16} className="mt-5 flex flex-wrap gap-3" />
                 </div>
-                <div>
-                  <div className="font-display text-lg font-bold text-slate-900 dark:text-white">{currentLangData.hero.name}</div>
-                  <div className="text-xs font-semibold text-amber-600 dark:text-amber-300">{(currentLangData.footer as any).role || 'Hafez, Instructor & IT Professional'}</div>
+                {groups.map(g => (
+                  <nav key={g.title} aria-label={g.title} className="lg:col-span-2">
+                    <h5 className={head}>{g.title}</h5>
+                    <ul className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
+                      {g.links.map(l => <li key={l.href}><a href={l.href} className={lnk}>{l.label}</a></li>)}
+                    </ul>
+                  </nav>
+                ))}
+                <div className="lg:col-span-4">
+                  <h5 className={head}>{bn ? 'যোগাযোগ' : 'Contact'}</h5>
+                  <ul className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
+                    <li className="flex items-start gap-2"><Phone size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`tel:${set.phone.replace(/[^\d+]/g, '')}`} className={lnk}>{set.phone}</a></li>
+                    <li className="flex items-start gap-2"><Mail size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`mailto:${set.email}`} className={`break-all ${lnk}`}>{set.email}</a></li>
+                    <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><span>{set.address}</span></li>
+                  </ul>
+                  <a href="#appointment" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-fuchsia-900/30 hover:opacity-90"><CalendarCheck size={15} />{bn ? 'সেশন বুক করুন' : 'Book a session'}</a>
                 </div>
               </div>
-              <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-600 dark:text-slate-400">{language === 'bn' ? 'ইসলামী শিক্ষা, আইটি অপারেশনস ও এআই-চালিত ওয়েব ডেভেলপমেন্টে পেশাদারিত্বের সাথে সেবা দিচ্ছি।' : 'Delivering professional excellence across Islamic instruction, IT operations and AI-driven web development.'}</p>
-              <SocialLinks s={site.data.settings} size={16} className="mt-5 flex flex-wrap gap-3" />
+            );
+          })()}
+          <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-200 dark:border-white/10 pt-6 lg:flex-row">
+            <div className="flex flex-col items-center gap-2 text-center lg:items-start lg:text-left">
+              <div className="text-[12.5px] font-bold uppercase tracking-wider text-slate-500">© {new Date().getFullYear()} AL AMIN • {currentLangData.footer.designed}</div>
+              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] font-semibold text-slate-600 dark:text-slate-300 lg:justify-start">
+                <a href="#terms" className="hover:text-fuchsia-500 transition-colors">{language === 'bn' ? 'শর্তাবলি' : 'Terms & Conditions'}</a>
+                <span aria-hidden className="text-slate-400">•</span>
+                <a href="#privacy" className="hover:text-fuchsia-500 transition-colors">{language === 'bn' ? 'গোপনীয়তা নীতি' : 'Privacy Policy'}</a>
+                <span aria-hidden className="text-slate-400">•</span>
+                <a href="#admin" className="inline-flex items-center gap-1.5 hover:text-fuchsia-500 transition-colors"><Lock size={13} />{language === 'bn' ? 'অ্যাডমিন লগইন' : 'Admin login'}</a>
+              </div>
             </div>
-            <div>
-              <h5 className="text-[11px] font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-400 mb-4">{language === 'bn' ? 'দ্রুত লিংক' : 'Quick links'}</h5>
-              <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm text-slate-600 dark:text-slate-400">
-                {t.nav.map((l) => (<li key={l.href}><a href={l.href} className="hover:text-fuchsia-500 transition-colors">{l.name}</a></li>))}
-                <li><a href="#faq" className="hover:text-fuchsia-500 transition-colors">{language === 'bn' ? 'প্রশ্নোত্তর' : 'FAQ'}</a></li>
-              </ul>
-            </div>
-            <div>
-              <h5 className="text-[11px] font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-400 mb-4">{language === 'bn' ? 'যোগাযোগ' : 'Contact'}</h5>
-              <ul className="space-y-3 text-sm text-slate-600 dark:text-slate-400">
-                <li className="flex items-start gap-2"><Phone size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`tel:${site.data.settings.phone.replace(/[^\d+]/g, '')}`} className="hover:text-fuchsia-500">{site.data.settings.phone}</a></li>
-                <li className="flex items-start gap-2"><Mail size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`mailto:${site.data.settings.email}`} className="break-all hover:text-fuchsia-500">{site.data.settings.email}</a></li>
-                <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><span>{site.data.settings.address}</span></li>
-              </ul>
-            </div>
-          </div>
-          <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-slate-200 dark:border-white/10 pt-6 text-center md:flex-row md:text-left">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">© {new Date().getFullYear()} AL AMIN • {currentLangData.footer.designed}</div>
-            <div className="flex items-center gap-3">
-              <button onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')} className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-white/15 px-3 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-500 transition-colors"><Languages size={13} />{language === 'en' ? 'বাংলা' : 'English'}</button>
-              <button onClick={() => setIsDarkMode(!isDarkMode)} className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-white/15 px-3 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-500 transition-colors">{isDarkMode ? <Sun size={13} /> : <Moon size={13} />}{isDarkMode ? (language === 'bn' ? 'লাইট' : 'Light') : (language === 'bn' ? 'ডার্ক' : 'Dark')}</button>
-              <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3 py-1.5 text-[11px] font-bold text-white hover:opacity-90 transition-opacity"><ArrowUp size={13} />{language === 'bn' ? 'উপরে' : 'Top'}</button>
+            <div className="flex items-center gap-3 lg:pr-20">
+              <button onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')} className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-white/15 px-3 py-1.5 text-[12.5px] font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-500 transition-colors"><Languages size={13} />{language === 'en' ? 'বাংলা' : 'English'}</button>
+              <button onClick={() => setIsDarkMode(!isDarkMode)} className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-white/15 px-3 py-1.5 text-[12.5px] font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-500 transition-colors">{isDarkMode ? <Sun size={13} /> : <Moon size={13} />}{isDarkMode ? (language === 'bn' ? 'লাইট' : 'Light') : (language === 'bn' ? 'ডার্ক' : 'Dark')}</button>
+              <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3 py-1.5 text-[12.5px] font-bold text-white hover:opacity-90 transition-opacity"><ArrowUp size={13} />{language === 'bn' ? 'উপরে' : 'Top'}</button>
             </div>
           </div>
         </div>

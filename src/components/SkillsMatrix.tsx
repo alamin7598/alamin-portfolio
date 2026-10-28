@@ -62,7 +62,7 @@ export const SkillsMatrix = ({ lang, radar, groups, core, heading, domainTitle, 
               {[{ id: 'all', label: bn ? 'সবগুলো' : 'All', icon: <LayoutGrid size={14} />, count: all.length }, ...groups.map(g => ({ id: g.category, label: bn ? catMeta[g.category]?.bn ?? g.category : g.category, icon: catMeta[g.category]?.icon ?? <Layers size={14} />, count: g.skills.length }))].map(t => (
                 <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
                   className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition-all ${tab === t.id ? 'border-transparent bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-900/30' : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-fuchsia-400'}`}>
-                  {t.icon}{t.label}<span className={`rounded-full px-1.5 text-[10px] ${tab === t.id ? 'bg-white/25' : 'bg-slate-100 dark:bg-white/10'}`}>{t.count}</span>
+                  {t.icon}{t.label}<span className={`rounded-full px-1.5 text-[13px] ${tab === t.id ? 'bg-white/25' : 'bg-slate-100 dark:bg-white/10'}`}>{t.count}</span>
                 </button>
               ))}
             </div>
@@ -81,7 +81,7 @@ export const SkillsMatrix = ({ lang, radar, groups, core, heading, domainTitle, 
                         <motion.div className="h-full rounded-full" style={{ background: `linear-gradient(90deg, ${color}, ${color}aa)`, boxShadow: `0 0 10px ${color}88` }}
                           initial={{ width: 0 }} animate={{ width: `${s.pct}%` }} transition={{ duration: 1, delay: 0.1 + i * 0.03, ease: 'easeOut' }} />
                       </div>
-                      <div className="mt-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">{level(s.pct, bn)}</div>
+                      <div className="mt-2 text-[13px] font-bold uppercase tracking-widest text-slate-500">{level(s.pct, bn)}</div>
                     </motion.div>
                   );
                 })}

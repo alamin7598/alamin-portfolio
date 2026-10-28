@@ -76,7 +76,7 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
               <div className="flex items-center gap-2 text-fuchsia-500">{s.icon}</div>
               {s.value && <div className="mt-2 font-display text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-500 to-amber-400">{bn ? bnDigits(s.value) : s.value}</div>}
               <div className={`${s.value ? 'mt-1' : 'mt-3 text-lg'} font-bold text-slate-900 dark:text-white`}>{t(s.label)}</div>
-              {s.hint && <div className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{t(s.hint)}</div>}
+              {s.hint && <div className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-300">{t(s.hint)}</div>}
             </motion.div>
           ))}
         </div>
@@ -87,7 +87,7 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
             <div key={s.title.en} className={card}>
               <div className="flex items-center gap-3"><Icon3D icon={s.icon} from="#f0abfc" to="#9333ea" /><h4 className="font-bold text-slate-900 dark:text-white">{t(s.title)}</h4></div>
               <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{t(s.text)}</p>
-              <div className="mt-3 flex flex-wrap gap-2">{s.tags.map(g => <span key={g.en} className="rounded-full border border-slate-200 dark:border-white/10 px-2.5 py-1 text-[11px] text-slate-500 dark:text-slate-400">{t(g)}</span>)}</div>
+              <div className="mt-3 flex flex-wrap gap-2">{s.tags.map(g => <span key={g.en} className="rounded-full border border-slate-200 dark:border-white/10 px-2.5 py-1 text-[12.5px] text-slate-500 dark:text-slate-300">{t(g)}</span>)}</div>
             </div>
           ))}
         </div>
@@ -98,7 +98,7 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
         <div className="grid gap-4 md:grid-cols-2">
           {courses.map(c => (
             <div key={c.name} className={`${card} ${c.popular ? 'border-fuchsia-500/60 shadow-lg shadow-fuchsia-900/20' : ''}`}>
-              {t(c.level) && <span className="rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2.5 py-0.5 text-[10px] font-bold text-slate-900">{t(c.level)}</span>}
+              {t(c.level) && <span className="rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2.5 py-0.5 text-[13px] font-bold text-slate-900">{t(c.level)}</span>}
               <h4 className="mt-2 font-display text-xl font-bold text-slate-900 dark:text-white">{c.name}</h4>
               <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">{(bn ? c.points.bn : c.points.en).map((x, i) => <li key={i}>{x}</li>)}</ul>
               <button type="button" onClick={() => pick(c.name)} className={`${cta} mt-4 ${c.popular ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white' : 'border border-slate-300 dark:border-white/15 text-slate-800 dark:text-white'}`}>{bn ? 'কোর্সে আগ্রহী' : 'I’m interested'}</button>
@@ -114,7 +114,7 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
         <div className="grid gap-4 md:grid-cols-3">
           {plans.map(p => (
             <div key={p.name} className={`${card} ${p.popular ? 'border-fuchsia-500/60 shadow-lg shadow-fuchsia-900/20' : ''}`}>
-              {p.popular && <span className="rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2.5 py-0.5 text-[10px] font-bold text-slate-900">{bn ? 'জনপ্রিয়' : 'Popular'}</span>}
+              {p.popular && <span className="rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2.5 py-0.5 text-[13px] font-bold text-slate-900">{bn ? 'জনপ্রিয়' : 'Popular'}</span>}
               <h4 className="mt-1 font-display text-xl font-bold text-slate-900 dark:text-white">{p.name}</h4>
               <p className="text-sm text-slate-600 dark:text-slate-300">{bn ? `সপ্তাহে ${bnDigits(p.days)} দিন · মাসে ${bnDigits(p.lessons)} ক্লাস` : `${p.days} day${p.days > 1 ? 's' : ''}/week · ${p.lessons} lessons/month`}</p>
               <div className="my-3 font-display text-3xl font-bold text-slate-900 dark:text-white">{cur}{bn ? bnDigits(p.price) : p.price}<span className="ml-1 text-sm font-normal text-slate-500">{bn ? '/মাস' : '/month'}</span></div>
@@ -150,7 +150,7 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
                 <div key={x.org} className="relative">
                   <span className="absolute -left-[27px] top-1.5 h-3 w-3 rounded-full bg-fuchsia-500 ring-4 ring-fuchsia-500/20" />
                   <div className="text-sm font-bold text-slate-900 dark:text-white">{t(x.role)} — {x.org}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">{t(x.period)}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-300">{t(x.period)}</div>
                 </div>
               ))}
             </div>

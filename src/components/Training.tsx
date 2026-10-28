@@ -29,7 +29,7 @@ export const TrainingTimeline = ({ lang, list, heading }: { lang: Lang; list: Co
           <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
             <Icon3D icon={Rocket} from="#fcd34d" to="#ea580c" />
             <div className="flex-1">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-green-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-green-600 dark:text-green-400">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-green-500/15 px-2.5 py-1 text-[13px] font-bold uppercase tracking-widest text-green-600 dark:text-green-400">
                 <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" /></span>
                 {bn ? 'বর্তমানে শিখছি' : 'Currently learning'}
               </span>
@@ -62,10 +62,10 @@ export const TrainingTimeline = ({ lang, list, heading }: { lang: Lang; list: Co
                       <div className={`flex items-start gap-4 ${right ? '' : 'md:flex-row-reverse'}`}>
                         <Icon3D icon={GraduationCap} from={from} to={to} />
                         <div className="min-w-0 flex-1">
-                          {year > 0 && <span className="mb-2 inline-block rounded-full bg-fuchsia-500/15 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-fuchsia-600 dark:text-fuchsia-300">{bn ? String(year).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)]) : year}</span>}
+                          {year > 0 && <span className="mb-2 inline-block rounded-full bg-fuchsia-500/15 px-2.5 py-0.5 text-[12.5px] font-bold tabular-nums text-fuchsia-600 dark:text-fuchsia-300">{bn ? String(year).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)]) : year}</span>}
                           <h4 className="font-display text-lg font-bold leading-snug text-slate-900 dark:text-white">{c.name}</h4>
                           <p className="mt-1 text-sm font-semibold text-slate-600 dark:text-slate-300">{c.institution}</p>
-                          <div className={`mt-3 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 ${right ? '' : 'md:justify-end'}`}>
+                          <div className={`mt-3 flex flex-wrap gap-2 text-[12.5px] font-semibold text-slate-500 dark:text-slate-300 ${right ? '' : 'md:justify-end'}`}>
                             <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 dark:bg-white/5 px-2 py-1"><Calendar size={12} className="text-fuchsia-500" />{c.duration}</span>
                             <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 dark:bg-white/5 px-2 py-1"><MapPin size={12} className="text-fuchsia-500" />{c.loc}</span>
                           </div>

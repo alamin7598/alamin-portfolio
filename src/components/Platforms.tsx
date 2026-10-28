@@ -99,7 +99,7 @@ export const AutomationsSection = ({ lang, heading }: { lang: Lang; heading?: Re
                     <span className="text-lg font-medium text-slate-900 dark:text-white">{it.title[lang]}</span>
                     <ArrowRight size={20} className={`shrink-0 text-slate-700 dark:text-white transition-transform duration-300 ${isOpen ? 'rotate-90 text-fuchsia-500' : 'group-hover:translate-x-1'}`} />
                   </button>
-                  {isOpen && <p className="pb-5 pr-8 text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">{it.desc[lang]}</p>}
+                  {isOpen && <p className="pb-5 pr-8 text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">{it.desc[lang]}</p>}
                 </li>
               );
             })}

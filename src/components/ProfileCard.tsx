@@ -52,7 +52,7 @@ export const ProfileCard = ({ lang, settings, photo, name, social, onResume }: P
 
         {/* identity */}
         <div className="min-w-0 flex-1 text-center md:text-left">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-green-500/30 bg-green-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-green-600 dark:text-green-400">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-green-500/30 bg-green-500/10 px-3 py-1 text-[13px] font-bold uppercase tracking-widest text-green-600 dark:text-green-400">
             <Sparkles size={12} />{bn ? 'নতুন সুযোগের জন্য উন্মুক্ত' : 'Open to opportunities'}
           </div>
           <h3 className="mt-3 flex flex-wrap items-center justify-center gap-3 font-display text-4xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white md:justify-start md:text-5xl">
@@ -84,7 +84,7 @@ export const ProfileCard = ({ lang, settings, photo, name, social, onResume }: P
             <div className="flex items-start gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] p-3.5 transition-colors hover:border-fuchsia-400/60">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-fuchsia-500/10 text-fuchsia-500">{i.icon}</span>
               <span className="min-w-0">
-                <span className="block text-[10px] font-bold uppercase tracking-widest text-slate-500">{i.label}</span>
+                <span className="block text-[13px] font-bold uppercase tracking-widest text-slate-500">{i.label}</span>
                 <span className="block break-words text-sm font-semibold text-slate-800 dark:text-slate-100">{i.value}</span>
               </span>
             </div>

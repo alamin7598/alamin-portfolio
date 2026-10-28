@@ -37,7 +37,7 @@ const BigRing = ({ pct, lang }: { pct: number; lang: Lang }) => {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <div className="font-display text-6xl font-bold text-slate-900 dark:text-white"><span ref={ref}>0</span><span className="text-3xl text-fuchsia-500">%</span></div>
-        <div className="mt-1 text-[11px] font-bold uppercase tracking-widest text-amber-500 dark:text-amber-300">{lang === 'bn' ? 'সম্পন্ন' : 'Complete'}</div>
+        <div className="mt-1 text-[12.5px] font-bold uppercase tracking-widest text-amber-500 dark:text-amber-300">{lang === 'bn' ? 'সম্পন্ন' : 'Complete'}</div>
       </div>
     </div>
   );
@@ -60,7 +60,7 @@ export const JourneySection = ({ lang }: { lang: Lang }) => {
           <h3 className="flex items-center gap-3 font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white md:text-4xl">
             <Sparkles className="shrink-0 text-fuchsia-500" size={30} />{bn ? 'এআই-চালিত ফুল স্ট্যাক ওয়েব ইঞ্জিনিয়ারিং' : 'AI-Driven Full Stack Web Engineering'}
           </h3>
-          <p className="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-400 md:text-base">
+          <p className="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300 md:text-base">
             {bn
               ? <><span className="font-bold text-slate-900 dark:text-white">প্রোগ্রামিং হিরো</span>-এর বুটক্যাম্প এখন শেষ পর্যায়ে — আধুনিক ওয়েব ইঞ্জিনিয়ারিংয়ের প্রায় সবটাই শেখা হয়ে গেছে। এআই-চালিত ওয়ার্কফ্লো, Next.js, MongoDB ও রোল-বেসড অ্যাক্সেস কন্ট্রোল (RBAC) এখন আমার প্রতিদিনের টুল।</>
               : <>My <span className="font-bold text-slate-900 dark:text-white">Programming Hero</span> bootcamp is in its final stretch — most of modern web engineering is already behind me. AI-assisted workflows, Next.js, MongoDB and role-based access control (RBAC) are now part of my daily toolkit.</>}
@@ -78,7 +78,7 @@ export const JourneySection = ({ lang }: { lang: Lang }) => {
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5" style={{ color: s.color }}>{s.icon}</span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">{s.name[lang]}</span>
-                      <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">{s.stack[lang]}</span>
+                      <span className="block truncate text-[12.5px] text-slate-500 dark:text-slate-300">{s.stack[lang]}</span>
                     </span>
                   </div>
                   <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums" style={{ color: s.color, background: `${s.color}22` }}>{bn ? bnDigits(s.pct) : s.pct}%</span>
@@ -96,13 +96,13 @@ export const JourneySection = ({ lang }: { lang: Lang }) => {
             className="relative overflow-hidden rounded-3xl border border-fuchsia-300/40 dark:border-fuchsia-500/20 bg-white dark:bg-[#12042b]/80 p-7 backdrop-blur lg:col-span-5">
             <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-fuchsia-600/20 blur-3xl" />
             <div className="relative text-center">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-green-500/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-green-600 dark:text-green-400">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-green-500/15 px-3 py-1 text-[13px] font-bold uppercase tracking-widest text-green-600 dark:text-green-400">
                 <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" /></span>
                 {bn ? 'চূড়ান্ত পর্যায়' : 'Final stretch'}
               </span>
               <h4 className="mt-3 font-display text-lg font-bold text-slate-900 dark:text-white">{bn ? 'প্রোগ্রামিং হিরো বুটক্যাম্প' : 'Programming Hero Bootcamp'}</h4>
               <div className="mt-5"><BigRing pct={BOOTCAMP_PROGRESS} lang={lang} /></div>
-              <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">{bn ? `আর মাত্র ${bnDigits(left)}% বাকি` : `Only ${left}% left to go`}</p>
+              <p className="mt-4 text-xs text-slate-500 dark:text-slate-300">{bn ? `আর মাত্র ${bnDigits(left)}% বাকি` : `Only ${left}% left to go`}</p>
             </div>
 
             <ol className="relative mt-7 space-y-3.5 border-t border-slate-200 dark:border-white/10 pt-6">
@@ -111,8 +111,8 @@ export const JourneySection = ({ lang }: { lang: Lang }) => {
                   <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${p.state === 'done' ? 'bg-green-500/20 text-green-500' : p.state === 'doing' ? 'bg-amber-400/20 text-amber-500 dark:text-amber-300' : 'bg-slate-200 dark:bg-white/10 text-slate-400'}`}>
                     {p.state === 'done' ? <Check size={15} /> : p.state === 'doing' ? <Loader2 size={15} className="animate-spin" /> : <Rocket size={14} />}
                   </span>
-                  <span className={`text-sm font-semibold ${p.state === 'next' ? 'text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'}`}>{p.title[lang]}</span>
-                  {p.state === 'doing' && <span className="ml-auto rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300">{bn ? 'চলছে' : 'In progress'}</span>}
+                  <span className={`text-sm font-semibold ${p.state === 'next' ? 'text-slate-400 dark:text-slate-400' : 'text-slate-800 dark:text-slate-100'}`}>{p.title[lang]}</span>
+                  {p.state === 'doing' && <span className="ml-auto rounded-full bg-amber-400/20 px-2 py-0.5 text-[13px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300">{bn ? 'চলছে' : 'In progress'}</span>}
                 </li>
               ))}
             </ol>

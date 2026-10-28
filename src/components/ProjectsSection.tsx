@@ -81,7 +81,7 @@ const MockCover = ({ p, lang, big = false }: { p: Project; lang: Lang; big?: boo
         </div>
         <div className="p-3 h-full" style={{ background: `linear-gradient(160deg, ${c1}, ${c2})` }}>
           <div className={`font-display font-bold text-white leading-tight drop-shadow ${big ? 'text-2xl' : 'text-sm'}`}>{p.title[lang]}</div>
-          <div className={`mt-1 text-white/80 line-clamp-2 ${big ? 'text-sm' : 'text-[9px]'}`}>{p.tagline[lang]}</div>
+          <div className={`mt-1 text-white/80 line-clamp-2 ${big ? 'text-sm' : 'text-[12.5px]'}`}>{p.tagline[lang]}</div>
           <div className="mt-3 flex items-end gap-1.5 h-[34%]">
             {bars.map((b, i) => (
               <div key={i} className="flex-1 rounded-t bg-white/70" style={{ height: `${b}%` }} />
@@ -148,11 +148,11 @@ const ProjectCard = ({ p, lang, onOpen, t, index }: { p: Project; lang: Lang; on
           />
           <button type="button" onClick={onOpen} aria-label={`${t.details}: ${p.title[lang]}`} className="relative block h-52 w-full text-left cursor-pointer" style={{ transformStyle: 'preserve-3d' }}>
             <Cover p={p} lang={lang} />
-            <span className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+            <span className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur px-2.5 py-1 text-[13px] font-bold uppercase tracking-wider text-white">
               {catIcon(p.category, 12)} {cat.label[lang]}
             </span>
             {p.featured && (
-              <span className="absolute top-3 right-3 z-10 inline-flex items-center gap-1 rounded-full bg-amber-400 text-black px-2 py-1 text-[10px] font-bold uppercase tracking-wider">
+              <span className="absolute top-3 right-3 z-10 inline-flex items-center gap-1 rounded-full bg-amber-400 text-black px-2 py-1 text-[13px] font-bold uppercase tracking-wider">
                 <Star size={10} fill="currentColor" /> {t.featured}
               </span>
             )}
@@ -161,13 +161,13 @@ const ProjectCard = ({ p, lang, onOpen, t, index }: { p: Project; lang: Lang; on
           <div className="flex flex-col flex-1 p-5">
             <h4 className="font-display text-lg font-bold text-slate-900 dark:text-white leading-snug">{p.title[lang]}</h4>
             <p className="mt-1 text-xs font-semibold text-fuchsia-600 dark:text-fuchsia-400">{p.tagline[lang]}</p>
-            <p className="mt-3 text-sm text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3">{p.desc[lang]}</p>
+            <p className="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">{p.desc[lang]}</p>
 
             <div className="mt-4 flex flex-wrap gap-1.5">
               {p.tech.slice(0, 4).map(x => (
-                <span key={x} className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">{x}</span>
+                <span key={x} className="px-2 py-0.5 text-[13px] font-bold uppercase tracking-wider rounded bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">{x}</span>
               ))}
-              {p.tech.length > 4 && <span className="px-2 py-0.5 text-[10px] font-bold text-slate-500">+{p.tech.length - 4}</span>}
+              {p.tech.length > 4 && <span className="px-2 py-0.5 text-[13px] font-bold text-slate-500">+{p.tech.length - 4}</span>}
             </div>
 
             <div className="mt-auto pt-5 flex items-center gap-3">
@@ -225,16 +225,16 @@ const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[
 
         <div className="p-6 sm:p-8">
           <div className="flex flex-wrap items-center gap-2 mb-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400 px-3 py-1 text-[11px] font-bold uppercase tracking-wider">{catIcon(p.category, 13)} {cat.label[lang]}</span>
-            {p.featured && <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 text-black px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider"><Star size={11} fill="currentColor" /> {t.featured}</span>}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400 px-3 py-1 text-[12.5px] font-bold uppercase tracking-wider">{catIcon(p.category, 13)} {cat.label[lang]}</span>
+            {p.featured && <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 text-black px-2.5 py-1 text-[12.5px] font-bold uppercase tracking-wider"><Star size={11} fill="currentColor" /> {t.featured}</span>}
           </div>
           <h3 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">{p.title[lang]}</h3>
           <p className="mt-1 text-sm font-semibold text-fuchsia-600 dark:text-fuchsia-400">{p.tagline[lang]}</p>
-          <p className="mt-4 text-sm sm:text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">{p.desc[lang]}</p>
+          <p className="mt-4 text-sm sm:text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">{p.desc[lang]}</p>
 
           <div className="mt-6 grid sm:grid-cols-2 gap-6">
             <div>
-              <h5 className="text-[11px] font-bold uppercase tracking-widest text-slate-500 mb-3">{t.highlights}</h5>
+              <h5 className="text-[12.5px] font-bold uppercase tracking-widest text-slate-500 mb-3">{t.highlights}</h5>
               <ul className="space-y-2.5">
                 {p.highlights[lang].map((h, i) => (
                   <li key={i} className="flex gap-2.5 text-sm"><CheckCircle2 size={16} className="text-fuchsia-500 shrink-0 mt-0.5" />{h}</li>
@@ -242,9 +242,9 @@ const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[
               </ul>
             </div>
             <div>
-              <h5 className="text-[11px] font-bold uppercase tracking-widest text-slate-500 mb-3">{t.stack}</h5>
+              <h5 className="text-[12.5px] font-bold uppercase tracking-widest text-slate-500 mb-3">{t.stack}</h5>
               <div className="flex flex-wrap gap-2">
-                {p.tech.map(x => <span key={x} className="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">{x}</span>)}
+                {p.tech.map(x => <span key={x} className="px-2.5 py-1 text-[12.5px] font-bold uppercase tracking-wider rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">{x}</span>)}
               </div>
               {hasLink(p.live) && (
                 <div className="mt-5 flex items-center gap-2 text-xs text-slate-500"><Globe size={14} /> <span className="truncate">{hostOf(p.live)}</span></div>
@@ -311,7 +311,7 @@ export const ProjectsGallery = ({ projects, lang }: { projects: Project[]; lang:
             <div className="w-12 h-12 rounded-full bg-fuchsia-900/20 border border-fuchsia-200 dark:border-fuchsia-900/30 flex items-center justify-center shrink-0">{s.icon}</div>
             <div>
               <div className="text-3xl font-display font-bold text-slate-900 dark:text-white">{s.value}</div>
-              <div className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mt-0.5">{s.label}</div>
+              <div className="text-[13px] text-slate-500 uppercase tracking-widest font-bold mt-0.5">{s.label}</div>
             </div>
           </motion.div>
         ))}
@@ -327,11 +327,11 @@ export const ProjectsGallery = ({ projects, lang }: { projects: Project[]; lang:
             className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-lg border transition-all ${
               filter === tab.id
                 ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white border-transparent shadow-lg shadow-fuchsia-900/30 scale-105'
-                : 'bg-white dark:bg-[#090226] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-fuchsia-500/50 hover:text-fuchsia-500'
+                : 'bg-white dark:bg-[#090226] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-fuchsia-500/50 hover:text-fuchsia-500'
             }`}
           >
             {tab.icon} {tab.label}
-            <span className={`rounded-full px-1.5 text-[10px] ${filter === tab.id ? 'bg-white/25' : 'bg-slate-100 dark:bg-slate-800'}`}>{tab.count}</span>
+            <span className={`rounded-full px-1.5 text-[13px] ${filter === tab.id ? 'bg-white/25' : 'bg-slate-100 dark:bg-slate-800'}`}>{tab.count}</span>
           </button>
         ))}
       </div>

@@ -61,7 +61,7 @@ export const ReviewsCarousel = ({ lang, items, settings, heading }: { lang: Lang
                       <span className={`flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br ${grads[(page * per + i) % grads.length]} text-sm font-bold text-white shadow-lg`}>{t.name[lang].charAt(0)}</span>
                       <span>
                         <span className="block text-sm font-bold text-slate-900 dark:text-white">{t.name[lang]}</span>
-                        <span className="block text-[11px] font-semibold uppercase tracking-wider text-fuchsia-600 dark:text-fuchsia-300">{t.role[lang]}</span>
+                        <span className="block text-[12.5px] font-semibold uppercase tracking-wider text-fuchsia-600 dark:text-fuchsia-300">{t.role[lang]}</span>
                       </span>
                     </figcaption>
                   </motion.figure>

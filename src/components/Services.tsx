@@ -28,7 +28,7 @@ export const ServicesSection = ({ lang, heading }: { lang: Lang; heading: React.
               className="group relative overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12042b]/80 p-7 shadow-sm hover:border-fuchsia-400 dark:hover:border-fuchsia-500/60 hover:shadow-xl hover:shadow-fuchsia-900/20 transition-all hover:-translate-y-1">
               <div className={`mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-lg group-hover:scale-110 group-hover:-rotate-3 transition-transform`}>{s.icon}</div>
               <h4 className="font-display text-lg font-bold text-slate-900 dark:text-white">{s.title[lang]}</h4>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{s.desc[lang]}</p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{s.desc[lang]}</p>
               <ul className="mt-4 space-y-1.5">
                 {s.points[lang].map(p => (
                   <li key={p} className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300"><CheckCircle2 size={14} className="text-fuchsia-500 shrink-0" />{p}</li>
@@ -59,7 +59,7 @@ export const FaqSection = ({ lang, heading }: { lang: Lang; heading: React.React
               <span className="text-sm font-bold text-slate-900 dark:text-white">{f.q[lang]}</span>
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-fuchsia-500/10 text-fuchsia-500 transition-transform ${isOpen ? 'rotate-45' : ''}`}>+</span>
             </button>
-            {isOpen && <div className="px-5 pb-4 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{f.a[lang]}</div>}
+            {isOpen && <div className="px-5 pb-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{f.a[lang]}</div>}
           </div>
         );
       })}
