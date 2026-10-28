@@ -10,6 +10,9 @@ export type AppointmentType = {
   desc: Bi;
   duration: number; // minutes
   price: number; // BDT, 0 = free
+  priceText?: Bi; // optional label that replaces the price, e.g. "$50 / month"
+  badge?: Bi; // optional small tag, e.g. "Popular"
+  group?: Bi; // optional dropdown group title; default groups are Free / Paid
   provider: Provider;
   staticLink: string; // used when provider === 'static'
   color: string;
@@ -77,6 +80,15 @@ export const defaultAppointmentSettings: AppointmentSettings = {
     { id: 'company-profile', active: true, duration: 30, price: 500, provider: 'jitsi', staticLink: '', color: '#f472b6',
       title: bi('Company Profile & Presentation', 'কোম্পানি প্রোফাইল ও প্রেজেন্টেশন'),
       desc: bi('Plan a professional company profile or presentation deck.', 'প্রফেশনাল কোম্পানি প্রোফাইল বা প্রেজেন্টেশনের পরিকল্পনা।') },
+    { id: 'plan-silver', active: true, duration: 40, price: 0, priceText: bi('$50 / month', '$৫০ / মাস'), group: bi('1-to-1 live plans', '১-টু-১ লাইভ প্ল্যান'), provider: 'jitsi', staticLink: '', color: '#cbd5e1',
+      title: bi('Silver plan', 'সিলভার প্ল্যান'),
+      desc: bi('1 day/week · 4 lessons/month. 40 / 55 min per lesson, live 1-to-1. 30% discount for students living in Bangladesh.', 'সপ্তাহে ১ দিন · মাসে ৪টি লেসন। প্রতি লেসন ৪০ / ৫৫ মিনিট, সরাসরি ১-টু-১। বাংলাদেশে বসবাসকারী শিক্ষার্থীদের জন্য ৩০% বিশেষ ছাড়।') },
+    { id: 'plan-gold', active: true, duration: 40, price: 0, priceText: bi('$75 / month', '$৭৫ / মাস'), badge: bi('Popular', 'জনপ্রিয়'), group: bi('1-to-1 live plans', '১-টু-১ লাইভ প্ল্যান'), provider: 'jitsi', staticLink: '', color: '#fbbf24',
+      title: bi('Gold plan', 'গোল্ড প্ল্যান'),
+      desc: bi('2 days/week · 8 lessons/month. 40 / 55 min per lesson, live 1-to-1. 30% discount for students living in Bangladesh.', 'সপ্তাহে ২ দিন · মাসে ৮টি লেসন। প্রতি লেসন ৪০ / ৫৫ মিনিট, সরাসরি ১-টু-১। বাংলাদেশে বসবাসকারী শিক্ষার্থীদের জন্য ৩০% বিশেষ ছাড়।') },
+    { id: 'plan-diamond', active: true, duration: 40, price: 0, priceText: bi('$100 / month', '$১০০ / মাস'), group: bi('1-to-1 live plans', '১-টু-১ লাইভ প্ল্যান'), provider: 'jitsi', staticLink: '', color: '#22d3ee',
+      title: bi('Diamond plan', 'ডায়মন্ড প্ল্যান'),
+      desc: bi('3 days/week · 12 lessons/month. 40 / 55 min per lesson, live 1-to-1. 30% discount for students living in Bangladesh.', 'সপ্তাহে ৩ দিন · মাসে ১২টি লেসন। প্রতি লেসন ৪০ / ৫৫ মিনিট, সরাসরি ১-টু-১। বাংলাদেশে বসবাসকারী শিক্ষার্থীদের জন্য ৩০% বিশেষ ছাড়।') },
   ],
 };
 

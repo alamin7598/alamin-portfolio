@@ -16,7 +16,7 @@ import { ContactSection } from './components/ContactSection';
 import { Background3D } from './components/Background3D';
 import { BioStatement, ToolkitRings, TechOrbit, Icon3D } from './components/Showcase';
 import { GreetingPill, ArabicSalam, WelcomePill, HeroStats, HeroCardFx } from './components/HeroExtras';
-import { ServicesSection, FaqSection, CtaBanner } from './components/Services';
+import { ServicesSection, FaqSection } from './components/Services';
 import type { SiteSettings } from './data/siteData';
 import { motion, useScroll, useSpring, animate, useInView, AnimatePresence } from 'motion/react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
@@ -1369,7 +1369,7 @@ export default function App() {
       <AutomationsSection lang={language} />
 
       {/* Services Section */}
-      <ServicesSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'আমি যা করি' : 'What I do'} title={language === 'bn' ? 'আমার সার্ভিসসমূহ' : 'Services & Expertise'} />} />
+      <ServicesSection lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'আমি যা করি' : 'What I do'} title={language === 'bn' ? 'আমার সার্ভিসসমূহ' : 'Services & Expertise'} />} />
 
       {/* Training & Bootcamp Section */}
       <TrainingTimeline lang={language} list={currentLangData.trainings.list} heading={<SectionHeading subtitle={currentLangData.trainings.subtitle} title={currentLangData.trainings.title} />} />
@@ -1414,9 +1414,8 @@ export default function App() {
       <FaqSection lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'জানতে চান?' : 'Good to know'} title={language === 'bn' ? 'সচরাচর জিজ্ঞাসিত প্রশ্ন' : 'Frequently Asked Questions'} />} />
 
       {/* Contact Section */}
-      <ContactSection lang={language} settings={site.data.settings} booking={<AppointmentSection bare lang={language} settings={site.data.settings} />} social={<SocialLinks s={site.data.settings} size={14} className="flex items-center gap-2" />} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />
+      <ContactSection booking={<AppointmentSection bare lang={language} settings={site.data.settings} />} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />
 
-      <CtaBanner lang={language} settings={site.data.settings} />
 
       {/* Footer */}
       <motion.footer initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} className="px-6 pt-14 pb-8 bg-slate-100 dark:bg-[#07011a]/80 border-t border-slate-200 dark:border-fuchsia-900/30 relative overflow-hidden">
