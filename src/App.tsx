@@ -4,6 +4,11 @@ import logoImg from './logo.jpg';
 import { useSiteData } from './data/store';
 import { ProjectsGallery } from './components/ProjectsSection';
 import { AdminPanel } from './admin/AdminPanel';
+import { ProfileCard } from './components/ProfileCard';
+import { SkillsMatrix } from './components/SkillsMatrix';
+import { TrainingTimeline } from './components/Training';
+import { ReviewsCarousel } from './components/Reviews';
+import { ContactSection } from './components/ContactSection';
 import { Background3D } from './components/Background3D';
 import { BioStatement, ToolkitRings, TechOrbit, Icon3D } from './components/Showcase';
 import { GreetingPill, ArabicSalam, WelcomePill, HeroStats } from './components/HeroExtras';
@@ -609,20 +614,20 @@ const SectionHeading = ({ title, subtitle }: { title: string, subtitle: string }
 // --- Social links (hidden when URL is empty) ---
 const SocialLinks = ({ s, size, className, big = false }: { s: SiteSettings, size: number, className: string, big?: boolean }) => {
   const items = [
-    { url: s.linkedin, title: 'LinkedIn', Icon: Linkedin },
-    { url: s.facebook, title: 'Facebook', Icon: Facebook },
-    { url: s.github, title: 'GitHub', Icon: Github },
-    { url: s.instagram, title: 'Instagram', Icon: Instagram },
-    { url: s.whatsapp ? `https://wa.me/${s.whatsapp}` : '', title: 'WhatsApp', Icon: MessageCircle },
-    { url: s.youtube, title: 'YouTube', Icon: Youtube },
-    { url: s.twitter, title: 'X / Twitter', Icon: Twitter },
-    { url: s.website, title: 'Website', Icon: Globe },
+    { url: s.linkedin, title: 'LinkedIn', Icon: Linkedin, hover: 'hover:bg-[#0A66C2]' },
+    { url: s.facebook, title: 'Facebook', Icon: Facebook, hover: 'hover:bg-[#1877F2]' },
+    { url: s.github, title: 'GitHub', Icon: Github, hover: 'hover:bg-[#333]' },
+    { url: s.instagram, title: 'Instagram', Icon: Instagram, hover: 'hover:bg-[#E4405F]' },
+    { url: s.whatsapp ? `https://wa.me/${s.whatsapp}` : '', title: 'WhatsApp', Icon: MessageCircle, hover: 'hover:bg-[#25D366]' },
+    { url: s.youtube, title: 'YouTube', Icon: Youtube, hover: 'hover:bg-[#FF0000]' },
+    { url: s.twitter, title: 'X / Twitter', Icon: Twitter, hover: 'hover:bg-black' },
+    { url: s.website, title: 'Website', Icon: Globe, hover: 'hover:bg-fuchsia-600' },
   ].filter(i => i.url);
   return (
     <div className={className}>
-      {items.map(({ url, title, Icon }) => (
+      {items.map(({ url, title, Icon, hover }) => (
         <a key={title} href={url} target="_blank" rel="noreferrer" title={title} aria-label={title}
-          className={`${big ? 'w-10 h-10 bg-slate-200 dark:bg-[#090226]' : 'w-8 h-8 bg-slate-100 dark:bg-[#090226]'} rounded-full flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-fuchsia-500 hover:bg-slate-300 dark:hover:bg-[#130545] transition-colors border border-slate-300 dark:border-slate-800`}>
+          className={`${big ? 'w-10 h-10' : 'w-9 h-9'} bg-slate-100 dark:bg-white/5 ${hover} rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-white hover:border-transparent hover:-translate-y-0.5 transition-all border border-slate-300 dark:border-white/10`}>
           <Icon size={size} />
         </a>
       ))}
@@ -912,8 +917,6 @@ export default function App() {
   const [isDarkMode, setIsDarkMode] = useState(true); // default to dark mode
   const [language, setLanguage] = useState<'en' | 'bn'>('en');
   const [fontSizeIndex, setFontSizeIndex] = useState(1); // 0 = Small, 1 = Normal, 2 = Large
-  const [formData, setFormData] = useState({ firstName: '', lastName: '', email: '', message: '' });
-  const [formErrors, setFormErrors] = useState({ firstName: '', lastName: '', email: '', message: '' });
   const [showScroll, setShowScroll] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   
@@ -984,41 +987,6 @@ export default function App() {
     window.print();
   };
 
-  const validateForm = (e: React.FormEvent) => {
-    e.preventDefault();
-    let valid = true;
-    const newErrors = { firstName: '', lastName: '', email: '', message: '' };
-    
-    if (!formData.firstName.trim()) {
-        newErrors.firstName = language === 'en' ? 'First name is required' : 'নাম আবশ্যক';
-        valid = false;
-    }
-    if (!formData.lastName.trim()) {
-        newErrors.lastName = language === 'en' ? 'Last name is required' : 'পদবী আবশ্যক';
-        valid = false;
-    }
-    if (!formData.email.trim()) {
-        newErrors.email = language === 'en' ? 'Email is required' : 'ইমেইল আবশ্যক';
-        valid = false;
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-        newErrors.email = language === 'en' ? 'Invalid email format' : 'ইমেইল সঠিক নয়';
-        valid = false;
-    }
-    if (!formData.message.trim()) {
-        newErrors.message = language === 'en' ? 'Message is required' : 'বার্তা আবশ্যক';
-        valid = false;
-    }
-    
-    setFormErrors(newErrors);
-    
-    if (valid) {
-        const subject = encodeURIComponent(`Portfolio enquiry from ${formData.firstName} ${formData.lastName}`.trim());
-        const body = encodeURIComponent(`${formData.message}\n\n— ${formData.firstName} ${formData.lastName}\n${formData.email}`);
-        window.location.href = `mailto:${site.data.settings.email}?subject=${subject}&body=${body}`;
-        setToastMessage(language === 'en' ? 'Opening your email app to send the message…' : 'বার্তা পাঠাতে আপনার ইমেইল অ্যাপ খুলছে…');
-        setFormData({ firstName: '', lastName: '', email: '', message: '' });
-    }
-  };
 
   const content = {
     en: {
@@ -1101,7 +1069,7 @@ export default function App() {
       <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white dark:bg-[#05011a]/95 backdrop-blur-md border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 shadow-lg' : 'bg-transparent py-6'}`}>
         <div className="max-w-[1360px] mx-auto px-6 flex justify-between items-center">
           <a href="#home" className="flex items-center gap-3 shrink-0 mr-6">
-            <div className="w-10 h-10 bg-fuchsia-600 rounded-full ring-2 ring-fuchsia-500/60 flex items-center justify-center font-bold text-black text-xl overflow-hidden shrink-0">
+            <div className="w-10 h-10 bg-fuchsia-600 rounded-full ring-2 ring-fuchsia-500 shadow-lg shadow-fuchsia-500/40 flex items-center justify-center font-bold text-black text-xl overflow-hidden shrink-0">
               <img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
                 (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
@@ -1119,6 +1087,7 @@ export default function App() {
                   {(currentLangData.nav as any).available}
                 </span>
               </div>
+              <span className="mt-1 hidden text-[10px] font-semibold uppercase tracking-widest text-amber-500 dark:text-amber-300 sm:block">{language === 'bn' ? 'হাফেজ • ওয়েব ইঞ্জিনিয়ার' : 'Hafez • Web Engineer'}</span>
             </div>
           </a>
           
@@ -1293,140 +1262,26 @@ export default function App() {
 
       <BioStatement lang={language} stats={{ years: 6, projects: site.data.projects.filter(p => p.visible).length, categories: new Set(site.data.projects.filter(p => p.visible).map(p => p.category)).size, techs: new Set(site.data.projects.filter(p => p.visible).flatMap(p => p.tech)).size }} />
 
-      {/* Profile & {(currentLangData.profile as any).highlights} Section */}
+      {/* Profile & Highlights Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="profile" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
         <div className="max-w-[1360px] mx-auto">
           <SectionHeading subtitle={currentLangData.profile.subtitle} title={currentLangData.profile.title} />
-          
-          <div className="grid lg:grid-cols-12 gap-8">
-            {/* Left: Info Card */}
-            <motion.div 
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="lg:col-span-4 bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-8 rounded-2xl flex flex-col h-full relative overflow-hidden group hover:border-fuchsia-400 dark:hover:border-fuchsia-500/50 transition-colors shadow-sm hover:shadow-md"
-            >
-              <HoverGlowBackground />
-              <div className="absolute top-0 right-0 w-32 h-32 bg-fuchsia-600/5 rounded-bl-full z-0 pointer-events-none"></div>
-              
-              <div className="z-10 mb-6 flex flex-col items-center text-center">
-                <div className="w-28 h-28 rounded-full p-[3px] bg-gradient-to-br from-fuchsia-500 via-purple-500 to-cyan-400 shadow-lg shadow-fuchsia-900/30">
-                  <img src={profileImg} alt="Al Amin" loading="lazy" className="w-full h-full rounded-full object-cover bg-white" style={{ objectPosition: '50% 18%' }} />
-                </div>
-                <div className="mt-3 font-display text-lg font-bold text-slate-900 dark:text-white">{currentLangData.hero.name}</div>
-              </div>
-              <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white mb-6 z-10 border-b border-slate-200 dark:border-slate-800 pb-4">{currentLangData.profile.personalInfo}</h3>
-              
-              <div className="space-y-6 flex-1 z-10">
-                <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-[#0d0436] border border-slate-200 dark:border-slate-200 dark:border-slate-800/50 flex items-center justify-center shrink-0">
-                    <Mail size={16} className="text-fuchsia-500" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{currentLangData.profile.email}</p>
-                    <a href={`mailto:${site.data.settings.email}`} className="text-sm font-medium text-slate-800 dark:text-slate-200 hover:text-fuchsia-400 break-all">{site.data.settings.email}</a>
-                  </div>
-                </div>
-                
-                <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-[#0d0436] border border-slate-200 dark:border-slate-200 dark:border-slate-800/50 flex items-center justify-center shrink-0">
-                    <Phone size={16} className="text-fuchsia-500" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{currentLangData.profile.phone}</p>
-                    <a href={`tel:${site.data.settings.phone.replace(/[^\d+]/g, '')}`} className="text-sm font-medium text-slate-800 dark:text-slate-200 hover:text-fuchsia-400">{site.data.settings.phone}</a>
-                  </div>
-                </div>
+          <ProfileCard lang={language} settings={site.data.settings} photo={profileImg} name={currentLangData.hero.name} onResume={handleResume} social={<SocialLinks s={site.data.settings} size={15} className="flex items-center gap-2" />} />
 
-                <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-[#0d0436] border border-slate-200 dark:border-slate-200 dark:border-slate-800/50 flex items-center justify-center shrink-0">
-                    <MapPin size={16} className="text-fuchsia-500" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{currentLangData.profile.location}</p>
-                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{site.data.settings.address}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-[#0d0436] border border-slate-200 dark:border-slate-200 dark:border-slate-800/50 flex items-center justify-center shrink-0">
-                    <Calendar size={16} className="text-fuchsia-500" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{(currentLangData.profile as any).dob}</p>
-                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{(currentLangData.profile as any).dobValue}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-[#0d0436] border border-slate-200 dark:border-slate-200 dark:border-slate-800/50 flex items-center justify-center shrink-0">
-                    <Heart size={16} className="text-fuchsia-500" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{(currentLangData.profile as any).maritalStatus}</p>
-                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{(currentLangData.profile as any).maritalStatusValue}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-[#0d0436] border border-slate-200 dark:border-slate-200 dark:border-slate-800/50 flex items-center justify-center shrink-0">
-                    <Globe size={16} className="text-fuchsia-500" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{(currentLangData.profile as any).website}</p>
-                    <a href={site.data.settings.website} target="_blank" rel="noreferrer" className="text-sm font-medium text-slate-800 dark:text-slate-200 hover:text-fuchsia-400">{site.data.settings.website.replace(/^https?:\/\//, '')}</a>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-
-            {/* Right: {(currentLangData.profile as any).highlights} */}
-            <motion.div 
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="lg:col-span-8 flex flex-col gap-6"
-            >
-              <div className="bg-slate-100 dark:bg-[#0d0436] border border-slate-200 dark:border-slate-200 dark:border-slate-800/50 p-8 rounded-2xl flex-1 relative overflow-hidden group hover:border-fuchsia-400 dark:hover:border-fuchsia-500/50 transition-colors shadow-sm hover:shadow-md"
-              >
-                <HoverGlowBackground />
-                <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
-                  <Award className="text-fuchsia-500" /> {(currentLangData.profile as any).highlights}
-                </h3>
-                
-                <div className="space-y-5 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  <p className="flex gap-3">
-                    <ChevronRight size={18} className="text-fuchsia-500 shrink-0 mt-0.5" />
-                    <span dangerouslySetInnerHTML={{ __html: currentLangData.profile.aboutTexts[0] }}></span>
-                  </p>
-                  <p className="flex gap-3">
-                    <ChevronRight size={18} className="text-fuchsia-500 shrink-0 mt-0.5" />
-                    <span dangerouslySetInnerHTML={{ __html: currentLangData.profile.aboutTexts[1] }}></span>
-                  </p>
-                  <p className="flex gap-3">
-                    <ChevronRight size={18} className="text-fuchsia-500 shrink-0 mt-0.5" />
-                    <span dangerouslySetInnerHTML={{ __html: currentLangData.profile.aboutTexts[2] }}></span>
-                  </p>
-                  <p className="flex gap-3">
-                    <ChevronRight size={18} className="text-fuchsia-500 shrink-0 mt-0.5" />
-                    <span dangerouslySetInnerHTML={{ __html: currentLangData.profile.aboutTexts[3] }}></span>
-                  </p>
-                </div>
-
-                <div className="flex gap-6 mt-10 pt-8 border-t border-slate-200 dark:border-slate-200 dark:border-slate-800/50">
-                  <div className="flex flex-col">
-                    <span className="font-display text-3xl font-bold text-slate-900 dark:text-white mb-1">{currentLangData.profile.yearsExp}</span>
-                    <span className="text-[10px] text-fuchsia-500 uppercase tracking-widest font-bold">{currentLangData.profile.yearsText}</span>
-                  </div>
-                  <div className="w-px h-12 bg-slate-200 dark:bg-slate-800"></div>
-                  <div className="flex flex-col">
-                    <span className="font-display text-2xl lg:text-3xl font-bold text-slate-900 dark:text-white mb-1 whitespace-nowrap">{(currentLangData.profile as any).multiFunc}</span>
-                    <span className="text-[10px] text-fuchsia-500 uppercase tracking-widest font-bold">{(currentLangData.profile as any).expertiseFields}</span>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          </div>
+          <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="mt-8 relative overflow-hidden rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12042b]/80 p-6 sm:p-8 backdrop-blur">
+            <HoverGlowBackground />
+            <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
+              <Award className="text-fuchsia-500" /> {(currentLangData.profile as any).highlights}
+            </h3>
+            <div className="grid gap-5 md:grid-cols-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              {currentLangData.profile.aboutTexts.map((t, i) => (
+                <p key={i} className="flex gap-3">
+                  <ChevronRight size={18} className="text-fuchsia-500 shrink-0 mt-0.5" />
+                  <span dangerouslySetInnerHTML={{ __html: t }}></span>
+                </p>
+              ))}
+            </div>
+          </motion.div>
         </div>
       </motion.section>
 
@@ -1561,83 +1416,8 @@ export default function App() {
       </motion.section>
 
       {/* Skills Matrix Section */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="skills" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-        <div className="max-w-[1360px] mx-auto">
-          <SectionHeading subtitle={currentLangData.skills.subtitle} title={currentLangData.skills.title} />
-          
-          <div className="grid lg:grid-cols-12 gap-8">
-            {/* Core Capabilities & General */}
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }} 
-              whileInView={{ opacity: 1, y: 0 }} 
-              viewport={{ once: true }}
-              className="lg:col-span-5 flex flex-col gap-8"
-            >
+      <SkillsMatrix lang={language} radar={radarData} groups={skillBars} core={currentLangData.skills.coreSkills} domainTitle={currentLangData.skills.domain} coreTitle={currentLangData.skills.core} heading={<SectionHeading subtitle={currentLangData.skills.subtitle} title={currentLangData.skills.title} />} />
 
-              <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.5 }} className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-5 md:p-8 rounded-2xl flex-1 flex flex-col justify-center overflow-hidden relative group hover:border-fuchsia-400 dark:hover:border-fuchsia-500/50 transition-colors shadow-sm hover:shadow-md"
-              >
-                <HoverGlowBackground />
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-6 text-center">{currentLangData.skills.domain}</h3>
-                <div className="h-64 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <RadarChart cx="50%" cy="50%" outerRadius="70%" data={radarData}>
-                      <PolarGrid stroke="#a855f7" strokeOpacity={0.3} />
-                      <PolarAngleAxis dataKey="subject" tick={{ fill: '#94a3b8', fontSize: 10 }} />
-                      <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
-                      <Radar name="Al Amin" dataKey="A" stroke="#d946ef" fill="#d946ef" fillOpacity={0.4} />
-                    </RadarChart>
-                  </ResponsiveContainer>
-                </div>
-              </motion.div>
-
-              <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.5 }} className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-5 md:p-8 rounded-2xl overflow-hidden relative group hover:border-fuchsia-400 dark:hover:border-fuchsia-500/50 transition-colors shadow-sm hover:shadow-md"
-              >
-                <HoverGlowBackground />
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-6">{currentLangData.skills.core}</h3>
-                <Marquee items={currentLangData.skills.coreSkills} />
-              </motion.div>
-
-              </motion.div>
-
-            {/* Data-driven Skill Bars */}
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }} 
-              whileInView={{ opacity: 1, y: 0 }} 
-              viewport={{ once: true, margin: "-100px" }}
-              className="lg:col-span-7 grid sm:grid-cols-2 gap-6 content-start"
-            >
-              {skillBars.map((group, groupIdx) => (
-                <div key={groupIdx} className={`bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-5 md:p-8 rounded-2xl overflow-hidden relative group hover:border-fuchsia-400 dark:hover:border-fuchsia-500/50 transition-colors shadow-sm hover:shadow-md ${groupIdx === 2 || groupIdx === 3 ? 'sm:col-span-2 md:col-span-1 lg:col-span-2 xl:col-span-1' : ''}`}
-                >
-                  <HoverGlowBackground />
-                  <h3 className="text-sm font-bold text-fuchsia-500 mb-6 uppercase tracking-widest">{group.category}</h3>
-                  <div className="space-y-5">
-                    {group.skills.map((skill, i) => (
-                      <div key={i}>
-                        <div className="flex justify-between text-[11px] font-bold uppercase tracking-wider mb-2">
-                          <span className="text-slate-700 dark:text-slate-300">{skill.name}</span>
-                          <span className="text-fuchsia-500">{skill.pct}%</span>
-                        </div>
-                        <div className="h-2 w-full bg-slate-200 dark:bg-[#130545] rounded-full overflow-hidden border border-slate-200 dark:border-slate-800/50">
-                          <motion.div 
-                            initial={{ width: 0 }}
-                            whileInView={{ width: `${skill.pct}%` }}
-                            transition={{ duration: 1, ease: 'easeOut', delay: i * 0.1 }}
-                            className="h-full bg-fuchsia-600 rounded-full"
-                          ></motion.div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </motion.div>
-            
-          </div>
-        </div>
-      </motion.section>
-
-      
       <ToolkitRings lang={language} items={skillBars[1].skills} heading={<SectionHeading subtitle={language === 'bn' ? 'এআই ও অটোমেশন' : 'AI & automation'} title={language === 'bn' ? 'আমার এআই টুলকিট' : 'My AI Toolkit'} />} />
 
       <TechOrbit lang={language} logo={logoImg} heading={<SectionHeading subtitle={language === 'bn' ? 'প্রযুক্তি' : 'Technology'} title={language === 'bn' ? 'টেক স্ট্যাক ও টুলস' : 'Tech Stack & Tools'} />} />
@@ -1646,50 +1426,7 @@ export default function App() {
       <ServicesSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'আমি যা করি' : 'What I do'} title={language === 'bn' ? 'আমার সার্ভিসসমূহ' : 'Services & Expertise'} />} />
 
       {/* Training & Bootcamp Section */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="trainings" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
-        <div className="max-w-[1360px] mx-auto">
-          <SectionHeading subtitle={currentLangData.trainings.subtitle} title={currentLangData.trainings.title} />
-          
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {currentLangData.trainings.list.map((course, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-50px" }}
-                transition={{ duration: 0.5, delay: i * 0.1 }}
-                className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-8 rounded-2xl relative overflow-hidden group hover:border-fuchsia-400 dark:hover:border-fuchsia-500/50 transition-colors flex flex-col h-full shadow-sm hover:shadow-md"
-              >
-                <HoverGlowBackground />
-                
-                <div className="w-14 h-14 bg-slate-50 dark:bg-[#0d0436] rounded-xl border border-slate-200 dark:border-slate-800/50 flex items-center justify-center mb-6 shrink-0 group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-300">
-                  <GraduationCap className="text-fuchsia-500" size={28} />
-                </div>
-                
-                <div className="flex-1 z-10 flex flex-col">
-                  <h4 className="text-xl font-bold text-slate-900 dark:text-white mb-3 leading-tight group-hover:text-fuchsia-600 dark:group-hover:text-fuchsia-400 transition-colors">{course.name}</h4>
-                  <p className="text-sm font-medium text-slate-600 dark:text-slate-400 mb-8 flex-1">{course.institution}</p>
-                  
-                  <div className="mt-auto pt-5 border-t border-slate-100 dark:border-slate-800/50 space-y-3">
-                    <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-                      <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
-                        <Calendar size={12} className="text-fuchsia-500" />
-                      </div>
-                      <span>{course.duration}</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-                      <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
-                        <MapPin size={12} className="text-fuchsia-500" />
-                      </div>
-                      <span>{course.loc}</span>
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </motion.section>
+      <TrainingTimeline lang={language} list={currentLangData.trainings.list} heading={<SectionHeading subtitle={currentLangData.trainings.subtitle} title={currentLangData.trainings.title} />} />
 
 
       {/* Featured Projects Section */}
@@ -1745,117 +1482,13 @@ export default function App() {
 
 
       {/* Testimonials Section */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="testimonials" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-        <div className="max-w-[1360px] mx-auto">
-          <SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />
-          <div className="grid md:grid-cols-3 gap-6">
-            {currentLangData.testimonialsList.map((test, i) => (
-              <motion.div 
-                key={i}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-50px" }}
-                transition={{ duration: 0.5, delay: i * 0.1 }}
-                className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-8 rounded-2xl relative overflow-hidden group hover:border-fuchsia-400 dark:hover:border-fuchsia-500/50 transition-colors shadow-sm hover:shadow-md"
-              >
-                <HoverGlowBackground />
-                <Quote size={40} className="text-slate-100 dark:text-slate-800 absolute top-6 right-6" />
-                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed relative z-10 mb-8 italic">
-                  "{test.quote}"
-                </p>
-                <div className="flex items-center gap-4 relative z-10">
-                  <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-900 flex items-center justify-center font-bold text-fuchsia-500">
-                    {test.name.charAt(0)}
-                  </div>
-                  <div>
-                    <div className="text-sm font-bold text-slate-900 dark:text-white">{test.name}</div>
-                    <div className="text-xs text-fuchsia-500 font-medium uppercase tracking-wider mt-0.5">{test.role}</div>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </motion.section>
+      <ReviewsCarousel lang={language} items={site.data.testimonials} settings={site.data.settings} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />
 
       {/* FAQ Section */}
       <FaqSection lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'জানতে চান?' : 'Good to know'} title={language === 'bn' ? 'সচরাচর জিজ্ঞাসিত প্রশ্ন' : 'Frequently Asked Questions'} />} />
 
       {/* Contact Section */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="contact" className="py-24 bg-white dark:bg-[#12042b]/50 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-        <div className="max-w-[1360px] mx-auto">
-          <SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />
-          
-          <div className="grid md:grid-cols-2 gap-12">
-            <motion.div initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }}>
-              <p className="text-slate-600 dark:text-slate-400 mb-10 leading-relaxed text-sm">
-                {(currentLangData.contact as any).description}
-              </p>
-
-              <div className="space-y-6">
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-fuchsia-900/20 flex items-center justify-center shrink-0 border border-fuchsia-200 dark:border-fuchsia-900/30">
-                    <Phone size={20} className="text-fuchsia-500" />
-                  </div>
-                  <div className="pt-1">
-                    <div className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{(currentLangData.contact as any).directCall}</div>
-                    <a href={`tel:${site.data.settings.phone.replace(/[^\d+]/g, '')}`} className="text-base font-bold text-slate-800 dark:text-slate-200 hover:text-fuchsia-400 transition-colors">{site.data.settings.phone}</a>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-fuchsia-900/20 flex items-center justify-center shrink-0 border border-fuchsia-200 dark:border-fuchsia-900/30">
-                    <Mail size={20} className="text-fuchsia-500" />
-                  </div>
-                  <div className="pt-1">
-                    <div className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{(currentLangData.contact as any).emailInq}</div>
-                    <a href={`mailto:${site.data.settings.email}`} className="text-base font-bold text-slate-800 dark:text-slate-200 hover:text-fuchsia-400 transition-colors break-all">{site.data.settings.email}</a>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-fuchsia-900/20 flex items-center justify-center shrink-0 border border-fuchsia-200 dark:border-fuchsia-900/30">
-                    <Share2 size={20} className="text-fuchsia-500" />
-                  </div>
-                  <div className="pt-1">
-                    <div className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-1">{(currentLangData.contact as any).socialWeb}</div>
-                    <SocialLinks s={site.data.settings} size={14} className="flex items-center gap-4 mt-2" />
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-
-            <motion.div initial={{ opacity: 0, x: 30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-8 rounded-2xl">
-              <h3 className="text-fuchsia-500 text-xs font-bold uppercase tracking-widest mb-6">{currentLangData.contact.sendMessage}</h3>
-              <form className="space-y-5" onSubmit={validateForm}>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{language === 'en' ? 'First Name' : 'প্রথম নাম'}</label>
-                    <input type="text" value={formData.firstName} onChange={(e) => setFormData({...formData, firstName: e.target.value})} className={`w-full bg-slate-100 dark:bg-[#0d0436] border ${formErrors.firstName ? 'border-red-500' : 'border-slate-200 dark:border-slate-800/50'} rounded-lg px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-fuchsia-300 dark:border-fuchsia-500/50 focus:bg-slate-200 dark:bg-[#130545] transition-colors`} placeholder={language === 'en' ? 'John' : 'জন'} />
-                    {formErrors.firstName && <div className="text-xs text-red-500 mt-1">{formErrors.firstName}</div>}
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{language === 'en' ? 'Last Name' : 'শেষ নাম'}</label>
-                    <input type="text" value={formData.lastName} onChange={(e) => setFormData({...formData, lastName: e.target.value})} className={`w-full bg-slate-100 dark:bg-[#0d0436] border ${formErrors.lastName ? 'border-red-500' : 'border-slate-200 dark:border-slate-800/50'} rounded-lg px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-fuchsia-300 dark:border-fuchsia-500/50 focus:bg-slate-200 dark:bg-[#130545] transition-colors`} placeholder={language === 'en' ? 'Doe' : 'ডো'} />
-                    {formErrors.lastName && <div className="text-xs text-red-500 mt-1">{formErrors.lastName}</div>}
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{language === 'en' ? 'Email Address' : 'ইমেইল ঠিকানা'}</label>
-                  <input type="email" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} className={`w-full bg-slate-100 dark:bg-[#0d0436] border ${formErrors.email ? 'border-red-500' : 'border-slate-200 dark:border-slate-800/50'} rounded-lg px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-fuchsia-300 dark:border-fuchsia-500/50 focus:bg-slate-200 dark:bg-[#130545] transition-colors`} placeholder="john@example.com" />
-                  {formErrors.email && <div className="text-xs text-red-500 mt-1">{formErrors.email}</div>}
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{language === 'en' ? 'Message' : 'বার্তা'}</label>
-                  <textarea rows={4} value={formData.message} onChange={(e) => setFormData({...formData, message: e.target.value})} className={`w-full relative resize-none bg-slate-100 dark:bg-[#0d0436] border ${formErrors.message ? 'border-red-500' : 'border-slate-200 dark:border-slate-800/50'} rounded-lg px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-fuchsia-300 dark:border-fuchsia-500/50 focus:bg-slate-200 dark:bg-[#130545] transition-colors`} placeholder={language === 'en' ? 'How can I help you?' : 'আমি কীভাবে সাহায্য করতে পারি?'}></textarea>
-                  {formErrors.message && <div className="text-xs text-red-500 mt-1">{formErrors.message}</div>}
-                </div>
-                <button type="submit" className="w-full p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-lg group transition-all mt-2"><div className="w-full bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white group-hover:bg-transparent group-hover:text-white font-bold py-3.5 text-xs rounded-lg transition-all uppercase tracking-widest text-center h-full flex items-center justify-center">{currentLangData.contact.processSend}</div></button>
-              </form>
-            </motion.div>
-          </div>
-        </div>
-      </motion.section>
+      <ContactSection lang={language} settings={site.data.settings} social={<SocialLinks s={site.data.settings} size={14} className="flex items-center gap-2" />} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />
 
       <CtaBanner lang={language} settings={site.data.settings} />
 
@@ -1894,7 +1527,12 @@ export default function App() {
           </div>
           <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-slate-200 dark:border-white/10 pt-6 text-center md:flex-row md:text-left">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">© {new Date().getFullYear()} AL AMIN • {currentLangData.footer.designed}</div>
-            <a href="#admin" className="text-[10px] uppercase tracking-widest text-slate-500 hover:text-fuchsia-500 transition-colors">Admin</a>
+            <div className="flex items-center gap-3">
+              <button onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')} className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-white/15 px-3 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-500 transition-colors"><Languages size={13} />{language === 'en' ? 'বাংলা' : 'English'}</button>
+              <button onClick={() => setIsDarkMode(!isDarkMode)} className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-white/15 px-3 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-500 transition-colors">{isDarkMode ? <Sun size={13} /> : <Moon size={13} />}{isDarkMode ? (language === 'bn' ? 'লাইট' : 'Light') : (language === 'bn' ? 'ডার্ক' : 'Dark')}</button>
+              <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3 py-1.5 text-[11px] font-bold text-white hover:opacity-90 transition-opacity"><ArrowUp size={13} />{language === 'bn' ? 'উপরে' : 'Top'}</button>
+              <a href="#admin" className="text-[10px] uppercase tracking-widest text-slate-500 hover:text-fuchsia-500 transition-colors">Admin</a>
+            </div>
           </div>
         </div>
       </motion.footer>

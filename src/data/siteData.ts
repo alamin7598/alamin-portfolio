@@ -42,7 +42,16 @@ export type SiteSettings = {
   twitter: string;
 };
 
-export type SiteData = { version: 1; settings: SiteSettings; projects: Project[] };
+export type Testimonial = {
+  id: string;
+  visible: boolean;
+  rating: number;
+  name: Bi;
+  role: Bi;
+  quote: Bi;
+};
+
+export type SiteData = { version: 1; settings: SiteSettings; projects: Project[]; testimonials: Testimonial[] };
 
 export const defaultSettings: SiteSettings = {
   email: 'alaminbd7598@gmail.com',
@@ -367,8 +376,19 @@ export const defaultProjects: Project[] = [
   },
 ];
 
+// Sample reviews — replace with real ones in Admin -> Reviews.
+export const defaultTestimonials: Testimonial[] = [
+  { id: 'r1', visible: true, rating: 5, name: bi('Rafiqul Islam', 'রফিকুল ইসলাম'), role: bi('Quran Student', 'কুরআনের ছাত্র'),
+    quote: bi("Al Amin's Tajweed instruction is incredibly clear and patient. My recitation has improved immensely under his guidance.", 'আল আমিনের তাজবীদের নির্দেশনা অবিশ্বাস্যভাবে স্পষ্ট এবং ধৈর্যশীল। উনার নির্দেশনায় আমার তেলাওয়াত ব্যাপক উন্নতি হয়েছে।') },
+  { id: 'r2', visible: true, rating: 5, name: bi('Sarah Ahmed', 'সারা আহমেদ'), role: bi('Client', 'ক্লায়েন্ট'),
+    quote: bi('His IT support is flawless. Resolved our server issues quickly and set up an efficient workflow for our entire team.', 'উনার আইটি সাপোর্ট ত্রুটিহীন। আমাদের সার্ভারের সমস্যা দ্রুত সমাধান করেছেন এবং আমাদের পুরো টিমের জন্য একটি কার্যকরী ওয়ার্কফ্লো সেট আপ করেছেন।') },
+  { id: 'r3', visible: true, rating: 5, name: bi('Mahmud Hasan', 'মাহমুদ হাসান'), role: bi('Parent', 'অভিভাবক'),
+    quote: bi("A dedicated teacher who truly cares about his students' spiritual and academic growth. Highly recommended.", 'একজন নিবেদিতপ্রাণ শিক্ষক যিনি তার ছাত্রদের আধ্যাত্মিক ও শিক্ষাগত বৃদ্ধির ব্যাপারে সত্যই যত্নশীল। অত্যন্ত সুপারিশকৃত।') },
+];
+
 export const defaultSiteData: SiteData = {
   version: 1,
   settings: defaultSettings,
   projects: defaultProjects,
+  testimonials: defaultTestimonials,
 };
