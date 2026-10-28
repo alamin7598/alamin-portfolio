@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { CalendarDays, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, Clock, Copy, Globe2, Loader2, MessageCircle, Send, Video, XCircle } from 'lucide-react';
+import { CalendarDays, CalendarPlus, CheckCircle2, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Globe2, Loader2, MessageCircle, Send, Video, XCircle } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
 import { useSite } from '../data/siteContext';
 import type { AppointmentType, Provider, PublicBooking } from '../../shared/appointments';
@@ -75,6 +75,73 @@ const Confirmation = ({ lang, booking, token, fallback, onAnother }: { lang: Lan
 const Wrap = ({ bare, children }: { bare?: boolean; children: React.ReactNode }) => bare
   ? <div id="appointment" className="scroll-mt-28">{children}</div>
   : <section id="appointment" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30"><div className="mx-auto max-w-[1520px]">{children}</div></section>;
+
+
+/* ---------- service dropdown (grouped: free / paid) ---------- */
+const priceTag = (t: AppointmentType, bn: boolean) => (t.price ? `৳${num(t.price, bn)}` : (bn ? 'ফ্রি' : 'Free'));
+
+const ServicePicker = ({ lang, types, value, onPick }: { lang: Lang; types: AppointmentType[]; value?: AppointmentType; onPick: (t: AppointmentType) => void }) => {
+  const bn = lang === 'bn';
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', down); document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key); };
+  }, [open]);
+  const groups = [
+    { key: 'free', title: bn ? 'ফ্রি পরামর্শ' : 'Free consultations', items: types.filter(t => !t.price) },
+    { key: 'paid', title: bn ? 'পেইড কনসালটেশন' : 'Paid consultations', items: types.filter(t => t.price) },
+  ].filter(g => g.items.length);
+  if (!value) return null;
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(o => !o)}
+        className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition-all ${open ? 'border-fuchsia-500 ring-2 ring-fuchsia-500/20' : 'border-slate-200 dark:border-white/10 hover:border-fuchsia-400'} bg-white dark:bg-[#0b0220]`}>
+        <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: value.color }} />
+        <span className="min-w-0 flex-1 text-sm font-bold text-slate-900 dark:text-white">{value.title[lang]}</span>
+        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${value.price ? 'bg-amber-400/20 text-amber-600 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'}`}>{priceTag(value, bn)}</span>
+        <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div role="listbox" className="absolute left-0 right-0 z-30 mt-2 max-h-[22rem] overflow-y-auto rounded-2xl border border-fuchsia-300/40 dark:border-fuchsia-500/30 bg-white dark:bg-[#12042b] p-2 shadow-2xl shadow-fuchsia-900/30">
+          {groups.map(g => (
+            <div key={g.key} className="mb-1 last:mb-0">
+              <div className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">{g.title}</div>
+              {g.items.map(t => {
+                const on = t.id === value.id;
+                return (
+                  <button key={t.id} type="button" role="option" aria-selected={on} onClick={() => { onPick(t); setOpen(false); }}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${on ? 'bg-fuchsia-500/15' : 'hover:bg-slate-100 dark:hover:bg-white/5'}`}>
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: t.color }} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-slate-900 dark:text-white">{t.title[lang]}</span>
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">{num(t.duration, bn)} {bn ? 'মিনিট' : 'min'} · {providerLabel(t.provider, bn)}</span>
+                    </span>
+                    <span className="shrink-0 text-xs font-bold text-slate-600 dark:text-slate-300">{priceTag(t, bn)}</span>
+                    {on && <Check size={15} className="shrink-0 text-fuchsia-500" />}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-3 rounded-2xl border border-fuchsia-300/30 dark:border-fuchsia-500/20 bg-fuchsia-500/5 p-4">
+        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{value.desc[lang]}</p>
+        <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 dark:bg-white/10 px-3 py-1"><Clock size={12} className="text-fuchsia-500" />{num(value.duration, bn)} {bn ? 'মিনিট' : 'min'}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 dark:bg-white/10 px-3 py-1"><Video size={12} className="text-fuchsia-500" />{providerLabel(value.provider, bn)}</span>
+          <span className={`inline-flex items-center rounded-full px-3 py-1 ${value.price ? 'bg-amber-400/20 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}`}>{value.price ? `${bn ? 'ফি' : 'Fee'} ${priceTag(value, bn)}` : (bn ? 'সম্পূর্ণ ফ্রি' : 'Completely free')}</span>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 /* ---------- booking wizard ---------- */
 export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: Lang; settings: SiteSettings; heading?: React.ReactNode; bare?: boolean }) => {
@@ -172,25 +239,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
               {/* step 1: type */}
               <div className="lg:col-span-4">
                 <div className={label}>{bn ? '১. ধরন বেছে নিন' : '1 · Choose a session'}</div>
-                <div className="space-y-3">
-                  {types.map(t => {
-                    const on = t.id === type?.id;
-                    return (
-                      <button key={t.id} type="button" onClick={() => { setTypeId(t.id); setDate(''); setSlot(''); }} aria-pressed={on}
-                        className={`w-full rounded-2xl border p-4 text-left transition-all ${on ? 'border-fuchsia-500 bg-fuchsia-500/10 shadow-lg shadow-fuchsia-900/20' : 'border-slate-200 dark:border-white/10 hover:border-fuchsia-400'}`}>
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="flex items-center gap-2 font-bold text-slate-900 dark:text-white"><span className="h-2.5 w-2.5 rounded-full" style={{ background: t.color }} />{t.title[lang]}</span>
-                          <span className="rounded-full bg-slate-100 dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">{num(t.duration, bn)} {bn ? 'মি.' : 'min'}</span>
-                        </div>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{t.desc[lang]}</p>
-                        <div className="mt-2 flex items-center justify-between gap-2 text-[11px] font-semibold">
-                          <span className="inline-flex items-center gap-1.5 text-fuchsia-600 dark:text-fuchsia-300"><Video size={12} />{providerLabel(t.provider, bn)}</span>
-                          <span className={`rounded-full px-2.5 py-0.5 font-bold ${t.price ? 'bg-amber-400/20 text-amber-600 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'}`}>{t.price ? `৳${num(t.price, bn)}` : (bn ? 'সম্পূর্ণ ফ্রি' : 'Free')}</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                <ServicePicker lang={lang} types={types} value={type} onPick={t => { setTypeId(t.id); setDate(''); setSlot(''); }} />
               </div>
 
               {/* step 2: date & time */}
