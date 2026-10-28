@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown, ArrowLeft, ArrowUp, Copy, Download, Eye, EyeOff, ImageIcon, KeyRound, Link2, LogOut, Pencil, Plus,
-  RotateCcw, Save, Settings, ShieldCheck, Star, Trash2, Upload, X, FolderGit2, CheckCircle2, AlertTriangle
+  RotateCcw, Save, Settings, ShieldCheck, Star, Trash2, Upload, X, FolderGit2, CheckCircle2, AlertTriangle, MessageSquareQuote
 } from 'lucide-react';
-import { categories, defaultSiteData, type CategoryId, type Project, type SiteData, type SiteSettings } from '../data/siteData';
+import { categories, defaultSiteData, type CategoryId, type Project, type SiteData, type SiteSettings, type Testimonial } from '../data/siteData';
 
 type Props = {
   data: SiteData;
@@ -208,13 +208,48 @@ const ProjectEditor = ({ initial, onSave, onCancel }: { initial: Project; onSave
   );
 };
 
+/* ---------- review editor ---------- */
+const blankReview = (): Testimonial => ({ id: 'r' + Date.now().toString(36), visible: true, rating: 5, name: { en: '', bn: '' }, role: { en: '', bn: '' }, quote: { en: '', bn: '' } });
+
+const ReviewEditor = ({ initial, onSave, onCancel }: { initial: Testimonial; onSave: (t: Testimonial) => void; onCancel: () => void }) => {
+  const [t, setT] = useState<Testimonial>(initial);
+  const [err, setErr] = useState('');
+  const setBi = (k: 'name' | 'role' | 'quote', l: 'en' | 'bn', v: string) => setT(p => ({ ...p, [k]: { ...p[k], [l]: v } }));
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!t.name.en.trim() || !t.quote.en.trim()) { setErr('English name and review text are required.'); return; }
+    onSave({ ...t, name: { en: t.name.en.trim(), bn: t.name.bn.trim() || t.name.en.trim() }, role: { en: t.role.en.trim(), bn: t.role.bn.trim() || t.role.en.trim() }, quote: { en: t.quote.en.trim(), bn: t.quote.bn.trim() || t.quote.en.trim() } });
+  };
+  return (
+    <div className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
+      <form onSubmit={submit} className="w-full max-w-2xl rounded-2xl border border-fuchsia-900/40 bg-[#090226] p-6 sm:p-8 shadow-2xl">
+        <div className="mb-6 flex items-center justify-between"><h2 className="font-display text-xl font-bold text-white">{initial.name.en ? 'Edit review' : 'New review'}</h2><button type="button" onClick={onCancel} aria-label="Close" className="text-slate-400 hover:text-white"><X size={20} /></button></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><label className={label}>Name (English) *</label><input className={input} value={t.name.en} onChange={e => setBi('name', 'en', e.target.value)} /></div>
+          <div><label className={label}>Name (বাংলা)</label><input className={input} value={t.name.bn} onChange={e => setBi('name', 'bn', e.target.value)} /></div>
+          <div><label className={label}>Role (English)</label><input className={input} value={t.role.en} onChange={e => setBi('role', 'en', e.target.value)} placeholder="Client, Student, Parent…" /></div>
+          <div><label className={label}>Role (বাংলা)</label><input className={input} value={t.role.bn} onChange={e => setBi('role', 'bn', e.target.value)} /></div>
+          <div className="sm:col-span-2"><label className={label}>Review (English) *</label><textarea rows={3} className={input} value={t.quote.en} onChange={e => setBi('quote', 'en', e.target.value)} /></div>
+          <div className="sm:col-span-2"><label className={label}>Review (বাংলা)</label><textarea rows={3} className={input} value={t.quote.bn} onChange={e => setBi('quote', 'bn', e.target.value)} /></div>
+          <div><label className={label}>Rating</label><select className={input} value={t.rating} onChange={e => setT({ ...t, rating: Number(e.target.value) })}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} ★</option>)}</select></div>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-300"><input type="checkbox" checked={t.visible} onChange={e => setT({ ...t, visible: e.target.checked })} /> Visible on the site</label>
+        </div>
+        {err && <p role="alert" className="mt-4 text-xs text-red-400">{err}</p>}
+        <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={onCancel} className={btnGhost}>Cancel</button><button type="submit" className={btnPrimary}><Save size={14} /> Save review</button></div>
+      </form>
+    </div>
+  );
+};
+
 /* ---------- dashboard ---------- */
-type Tab = 'projects' | 'contact' | 'backup';
+type Tab = 'projects' | 'reviews' | 'contact' | 'backup';
 
 const Dashboard = ({ data, save, reset, exit }: Props) => {
   const [tab, setTab] = useState<Tab>('projects');
   const [editing, setEditing] = useState<Project | null>(null);
   const [isNew, setIsNew] = useState(false);
+  const [editingReview, setEditingReview] = useState<Testimonial | null>(null);
+  const [isNewReview, setIsNewReview] = useState(false);
   const [toast, setToast] = useState<{ ok: boolean; msg: string } | null>(null);
   const [settings, setSettings] = useState<SiteSettings>(data.settings);
   const importRef = useRef<HTMLInputElement>(null);
@@ -263,13 +298,14 @@ const Dashboard = ({ data, save, reset, exit }: Props) => {
     try {
       const parsed = JSON.parse(await f.text()) as SiteData;
       if (parsed.version !== 1 || !Array.isArray(parsed.projects)) throw new Error();
-      commit({ ...defaultSiteData, ...parsed, settings: { ...defaultSiteData.settings, ...parsed.settings } }, 'Backup imported');
+      commit({ ...defaultSiteData, ...parsed, settings: { ...defaultSiteData.settings, ...parsed.settings }, testimonials: Array.isArray(parsed.testimonials) ? parsed.testimonials : defaultSiteData.testimonials }, 'Backup imported');
     } catch { setToast({ ok: false, msg: 'That file is not a valid portfolio backup.' }); }
   };
 
   const cats = (id: CategoryId) => categories.find(c => c.id === id)?.label.en;
   const tabs: { id: Tab; icon: React.ReactNode; name: string }[] = [
     { id: 'projects', icon: <FolderGit2 size={15} />, name: 'Projects' },
+    { id: 'reviews', icon: <MessageSquareQuote size={15} />, name: 'Reviews' },
     { id: 'contact', icon: <Settings size={15} />, name: 'Contact & Social' },
     { id: 'backup', icon: <Download size={15} />, name: 'Backup' },
   ];
@@ -336,6 +372,34 @@ const Dashboard = ({ data, save, reset, exit }: Props) => {
           </>
         )}
 
+        {tab === 'reviews' && (
+          <>
+            <div className="mb-4 flex items-center justify-between">
+              <div><h2 className="font-display text-xl font-bold text-white">Client & Student Reviews</h2><p className="text-xs text-slate-400">The current three are samples — replace them with real reviews.</p></div>
+              <button className={btnPrimary} onClick={() => { setIsNewReview(true); setEditingReview(blankReview()); }}><Plus size={14} /> Add review</button>
+            </div>
+            <ul className="space-y-3">
+              {data.testimonials.map((t, i) => (
+                <li key={t.id} className={`flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-[#090226] p-4 ${t.visible ? '' : 'opacity-60'}`}>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 font-bold text-white">{t.name.en}<span className="text-[11px] font-normal text-amber-400">{'★'.repeat(t.rating)}</span></div>
+                    <div className="text-[11px] text-slate-400">{t.role.en}</div>
+                    <p className="mt-1 line-clamp-2 text-xs text-slate-300">{t.quote.en}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button title="Move up" disabled={i === 0} onClick={() => { const a = [...data.testimonials]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; commit({ ...data, testimonials: a }, 'Order updated'); }} className={`${btnGhost} px-2 disabled:opacity-30`}><ArrowUp size={14} /></button>
+                    <button title="Move down" disabled={i === data.testimonials.length - 1} onClick={() => { const a = [...data.testimonials]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; commit({ ...data, testimonials: a }, 'Order updated'); }} className={`${btnGhost} px-2 disabled:opacity-30`}><ArrowDown size={14} /></button>
+                    <button title={t.visible ? 'Hide' : 'Show'} onClick={() => commit({ ...data, testimonials: data.testimonials.map(x => x.id === t.id ? { ...x, visible: !x.visible } : x) })} className={`${btnGhost} px-2`}>{t.visible ? <Eye size={14} /> : <EyeOff size={14} />}</button>
+                    <button title="Edit" onClick={() => { setIsNewReview(false); setEditingReview(t); }} className={`${btnGhost} px-2`}><Pencil size={14} /></button>
+                    <button title="Delete" onClick={() => { if (confirm(`Delete the review by "${t.name.en}"?`)) commit({ ...data, testimonials: data.testimonials.filter(x => x.id !== t.id) }, 'Review deleted'); }} className={`${btnGhost} px-2 hover:!border-red-500 hover:!text-red-400`}><Trash2 size={14} /></button>
+                  </div>
+                </li>
+              ))}
+              {data.testimonials.length === 0 && <li className="rounded-xl border border-dashed border-slate-700 p-10 text-center text-sm text-slate-400">No reviews yet. The section will show a “be the first” message.</li>}
+            </ul>
+          </>
+        )}
+
         {tab === 'contact' && (
           <form onSubmit={e => { e.preventDefault(); commit({ ...data, settings }, 'Contact details saved'); }} className="max-w-2xl">
             <h2 className="mb-1 font-display text-xl font-bold text-white">Contact & Social</h2>
@@ -365,6 +429,12 @@ const Dashboard = ({ data, save, reset, exit }: Props) => {
         )}
       </main>
 
+      {editingReview && <ReviewEditor key={editingReview.id + isNewReview} initial={editingReview} onCancel={() => setEditingReview(null)} onSave={t => {
+        const list = data.testimonials;
+        let id = t.id; let n = 2; while (isNewReview && list.some(x => x.id === id)) id = `${t.id}-${n++}`;
+        commit({ ...data, testimonials: isNewReview ? [...list, { ...t, id }] : list.map(x => x.id === editingReview.id ? t : x) }, isNewReview ? 'Review added' : 'Review updated');
+        setEditingReview(null);
+      }} />}
       {editing && <ProjectEditor key={editing.id + isNew} initial={editing} onSave={onSaveProject} onCancel={() => setEditing(null)} />}
       {toast && (
         <div role="status" className={`fixed bottom-6 left-1/2 z-[400] -translate-x-1/2 inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-medium shadow-2xl ${toast.ok ? 'bg-slate-900 text-white border border-slate-700' : 'bg-red-600 text-white'}`}>
