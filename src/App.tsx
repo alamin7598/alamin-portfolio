@@ -1082,7 +1082,7 @@ export default function App() {
       
       {/* Navigation */}
       <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white dark:bg-[#05011a]/95 backdrop-blur-md border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 shadow-lg' : 'bg-transparent py-6'}`}>
-        <div className="max-w-6xl mx-auto px-6 flex justify-between items-center">
+        <div className="max-w-[1360px] mx-auto px-6 flex justify-between items-center">
           <a href="#home" className="flex items-center gap-3 shrink-0 mr-6">
             <div className="w-10 h-10 bg-fuchsia-600 rounded-full ring-2 ring-fuchsia-500/60 flex items-center justify-center font-bold text-black text-xl overflow-hidden shrink-0">
               <img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" onError={(e) => {
@@ -1205,14 +1205,16 @@ export default function App() {
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-fuchsia-300/40 via-transparent to-transparent dark:from-fuchsia-500/20"></div>
         </div>
         
-        <div className="z-10 w-full max-w-4xl mx-auto flex flex-col items-center">
-          <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 p-10 md:p-16 rounded-[3rem] shadow-2xl relative">
-            <div className="mb-8 w-full flex justify-center"><GreetingPill lang={language} /></div>
+        <div className="z-10 w-full max-w-[1360px] mx-auto flex flex-col items-center">
+          <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 p-8 md:px-16 md:py-10 rounded-[3rem] shadow-2xl relative">
+            <div className="mb-5 w-full flex justify-center"><GreetingPill lang={language} /></div>
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-6 flex flex-col items-center gap-3"><ArabicSalam /><WelcomePill lang={language} /></motion.div>
+
             <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1, y: [0, -10, 0] }}
             transition={{ opacity: { duration: 0.5 }, scale: { duration: 0.5 }, y: { repeat: Infinity, duration: 4, ease: "easeInOut" } }}
-            className="mb-10 relative mx-auto w-40 h-40 md:w-52 md:h-52"
+            className="mb-8 relative mx-auto w-40 h-40 md:w-52 md:h-52"
           >
             <div className="absolute -inset-5 rounded-full bg-fuchsia-500/30 blur-2xl" />
             <div className="absolute -inset-[5px] rounded-full motion-safe:animate-[spin_8s_linear_infinite]" style={{ background: 'conic-gradient(from 0deg, #d946ef, #6366f1, #22d3ee, #d946ef)' }} />
@@ -1224,8 +1226,7 @@ export default function App() {
               <span className="hidden absolute inset-0 flex items-center justify-center font-display text-5xl font-bold text-slate-900">AA</span>
             </div>
           </motion.div>
-          
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-5 flex flex-col items-center gap-4"><ArabicSalam lang={language} /><WelcomePill lang={language} /></motion.div>
+
           
           <motion.h1 
             initial={{ opacity: 0, y: 20 }}
@@ -1275,7 +1276,7 @@ export default function App() {
 
       {/* Profile & {(currentLangData.profile as any).highlights} Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="profile" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-[1360px] mx-auto">
           <SectionHeading subtitle={currentLangData.profile.subtitle} title={currentLangData.profile.title} />
           
           <div className="grid lg:grid-cols-12 gap-8">
@@ -1412,7 +1413,7 @@ export default function App() {
 
       {/* Resume Section (Experience & Education) */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="resume" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-white dark:bg-[#12042b]/50">
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-[1360px] mx-auto">
           <SectionHeading subtitle={currentLangData.resume.subtitle} title={currentLangData.resume.title} />
           
           <div className="grid lg:grid-cols-2 gap-12">
@@ -1485,7 +1486,7 @@ export default function App() {
       {/* Learning Journey Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="journey" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 relative overflow-hidden">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-4xl h-[400px] bg-purple-600/10 blur-[100px] rounded-full pointer-events-none"></div>
-        <div className="max-w-6xl mx-auto relative z-10">
+        <div className="max-w-[1360px] mx-auto relative z-10">
           <div className="mb-12">
             <h2 className="text-purple-500 text-xs font-bold uppercase tracking-widest mb-2 flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-purple-500"></span>{language === "bn" ? "বর্তমান ফোকাস" : "Current Focus"}</h2>
@@ -1542,7 +1543,7 @@ export default function App() {
 
       {/* Skills Matrix Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="skills" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-[1360px] mx-auto">
           <SectionHeading subtitle={currentLangData.skills.subtitle} title={currentLangData.skills.title} />
           
           <div className="grid lg:grid-cols-12 gap-8">
@@ -1623,7 +1624,7 @@ export default function App() {
 
       {/* Training & Bootcamp Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="trainings" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-[1360px] mx-auto">
           <SectionHeading subtitle={currentLangData.trainings.subtitle} title={currentLangData.trainings.title} />
           
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -1670,7 +1671,7 @@ export default function App() {
 
       {/* Featured Projects Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="projects" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-[1360px] mx-auto">
           <SectionHeading subtitle={currentLangData.projects.subtitle} title={currentLangData.projects.title} />
 
           <ProjectsGallery projects={site.data.projects} lang={language} />
@@ -1722,7 +1723,7 @@ export default function App() {
 
       {/* Testimonials Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="testimonials" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-[1360px] mx-auto">
           <SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />
           <div className="grid md:grid-cols-3 gap-6">
             {currentLangData.testimonialsList.map((test, i) => (
@@ -1759,7 +1760,7 @@ export default function App() {
 
       {/* Contact Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="contact" className="py-24 bg-white dark:bg-[#12042b]/50 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-        <div className="max-w-5xl mx-auto">
+        <div className="max-w-[1360px] mx-auto">
           <SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />
           
           <div className="grid md:grid-cols-2 gap-12">
@@ -1837,7 +1838,7 @@ export default function App() {
 
       {/* Footer */}
       <motion.footer initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} className="px-6 pt-14 pb-8 bg-slate-100 dark:bg-[#07011a]/80 border-t border-slate-200 dark:border-fuchsia-900/30 relative overflow-hidden">
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-[1360px] mx-auto">
           <div className="grid gap-10 md:grid-cols-4">
             <div className="md:col-span-2">
               <div className="flex items-center gap-3">

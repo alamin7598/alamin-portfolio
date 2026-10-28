@@ -14,6 +14,11 @@
   font-family: var(--font-bengali) !important;
 }
 
+/* Salam block looks the same in every language: pin each line's font after the Bengali override */
+.salam .salam-ar, .salam .salam-ar * { font-family: "Amiri", serif !important; }
+.salam .salam-en, .salam .salam-en * { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif !important; }
+.salam .salam-bn, .salam .salam-bn * { font-family: "Hind Siliguri", ui-sans-serif, system-ui, sans-serif !important; }
+
 html {
   scroll-behavior: smooth;
 }

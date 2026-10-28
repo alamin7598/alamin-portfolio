@@ -45,15 +45,14 @@ export const GreetingPill = ({ lang }: { lang: Lang }) => {
   );
 };
 
-/** Arabic salam calligraphy + transliteration. */
-export const ArabicSalam = ({ lang }: { lang: Lang }) => (
-  <div className="text-center">
-    <div dir="rtl" lang="ar" className="font-['Amiri',serif] text-3xl leading-[1.7] text-slate-900 dark:text-white sm:text-4xl md:text-6xl" style={{ textShadow: '0 0 30px rgba(217,70,239,0.45)' }}>
+/** Arabic salam — identical in every language (fonts are pinned via .salam). */
+export const ArabicSalam = () => (
+  <div className="salam text-center">
+    <div dir="rtl" lang="ar" className="salam-ar text-3xl leading-[1.7] text-slate-900 dark:text-white sm:text-4xl md:text-6xl" style={{ textShadow: '0 0 30px rgba(217,70,239,0.45)' }}>
       السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ
     </div>
-    <div className="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200 md:text-base">
-      {lang === 'bn' ? 'আসসালামু আলাইকুম ওয়া রাহমাতুল্লাহ' : 'Assalamu Alaikum Wa Rahmatullah'}
-    </div>
+    <div className="salam-en mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200 md:text-base">Assalamu Alaikum Wa Rahmatullah</div>
+    <div className="salam-bn mt-0.5 text-sm text-slate-500 dark:text-slate-300 md:text-base">আসসালামু আলাইকুম ওয়া রাহমাতুল্লাহ</div>
   </div>
 );
 
