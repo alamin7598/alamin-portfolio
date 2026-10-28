@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -19,7 +19,19 @@ html {
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 dark:bg-[#030014] dark:text-slate-200 font-sans antialiased transition-colors duration-300;
+  @apply bg-slate-50 text-slate-900 dark:text-slate-200 font-sans antialiased transition-colors duration-300;
+}
+
+/* Deep purple gradient (dark mode) */
+.dark body {
+  background-color: #07011a;
+  background-image:
+    radial-gradient(1100px 600px at 15% -5%, rgba(168, 85, 247, 0.38), transparent 60%),
+    radial-gradient(900px 520px at 95% 8%, rgba(217, 70, 239, 0.22), transparent 60%),
+    linear-gradient(180deg, #2a0a52 0%, #1a0640 30%, #10042b 65%, #07011a 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  min-height: 100vh;
 }
 
 @keyframes floaty {
