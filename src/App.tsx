@@ -4,6 +4,8 @@ import logoImg from './logo.jpg';
 import { useSiteData } from './data/store';
 import { ProjectsGallery } from './components/ProjectsSection';
 import { AdminPanel } from './admin/AdminPanel';
+import { GreetingPill, ArabicSalam, WelcomePill, HeroStats } from './components/HeroExtras';
+import { ServicesSection, FaqSection, CtaBanner } from './components/Services';
 import type { SiteSettings } from './data/siteData';
 import { motion, useScroll, useSpring, animate, useInView, AnimatePresence } from 'motion/react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
@@ -13,51 +15,6 @@ import {
   Code, Database, Zap, MonitorPlay, Sparkles,
   Moon, Sun, Quote, ExternalLink, Github, Printer, Filter, Languages, Linkedin, Facebook, Twitter, Instagram, Youtube, MessageCircle, ArrowUp, Star, Clock, FolderGit2, Type
 } from 'lucide-react';
-
-const DigitalClock = ({ language }: { language: string }) => {
-  const [time, setTime] = useState(new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const dateFormatter = new Intl.DateTimeFormat(language === 'bn' ? 'bn-BD' : 'en-GB', {
-    timeZone: 'Asia/Dhaka',
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  });
-
-  const timeFormatter = new Intl.DateTimeFormat(language === 'bn' ? 'bn-BD' : 'en-GB', {
-    timeZone: 'Asia/Dhaka',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true
-  });
-
-  return (
-    <div className="fixed bottom-6 left-4 md:left-6 z-[90] flex flex-col items-start gap-1 px-4 py-3 bg-gradient-to-br from-white/90 to-white/60 dark:from-[#0d0436]/95 dark:to-[#05011a]/80 backdrop-blur-md border border-white/60 dark:border-fuchsia-900/40 rounded-2xl shadow-lg shadow-fuchsia-900/10 hover:shadow-fuchsia-900/20 transition-all duration-300 pointer-events-auto scale-[0.85] md:scale-90 origin-bottom-left">
-      <div className="flex items-center gap-2 mb-0.5">
-        <Clock size={14} className="text-fuchsia-500 animate-pulse" />
-        <span className="text-[10px] font-bold tracking-widest uppercase text-slate-500 dark:text-slate-400">
-           {language === 'bn' ? 'ঢাকা, বাংলাদেশ' : 'Dhaka, Bangladesh'}
-        </span>
-      </div>
-      
-      <div className="flex flex-col">
-        <div className="text-[11px] text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider mb-1">
-          {dateFormatter.format(time)}
-        </div>
-        <div className="text-lg font-mono font-bold text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-600 to-purple-600 dark:from-fuchsia-400 dark:to-purple-400 tracking-tight leading-none">
-          {timeFormatter.format(time)}
-        </div>
-      </div>
-    </div>
-  );
-};
 
 
 
@@ -870,7 +827,7 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
               </button>
             </div>
             
-            <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50 dark:bg-[#05011a]">
+            <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50 dark:bg-[#12042b]/50">
               {messages.map((msg, idx) => (
                 <div key={idx} className={'flex ' + (msg.role === 'user' ? 'justify-end' : 'justify-start')}>
                   <div className={(msg.role === 'user' ? 'bg-gradient-to-r from-fuchsia-500 to-purple-500 text-white rounded-tr-sm shadow-md' : 'bg-white dark:bg-[#0d0436] text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-800 rounded-tl-sm shadow-sm') + ' max-w-[85%] rounded-2xl px-3 py-2 text-[13px] leading-relaxed'}>
@@ -1055,6 +1012,7 @@ export default function App() {
             { name: 'Resume', href: '#resume' },
             { name: 'Journey', href: '#journey' },
             { name: 'Skills', href: '#skills' },
+            { name: 'Services', href: '#services' },
             { name: 'Projects', href: '#projects' },
             { name: 'Feedback', href: '#testimonials' },
             { name: 'Contact', href: '#contact' }
@@ -1091,6 +1049,7 @@ export default function App() {
             { name: 'রেজুমে', href: '#resume' },
             { name: 'যাত্রা', href: '#journey' },
             { name: 'দক্ষতা', href: '#skills' },
+            { name: 'সার্ভিস', href: '#services' },
             { name: 'প্রজেক্ট', href: '#projects' },
             { name: 'মতামত', href: '#testimonials' },
             { name: 'যোগাযোগ', href: '#contact' }
@@ -1117,15 +1076,14 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen bg-slate-50 dark:bg-[#030014] text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${language === 'bn' ? 'font-bengali' : 'font-sans'}`}>
+    <div className={`min-h-screen bg-slate-50 dark:bg-transparent text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${language === 'bn' ? 'font-bengali' : 'font-sans'}`}>
       
       <motion.div className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-fuchsia-400 to-purple-600 z-[100] origin-left" style={{ scaleX }} />
-      <DigitalClock language={language} />
       
       {/* Navigation */}
       <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white dark:bg-[#05011a]/95 backdrop-blur-md border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 shadow-lg' : 'bg-transparent py-6'}`}>
         <div className="max-w-6xl mx-auto px-6 flex justify-between items-center">
-          <a href="#home" className="flex items-center gap-3">
+          <a href="#home" className="flex items-center gap-3 shrink-0 mr-6">
             <div className="w-10 h-10 bg-fuchsia-600 rounded-full ring-2 ring-fuchsia-500/60 flex items-center justify-center font-bold text-black text-xl overflow-hidden shrink-0">
               <img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
@@ -1244,11 +1202,12 @@ export default function App() {
       {/* Hero Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="home" className="relative min-h-screen flex flex-col items-center justify-center pt-24 pb-10 px-6">
         <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-fuchsia-900/20 via-[#030014] to-[#030014]"></div>
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-fuchsia-300/40 via-transparent to-transparent dark:from-fuchsia-500/20"></div>
         </div>
         
         <div className="z-10 w-full max-w-4xl mx-auto flex flex-col items-center">
           <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 p-10 md:p-16 rounded-[3rem] shadow-2xl relative">
+            <div className="mb-8 w-full flex justify-center"><GreetingPill lang={language} /></div>
             <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1, y: [0, -10, 0] }}
@@ -1266,12 +1225,7 @@ export default function App() {
             </div>
           </motion.div>
           
-          <motion.h2 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="text-fuchsia-500 font-bold tracking-widest uppercase text-[10px] sm:text-xs mb-4"
-          >{language === "bn" ? "আসসালামু আলাইকুম ওয়ারাহমাতুল্লাহ" : "Assalamu Alaikum Wa-rahmatullah"}</motion.h2>
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-5 flex flex-col items-center gap-4"><ArabicSalam lang={language} /><WelcomePill lang={language} /></motion.div>
           
           <motion.h1 
             initial={{ opacity: 0, y: 20 }}
@@ -1279,7 +1233,7 @@ export default function App() {
             transition={{ delay: 0.3 }}
             className="text-5xl md:text-7xl font-display font-bold tracking-tight text-slate-900 dark:text-white mb-6 leading-none"
           >
-            {currentLangData.hero.greeting} <span className="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 to-blue-400">{currentLangData.hero.name}</span>
+            {currentLangData.hero.greeting} <span className="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-purple-400 to-amber-300">{currentLangData.hero.name}</span>
           </motion.h1>
           
           <RoleCarousel roles={currentLangData.hero.roles} />
@@ -1314,6 +1268,7 @@ export default function App() {
               </div>
             </a>
           </motion.div>
+          <HeroStats lang={language} projects={site.data.projects.filter(p => p.visible).length} />
           </div>
         </div>
       </motion.section>
@@ -1456,7 +1411,7 @@ export default function App() {
       </motion.section>
 
       {/* Resume Section (Experience & Education) */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="resume" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-white dark:bg-[#05011a]">
+      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="resume" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-white dark:bg-[#12042b]/50">
         <div className="max-w-6xl mx-auto">
           <SectionHeading subtitle={currentLangData.resume.subtitle} title={currentLangData.resume.title} />
           
@@ -1663,8 +1618,11 @@ export default function App() {
       </motion.section>
 
       
+      {/* Services Section */}
+      <ServicesSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'আমি যা করি' : 'What I do'} title={language === 'bn' ? 'আমার সার্ভিসসমূহ' : 'Services & Expertise'} />} />
+
       {/* Training & Bootcamp Section */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="trainings" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#05011a]">
+      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="trainings" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
         <div className="max-w-6xl mx-auto">
           <SectionHeading subtitle={currentLangData.trainings.subtitle} title={currentLangData.trainings.title} />
           
@@ -1711,7 +1669,7 @@ export default function App() {
 
 
       {/* Featured Projects Section */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="projects" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#05011a]">
+      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="projects" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
         <div className="max-w-6xl mx-auto">
           <SectionHeading subtitle={currentLangData.projects.subtitle} title={currentLangData.projects.title} />
 
@@ -1796,8 +1754,11 @@ export default function App() {
         </div>
       </motion.section>
 
+      {/* FAQ Section */}
+      <FaqSection lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'জানতে চান?' : 'Good to know'} title={language === 'bn' ? 'সচরাচর জিজ্ঞাসিত প্রশ্ন' : 'Frequently Asked Questions'} />} />
+
       {/* Contact Section */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="contact" className="py-24 bg-white dark:bg-[#05011a] px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="contact" className="py-24 bg-white dark:bg-[#12042b]/50 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
         <div className="max-w-5xl mx-auto">
           <SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />
           
@@ -1872,25 +1833,46 @@ export default function App() {
         </div>
       </motion.section>
 
+      <CtaBanner lang={language} settings={site.data.settings} />
+
       {/* Footer */}
-      <motion.footer initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} className="px-8 py-8 bg-slate-50 dark:bg-[#030014] border-t border-slate-200 dark:border-slate-200 dark:border-slate-800/30 flex flex-col items-center justify-center text-center relative overflow-hidden group">
-        <HoverGlowBackground />
-        <div className="relative z-10 w-full flex flex-col items-center justify-center text-center">
-        <div className="w-14 h-14 bg-fuchsia-900/20 text-fuchsia-500 rounded-full ring-2 ring-fuchsia-500/50 overflow-hidden flex items-center justify-center font-bold text-xl mb-5 border border-fuchsia-200 dark:border-fuchsia-900/30">
-          <img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" onError={(e) => {
-            (e.target as HTMLImageElement).style.display = 'none';
-            (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
-          }} />
-          <span className="hidden">AA</span>
+      <motion.footer initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} className="px-6 pt-14 pb-8 bg-slate-100 dark:bg-[#07011a]/80 border-t border-slate-200 dark:border-fuchsia-900/30 relative overflow-hidden">
+        <div className="max-w-6xl mx-auto">
+          <div className="grid gap-10 md:grid-cols-4">
+            <div className="md:col-span-2">
+              <div className="flex items-center gap-3">
+                <div className="w-14 h-14 rounded-full ring-2 ring-fuchsia-500/50 overflow-hidden shrink-0 bg-fuchsia-900/20">
+                  <img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" />
+                </div>
+                <div>
+                  <div className="font-display text-lg font-bold text-slate-900 dark:text-white">{currentLangData.hero.name}</div>
+                  <div className="text-xs font-semibold text-amber-600 dark:text-amber-300">{(currentLangData.footer as any).role || 'Hafez, Instructor & IT Professional'}</div>
+                </div>
+              </div>
+              <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-600 dark:text-slate-400">{language === 'bn' ? 'ইসলামী শিক্ষা, আইটি অপারেশনস ও এআই-চালিত ওয়েব ডেভেলপমেন্টে পেশাদারিত্বের সাথে সেবা দিচ্ছি।' : 'Delivering professional excellence across Islamic instruction, IT operations and AI-driven web development.'}</p>
+              <SocialLinks s={site.data.settings} size={16} className="mt-5 flex flex-wrap gap-3" />
+            </div>
+            <div>
+              <h5 className="text-[11px] font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-400 mb-4">{language === 'bn' ? 'দ্রুত লিংক' : 'Quick links'}</h5>
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm text-slate-600 dark:text-slate-400">
+                {t.nav.map((l) => (<li key={l.href}><a href={l.href} className="hover:text-fuchsia-500 transition-colors">{l.name}</a></li>))}
+                <li><a href="#faq" className="hover:text-fuchsia-500 transition-colors">{language === 'bn' ? 'প্রশ্নোত্তর' : 'FAQ'}</a></li>
+              </ul>
+            </div>
+            <div>
+              <h5 className="text-[11px] font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-400 mb-4">{language === 'bn' ? 'যোগাযোগ' : 'Contact'}</h5>
+              <ul className="space-y-3 text-sm text-slate-600 dark:text-slate-400">
+                <li className="flex items-start gap-2"><Phone size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`tel:${site.data.settings.phone.replace(/[^\d+]/g, '')}`} className="hover:text-fuchsia-500">{site.data.settings.phone}</a></li>
+                <li className="flex items-start gap-2"><Mail size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`mailto:${site.data.settings.email}`} className="break-all hover:text-fuchsia-500">{site.data.settings.email}</a></li>
+                <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><span>{site.data.settings.address}</span></li>
+              </ul>
+            </div>
+          </div>
+          <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-slate-200 dark:border-white/10 pt-6 text-center md:flex-row md:text-left">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">© {new Date().getFullYear()} AL AMIN • {currentLangData.footer.designed}</div>
+            <a href="#admin" className="text-[10px] uppercase tracking-widest text-slate-500 hover:text-fuchsia-500 transition-colors">Admin</a>
+          </div>
         </div>
-        <SocialLinks s={site.data.settings} size={18} className="flex flex-wrap justify-center gap-4 mb-5" big />
-        <div className="text-[11px] text-slate-500 font-bold tracking-wider uppercase mb-2">
-          © {new Date().getFullYear()} AL AMIN • {currentLangData.footer.designed}
-        </div>
-        <div className="text-[10px] text-slate-600 uppercase tracking-widest mt-1 font-bold">{(currentLangData.footer as any).role || 'Hafez, Instructor & IT Professional'}
-        </div>
-        <a href="#admin" className="mt-4 text-[10px] uppercase tracking-widest text-slate-500 hover:text-fuchsia-500 transition-colors">Admin</a>
-      </div>
       </motion.footer>
 
       
