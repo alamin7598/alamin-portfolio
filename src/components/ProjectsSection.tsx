@@ -336,7 +336,7 @@ export const ProjectsGallery = ({ projects, lang }: { projects: Project[]; lang:
         ))}
       </div>
 
-      <div key={filter} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div key={filter} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6">
         {shown.map((p, i) => <ProjectCard key={p.id} p={p} lang={lang} t={t} index={i} onOpen={() => setOpenId(p.id)} />)}
       </div>
       {shown.length === 0 && <p className="text-center text-sm text-slate-500 py-12">{t.empty}</p>}

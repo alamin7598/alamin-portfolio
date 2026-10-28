@@ -90,3 +90,25 @@ export const HeroStats = ({ lang, projects, categories }: { lang: Lang; projects
     </div>
   );
 };
+
+/** Animated backdrop inside the hero card: drifting aurora blobs, rotating 8-point star, grid, light sweep and a travelling border glow. */
+export const HeroCardFx = () => (
+  <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[3rem]">
+    <div className="hero-aurora hero-aurora-a" />
+    <div className="hero-aurora hero-aurora-b" />
+    <div className="hero-aurora hero-aurora-c" />
+    <div className="hero-grid" />
+    <svg className="hero-star" viewBox="-100 -100 200 200">
+      {[0, 22.5, 45, 67.5].map(a => (
+        <rect key={a} x="-62" y="-62" width="124" height="124" fill="none" stroke="currentColor" strokeWidth="0.6" transform={`rotate(${a})`} />
+      ))}
+      <circle r="86" fill="none" stroke="currentColor" strokeWidth="0.5" strokeDasharray="2 5" />
+      <circle r="44" fill="none" stroke="currentColor" strokeWidth="0.5" />
+    </svg>
+    <div className="hero-sweep" />
+    <div className="hero-border" />
+    {Array.from({ length: 14 }).map((_, i) => (
+      <span key={i} className="hero-spark" style={{ left: `${(i * 37 + 11) % 100}%`, top: `${(i * 53 + 7) % 100}%`, animationDelay: `${(i % 7) * 0.6}s`, animationDuration: `${4 + (i % 5)}s` }} />
+    ))}
+  </div>
+);
