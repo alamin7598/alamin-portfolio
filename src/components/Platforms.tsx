@@ -5,24 +5,16 @@ import {
   Rocket, School, Sparkles, type LucideIcon
 } from 'lucide-react';
 import type { Lang } from '../data/siteData';
+import { useSite } from '../data/siteContext';
+import { getIcon } from '../data/content';
 
 type Bi = { en: string; bn: string };
 
 /* ---------- 5 platform cards (Hostinger-style) ---------- */
-const cards: { icon: LucideIcon; title: Bi; desc: Bi; href: string }[] = [
-  { icon: Sparkles, href: '#projects', title: { en: 'AI Studio apps', bn: 'এআই স্টুডিও অ্যাপ' },
-    desc: { en: 'Turn an idea into a working app with Google AI Studio, then refine it with custom React code.', bn: 'গুগল এআই স্টুডিওতে আইডিয়াকে কার্যকর অ্যাপে রূপ দিই, তারপর কাস্টম React কোডে পরিমার্জন করি।' } },
-  { icon: Rocket, href: '#projects', title: { en: 'Web app deployment', bn: 'ওয়েব অ্যাপ ডিপ্লয়মেন্ট' },
-    desc: { en: 'Deploy React and Next.js apps on Vercel with GitHub auto-deploys and custom domains.', bn: 'Vercel-এ GitHub অটো-ডিপ্লয় ও কাস্টম ডোমেইনসহ React ও Next.js অ্যাপ লাইভ করি।' } },
-  { icon: Cloud, href: '#contact', title: { en: 'Domains & hosting setup', bn: 'ডোমেইন ও হোস্টিং সেটআপ' },
-    desc: { en: 'DNS records, SSL and subdomains configured so your site goes live properly.', bn: 'ডিএনএস রেকর্ড, এসএসএল ও সাবডোমেইন ঠিকমতো সাজিয়ে সাইট নিরাপদে লাইভ করি।' } },
-  { icon: School, href: '#services', title: { en: 'Office & LMS systems', bn: 'অফিস ও এলএমএস সিস্টেম' },
-    desc: { en: 'eSkooly, Google Workspace and Office 365 set up for schools and organisations.', bn: 'স্কুল ও প্রতিষ্ঠানের জন্য eSkooly, গুগল ওয়ার্কস্পেস ও অফিস ৩৬৫ সেটআপ।' } },
-  { icon: Bot, href: '#automations', title: { en: 'AI automation', bn: 'এআই অটোমেশন' },
-    desc: { en: 'Custom GPTs, AI agents and n8n workflows that take over repetitive work.', bn: 'কাস্টম জিপিটি, এআই এজেন্ট ও n8n ওয়ার্কফ্লো, যা পুনরাবৃত্তিমূলক কাজ নিজে করে।' } },
-];
 
-export const PlatformCards = ({ lang, heading }: { lang: Lang; heading: React.ReactNode }) => (
+export const PlatformCards = ({ lang, heading }: { lang: Lang; heading: React.ReactNode }) => {
+  const cards = useSite().content.platforms.map(c => ({ ...c, icon: getIcon(c.icon) }));
+  return (
   <section id="platforms" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
     <div className="mx-auto max-w-[1520px]">
       {heading}
@@ -46,17 +38,10 @@ export const PlatformCards = ({ lang, heading }: { lang: Lang; heading: React.Re
       </div>
     </div>
   </section>
-);
+  );
+};
 
 /* ---------- Automations block (animated workflow + list) ---------- */
-const items: { title: Bi; desc: Bi }[] = [
-  { title: { en: 'Custom GPT builder', bn: 'কাস্টম জিপিটি বিল্ডার' },
-    desc: { en: 'Purpose-built GPTs trained on your content, tone and rules, for support, writing or internal help.', bn: 'আপনার কনটেন্ট, সুর ও নিয়মে তৈরি জিপিটি — সাপোর্ট, লেখালেখি বা অভ্যন্তরীণ সহায়তার জন্য।' } },
-  { title: { en: 'AI agent integration', bn: 'এআই এজেন্ট ইন্টিগ্রেশন' },
-    desc: { en: 'Connect AI agents to your tools so they can read, decide and act, with a human approval step where it matters.', bn: 'এআই এজেন্টকে আপনার টুলের সাথে যুক্ত করি, যাতে সে পড়ে, সিদ্ধান্ত নেয় ও কাজ করে — জরুরি ধাপে মানুষের অনুমোদনসহ।' } },
-  { title: { en: 'n8n workflow automation', bn: 'n8n ওয়ার্কফ্লো অটোমেশন' },
-    desc: { en: 'Self-hosted n8n flows that move data between apps, schedule jobs and trigger posts, emails and alerts.', bn: 'সেলফ-হোস্টেড n8n ফ্লো, যা অ্যাপগুলোর মধ্যে ডেটা সরায়, কাজ শিডিউল করে এবং পোস্ট, ইমেইল ও অ্যালার্ট চালু করে।' } },
-];
 
 const Node = ({ x, y, children, className = '' }: { x: number; y: number; children: React.ReactNode; className?: string }) => (
   <div className={`absolute flex -translate-x-1/2 -translate-y-1/2 scale-[0.68] items-center justify-center sm:scale-100 ${className}`} style={{ left: `${x}%`, top: `${y / 0.7}%` }}>{children}</div>
@@ -92,16 +77,18 @@ const WorkflowDiagram = () => (
 
 export const AutomationsSection = ({ lang, heading }: { lang: Lang; heading?: React.ReactNode }) => {
   const bn = lang === 'bn';
+  const auto = useSite().content.automations;
+  const items = auto.items;
   const [open, setOpen] = useState<number | null>(0);
   return (
-    <section id="automations" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+    <section id="automations" className="overflow-x-clip px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
       <div className="mx-auto grid max-w-[1520px] items-center gap-12 lg:grid-cols-2">
-        <motion.div initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.6 }}><WorkflowDiagram /></motion.div>
-        <motion.div initial={{ opacity: 0, x: 30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.6 }} className="lg:pl-8">
+        <motion.div initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.6 }} className="min-w-0"><WorkflowDiagram /></motion.div>
+        <motion.div initial={{ opacity: 0, x: 30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.6 }} className="min-w-0 lg:pl-8">
           {heading}
-          <h3 className="font-display text-4xl font-semibold tracking-tight text-slate-900 dark:text-white md:text-5xl">{bn ? 'অটোমেশন' : 'Automations'}</h3>
+          <h3 className="font-display text-4xl font-semibold tracking-tight text-slate-900 dark:text-white md:text-5xl">{auto.heading[lang]}</h3>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-300">
-            {bn ? 'আপনার টুলগুলো যুক্ত করুন, পুনরাবৃত্তিমূলক কাজ এআই-কে দিন — আপনি না থাকলেও সবকিছু চলতে থাকবে।' : "Connect your tools, hand repetitive tasks to AI, and keep things running, even when you're not."}
+            {auto.text[lang]}
           </p>
           <ul className="mt-8 divide-y divide-slate-200 dark:divide-white/15 border-y border-slate-200 dark:border-white/15">
             {items.map((it, i) => {

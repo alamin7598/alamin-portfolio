@@ -4,47 +4,17 @@ import {
   BookOpen, Code2, Server, Bot, Palette, School, MessageCircle, Mail, Send, CheckCircle2, ArrowRight
 } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
+import { useSite } from '../data/siteContext';
+import { getIcon } from '../data/content';
+
+/** Services come from the dashboard-editable site content. */
+export const useServices = () => {
+  const { content } = useSite();
+  return content.services.map(s => { const I = getIcon(s.icon); return { ...s, icon: <I size={26} /> }; });
+};
 
 type Bi = { en: string; bn: string };
 
-export const services: { id: string; icon: React.ReactNode; title: Bi; desc: Bi; points: { en: string[]; bn: string[] }; accent: string }[] = [
-  {
-    id: 'quran', icon: <BookOpen size={26} />, accent: 'from-emerald-500 to-teal-500',
-    title: { en: 'Quran & Tajweed Instruction', bn: 'কুরআন ও তাজবীদ শিক্ষা' },
-    desc: { en: 'Guided Quran recitation, Tajweed and Islamic moral education from a Hafez with years of teaching experience.', bn: 'বছরের পর বছর শিক্ষকতার অভিজ্ঞতাসম্পন্ন একজন হাফেজের কাছ থেকে কুরআন তিলাওয়াত, তাজবীদ ও নৈতিক শিক্ষা।' },
-    points: { en: ['Recitation & Tajweed', 'Hifz guidance', 'Islamic basics for all ages'], bn: ['তিলাওয়াত ও তাজবীদ', 'হিফজ নির্দেশনা', 'সব বয়সীদের জন্য ইসলামী মৌলিক শিক্ষা'] },
-  },
-  {
-    id: 'web', icon: <Code2 size={26} />, accent: 'from-fuchsia-500 to-purple-600',
-    title: { en: 'AI-Driven Web Development', bn: 'এআই-চালিত ওয়েব ডেভেলপমেন্ট' },
-    desc: { en: 'Fast, responsive business websites, SaaS tools and landing pages built with modern React / Next.js and AI-assisted workflows.', bn: 'আধুনিক React / Next.js ও এআই-সহায়ক ওয়ার্কফ্লোতে তৈরি দ্রুত, রেসপন্সিভ বিজনেস ওয়েবসাইট, সাস টুল ও ল্যান্ডিং পেজ।' },
-    points: { en: ['Business & portfolio sites', 'SaaS & dashboards', 'Bangla + English interfaces'], bn: ['বিজনেস ও পোর্টফোলিও সাইট', 'সাস ও ড্যাশবোর্ড', 'বাংলা + ইংরেজি ইন্টারফেস'] },
-  },
-  {
-    id: 'it', icon: <Server size={26} />, accent: 'from-sky-500 to-indigo-500',
-    title: { en: 'IT & Admin Operations', bn: 'আইটি ও অ্যাডমিন অপারেশনস' },
-    desc: { en: 'IT infrastructure, system administration, security and office automation for organisations that want things to run smoothly.', bn: 'যেসব প্রতিষ্ঠান সবকিছু সুচারুভাবে চালাতে চায় তাদের জন্য আইটি অবকাঠামো, সিস্টেম অ্যাডমিন, সিকিউরিটি ও অফিস অটোমেশন।' },
-    points: { en: ['Networking & servers', 'Security management', 'Google Workspace / Office 365'], bn: ['নেটওয়ার্কিং ও সার্ভার', 'সিকিউরিটি ম্যানেজমেন্ট', 'গুগল ওয়ার্কস্পেস / অফিস ৩৬৫'] },
-  },
-  {
-    id: 'ai', icon: <Bot size={26} />, accent: 'from-amber-500 to-orange-500',
-    title: { en: 'AI Agents & Automation', bn: 'এআই এজেন্ট ও অটোমেশন' },
-    desc: { en: 'Custom GPTs, AI agent integration and prompt engineering to automate repetitive work and content.', bn: 'পুনরাবৃত্তিমূলক কাজ ও কনটেন্ট স্বয়ংক্রিয় করতে কাস্টম জিপিটি, এআই এজেন্ট ইন্টিগ্রেশন ও প্রম্পট ইঞ্জিনিয়ারিং।' },
-    points: { en: ['Custom GPT builder', 'Workflow automation', 'Prompt engineering'], bn: ['কাস্টম জিপিটি বিল্ডার', 'ওয়ার্কফ্লো অটোমেশন', 'প্রম্পট ইঞ্জিনিয়ারিং'] },
-  },
-  {
-    id: 'design', icon: <Palette size={26} />, accent: 'from-pink-500 to-rose-500',
-    title: { en: 'Graphics & Social Media', bn: 'গ্রাফিক্স ও সোশ্যাল মিডিয়া' },
-    desc: { en: 'AI-driven graphic design and Meta marketing support that keeps your brand consistent and visible.', bn: 'এআই-চালিত গ্রাফিক ডিজাইন ও মেটা মার্কেটিং সহায়তা, যা আপনার ব্র্যান্ডকে সামঞ্জস্যপূর্ণ ও দৃশ্যমান রাখে।' },
-    points: { en: ['Canva & Adobe CC', 'Social content design', 'Meta marketing'], bn: ['ক্যানভা ও অ্যাডোবি সিসি', 'সোশ্যাল কনটেন্ট ডিজাইন', 'মেটা মার্কেটিং'] },
-  },
-  {
-    id: 'edu', icon: <School size={26} />, accent: 'from-violet-500 to-fuchsia-500',
-    title: { en: 'Institution Management', bn: 'প্রতিষ্ঠান ব্যবস্থাপনা' },
-    desc: { en: 'Academic administration and LMS setup (such as eSkooly) for madrasahs, schools and training centres.', bn: 'মাদ্রাসা, স্কুল ও প্রশিক্ষণ কেন্দ্রের জন্য একাডেমিক প্রশাসন ও এলএমএস সেটআপ (যেমন eSkooly)।' },
-    points: { en: ['Academic administration', 'LMS & eSkooly', 'Staff & process setup'], bn: ['একাডেমিক প্রশাসন', 'এলএমএস ও eSkooly', 'স্টাফ ও প্রক্রিয়া সেটআপ'] },
-  },
-];
 
 const steps: { title: Bi; desc: Bi }[] = [
   { title: { en: 'Tell me what you need', bn: 'আপনার প্রয়োজন জানান' }, desc: { en: 'Message me on WhatsApp or email with a short description of your goal.', bn: 'হোয়াটসঅ্যাপ বা ইমেইলে আপনার লক্ষ্যের সংক্ষিপ্ত বিবরণ পাঠান।' } },
@@ -59,6 +29,7 @@ const timelines: { id: string; label: Bi }[] = [
 ];
 
 export const ServicesSection = ({ lang, settings, heading }: { lang: Lang; settings: SiteSettings; heading: React.ReactNode }) => {
+  const services = useServices();
   const [picked, setPicked] = useState<string[]>([]);
   const [timeline, setTimeline] = useState('flex');
   const [name, setName] = useState('');
@@ -162,18 +133,9 @@ export const ServicesSection = ({ lang, settings, heading }: { lang: Lang; setti
 };
 
 /* ---------- FAQ ---------- */
-const faqs: { q: Bi; a: Bi }[] = [
-  { q: { en: 'What services do you offer?', bn: 'আপনি কী কী সার্ভিস দেন?' }, a: { en: 'Quran & Tajweed instruction, AI-driven web development, IT & admin operations, AI agents and automation, graphics & social media, and institution management. See the Services section above.', bn: 'কুরআন ও তাজবীদ শিক্ষা, এআই-চালিত ওয়েব ডেভেলপমেন্ট, আইটি ও অ্যাডমিন অপারেশনস, এআই এজেন্ট ও অটোমেশন, গ্রাফিক্স ও সোশ্যাল মিডিয়া এবং প্রতিষ্ঠান ব্যবস্থাপনা। উপরের সার্ভিস সেকশন দেখুন।' } },
-  { q: { en: 'How can I contact you?', bn: 'আপনার সাথে কীভাবে যোগাযোগ করব?' }, a: { en: 'The quickest way is WhatsApp or email — use the Quick enquiry builder or the contact form below.', bn: 'সবচেয়ে দ্রুত উপায় হোয়াটসঅ্যাপ বা ইমেইল — কুইক এনকোয়্যারি বা নিচের কন্টাক্ট ফর্ম ব্যবহার করুন।' } },
-  { q: { en: 'Which languages do you work in?', bn: 'আপনি কোন কোন ভাষায় কাজ করেন?' }, a: { en: 'Bangla (native), English and basic Arabic. Websites I build can be bilingual (Bangla + English).', bn: 'বাংলা (মাতৃভাষা), ইংরেজি ও প্রাথমিক আরবি। আমার তৈরি ওয়েবসাইট দ্বিভাষিক (বাংলা + ইংরেজি) হতে পারে।' } },
-  { q: { en: 'Are you open to new projects?', bn: 'আপনি কি নতুন প্রজেক্টের জন্য উন্মুক্ত?' }, a: { en: 'Yes. I am open to new projects, professional opportunities and collaborations.', bn: 'হ্যাঁ। আমি নতুন প্রজেক্ট, পেশাদার সুযোগ ও সহযোগিতার জন্য উন্মুক্ত।' } },
-  { q: { en: 'Can I see examples of your work?', bn: 'আপনার কাজের উদাহরণ দেখতে পারি?' }, a: { en: 'Of course — the Featured Projects section lists live websites and apps by category, each with a Live Demo button.', bn: 'অবশ্যই — ফিচারড প্রজেক্ট সেকশনে ক্যাটাগরি অনুযায়ী লাইভ ওয়েবসাইট ও অ্যাপ আছে, প্রতিটিতে লাইভ ডেমো বাটন রয়েছে।' } },
-  { q: { en: 'Do you teach Quran and Tajweed?', bn: 'আপনি কি কুরআন ও তাজবীদ শেখান?' }, a: { en: 'Yes, I am a Hafez with teaching experience in Quran recitation, Tajweed and Islamic basics. Message me to discuss schedule and format.', bn: 'হ্যাঁ, আমি একজন হাফেজ এবং কুরআন তিলাওয়াত, তাজবীদ ও ইসলামী মৌলিক শিক্ষায় শিক্ষকতার অভিজ্ঞতা আছে। সময়সূচি ও পদ্ধতি নিয়ে বার্তা দিন।' } },
-  { q: { en: 'What technologies do you use?', bn: 'আপনি কোন কোন প্রযুক্তি ব্যবহার করেন?' }, a: { en: 'React, Next.js, TypeScript, Tailwind CSS, Node.js and MongoDB, together with AI-assisted development tools.', bn: 'React, Next.js, TypeScript, Tailwind CSS, Node.js ও MongoDB, সঙ্গে এআই-সহায়ক ডেভেলপমেন্ট টুলস।' } },
-  { q: { en: 'Where are you based?', bn: 'আপনি কোথায় থাকেন?' }, a: { en: 'Uttara, Dhaka, Bangladesh (Bangladesh time, UTC+6). I can work with clients remotely.', bn: 'উত্তরা, ঢাকা, বাংলাদেশ (বাংলাদেশ সময়, ইউটিসি+৬)। আমি রিমোটলি ক্লায়েন্টদের সাথে কাজ করতে পারি।' } },
-];
 
 export const FaqSection = ({ lang, heading }: { lang: Lang; heading: React.ReactNode }) => {
+  const faqs = useSite().content.faqs;
   const [open, setOpen] = useState<number | null>(0);
   const half = Math.ceil(faqs.length / 2);
   const col = (items: typeof faqs, offset: number) => (

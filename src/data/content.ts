@@ -1,0 +1,121 @@
+import {
+  BookOpen, Bot, Briefcase, Cloud, Code2, Database, FileCode2, GraduationCap, Globe, Layers, MonitorPlay, Palette, Rocket,
+  School, Server, ShieldCheck, Sparkles, Star, Terminal, Zap, type LucideIcon
+} from 'lucide-react';
+
+export type Bi<T = string> = { en: T; bn: T };
+
+export const iconMap = {
+  book: BookOpen, code: Code2, server: Server, bot: Bot, palette: Palette, school: School, sparkles: Sparkles, rocket: Rocket,
+  cloud: Cloud, monitor: MonitorPlay, database: Database, file: FileCode2, shield: ShieldCheck, globe: Globe, zap: Zap, star: Star,
+  briefcase: Briefcase, graduation: GraduationCap, terminal: Terminal, layers: Layers,
+} satisfies Record<string, LucideIcon>;
+export type IconKey = keyof typeof iconMap;
+export const iconOptions = (Object.keys(iconMap) as IconKey[]).map(k => ({ value: k, label: k }));
+export const getIcon = (k: string): LucideIcon => (iconMap as Record<string, LucideIcon>)[k] || Sparkles;
+
+export type ServiceItem = { id: string; icon: IconKey; accent: string; title: Bi; desc: Bi; points: Bi<string[]> };
+export type FaqItem = { id: string; q: Bi; a: Bi };
+export type PlatformItem = { id: string; icon: IconKey; href: string; title: Bi; desc: Bi };
+export type AutomationItem = { id: string; title: Bi; desc: Bi };
+export type JourneySkill = { id: string; icon: IconKey; color: string; pct: number; name: Bi; stack: Bi };
+export type JourneyPhase = { id: string; state: 'done' | 'doing' | 'next'; title: Bi };
+
+export type SiteContent = {
+  heroRoles: Bi<string[]>;
+  services: ServiceItem[];
+  faqs: FaqItem[];
+  platforms: PlatformItem[];
+  automations: { heading: Bi; text: Bi; items: AutomationItem[] };
+  journey: { progress: number; skills: JourneySkill[]; phases: JourneyPhase[] };
+};
+
+const b = (en: string, bn: string): Bi => ({ en, bn });
+const bl = (en: string[], bn: string[]): Bi<string[]> => ({ en, bn });
+
+export const defaultContent: SiteContent = {
+  heroRoles: bl(
+    ['Quran Reciter', 'Quran & Tajweed Instructor', 'Islamic Religious & Moral Instructor', 'Corporate Admin & Operations Professional', 'AI Agent Integrator & Custom GPT Builder', 'Social Media & Digital Marketing Specialist', 'AI Driven Graphics Designer', 'AI Driven Full-Stack Web Engineer'],
+    ['কুরআন তিলাওয়াতকারী', 'কুরআন ও তাজবীদ প্রশিক্ষক', 'ইসলামিক ধর্মীয় ও নৈতিক প্রশিক্ষক', 'কর্পোরেট অ্যাডমিন এবং অপারেশন প্রফেশনাল', 'এআই এজেন্ট ইন্টিগ্রেটর এবং কাস্টম জিপিটি বিল্ডার', 'সোশ্যাল মিডিয়া ও ডিজিটাল মার্কেটিং স্পেশালিস্ট', 'এআই চালিত গ্রাফিক্স ডিজাইনার', 'এআই চালিত ফুল-স্ট্যাক ওয়েব ইঞ্জিনিয়ার']
+  ),
+  services: [
+    { id: 'quran', icon: 'book', accent: 'from-emerald-500 to-teal-500',
+      title: b('Quran & Tajweed Instruction', 'কুরআন ও তাজবীদ শিক্ষা'),
+      desc: b('Guided Quran recitation, Tajweed and Islamic moral education from a Hafez with years of teaching experience.', 'বছরের পর বছর শিক্ষকতার অভিজ্ঞতাসম্পন্ন একজন হাফেজের কাছ থেকে কুরআন তিলাওয়াত, তাজবীদ ও নৈতিক শিক্ষা।'),
+      points: bl(['Recitation & Tajweed', 'Hifz guidance', 'Islamic basics for all ages'], ['তিলাওয়াত ও তাজবীদ', 'হিফজ নির্দেশনা', 'সব বয়সীদের জন্য ইসলামী মৌলিক শিক্ষা']) },
+    { id: 'web', icon: 'code', accent: 'from-fuchsia-500 to-purple-600',
+      title: b('AI-Driven Web Development', 'এআই-চালিত ওয়েব ডেভেলপমেন্ট'),
+      desc: b('Fast, responsive business websites, SaaS tools and landing pages built with modern React / Next.js and AI-assisted workflows.', 'আধুনিক React / Next.js ও এআই-সহায়ক ওয়ার্কফ্লোতে তৈরি দ্রুত, রেসপন্সিভ বিজনেস ওয়েবসাইট, সাস টুল ও ল্যান্ডিং পেজ।'),
+      points: bl(['Business & portfolio sites', 'SaaS & dashboards', 'Bangla + English interfaces'], ['বিজনেস ও পোর্টফোলিও সাইট', 'সাস ও ড্যাশবোর্ড', 'বাংলা + ইংরেজি ইন্টারফেস']) },
+    { id: 'it', icon: 'server', accent: 'from-sky-500 to-indigo-500',
+      title: b('IT & Admin Operations', 'আইটি ও অ্যাডমিন অপারেশনস'),
+      desc: b('IT infrastructure, system administration, security and office automation for organisations that want things to run smoothly.', 'যেসব প্রতিষ্ঠান সবকিছু সুচারুভাবে চালাতে চায় তাদের জন্য আইটি অবকাঠামো, সিস্টেম অ্যাডমিন, সিকিউরিটি ও অফিস অটোমেশন।'),
+      points: bl(['Networking & servers', 'Security management', 'Google Workspace / Office 365'], ['নেটওয়ার্কিং ও সার্ভার', 'সিকিউরিটি ম্যানেজমেন্ট', 'গুগল ওয়ার্কস্পেস / অফিস ৩৬৫']) },
+    { id: 'ai', icon: 'bot', accent: 'from-amber-500 to-orange-500',
+      title: b('AI Agents & Automation', 'এআই এজেন্ট ও অটোমেশন'),
+      desc: b('Custom GPTs, AI agent integration and prompt engineering to automate repetitive work and content.', 'পুনরাবৃত্তিমূলক কাজ ও কনটেন্ট স্বয়ংক্রিয় করতে কাস্টম জিপিটি, এআই এজেন্ট ইন্টিগ্রেশন ও প্রম্পট ইঞ্জিনিয়ারিং।'),
+      points: bl(['Custom GPT builder', 'Workflow automation', 'Prompt engineering'], ['কাস্টম জিপিটি বিল্ডার', 'ওয়ার্কফ্লো অটোমেশন', 'প্রম্পট ইঞ্জিনিয়ারিং']) },
+    { id: 'design', icon: 'palette', accent: 'from-pink-500 to-rose-500',
+      title: b('Graphics & Social Media', 'গ্রাফিক্স ও সোশ্যাল মিডিয়া'),
+      desc: b('AI-driven graphic design and Meta marketing support that keeps your brand consistent and visible.', 'এআই-চালিত গ্রাফিক ডিজাইন ও মেটা মার্কেটিং সহায়তা, যা আপনার ব্র্যান্ডকে সামঞ্জস্যপূর্ণ ও দৃশ্যমান রাখে।'),
+      points: bl(['Canva & Adobe CC', 'Social content design', 'Meta marketing'], ['ক্যানভা ও অ্যাডোবি সিসি', 'সোশ্যাল কনটেন্ট ডিজাইন', 'মেটা মার্কেটিং']) },
+    { id: 'edu', icon: 'school', accent: 'from-violet-500 to-fuchsia-500',
+      title: b('Institution Management', 'প্রতিষ্ঠান ব্যবস্থাপনা'),
+      desc: b('Academic administration and LMS setup (such as eSkooly) for madrasahs, schools and training centres.', 'মাদ্রাসা, স্কুল ও প্রশিক্ষণ কেন্দ্রের জন্য একাডেমিক প্রশাসন ও এলএমএস সেটআপ (যেমন eSkooly)।'),
+      points: bl(['Academic administration', 'LMS & eSkooly', 'Staff & process setup'], ['একাডেমিক প্রশাসন', 'এলএমএস ও eSkooly', 'স্টাফ ও প্রক্রিয়া সেটআপ']) },
+  ],
+  faqs: [
+    { id: 'f1', q: b('What services do you offer?', 'আপনি কী কী সার্ভিস দেন?'), a: b('Quran & Tajweed instruction, AI-driven web development, IT & admin operations, AI agents and automation, graphics & social media, and institution management. See the Services section above.', 'কুরআন ও তাজবীদ শিক্ষা, এআই-চালিত ওয়েব ডেভেলপমেন্ট, আইটি ও অ্যাডমিন অপারেশনস, এআই এজেন্ট ও অটোমেশন, গ্রাফিক্স ও সোশ্যাল মিডিয়া এবং প্রতিষ্ঠান ব্যবস্থাপনা। উপরের সার্ভিস সেকশন দেখুন।') },
+    { id: 'f2', q: b('How can I contact you?', 'আপনার সাথে কীভাবে যোগাযোগ করব?'), a: b('Book an appointment, or reach me on WhatsApp or email — use the Quick enquiry builder or the contact form.', 'অ্যাপয়েন্টমেন্ট বুক করুন, অথবা হোয়াটসঅ্যাপ বা ইমেইলে যোগাযোগ করুন — কুইক এনকোয়্যারি বা কন্টাক্ট ফর্ম ব্যবহার করুন।') },
+    { id: 'f3', q: b('How do appointments work?', 'অ্যাপয়েন্টমেন্ট কীভাবে কাজ করে?'), a: b('Pick a type, date and time in the Appointment section. You instantly get a meeting link and a calendar file; you can join from any device.', 'অ্যাপয়েন্টমেন্ট সেকশনে ধরন, তারিখ ও সময় বেছে নিন। সঙ্গে সঙ্গে মিটিং লিংক ও ক্যালেন্ডার ফাইল পাবেন; যেকোনো ডিভাইস থেকে জয়েন করা যায়।') },
+    { id: 'f4', q: b('Which languages do you work in?', 'আপনি কোন কোন ভাষায় কাজ করেন?'), a: b('Bangla (native), English and basic Arabic. Websites I build can be bilingual (Bangla + English).', 'বাংলা (মাতৃভাষা), ইংরেজি ও প্রাথমিক আরবি। আমার তৈরি ওয়েবসাইট দ্বিভাষিক (বাংলা + ইংরেজি) হতে পারে।') },
+    { id: 'f5', q: b('Are you open to new projects?', 'আপনি কি নতুন প্রজেক্টের জন্য উন্মুক্ত?'), a: b('Yes. I am open to new projects, professional opportunities and collaborations.', 'হ্যাঁ। আমি নতুন প্রজেক্ট, পেশাদার সুযোগ ও সহযোগিতার জন্য উন্মুক্ত।') },
+    { id: 'f6', q: b('Can I see examples of your work?', 'আপনার কাজের উদাহরণ দেখতে পারি?'), a: b('Of course — the Featured Projects section lists live websites and apps by category, each with a Live Demo button.', 'অবশ্যই — ফিচারড প্রজেক্ট সেকশনে ক্যাটাগরি অনুযায়ী লাইভ ওয়েবসাইট ও অ্যাপ আছে, প্রতিটিতে লাইভ ডেমো বাটন রয়েছে।') },
+    { id: 'f7', q: b('Do you teach Quran and Tajweed?', 'আপনি কি কুরআন ও তাজবীদ শেখান?'), a: b('Yes, I am a Hafez with teaching experience in Quran recitation, Tajweed and Islamic basics. Book a call to discuss schedule and format.', 'হ্যাঁ, আমি একজন হাফেজ এবং কুরআন তিলাওয়াত, তাজবীদ ও ইসলামী মৌলিক শিক্ষায় শিক্ষকতার অভিজ্ঞতা আছে। সময়সূচি ও পদ্ধতি নিয়ে কল বুক করুন।') },
+    { id: 'f8', q: b('What technologies do you use?', 'আপনি কোন কোন প্রযুক্তি ব্যবহার করেন?'), a: b('React, Next.js, TypeScript, Tailwind CSS, Node.js and MongoDB, together with AI-assisted development tools.', 'React, Next.js, TypeScript, Tailwind CSS, Node.js ও MongoDB, সঙ্গে এআই-সহায়ক ডেভেলপমেন্ট টুলস।') },
+    { id: 'f9', q: b('Where are you based?', 'আপনি কোথায় থাকেন?'), a: b('Uttara, Dhaka, Bangladesh (Bangladesh time, UTC+6). I can work with clients remotely.', 'উত্তরা, ঢাকা, বাংলাদেশ (বাংলাদেশ সময়, ইউটিসি+৬)। আমি রিমোটলি ক্লায়েন্টদের সাথে কাজ করতে পারি।') },
+  ],
+  platforms: [
+    { id: 'p1', icon: 'sparkles', href: '#projects', title: b('AI Studio apps', 'এআই স্টুডিও অ্যাপ'), desc: b('Turn an idea into a working app with Google AI Studio, then refine it with custom React code.', 'গুগল এআই স্টুডিওতে আইডিয়াকে কার্যকর অ্যাপে রূপ দিই, তারপর কাস্টম React কোডে পরিমার্জন করি।') },
+    { id: 'p2', icon: 'rocket', href: '#projects', title: b('Web app deployment', 'ওয়েব অ্যাপ ডিপ্লয়মেন্ট'), desc: b('Deploy React and Next.js apps on Vercel with GitHub auto-deploys and custom domains.', 'Vercel-এ GitHub অটো-ডিপ্লয় ও কাস্টম ডোমেইনসহ React ও Next.js অ্যাপ লাইভ করি।') },
+    { id: 'p3', icon: 'cloud', href: '#appointment', title: b('Domains & hosting setup', 'ডোমেইন ও হোস্টিং সেটআপ'), desc: b('DNS records, SSL and subdomains configured so your site goes live properly.', 'ডিএনএস রেকর্ড, এসএসএল ও সাবডোমেইন ঠিকমতো সাজিয়ে সাইট নিরাপদে লাইভ করি।') },
+    { id: 'p4', icon: 'school', href: '#services', title: b('Office & LMS systems', 'অফিস ও এলএমএস সিস্টেম'), desc: b('eSkooly, Google Workspace and Office 365 set up for schools and organisations.', 'স্কুল ও প্রতিষ্ঠানের জন্য eSkooly, গুগল ওয়ার্কস্পেস ও অফিস ৩৬৫ সেটআপ।') },
+    { id: 'p5', icon: 'bot', href: '#automations', title: b('AI automation', 'এআই অটোমেশন'), desc: b('Custom GPTs, AI agents and n8n workflows that take over repetitive work.', 'কাস্টম জিপিটি, এআই এজেন্ট ও n8n ওয়ার্কফ্লো, যা পুনরাবৃত্তিমূলক কাজ নিজে করে।') },
+  ],
+  automations: {
+    heading: b('Automations', 'অটোমেশন'),
+    text: b("Connect your tools, hand repetitive tasks to AI, and keep things running, even when you're not.", 'আপনার টুলগুলো যুক্ত করুন, পুনরাবৃত্তিমূলক কাজ এআই-কে দিন — আপনি না থাকলেও সবকিছু চলতে থাকবে।'),
+    items: [
+      { id: 'a1', title: b('Custom GPT builder', 'কাস্টম জিপিটি বিল্ডার'), desc: b('Purpose-built GPTs trained on your content, tone and rules, for support, writing or internal help.', 'আপনার কনটেন্ট, সুর ও নিয়মে তৈরি জিপিটি — সাপোর্ট, লেখালেখি বা অভ্যন্তরীণ সহায়তার জন্য।') },
+      { id: 'a2', title: b('AI agent integration', 'এআই এজেন্ট ইন্টিগ্রেশন'), desc: b('Connect AI agents to your tools so they can read, decide and act, with a human approval step where it matters.', 'এআই এজেন্টকে আপনার টুলের সাথে যুক্ত করি, যাতে সে পড়ে, সিদ্ধান্ত নেয় ও কাজ করে — জরুরি ধাপে মানুষের অনুমোদনসহ।') },
+      { id: 'a3', title: b('n8n workflow automation', 'n8n ওয়ার্কফ্লো অটোমেশন'), desc: b('Self-hosted n8n flows that move data between apps, schedule jobs and trigger posts, emails and alerts.', 'সেলফ-হোস্টেড n8n ফ্লো, যা অ্যাপগুলোর মধ্যে ডেটা সরায়, কাজ শিডিউল করে এবং পোস্ট, ইমেইল ও অ্যালার্ট চালু করে।') },
+    ],
+  },
+  journey: {
+    progress: 80,
+    skills: [
+      { id: 'j1', icon: 'monitor', color: '#38bdf8', pct: 90, name: b('Frontend Engineering', 'ফ্রন্টএন্ড ইঞ্জিনিয়ারিং'), stack: b('React, Next.js, Tailwind CSS', 'React, Next.js, Tailwind CSS') },
+      { id: 'j2', icon: 'database', color: '#a78bfa', pct: 80, name: b('Backend APIs & Database', 'ব্যাকএন্ড এপিআই ও ডেটাবেস'), stack: b('Node.js, Express, MongoDB', 'Node.js, Express, MongoDB') },
+      { id: 'j3', icon: 'file', color: '#818cf8', pct: 75, name: b('TypeScript & ES6+', 'টাইপস্ক্রিপ্ট ও ES6+'), stack: b('Advanced concepts', 'অ্যাডভান্সড কনসেপ্ট') },
+      { id: 'j4', icon: 'sparkles', color: '#e879f9', pct: 85, name: b('AI-Assisted Coding', 'এআই-সহায়ক কোডিং'), stack: b('Cursor, agentic dev, AI tools', 'Cursor, এজেন্টিক ডেভ, এআই টুলস') },
+      { id: 'j5', icon: 'shield', color: '#f472b6', pct: 70, name: b('Auth, Security & Payments', 'অথেনটিকেশন, সিকিউরিটি ও পেমেন্ট'), stack: b('RBAC, secure login, payment integration', 'RBAC, নিরাপদ লগইন, পেমেন্ট ইন্টিগ্রেশন') },
+    ],
+    phases: [
+      { id: 'ph1', state: 'done', title: b('Frontend with React & Next.js', 'React ও Next.js দিয়ে ফ্রন্টএন্ড') },
+      { id: 'ph2', state: 'done', title: b('Backend APIs & MongoDB', 'ব্যাকএন্ড এপিআই ও MongoDB') },
+      { id: 'ph3', state: 'done', title: b('TypeScript & AI-assisted workflow', 'টাইপস্ক্রিপ্ট ও এআই-সহায়ক ওয়ার্কফ্লো') },
+      { id: 'ph4', state: 'doing', title: b('Auth, security & payment integration', 'অথ, সিকিউরিটি ও পেমেন্ট ইন্টিগ্রেশন') },
+      { id: 'ph5', state: 'next', title: b('Final projects & deployment', 'ফাইনাল প্রজেক্ট ও ডিপ্লয়মেন্ট') },
+    ],
+  },
+};
+
+/** Merge saved content over defaults, section by section (a missing section falls back to the default). */
+export const mergeContent = (saved?: Partial<SiteContent> | null): SiteContent => ({
+  heroRoles: saved?.heroRoles?.en?.length ? saved.heroRoles : defaultContent.heroRoles,
+  services: saved?.services ?? defaultContent.services,
+  faqs: saved?.faqs ?? defaultContent.faqs,
+  platforms: saved?.platforms ?? defaultContent.platforms,
+  automations: saved?.automations ? { ...defaultContent.automations, ...saved.automations } : defaultContent.automations,
+  journey: saved?.journey ? { ...defaultContent.journey, ...saved.journey } : defaultContent.journey,
+});
