@@ -1208,7 +1208,7 @@ export default function App() {
         <div className="z-10 w-full max-w-[1360px] mx-auto flex flex-col items-center">
           <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 p-8 md:px-16 md:py-10 rounded-[3rem] shadow-2xl relative">
             <div className="mb-5 w-full flex justify-center"><GreetingPill lang={language} /></div>
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-6 flex flex-col items-center gap-3"><ArabicSalam /><WelcomePill lang={language} /></motion.div>
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-6 flex flex-col items-center gap-3"><ArabicSalam lang={language} /><WelcomePill lang={language} /></motion.div>
 
             <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
@@ -1269,7 +1269,7 @@ export default function App() {
               </div>
             </a>
           </motion.div>
-          <HeroStats lang={language} projects={site.data.projects.filter(p => p.visible).length} />
+          <HeroStats lang={language} projects={site.data.projects.filter(p => p.visible).length} categories={new Set(site.data.projects.filter(p => p.visible).map(p => p.category)).size} />
           </div>
         </div>
       </motion.section>
