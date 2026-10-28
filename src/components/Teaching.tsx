@@ -2,14 +2,10 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { BookOpen, CalendarCheck, ExternalLink, GraduationCap, Globe2, MessageCircle, Mic2, PauseCircle, Send, Star, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { Lang, SiteSettings } from '../data/siteData';
+import type { Lang, SiteSettings, TeachingData } from '../data/siteData';
 import { Icon3D } from './Showcase';
 
 type Bi = { en: string; bn: string };
-
-/** Update these when teaching resumes or the TeacherOn profile changes. */
-export const TEACHERON_URL = 'https://www.teacheron.com/tutor/9uzX';
-export const TEACHING_OPEN = false;
 
 const bnDigits = (n: number | string) => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)]);
 
@@ -26,23 +22,6 @@ const subjects: { icon: LucideIcon; title: Bi; text: Bi; tags: Bi[] }[] = [
   { icon: GraduationCap, title: { en: 'Islamic Studies', bn: 'দ্বীনিয়াত' }, text: { en: 'Salat step-by-step, Dua & Hadith, 99 Names, etiquette', bn: 'নামাজ শেখা, দোয়া-হাদিস, ৯৯ নাম, আদব ও ইতিহাস' }, tags: [{ en: 'Bangla', bn: 'বাংলা' }, { en: 'All ages', bn: 'সব বয়স' }] },
 ];
 
-const courses: { name: string; level: Bi; points: Bi[]; hot?: boolean }[] = [
-  { name: 'Quran Revolution 01', level: { en: 'Basic', bn: 'বেসিক' }, hot: true, points: [
-    { en: 'Qaida & Tajweed (modern method)', bn: 'কায়েদা ও তাজবীদ (আধুনিক পদ্ধতি)' },
-    { en: 'Quran reading & purification', bn: 'তিলাওয়াত ও কুরআন পিউরিফিকেশন' },
-    { en: '20+ Surah memorization · Learn Salat', bn: '২০+ সূরা মুখস্থ · নামাজ শেখা' }] },
-  { name: 'Quran Revolution 02', level: { en: 'Advanced', bn: 'অ্যাডভান্স' }, points: [
-    { en: '3 Juz recitation with Tajweed', bn: '৩ পারা তিলাওয়াত ও তাজবীদ' },
-    { en: 'Dua, Hadith & 99 Names memorization', bn: 'দোয়া-হাদিস ও ৯৯ নাম মুখস্থ' },
-    { en: 'Surah Baqarah portions, Yaseen, Mulk, Kahf', bn: 'সূরা বাকারাহ অংশ, ইয়াসীন, মুলক, কাহফ' }] },
-];
-
-const plans: { name: string; price: number; days: number; lessons: number; hot?: boolean }[] = [
-  { name: 'Silver', price: 50, days: 1, lessons: 4 },
-  { name: 'Gold', price: 75, days: 2, lessons: 8, hot: true },
-  { name: 'Diamond', price: 100, days: 3, lessons: 12 },
-];
-
 const timeline: { role: Bi; org: string; period: Bi }[] = [
   { role: { en: 'Founder & CEO', bn: 'প্রতিষ্ঠাতা ও CEO' }, org: 'Alamin Institute', period: { en: '2020 – Present · Online Quran-Sunnah & IT education', bn: '২০২০ – বর্তমান · অনলাইন কুরআন-সুন্নাহ ও আইটি শিক্ষা' } },
   { role: { en: 'Director & Senior Teacher', bn: 'পরিচালক ও সিনিয়র শিক্ষক' }, org: 'Iqra Madrasah, Dhaka', period: { en: '2020 – 2023', bn: '২০২০ – ২০২৩' } },
@@ -50,15 +29,22 @@ const timeline: { role: Bi; org: string; period: Bi }[] = [
   { role: { en: 'Assistant Teacher', bn: 'সহকারী শিক্ষক' }, org: 'Talimul Quran Institute, Dhaka', period: { en: '2016 – 2018', bn: '২০১৬ – ২০১৮' } },
 ];
 
-export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; settings: SiteSettings; heading: React.ReactNode }) => {
+export const TeachingSection = ({ lang, settings, teaching, heading }: { lang: Lang; settings: SiteSettings; teaching: TeachingData; heading: React.ReactNode }) => {
   const bn = lang === 'bn';
+  const ts = teaching.settings;
+  const TEACHING_OPEN = ts.open;
+  const TEACHERON_URL = ts.profileUrl;
+  const cur = ts.currency;
+  const courses = teaching.courses.filter(c => c.visible);
+  const plans = teaching.plans.filter(p => p.visible);
+  const planLabel = (p: { name: string; lessons: number; price: number }) => `${p.name} — ${bn ? `মাসে ${bnDigits(p.lessons)} ক্লাস` : `${p.lessons} lessons/month`} (${cur}${p.price})`;
   const t = (b: Bi) => (bn ? b.bn : b.en);
   const options = [
-    ...plans.map(p => `${p.name} — ${bn ? `মাসে ${bnDigits(p.lessons)} ক্লাস` : `${p.lessons} lessons/month`} ($${p.price})`),
+    ...plans.map(planLabel),
     ...courses.map(c => c.name),
     bn ? 'ট্রায়াল / আলোচনা' : 'Trial / just talk',
   ];
-  const [f, setF] = useState({ name: '', contact: '', plan: options[1], note: '' });
+  const [f, setF] = useState({ name: '', contact: '', plan: options[Math.min(1, options.length - 1)], note: '' });
   const [err, setErr] = useState(false);
   const pick = (plan: string) => { setF(s => ({ ...s, plan })); document.getElementById('teaching-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   const msg = () => `${bn ? 'অ্যাপয়েন্টমেন্ট অনুরোধ' : 'Teaching appointment request'}\n${bn ? 'প্ল্যান/কোর্স' : 'Plan/Course'}: ${f.plan}\n${bn ? 'নাম' : 'Name'}: ${f.name}\n${bn ? 'যোগাযোগ' : 'Contact'}: ${f.contact}${f.note ? `\n${bn ? 'দেশ ও সময়' : 'Country & preferred time'}: ${f.note}` : ''}`;
@@ -104,33 +90,39 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
           ))}
         </div>
 
+        {courses.length > 0 && <>
         <h3 className="mt-14 mb-1 font-display text-xl font-bold text-slate-900 dark:text-white">{bn ? 'কোর্স' : 'Courses'}</h3>
-        <p className="mb-5 text-xs text-slate-500">{bn ? '৩ মাস · ৩৬ লাইভ ক্লাস · সার্টিফিকেটসহ · গ্রুপ ৬–১০ জন' : '3 months · 36 live classes · certificate included · group of 6–10'}</p>
+        {t(ts.courseNote) && <p className="mb-5 text-xs text-slate-500">{t(ts.courseNote)}</p>}
         <div className="grid gap-4 md:grid-cols-2">
           {courses.map(c => (
-            <div key={c.name} className={`${card} ${c.hot ? 'border-fuchsia-500/60 shadow-lg shadow-fuchsia-900/20' : ''}`}>
-              <span className="rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2.5 py-0.5 text-[10px] font-bold text-slate-900">{t(c.level)}</span>
+            <div key={c.name} className={`${card} ${c.popular ? 'border-fuchsia-500/60 shadow-lg shadow-fuchsia-900/20' : ''}`}>
+              {t(c.level) && <span className="rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2.5 py-0.5 text-[10px] font-bold text-slate-900">{t(c.level)}</span>}
               <h4 className="mt-2 font-display text-xl font-bold text-slate-900 dark:text-white">{c.name}</h4>
-              <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">{c.points.map(p => <li key={p.en}>{t(p)}</li>)}</ul>
-              <button type="button" onClick={() => pick(c.name)} className={`${cta} mt-4 ${c.hot ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white' : 'border border-slate-300 dark:border-white/15 text-slate-800 dark:text-white'}`}>{bn ? 'কোর্সে আগ্রহী' : 'I’m interested'}</button>
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">{(bn ? c.points.bn : c.points.en).map((x, i) => <li key={i}>{x}</li>)}</ul>
+              <button type="button" onClick={() => pick(c.name)} className={`${cta} mt-4 ${c.popular ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white' : 'border border-slate-300 dark:border-white/15 text-slate-800 dark:text-white'}`}>{bn ? 'কোর্সে আগ্রহী' : 'I’m interested'}</button>
             </div>
           ))}
         </div>
 
+        </>}
+
+        {plans.length > 0 && <>
         <h3 className="mt-14 mb-1 font-display text-xl font-bold text-slate-900 dark:text-white">{bn ? '১-টু-১ লাইভ প্ল্যান' : '1-to-1 live plans'}</h3>
-        <p className="mb-5 text-xs text-slate-500">{bn ? 'প্রতি ক্লাস ৪০/৫৫ মিনিট · Zoom / Meet / Teams' : '40/55 min per lesson · Zoom / Meet / Teams'}</p>
+        {t(ts.planSubNote) && <p className="mb-5 text-xs text-slate-500">{t(ts.planSubNote)}</p>}
         <div className="grid gap-4 md:grid-cols-3">
           {plans.map(p => (
-            <div key={p.name} className={`${card} ${p.hot ? 'border-fuchsia-500/60 shadow-lg shadow-fuchsia-900/20' : ''}`}>
-              {p.hot && <span className="rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2.5 py-0.5 text-[10px] font-bold text-slate-900">{bn ? 'জনপ্রিয়' : 'Popular'}</span>}
+            <div key={p.name} className={`${card} ${p.popular ? 'border-fuchsia-500/60 shadow-lg shadow-fuchsia-900/20' : ''}`}>
+              {p.popular && <span className="rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2.5 py-0.5 text-[10px] font-bold text-slate-900">{bn ? 'জনপ্রিয়' : 'Popular'}</span>}
               <h4 className="mt-1 font-display text-xl font-bold text-slate-900 dark:text-white">{p.name}</h4>
               <p className="text-sm text-slate-600 dark:text-slate-300">{bn ? `সপ্তাহে ${bnDigits(p.days)} দিন · মাসে ${bnDigits(p.lessons)} ক্লাস` : `${p.days} day${p.days > 1 ? 's' : ''}/week · ${p.lessons} lessons/month`}</p>
-              <div className="my-3 font-display text-3xl font-bold text-slate-900 dark:text-white">${bn ? bnDigits(p.price) : p.price}<span className="ml-1 text-sm font-normal text-slate-500">{bn ? '/মাস' : '/month'}</span></div>
-              <button type="button" onClick={() => pick(options[plans.indexOf(p)])} className={`${cta} ${p.hot ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white' : 'border border-slate-300 dark:border-white/15 text-slate-800 dark:text-white'}`}>{reqLabel}</button>
+              <div className="my-3 font-display text-3xl font-bold text-slate-900 dark:text-white">{cur}{bn ? bnDigits(p.price) : p.price}<span className="ml-1 text-sm font-normal text-slate-500">{bn ? '/মাস' : '/month'}</span></div>
+              <button type="button" onClick={() => pick(planLabel(p))} className={`${cta} ${p.popular ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white' : 'border border-slate-300 dark:border-white/15 text-slate-800 dark:text-white'}`}>{reqLabel}</button>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-xs text-slate-500">🇧🇩 {bn ? 'বাংলাদেশে বসবাসকারী ছাত্রদের জন্য ৩০% বিশেষ ছাড় · পেমেন্ট ও ক্লাস TeacherOn-এর মাধ্যমে' : '30% special discount for students living in Bangladesh · Payment & classes via TeacherOn'}</p>
+        {t(ts.planNote) && <p className="mt-3 text-xs text-slate-500">{t(ts.planNote)}</p>}
+
+        </>}
 
         <div className="mt-12 grid gap-6 lg:grid-cols-2">
           <form id="teaching-form" onSubmit={sendMail} className={card} noValidate>

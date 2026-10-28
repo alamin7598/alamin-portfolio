@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { defaultSiteData, type SiteData } from './siteData';
+import { defaultSiteData, mergeTeaching, type SiteData } from './siteData';
 
 const KEY = 'portfolio-site-data-v1';
 
@@ -9,7 +9,7 @@ export const loadSiteData = (): SiteData => {
     if (!raw) return defaultSiteData;
     const parsed = JSON.parse(raw) as SiteData;
     if (parsed?.version !== 1 || !Array.isArray(parsed.projects)) return defaultSiteData;
-    return { ...defaultSiteData, ...parsed, settings: { ...defaultSiteData.settings, ...parsed.settings }, testimonials: Array.isArray(parsed.testimonials) ? parsed.testimonials : defaultSiteData.testimonials };
+    return { ...defaultSiteData, ...parsed, settings: { ...defaultSiteData.settings, ...parsed.settings }, testimonials: Array.isArray(parsed.testimonials) ? parsed.testimonials : defaultSiteData.testimonials, teaching: mergeTeaching(parsed.teaching) };
   } catch {
     return defaultSiteData;
   }

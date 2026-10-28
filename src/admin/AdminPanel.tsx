@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown, ArrowLeft, ArrowUp, Copy, Download, Eye, EyeOff, ImageIcon, KeyRound, Link2, LogOut, Pencil, Plus,
-  RotateCcw, Save, Settings, ShieldCheck, Star, Trash2, Upload, X, FolderGit2, CheckCircle2, AlertTriangle, MessageSquareQuote
+  RotateCcw, Save, Settings, ShieldCheck, Star, Trash2, Upload, X, FolderGit2, CheckCircle2, AlertTriangle, MessageSquareQuote, GraduationCap
 } from 'lucide-react';
-import { categories, defaultSiteData, type CategoryId, type Project, type SiteData, type SiteSettings, type Testimonial } from '../data/siteData';
+import { categories, defaultSiteData, mergeTeaching, type CategoryId, type Project, type SiteData, type SiteSettings, type TeachingCourse, type TeachingPlan, type TeachingSettings, type Testimonial } from '../data/siteData';
 
 type Props = {
   data: SiteData;
@@ -241,8 +241,71 @@ const ReviewEditor = ({ initial, onSave, onCancel }: { initial: Testimonial; onS
   );
 };
 
+/* ---------- teaching editors ---------- */
+const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean);
+
+const CourseEditor = ({ initial, onSave, onCancel }: { initial: TeachingCourse; onSave: (c: TeachingCourse) => void; onCancel: () => void }) => {
+  const [c, setC] = useState<TeachingCourse>(initial);
+  const [en, setEn] = useState(initial.points.en.join('\n'));
+  const [bn, setBn] = useState(initial.points.bn.join('\n'));
+  const [err, setErr] = useState('');
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!c.name.trim()) { setErr('Course name is required.'); return; }
+    onSave({ ...c, name: c.name.trim(), level: { en: c.level.en.trim(), bn: c.level.bn.trim() || c.level.en.trim() }, points: { en: lines(en), bn: lines(bn).length ? lines(bn) : lines(en) } });
+  };
+  return (
+    <div className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
+      <form onSubmit={submit} className="w-full max-w-2xl rounded-2xl border border-fuchsia-900/40 bg-[#090226] p-6 sm:p-8 shadow-2xl">
+        <div className="mb-6 flex items-center justify-between"><h2 className="font-display text-xl font-bold text-white">{initial.name ? 'Edit course' : 'New course'}</h2><button type="button" onClick={onCancel} aria-label="Close" className="text-slate-400 hover:text-white"><X size={20} /></button></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2"><label className={label}>Course name *</label><input className={input} value={c.name} onChange={e => setC({ ...c, name: e.target.value })} /></div>
+          <div><label className={label}>Level badge (English)</label><input className={input} value={c.level.en} onChange={e => setC({ ...c, level: { ...c.level, en: e.target.value } })} placeholder="Basic" /></div>
+          <div><label className={label}>Level badge (বাংলা)</label><input className={input} value={c.level.bn} onChange={e => setC({ ...c, level: { ...c.level, bn: e.target.value } })} placeholder="বেসিক" /></div>
+          <div><label className={label}>What it covers (English) — one per line</label><textarea rows={5} className={input} value={en} onChange={e => setEn(e.target.value)} /></div>
+          <div><label className={label}>What it covers (বাংলা) — one per line</label><textarea rows={5} className={input} value={bn} onChange={e => setBn(e.target.value)} /></div>
+          <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={c.visible} onChange={e => setC({ ...c, visible: e.target.checked })} /> Visible on the site</label>
+          <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={c.popular} onChange={e => setC({ ...c, popular: e.target.checked })} /> Highlight as popular</label>
+        </div>
+        {err && <p role="alert" className="mt-4 text-xs text-red-400">{err}</p>}
+        <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={onCancel} className={btnGhost}>Cancel</button><button type="submit" className={btnPrimary}><Save size={14} /> Save course</button></div>
+      </form>
+    </div>
+  );
+};
+
+const PlanEditor = ({ initial, currency, onSave, onCancel }: { initial: TeachingPlan; currency: string; onSave: (p: TeachingPlan) => void; onCancel: () => void }) => {
+  const [p, setP] = useState<TeachingPlan>(initial);
+  const [err, setErr] = useState('');
+  const num = (v: string) => Math.max(0, Number(v) || 0);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!p.name.trim()) { setErr('Plan name is required.'); return; }
+    if (p.lessons < 1 || p.days < 1) { setErr('Days per week and lessons per month must be at least 1.'); return; }
+    onSave({ ...p, name: p.name.trim() });
+  };
+  return (
+    <div className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
+      <form onSubmit={submit} className="w-full max-w-lg rounded-2xl border border-fuchsia-900/40 bg-[#090226] p-6 sm:p-8 shadow-2xl">
+        <div className="mb-6 flex items-center justify-between"><h2 className="font-display text-xl font-bold text-white">{initial.name ? 'Edit 1-to-1 plan' : 'New 1-to-1 plan'}</h2><button type="button" onClick={onCancel} aria-label="Close" className="text-slate-400 hover:text-white"><X size={20} /></button></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2"><label className={label}>Plan name *</label><input className={input} value={p.name} onChange={e => setP({ ...p, name: e.target.value })} placeholder="Silver" /></div>
+          <div><label className={label}>Price per month ({currency})</label><input type="number" min={0} className={input} value={p.price} onChange={e => setP({ ...p, price: num(e.target.value) })} /></div>
+          <div><label className={label}>Days per week</label><input type="number" min={1} max={7} className={input} value={p.days} onChange={e => setP({ ...p, days: num(e.target.value) })} /></div>
+          <div><label className={label}>Lessons per month</label><input type="number" min={1} className={input} value={p.lessons} onChange={e => setP({ ...p, lessons: num(e.target.value) })} /></div>
+          <div />
+          <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={p.visible} onChange={e => setP({ ...p, visible: e.target.checked })} /> Visible on the site</label>
+          <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={p.popular} onChange={e => setP({ ...p, popular: e.target.checked })} /> Highlight as popular</label>
+        </div>
+        {err && <p role="alert" className="mt-4 text-xs text-red-400">{err}</p>}
+        <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={onCancel} className={btnGhost}>Cancel</button><button type="submit" className={btnPrimary}><Save size={14} /> Save plan</button></div>
+      </form>
+    </div>
+  );
+};
+
 /* ---------- dashboard ---------- */
-type Tab = 'projects' | 'reviews' | 'contact' | 'backup';
+type Tab = 'projects' | 'teaching' | 'reviews' | 'contact' | 'backup';
 
 const Dashboard = ({ data, save, reset, exit }: Props) => {
   const [tab, setTab] = useState<Tab>('projects');
@@ -253,6 +316,15 @@ const Dashboard = ({ data, save, reset, exit }: Props) => {
   const [toast, setToast] = useState<{ ok: boolean; msg: string } | null>(null);
   const [settings, setSettings] = useState<SiteSettings>(data.settings);
   const importRef = useRef<HTMLInputElement>(null);
+  const teaching = data.teaching;
+  const [tset, setTset] = useState<TeachingSettings>(teaching.settings);
+  const [editCourse, setEditCourse] = useState<TeachingCourse | null>(null);
+  const [newCourse, setNewCourse] = useState(false);
+  const [editPlan, setEditPlan] = useState<TeachingPlan | null>(null);
+  const [newPlan, setNewPlan] = useState(false);
+  const setTeaching = (part: Partial<typeof teaching>, msg: string) => commit({ ...data, teaching: { ...teaching, ...part } }, msg);
+  const moveIn = <T,>(arr: T[], i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= arr.length) return arr; const a = [...arr]; [a[i], a[j]] = [a[j], a[i]]; return a; };
+  const uniqueId = (base: string, taken: string[]) => { let id = slug(base), n = 2; while (taken.includes(id)) id = `${slug(base)}-${n++}`; return id; };
 
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(null), 3200); return () => clearTimeout(t); } }, [toast]);
 
@@ -298,13 +370,14 @@ const Dashboard = ({ data, save, reset, exit }: Props) => {
     try {
       const parsed = JSON.parse(await f.text()) as SiteData;
       if (parsed.version !== 1 || !Array.isArray(parsed.projects)) throw new Error();
-      commit({ ...defaultSiteData, ...parsed, settings: { ...defaultSiteData.settings, ...parsed.settings }, testimonials: Array.isArray(parsed.testimonials) ? parsed.testimonials : defaultSiteData.testimonials }, 'Backup imported');
+      commit({ ...defaultSiteData, ...parsed, settings: { ...defaultSiteData.settings, ...parsed.settings }, testimonials: Array.isArray(parsed.testimonials) ? parsed.testimonials : defaultSiteData.testimonials, teaching: mergeTeaching(parsed.teaching) }, 'Backup imported');
     } catch { setToast({ ok: false, msg: 'That file is not a valid portfolio backup.' }); }
   };
 
   const cats = (id: CategoryId) => categories.find(c => c.id === id)?.label.en;
   const tabs: { id: Tab; icon: React.ReactNode; name: string }[] = [
     { id: 'projects', icon: <FolderGit2 size={15} />, name: 'Projects' },
+    { id: 'teaching', icon: <GraduationCap size={15} />, name: 'Teaching' },
     { id: 'reviews', icon: <MessageSquareQuote size={15} />, name: 'Reviews' },
     { id: 'contact', icon: <Settings size={15} />, name: 'Contact & Social' },
     { id: 'backup', icon: <Download size={15} />, name: 'Backup' },
@@ -372,6 +445,79 @@ const Dashboard = ({ data, save, reset, exit }: Props) => {
           </>
         )}
 
+        {tab === 'teaching' && (
+          <div className="space-y-10">
+            <form onSubmit={e => { e.preventDefault(); commit({ ...data, teaching: { ...teaching, settings: tset } }, 'Teaching settings saved'); }} className="max-w-3xl">
+              <h2 className="mb-1 font-display text-xl font-bold text-white">Teaching settings</h2>
+              <p className="mb-5 text-xs text-slate-400">Controls the “Teaching Experience” section on the site.</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="flex items-center gap-2 text-sm text-slate-300 sm:col-span-2"><input type="checkbox" checked={tset.open} onChange={e => setTset({ ...tset, open: e.target.checked })} /> Accepting new students (off = “enrolment paused” notice and “Request a slot” buttons)</label>
+                <div className="sm:col-span-2"><label className={label}>TeacherOn (or booking) profile link</label><input className={input} value={tset.profileUrl} onChange={e => setTset({ ...tset, profileUrl: e.target.value })} placeholder="https://…" /></div>
+                <div><label className={label}>Currency symbol</label><input className={input} value={tset.currency} onChange={e => setTset({ ...tset, currency: e.target.value })} placeholder="$" /></div>
+                <div />
+                <div><label className={label}>Under courses (English)</label><input className={input} value={tset.courseNote.en} onChange={e => setTset({ ...tset, courseNote: { ...tset.courseNote, en: e.target.value } })} /></div>
+                <div><label className={label}>Under courses (বাংলা)</label><input className={input} value={tset.courseNote.bn} onChange={e => setTset({ ...tset, courseNote: { ...tset.courseNote, bn: e.target.value } })} /></div>
+                <div><label className={label}>Under plan title (English)</label><input className={input} value={tset.planSubNote.en} onChange={e => setTset({ ...tset, planSubNote: { ...tset.planSubNote, en: e.target.value } })} /></div>
+                <div><label className={label}>Under plan title (বাংলা)</label><input className={input} value={tset.planSubNote.bn} onChange={e => setTset({ ...tset, planSubNote: { ...tset.planSubNote, bn: e.target.value } })} /></div>
+                <div><label className={label}>Note under plans, e.g. discount (English)</label><input className={input} value={tset.planNote.en} onChange={e => setTset({ ...tset, planNote: { ...tset.planNote, en: e.target.value } })} /></div>
+                <div><label className={label}>Note under plans (বাংলা)</label><input className={input} value={tset.planNote.bn} onChange={e => setTset({ ...tset, planNote: { ...tset.planNote, bn: e.target.value } })} /></div>
+              </div>
+              <p className="mt-2 text-[11px] text-slate-500">Leave a note empty to hide it.</p>
+              <div className="mt-5"><button className={btnPrimary} type="submit"><Save size={14} /> Save settings</button></div>
+            </form>
+
+            <section>
+              <div className="mb-4 flex items-center justify-between">
+                <div><h2 className="font-display text-xl font-bold text-white">Courses</h2><p className="text-xs text-slate-400">Group courses such as Quran Revolution.</p></div>
+                <button className={btnPrimary} onClick={() => { setNewCourse(true); setEditCourse({ id: 'new-course-' + Date.now().toString(36), visible: true, popular: false, name: '', level: { en: '', bn: '' }, points: { en: [], bn: [] } }); }}><Plus size={14} /> Add course</button>
+              </div>
+              <ul className="space-y-3">
+                {teaching.courses.map((c, i) => (
+                  <li key={c.id} className={`flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-[#090226] p-4 ${c.visible ? '' : 'opacity-60'}`}>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 font-bold text-white">{c.name}{c.popular && <Star size={13} className="text-amber-400" fill="currentColor" />}{c.level.en && <span className="rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-[10px] font-bold text-fuchsia-300">{c.level.en}</span>}</div>
+                      <p className="mt-1 line-clamp-2 text-xs text-slate-400">{c.points.en.join(' · ')}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button title="Move up" disabled={i === 0} onClick={() => setTeaching({ courses: moveIn(teaching.courses, i, -1) }, 'Order updated')} className={`${btnGhost} px-2 disabled:opacity-30`}><ArrowUp size={14} /></button>
+                      <button title="Move down" disabled={i === teaching.courses.length - 1} onClick={() => setTeaching({ courses: moveIn(teaching.courses, i, 1) }, 'Order updated')} className={`${btnGhost} px-2 disabled:opacity-30`}><ArrowDown size={14} /></button>
+                      <button title={c.visible ? 'Hide' : 'Show'} onClick={() => setTeaching({ courses: teaching.courses.map(x => x.id === c.id ? { ...x, visible: !x.visible } : x) }, c.visible ? 'Course hidden' : 'Course shown')} className={`${btnGhost} px-2`}>{c.visible ? <Eye size={14} /> : <EyeOff size={14} />}</button>
+                      <button title="Edit" onClick={() => { setNewCourse(false); setEditCourse(c); }} className={`${btnGhost} px-2`}><Pencil size={14} /></button>
+                      <button title="Delete" onClick={() => { if (confirm(`Delete the course "${c.name}"?`)) setTeaching({ courses: teaching.courses.filter(x => x.id !== c.id) }, 'Course deleted'); }} className={`${btnGhost} px-2 hover:!border-red-500 hover:!text-red-400`}><Trash2 size={14} /></button>
+                    </div>
+                  </li>
+                ))}
+                {teaching.courses.length === 0 && <li className="rounded-xl border border-dashed border-slate-700 p-8 text-center text-sm text-slate-400">No courses. The courses block is hidden on the site.</li>}
+              </ul>
+            </section>
+
+            <section>
+              <div className="mb-4 flex items-center justify-between">
+                <div><h2 className="font-display text-xl font-bold text-white">1-to-1 live plans</h2><p className="text-xs text-slate-400">Monthly one-to-one session packages.</p></div>
+                <button className={btnPrimary} onClick={() => { setNewPlan(true); setEditPlan({ id: 'new-plan-' + Date.now().toString(36), visible: true, popular: false, name: '', price: 0, days: 1, lessons: 4 }); }}><Plus size={14} /> Add plan</button>
+              </div>
+              <ul className="space-y-3">
+                {teaching.plans.map((p, i) => (
+                  <li key={p.id} className={`flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-[#090226] p-4 ${p.visible ? '' : 'opacity-60'}`}>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 font-bold text-white">{p.name}{p.popular && <Star size={13} className="text-amber-400" fill="currentColor" />}<span className="text-sm font-normal text-fuchsia-300">{teaching.settings.currency}{p.price}/month</span></div>
+                      <p className="mt-1 text-xs text-slate-400">{p.days} day{p.days > 1 ? 's' : ''}/week · {p.lessons} lessons/month</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button title="Move up" disabled={i === 0} onClick={() => setTeaching({ plans: moveIn(teaching.plans, i, -1) }, 'Order updated')} className={`${btnGhost} px-2 disabled:opacity-30`}><ArrowUp size={14} /></button>
+                      <button title="Move down" disabled={i === teaching.plans.length - 1} onClick={() => setTeaching({ plans: moveIn(teaching.plans, i, 1) }, 'Order updated')} className={`${btnGhost} px-2 disabled:opacity-30`}><ArrowDown size={14} /></button>
+                      <button title={p.visible ? 'Hide' : 'Show'} onClick={() => setTeaching({ plans: teaching.plans.map(x => x.id === p.id ? { ...x, visible: !x.visible } : x) }, p.visible ? 'Plan hidden' : 'Plan shown')} className={`${btnGhost} px-2`}>{p.visible ? <Eye size={14} /> : <EyeOff size={14} />}</button>
+                      <button title="Edit" onClick={() => { setNewPlan(false); setEditPlan(p); }} className={`${btnGhost} px-2`}><Pencil size={14} /></button>
+                      <button title="Delete" onClick={() => { if (confirm(`Delete the plan "${p.name}"?`)) setTeaching({ plans: teaching.plans.filter(x => x.id !== p.id) }, 'Plan deleted'); }} className={`${btnGhost} px-2 hover:!border-red-500 hover:!text-red-400`}><Trash2 size={14} /></button>
+                    </div>
+                  </li>
+                ))}
+                {teaching.plans.length === 0 && <li className="rounded-xl border border-dashed border-slate-700 p-8 text-center text-sm text-slate-400">No plans. The plans block is hidden on the site.</li>}
+              </ul>
+            </section>
+          </div>
+        )}
+
         {tab === 'reviews' && (
           <>
             <div className="mb-4 flex items-center justify-between">
@@ -423,12 +569,24 @@ const Dashboard = ({ data, save, reset, exit }: Props) => {
               <button className={btnPrimary} onClick={exportJson}><Download size={14} /> Export JSON</button>
               <input ref={importRef} hidden type="file" accept="application/json" onChange={e => importJson(e.target.files?.[0])} />
               <button className={btnGhost} onClick={() => importRef.current?.click()}><Upload size={14} /> Import JSON</button>
-              <button className={`${btnGhost} hover:!border-red-500 hover:!text-red-400`} onClick={() => { if (confirm('Reset all projects and contact details to the built-in defaults?')) { reset(); setSettings(defaultSiteData.settings); setToast({ ok: true, msg: 'Reset to defaults' }); } }}><RotateCcw size={14} /> Reset to defaults</button>
+              <button className={`${btnGhost} hover:!border-red-500 hover:!text-red-400`} onClick={() => { if (confirm('Reset all projects, teaching details and contact details to the built-in defaults?')) { reset(); setSettings(defaultSiteData.settings); setTset(defaultSiteData.teaching.settings); setToast({ ok: true, msg: 'Reset to defaults' }); } }}><RotateCcw size={14} /> Reset to defaults</button>
             </div>
           </div>
         )}
       </main>
 
+      {editCourse && <CourseEditor key={editCourse.id + newCourse} initial={editCourse} onCancel={() => setEditCourse(null)} onSave={c => {
+        const list = teaching.courses;
+        const id = newCourse ? uniqueId(c.name, list.map(x => x.id)) : editCourse.id;
+        setTeaching({ courses: newCourse ? [...list, { ...c, id }] : list.map(x => x.id === editCourse.id ? { ...c, id } : x) }, newCourse ? 'Course added' : 'Course updated');
+        setEditCourse(null);
+      }} />}
+      {editPlan && <PlanEditor key={editPlan.id + newPlan} initial={editPlan} currency={teaching.settings.currency} onCancel={() => setEditPlan(null)} onSave={p => {
+        const list = teaching.plans;
+        const id = newPlan ? uniqueId(p.name, list.map(x => x.id)) : editPlan.id;
+        setTeaching({ plans: newPlan ? [...list, { ...p, id }] : list.map(x => x.id === editPlan.id ? { ...p, id } : x) }, newPlan ? 'Plan added' : 'Plan updated');
+        setEditPlan(null);
+      }} />}
       {editingReview && <ReviewEditor key={editingReview.id + isNewReview} initial={editingReview} onCancel={() => setEditingReview(null)} onSave={t => {
         const list = data.testimonials;
         let id = t.id; let n = 2; while (isNewReview && list.some(x => x.id === id)) id = `${t.id}-${n++}`;
