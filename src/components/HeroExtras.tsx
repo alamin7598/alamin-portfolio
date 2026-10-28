@@ -21,26 +21,16 @@ export const GreetingPill = ({ lang }: { lang: Lang }) => {
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
   const p = dhakaParts(now, lang);
   return (
-    <div className="flex w-full max-w-xl flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl border border-fuchsia-300/40 dark:border-fuchsia-500/20 bg-white/60 dark:bg-[#1a0640]/70 px-4 py-3 shadow-lg shadow-fuchsia-900/20 backdrop-blur-md">
-      <div className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/15 text-amber-500 dark:text-amber-300 ring-1 ring-amber-400/30"><Clock size={18} /></span>
-        <span className="font-display text-xl font-bold tabular-nums text-amber-500 dark:text-amber-300">
-          <span className="mr-1 text-[12.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">{p.period}</span>{p.time}
-        </span>
-        <span className="rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[13px] font-bold tabular-nums text-amber-600 dark:text-amber-300">{p.sec}</span>
-      </div>
-      <span className="hidden h-8 w-px bg-slate-300/60 dark:bg-white/10 sm:block" />
-      <div className="text-left">
-        <div className="text-[12.5px] font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-300">{lang === 'bn' ? 'আজকের তারিখ' : "Today's date"}</div>
-        <div className="text-[13px] font-bold text-slate-800 dark:text-white">{p.date}</div>
-      </div>
-      <div className="flex items-center gap-2 rounded-xl border border-slate-300/60 dark:border-white/10 bg-slate-100/70 dark:bg-white/5 px-3 py-1.5">
-        <MapPin size={14} className="text-fuchsia-500" />
-        <div className="text-left leading-tight">
-          <div className="text-[13px] font-bold text-slate-800 dark:text-white">{lang === 'bn' ? 'উত্তরা, ঢাকা' : 'Uttara, Dhaka'}</div>
-          <div className="text-[12.5px] text-slate-500 dark:text-slate-300">{lang === 'bn' ? 'বাংলাদেশ সময়' : 'Bangladesh time'}</div>
-        </div>
-      </div>
+    <div className="inline-flex max-w-full flex-nowrap items-center justify-center gap-x-3 whitespace-nowrap rounded-full border border-fuchsia-300/40 dark:border-fuchsia-500/20 bg-white/60 dark:bg-[#1a0640]/70 px-3.5 py-1.5 text-xs shadow-md shadow-fuchsia-900/20 backdrop-blur-md sm:gap-x-4 sm:px-4">
+      <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold tabular-nums text-amber-500 dark:text-amber-300">
+        <Clock size={14} />
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">{p.period}</span>{p.time}
+        <span className="rounded bg-amber-400/20 px-1 text-[11px] font-bold">{p.sec}</span>
+      </span>
+      <span aria-hidden className="h-4 w-px bg-slate-300/60 dark:bg-white/10" />
+      <span className="font-semibold text-slate-800 dark:text-white">{p.date}</span>
+      <span aria-hidden className="hidden h-4 w-px bg-slate-300/60 dark:bg-white/10 sm:block" />
+      <span className="hidden items-center gap-1 font-semibold text-slate-700 dark:text-slate-200 sm:inline-flex"><MapPin size={12} className="text-fuchsia-500" />{lang === 'bn' ? 'উত্তরা, ঢাকা' : 'Uttara, Dhaka'}</span>
     </div>
   );
 };
