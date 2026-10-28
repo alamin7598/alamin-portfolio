@@ -5,6 +5,7 @@ import { useSiteData } from './data/store';
 import { ProjectsGallery } from './components/ProjectsSection';
 import { AdminPanel } from './admin/AdminPanel';
 import { ProfileCard } from './components/ProfileCard';
+import { PlatformCards, AutomationsSection } from './components/Platforms';
 import { JourneySection } from './components/Journey';
 import { SkillsMatrix } from './components/SkillsMatrix';
 import { TrainingTimeline } from './components/Training';
@@ -1060,7 +1061,7 @@ export default function App() {
       
       {/* Navigation */}
       <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white dark:bg-[#05011a]/95 backdrop-blur-md border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 shadow-lg' : 'bg-transparent py-6'}`}>
-        <div className="max-w-[1720px] mx-auto px-6 flex justify-between items-center">
+        <div className="max-w-[1680px] mx-auto px-6 flex justify-between items-center">
           <a href="#home" className="flex items-center gap-3 shrink-0 mr-2 sm:mr-6">
             <div className="w-10 h-10 bg-fuchsia-600 rounded-full ring-2 ring-fuchsia-500 shadow-lg shadow-fuchsia-500/40 flex items-center justify-center font-bold text-black text-xl overflow-hidden shrink-0">
               <img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" onError={(e) => {
@@ -1183,7 +1184,7 @@ export default function App() {
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-fuchsia-300/40 via-transparent to-transparent dark:from-fuchsia-500/20"></div>
         </div>
         
-        <div className="z-10 w-full max-w-[1720px] mx-auto flex flex-col items-center">
+        <div className="z-10 w-full max-w-[1680px] mx-auto flex flex-col items-center">
           <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 p-8 md:px-16 md:py-10 rounded-[3rem] shadow-2xl relative isolate overflow-hidden"><HeroCardFx />
             <div className="mb-5 w-full flex justify-center"><GreetingPill lang={language} /></div>
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-6 flex flex-col items-center gap-3"><ArabicSalam lang={language} /><WelcomePill lang={language} /></motion.div>
@@ -1256,7 +1257,7 @@ export default function App() {
 
       {/* Profile & Highlights Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="profile" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-        <div className="max-w-[1720px] mx-auto">
+        <div className="max-w-[1520px] mx-auto">
           <SectionHeading subtitle={currentLangData.profile.subtitle} title={currentLangData.profile.title} />
           <ProfileCard lang={language} settings={site.data.settings} photo={profileImg} name={currentLangData.hero.name} onResume={handleResume} social={<SocialLinks s={site.data.settings} size={15} className="flex items-center gap-2" />} />
 
@@ -1279,7 +1280,7 @@ export default function App() {
 
       {/* Resume Section (Experience & Education) */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="resume" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-white dark:bg-[#12042b]/50">
-        <div className="max-w-[1720px] mx-auto">
+        <div className="max-w-[1520px] mx-auto">
           <SectionHeading subtitle={currentLangData.resume.subtitle} title={currentLangData.resume.title} />
           
           <div className="grid lg:grid-cols-2 gap-12">
@@ -1359,6 +1360,10 @@ export default function App() {
 
       <TechOrbit lang={language} logo={logoImg} heading={<SectionHeading subtitle={language === 'bn' ? 'প্রযুক্তি' : 'Technology'} title={language === 'bn' ? 'টেক স্ট্যাক ও টুলস' : 'Tech Stack & Tools'} />} />
 
+      <PlatformCards lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'আমার কাজের ক্ষেত্র' : 'Where I work'} title={language === 'bn' ? 'প্ল্যাটফর্ম ও ওয়ার্কফ্লো' : 'Platforms & Workflows'} />} />
+
+      <AutomationsSection lang={language} />
+
       {/* Services Section */}
       <ServicesSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'আমি যা করি' : 'What I do'} title={language === 'bn' ? 'আমার সার্ভিসসমূহ' : 'Services & Expertise'} />} />
 
@@ -1368,7 +1373,7 @@ export default function App() {
 
       {/* Featured Projects Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="projects" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
-        <div className="max-w-[1720px] mx-auto">
+        <div className="max-w-[1520px] mx-auto">
           <SectionHeading subtitle={currentLangData.projects.subtitle} title={currentLangData.projects.title} />
 
           <ProjectsGallery projects={site.data.projects} lang={language} />
@@ -1411,7 +1416,7 @@ export default function App() {
 
       {/* Footer */}
       <motion.footer initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} className="px-6 pt-14 pb-8 bg-slate-100 dark:bg-[#07011a]/80 border-t border-slate-200 dark:border-fuchsia-900/30 relative overflow-hidden">
-        <div className="max-w-[1720px] mx-auto">
+        <div className="max-w-[1520px] mx-auto">
           <div className="grid gap-10 md:grid-cols-4">
             <div className="md:col-span-2">
               <div className="flex items-center gap-3">

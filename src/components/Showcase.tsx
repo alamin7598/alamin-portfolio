@@ -46,7 +46,7 @@ export const BioStatement = ({ lang, stats }: { lang: Lang; stats: { years: numb
   ];
   return (
     <section className="px-6 py-20">
-      <div className="mx-auto max-w-[1720px]">
+      <div className="mx-auto max-w-[1520px]">
         <div className="grid gap-8 lg:grid-cols-12">
           <div className="lg:col-span-3">
             <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/40 bg-fuchsia-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-300">
@@ -101,7 +101,7 @@ const Ring = ({ pct, color, children }: { pct: number; color: string; children: 
 
 export const ToolkitRings = ({ lang, items, heading }: { lang: Lang; items: { name: string; pct: number }[]; heading: React.ReactNode }) => (
   <section id="toolkit" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-    <div className="mx-auto max-w-[1720px]">
+    <div className="mx-auto max-w-[1520px]">
       {heading}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
         {items.map((it, i) => {
@@ -153,7 +153,7 @@ export const TechOrbit = ({ lang, logo, heading }: { lang: Lang; logo: string; h
   const bn = lang === 'bn';
   return (
     <section id="stack" className="relative overflow-hidden px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="mx-auto max-w-[1720px]">
+      <div className="mx-auto max-w-[1520px]">
         {heading}
         <p className="mx-auto -mt-6 mb-10 max-w-2xl text-center text-sm leading-relaxed text-slate-600 dark:text-slate-400 md:text-base">
           {bn
