@@ -79,7 +79,7 @@ export const ServicesSection = ({ lang, settings, heading }: { lang: Lang; setti
 
   return (
     <motion.section initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-50px' }} transition={{ duration: 0.6 }} id="services" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="max-w-6xl mx-auto">
+      <div className="max-w-[1360px] mx-auto">
         {heading}
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -195,7 +195,7 @@ export const FaqSection = ({ lang, heading }: { lang: Lang; heading: React.React
   );
   return (
     <motion.section initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-50px' }} transition={{ duration: 0.6 }} id="faq" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="max-w-6xl mx-auto">
+      <div className="max-w-[1360px] mx-auto">
         {heading}
         <div className="grid gap-3 md:grid-cols-2 md:gap-6">{col(faqs.slice(0, half), 0)}{col(faqs.slice(half), half)}</div>
       </div>
@@ -209,7 +209,7 @@ export const CtaBanner = ({ lang, settings }: { lang: Lang; settings: SiteSettin
   const chips = bn ? ['বিজনেস ওয়েবসাইট', 'সাস অ্যাপ', 'এআই অটোমেশন', 'ল্যান্ডিং পেজ'] : ['Business websites', 'SaaS apps', 'AI automation', 'Landing pages'];
   return (
     <section className="px-6 pb-16">
-      <div className="mx-auto max-w-6xl overflow-hidden rounded-3xl border border-amber-400/30 bg-gradient-to-br from-[#2a0a52] via-[#1a0640] to-[#12042b] p-8 shadow-2xl shadow-fuchsia-900/30 md:p-12">
+      <div className="mx-auto max-w-[1360px] overflow-hidden rounded-3xl border border-amber-400/30 bg-gradient-to-br from-[#2a0a52] via-[#1a0640] to-[#12042b] p-8 shadow-2xl shadow-fuchsia-900/30 md:p-12">
         <div className="grid items-center gap-8 md:grid-cols-5">
           <div className="md:col-span-3">
             <span className="inline-flex rounded-full bg-amber-400 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-black">{bn ? 'ওয়েবসাইট ও অ্যাপ ডেভেলপমেন্ট' : 'Web & app development'}</span>
