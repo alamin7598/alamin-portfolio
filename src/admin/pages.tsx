@@ -239,7 +239,7 @@ export const TypesPage = ({ doc, update }: P) => {
       <PageHead title="Session types" sub="The kinds of appointments people can book, and which meeting service each one uses." />
       <Card>
         <ListEditor items={a.types} onChange={types => update({ appointments: { ...a, types } })} blank={blank} addLabel="Add session type"
-          title={t => `${t.title.en || 'Untitled'} · ${t.duration} min · ${t.price ? '৳' + t.price : 'Free'} · ${t.provider.replace('_', ' ')}${t.active ? '' : ' (hidden)'}`}
+          title={t => `${t.title.en || 'Untitled'} · ${t.duration} min · ${t.priceText?.en || (t.price ? '৳' + t.price : 'Free')} · ${t.provider.replace('_', ' ')}${t.active ? '' : ' (hidden)'}`}
           render={(t, set) => (
             <>
               <BiField label="Title" value={t.title} onChange={title => set({ ...t, title })} />
@@ -253,6 +253,11 @@ export const TypesPage = ({ doc, update }: P) => {
                   </select>
                 </Field>
                 <Field label="Colour"><input type="color" className="h-10 w-full rounded-lg border border-slate-700 bg-transparent" value={t.color} onChange={e => set({ ...t, color: e.target.value })} /></Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <BiField label="Group in dropdown (optional)" value={t.group || { en: '', bn: '' }} onChange={group => set({ ...t, group })} />
+                <BiField label="Price label (optional)" value={t.priceText || { en: '', bn: '' }} onChange={priceText => set({ ...t, priceText })} />
+                <BiField label="Badge (optional)" value={t.badge || { en: '', bn: '' }} onChange={badge => set({ ...t, badge })} />
               </div>
               <p className="text-xs text-slate-500">{PROVIDERS.find(p => p.id === t.provider)?.note}</p>
               {t.provider === 'static' && <Field label="Fixed meeting link"><input className={input} placeholder="https://…" value={t.staticLink} onChange={e => set({ ...t, staticLink: e.target.value })} /></Field>}

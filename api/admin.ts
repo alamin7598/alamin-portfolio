@@ -33,6 +33,9 @@ const sanitizeAppointments = (raw: any): AppointmentSettings => {
       desc: { en: String(t.desc?.en || '').slice(0, 300), bn: String(t.desc?.bn || t.desc?.en || '').slice(0, 300) },
       duration: clampN(t.duration, 5, 240, 30),
       price: clampN(t.price, 0, 1_000_000, 0),
+      ...(t.priceText?.en || t.priceText?.bn ? { priceText: { en: String(t.priceText.en || '').slice(0, 40), bn: String(t.priceText.bn || t.priceText.en || '').slice(0, 40) } } : {}),
+      ...(t.badge?.en || t.badge?.bn ? { badge: { en: String(t.badge.en || '').slice(0, 24), bn: String(t.badge.bn || t.badge.en || '').slice(0, 24) } } : {}),
+      ...(t.group?.en || t.group?.bn ? { group: { en: String(t.group.en || '').slice(0, 60), bn: String(t.group.bn || t.group.en || '').slice(0, 60) } } : {}),
       staticLink: /^https?:\/\//i.test(t.staticLink || '') ? String(t.staticLink).slice(0, 400) : '',
       color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#d946ef',
     };

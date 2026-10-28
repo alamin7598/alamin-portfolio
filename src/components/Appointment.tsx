@@ -78,7 +78,7 @@ const Wrap = ({ bare, children }: { bare?: boolean; children: React.ReactNode })
 
 
 /* ---------- service dropdown (grouped: free / paid) ---------- */
-const priceTag = (t: AppointmentType, bn: boolean) => (t.price ? `৳${num(t.price, bn)}` : (bn ? 'ফ্রি' : 'Free'));
+const priceTag = (t: AppointmentType, bn: boolean) => (t.priceText?.[bn ? 'bn' : 'en'] ? t.priceText[bn ? 'bn' : 'en'] : t.price ? `৳${num(t.price, bn)}` : (bn ? 'ফ্রি' : 'Free'));
 
 const ServicePicker = ({ lang, types, value, onPick }: { lang: Lang; types: AppointmentType[]; value?: AppointmentType; onPick: (t: AppointmentType) => void }) => {
   const bn = lang === 'bn';
@@ -91,9 +91,13 @@ const ServicePicker = ({ lang, types, value, onPick }: { lang: Lang; types: Appo
     document.addEventListener('mousedown', down); document.addEventListener('keydown', key);
     return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key); };
   }, [open]);
+  const custom = new Map<string, AppointmentType[]>();
+  types.filter(t => t.group?.[lang]).forEach(t => custom.set(t.group![lang], [...(custom.get(t.group![lang]) || []), t]));
+  const plain = types.filter(t => !t.group?.[lang]);
   const groups = [
-    { key: 'free', title: bn ? 'ফ্রি পরামর্শ' : 'Free consultations', items: types.filter(t => !t.price) },
-    { key: 'paid', title: bn ? 'পেইড কনসালটেশন' : 'Paid consultations', items: types.filter(t => t.price) },
+    { key: 'free', title: bn ? 'ফ্রি পরামর্শ' : 'Free consultations', items: plain.filter(t => !t.price && !t.priceText) },
+    { key: 'paid', title: bn ? 'পেইড কনসালটেশন' : 'Paid consultations', items: plain.filter(t => t.price || t.priceText) },
+    ...[...custom.entries()].map(([title, items]) => ({ key: title, title, items })),
   ].filter(g => g.items.length);
   if (!value) return null;
   return (
@@ -102,7 +106,7 @@ const ServicePicker = ({ lang, types, value, onPick }: { lang: Lang; types: Appo
         className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition-all ${open ? 'border-fuchsia-500 ring-2 ring-fuchsia-500/20' : 'border-slate-200 dark:border-white/10 hover:border-fuchsia-400'} bg-white dark:bg-[#0b0220]`}>
         <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: value.color }} />
         <span className="min-w-0 flex-1 text-sm font-bold text-slate-900 dark:text-white">{value.title[lang]}</span>
-        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${value.price ? 'bg-amber-400/20 text-amber-600 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'}`}>{priceTag(value, bn)}</span>
+        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${value.price || value.priceText ? 'bg-amber-400/20 text-amber-600 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'}`}>{priceTag(value, bn)}</span>
         <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
@@ -118,7 +122,7 @@ const ServicePicker = ({ lang, types, value, onPick }: { lang: Lang; types: Appo
                     className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${on ? 'bg-fuchsia-500/15' : 'hover:bg-slate-100 dark:hover:bg-white/5'}`}>
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: t.color }} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-slate-900 dark:text-white">{t.title[lang]}</span>
+                      <span className="block text-sm font-semibold text-slate-900 dark:text-white">{t.title[lang]}{t.badge?.[lang] && <span className="ml-2 rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2 py-0.5 align-middle text-[9px] font-bold uppercase tracking-wider text-white">{t.badge[lang]}</span>}</span>
                       <span className="block text-[11px] text-slate-500 dark:text-slate-400">{num(t.duration, bn)} {bn ? 'মিনিট' : 'min'} · {providerLabel(t.provider, bn)}</span>
                     </span>
                     <span className="shrink-0 text-xs font-bold text-slate-600 dark:text-slate-300">{priceTag(t, bn)}</span>
@@ -136,7 +140,7 @@ const ServicePicker = ({ lang, types, value, onPick }: { lang: Lang; types: Appo
         <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 dark:bg-white/10 px-3 py-1"><Clock size={12} className="text-fuchsia-500" />{num(value.duration, bn)} {bn ? 'মিনিট' : 'min'}</span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 dark:bg-white/10 px-3 py-1"><Video size={12} className="text-fuchsia-500" />{providerLabel(value.provider, bn)}</span>
-          <span className={`inline-flex items-center rounded-full px-3 py-1 ${value.price ? 'bg-amber-400/20 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}`}>{value.price ? `${bn ? 'ফি' : 'Fee'} ${priceTag(value, bn)}` : (bn ? 'সম্পূর্ণ ফ্রি' : 'Completely free')}</span>
+          <span className={`inline-flex items-center rounded-full px-3 py-1 ${value.price || value.priceText ? 'bg-amber-400/20 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}`}>{value.price || value.priceText ? `${bn ? 'ফি' : 'Fee'} ${priceTag(value, bn)}` : (bn ? 'সম্পূর্ণ ফ্রি' : 'Completely free')}</span>
         </div>
       </div>
     </div>
@@ -311,7 +315,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                   {busy ? <Loader2 size={18} className="animate-spin" /> : <CalendarPlus size={18} />}
                   {bn ? 'অ্যাপয়েন্টমেন্ট নিশ্চিত করুন' : 'Confirm appointment'}
                 </button>
-                <p className="mt-2 text-center text-[11px] text-slate-400">{bn ? 'নিশ্চিত হওয়ার সাথে সাথে মিটিং লিংক পাবেন।' : 'You get the meeting link the moment you confirm.'}{type?.price ? (bn ? ` ফি: ৳${bnDigits(type.price)}।` : ` Fee: ৳${type.price}.`) : ''}</p>
+                <p className="mt-2 text-center text-[11px] text-slate-400">{bn ? 'নিশ্চিত হওয়ার সাথে সাথে মিটিং লিংক পাবেন।' : 'You get the meeting link the moment you confirm.'}{type?.price || type?.priceText ? (bn ? ` ফি: ${priceTag(type, true)}।` : ` Fee: ${priceTag(type, false)}.`) : ''}</p>
               </form>
             </div>
           </div>
