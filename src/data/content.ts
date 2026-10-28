@@ -35,7 +35,11 @@ export type TeachingSettings = {
 };
 export type TeachingData = { settings: TeachingSettings; courses: TeachingCourse[]; plans: TeachingPlan[] };
 
+export type MediaCategory = 'prayer' | 'recitation' | 'class';
+export type MediaItem = { id: string; category: MediaCategory; title: Bi; desc: Bi; url: string; duration: string };
+
 export type SiteContent = {
+  media: { heading: Bi; text: Bi; items: MediaItem[] };
   heroRoles: Bi<string[]>;
   services: ServiceItem[];
   faqs: FaqItem[];
@@ -49,6 +53,21 @@ const b = (en: string, bn: string): Bi => ({ en, bn });
 const bl = (en: string[], bn: string[]): Bi<string[]> => ({ en, bn });
 
 export const defaultContent: SiteContent = {
+  media: {
+    heading: b('Watch & Listen', 'দেখুন ও শুনুন'),
+    text: b('Salah teaching, Quran recitations and recorded classes — straight from my YouTube channel.', 'নামাজ শিক্ষা, কুরআন তিলাওয়াত ও ক্লাসের রেকর্ড — সরাসরি আমার ইউটিউব চ্যানেল থেকে।'),
+    items: [
+      { id: 'm1', category: 'prayer', url: '', duration: '24:10', title: b('Complete Salah guide: from Wudu to Salam', 'নামাজ শেখার পূর্ণাঙ্গ গাইড: ওযু থেকে সালাম'), desc: b('Step-by-step prayer practice with the correct postures and recitations.', 'সঠিক দাঁড়ানো, রুকু, সিজদা ও পঠনসহ ধাপে ধাপে নামাজ শিক্ষা।') },
+      { id: 'm2', category: 'prayer', url: '', duration: '11:45', title: b('Fajr prayer, step by step', 'ফজরের নামাজ: ধাপে ধাপে'), desc: b('Learn the two sunnah and two fard rak’ahs of Fajr with a live demonstration.', 'ফজরের ২ রাকআত সুন্নত ও ২ রাকআত ফরজ সরাসরি দেখে শিখুন।') },
+      { id: 'm3', category: 'prayer', url: '', duration: '08:30', title: b('Janazah prayer: the correct method', 'জানাযার নামাজ: সঠিক পদ্ধতি'), desc: b('A calm walkthrough of the funeral prayer and its supplications.', 'জানাযার নামাজের নিয়ম ও দোআ সহজভাবে দেখানো হয়েছে।') },
+      { id: 'm4', category: 'recitation', url: '', duration: '12:05', title: b('Surah Ar-Rahman — recitation', 'সূরা আর-রহমান: তিলাওয়াত'), desc: b('Melodious recitation with proper Tajweed.', 'তাজবীদ মেনে সুমধুর তিলাওয়াত।') },
+      { id: 'm5', category: 'recitation', url: '', duration: '18:20', title: b('Surah Yaseen — recitation', 'সূরা ইয়াসীন: তিলাওয়াত'), desc: b('The heart of the Quran, recited slowly and clearly.', 'কুরআনের হৃদয় বলে পরিচিত সূরা, ধীরে ও স্পষ্ট তিলাওয়াত।') },
+      { id: 'm6', category: 'recitation', url: '', duration: '09:40', title: b('Surah Al-Mulk — recitation', 'সূরা আল-মুলক: তিলাওয়াত'), desc: b('A peaceful night recitation.', 'প্রশান্ত রাতের তিলাওয়াত।') },
+      { id: 'm7', category: 'class', url: '', duration: '42:15', title: b('Tajweed class 1: Makharij basics', 'তাজবীদ ক্লাস ১: মাখরাজ পরিচিতি'), desc: b('Recorded live class on the points of articulation.', 'হরফের উচ্চারণস্থান নিয়ে লাইভ ক্লাসের রেকর্ড।') },
+      { id: 'm8', category: 'class', url: '', duration: '35:50', title: b('Noorani Qaida — class 2', 'নূরানী কায়দা: ক্লাস ২'), desc: b('Beginner class with practice drills.', 'নতুনদের জন্য অনুশীলনসহ ক্লাস।') },
+      { id: 'm9', category: 'class', url: '', duration: '51:00', title: b('Hifz guidance — live class', 'হিফজ নির্দেশনা: লাইভ ক্লাস'), desc: b('Methods and routines for memorising the Quran.', 'কুরআন মুখস্থের পদ্ধতি ও রুটিন।') },
+    ],
+  },
   heroRoles: bl(
     ['Quran Reciter', 'Quran & Tajweed Instructor', 'Islamic Religious & Moral Instructor', 'Corporate Admin & Operations Professional', 'AI Agent Integrator & Custom GPT Builder', 'Social Media & Digital Marketing Specialist', 'AI Driven Graphics Designer', 'AI Driven Full-Stack Web Engineer'],
     ['কুরআন তিলাওয়াতকারী', 'কুরআন ও তাজবীদ প্রশিক্ষক', 'ইসলামিক ধর্মীয় ও নৈতিক প্রশিক্ষক', 'কর্পোরেট অ্যাডমিন এবং অপারেশন প্রফেশনাল', 'এআই এজেন্ট ইন্টিগ্রেটর এবং কাস্টম জিপিটি বিল্ডার', 'সোশ্যাল মিডিয়া ও ডিজিটাল মার্কেটিং স্পেশালিস্ট', 'এআই চালিত গ্রাফিক্স ডিজাইনার', 'এআই চালিত ফুল-স্ট্যাক ওয়েব ইঞ্জিনিয়ার']
@@ -150,6 +169,7 @@ export const defaultContent: SiteContent = {
 
 /** Merge saved content over defaults, section by section (a missing section falls back to the default). */
 export const mergeContent = (saved?: Partial<SiteContent> | null): SiteContent => ({
+  media: saved?.media ? { ...defaultContent.media, ...saved.media } : defaultContent.media,
   heroRoles: saved?.heroRoles?.en?.length ? saved.heroRoles : defaultContent.heroRoles,
   services: saved?.services ?? defaultContent.services,
   faqs: saved?.faqs ?? defaultContent.faqs,

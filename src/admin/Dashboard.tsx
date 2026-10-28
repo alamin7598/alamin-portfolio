@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  BarChart3, Bot, CalendarCheck, CalendarClock, CircleHelp, Download, FolderGit2, Layers, ListChecks, LogOut, Menu, MessageSquareQuote,
+  BarChart3, PlayCircle, Bot, CalendarCheck, CalendarClock, CircleHelp, Download, FolderGit2, Layers, ListChecks, LogOut, Menu, MessageSquareQuote,
   GraduationCap, Plug, Route, Save, Settings2, ShieldCheck, Sparkles, Type, Upload, X, CheckCircle2, AlertTriangle, Loader2, ExternalLink
 } from 'lucide-react';
 import { adminApi } from './api';
@@ -11,10 +11,10 @@ import { defaultAppointmentSettings } from '../../shared/appointments';
 import type { SiteDocT } from './pages';
 import {
   OverviewPage, AppointmentsPage, AvailabilityPage, TypesPage, ProjectsPage, ReviewsPage, ServicesPage, FaqPage,
-  PlatformsPage, AutomationsPage, JourneyPage, TeachingPage, HeroContactPage, IntegrationsPage, SecurityPage, BackupPage,
+  PlatformsPage, AutomationsPage, MediaPage, JourneyPage, TeachingPage, HeroContactPage, IntegrationsPage, SecurityPage, BackupPage,
 } from './pages';
 
-type PageId = 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'integrations' | 'security' | 'backup';
+type PageId = 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'integrations' | 'security' | 'backup';
 
 const NAV: { group: string; items: { id: PageId; label: string; icon: React.ReactNode }[] }[] = [
   { group: 'Dashboard', items: [{ id: 'overview', label: 'Overview', icon: <BarChart3 size={16} /> }] },
@@ -28,6 +28,7 @@ const NAV: { group: string; items: { id: PageId; label: string; icon: React.Reac
     { id: 'hero', label: 'Hero & contact', icon: <Type size={16} /> },
     { id: 'projects', label: 'Projects', icon: <FolderGit2 size={16} /> },
     { id: 'reviews', label: 'Reviews', icon: <MessageSquareQuote size={16} /> },
+    { id: 'media', label: 'Videos', icon: <PlayCircle size={16} /> },
     { id: 'services', label: 'Services', icon: <Layers size={16} /> },
     { id: 'teaching', label: 'Teaching', icon: <GraduationCap size={16} /> },
     { id: 'journey', label: 'Current focus', icon: <Route size={16} /> },
@@ -134,6 +135,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       case 'types': return <TypesPage {...p} />;
       case 'projects': return <ProjectsPage {...p} />;
       case 'reviews': return <ReviewsPage {...p} />;
+      case 'media': return <MediaPage {...p} />;
       case 'services': return <ServicesPage {...p} />;
       case 'teaching': return <TeachingPage {...p} />;
       case 'faq': return <FaqPage {...p} />;

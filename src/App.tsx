@@ -5,6 +5,7 @@ import { useSiteData } from './data/store';
 import { ProjectsGallery } from './components/ProjectsSection';
 import { AdminApp } from './admin/AdminApp';
 import { AppointmentSection, BookingPage } from './components/Appointment';
+import { MediaSection } from './components/MediaSection';
 import { SiteContext } from './data/siteContext';
 import { ProfileCard } from './components/ProfileCard';
 import { PlatformCards, AutomationsSection } from './components/Platforms';
@@ -996,6 +997,7 @@ export default function App() {
             { name: 'Skills', href: '#skills' },
             { name: 'Services', href: '#services' },
             { name: 'Teaching', href: '#teaching' },
+            { name: 'Videos', href: '#media' },
             { name: 'Projects', href: '#projects' },
             { name: 'Feedback', href: '#testimonials' },
             { name: 'Contact', href: '#contact' }
@@ -1034,6 +1036,7 @@ export default function App() {
             { name: 'দক্ষতা', href: '#skills' },
             { name: 'সার্ভিস', href: '#services' },
             { name: 'শিক্ষকতা', href: '#teaching' },
+            { name: 'ভিডিও', href: '#media' },
             { name: 'প্রজেক্ট', href: '#projects' },
             { name: 'মতামত', href: '#testimonials' },
             { name: 'যোগাযোগ', href: '#contact' }
@@ -1376,6 +1379,8 @@ export default function App() {
 
       {/* Training & Bootcamp Section */}
       <TrainingTimeline lang={language} list={currentLangData.trainings.list} heading={<SectionHeading subtitle={currentLangData.trainings.subtitle} title={currentLangData.trainings.title} />} />
+
+      <MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'ইলম ও তিলাওয়াত' : 'Learn & listen'} title={siteCtx.content.media.heading[language]} />} />
 
 
       {/* Teaching Experience Section */}
