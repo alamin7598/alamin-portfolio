@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, MapPin, Sparkles, FolderGit2, Languages, BookOpen } from 'lucide-react';
+import { Clock, MapPin, Sparkles, FolderGit2, BookOpen, GraduationCap, Briefcase } from 'lucide-react';
 import type { Lang } from '../data/siteData';
 
 const periodBn = (h: number) => (h < 5 ? 'রাত' : h < 12 ? 'সকাল' : h < 15 ? 'দুপুর' : h < 18 ? 'বিকাল' : h < 20 ? 'সন্ধ্যা' : 'রাত');
@@ -45,14 +45,17 @@ export const GreetingPill = ({ lang }: { lang: Lang }) => {
   );
 };
 
-/** Arabic salam — identical in every language (fonts are pinned via .salam). */
-export const ArabicSalam = () => (
+/** Arabic salam — Arabic line is identical in every language; the line below follows the page language. */
+export const ArabicSalam = ({ lang }: { lang: Lang }) => (
   <div className="salam text-center">
     <div dir="rtl" lang="ar" className="salam-ar text-3xl leading-[1.7] text-slate-900 dark:text-white sm:text-4xl md:text-6xl" style={{ textShadow: '0 0 30px rgba(217,70,239,0.45)' }}>
       السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ
     </div>
-    <div className="salam-en mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200 md:text-base">Assalamu Alaikum Wa Rahmatullah</div>
-    <div className="salam-bn mt-0.5 text-sm text-slate-500 dark:text-slate-300 md:text-base">আসসালামু আলাইকুম ওয়া রাহমাতুল্লাহ</div>
+    {lang === 'bn' ? (
+      <div className="salam-bn mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200 md:text-base">আসসালামু আলাইকুম ওয়া রাহমাতুল্লাহ</div>
+    ) : (
+      <div className="salam-en mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200 md:text-base">Assalamu Alaikum Wa Rahmatullah</div>
+    )}
   </div>
 );
 
@@ -66,20 +69,22 @@ export const WelcomePill = ({ lang }: { lang: Lang }) => (
   </div>
 );
 
-/** Four quick-fact tiles under the hero buttons. */
-export const HeroStats = ({ lang, projects }: { lang: Lang; projects: number }) => {
+/** Four highlight tiles under the hero buttons, drawn from the resume. */
+export const HeroStats = ({ lang, projects, categories }: { lang: Lang; projects: number; categories: number }) => {
+  const bn = lang === 'bn';
   const items = [
-    { icon: <BookOpen size={14} />, label: lang === 'bn' ? 'হাফেজে কুরআন' : 'Hafez of Quran', value: lang === 'bn' ? 'কুরআন ও তাজবীদ' : 'Quran & Tajweed' },
-    { icon: <Clock size={14} />, label: lang === 'bn' ? 'অভিজ্ঞতা' : 'Experience', value: lang === 'bn' ? '৬+ বছর' : '6+ Years' },
-    { icon: <FolderGit2 size={14} />, label: lang === 'bn' ? 'লাইভ প্রজেক্ট' : 'Live projects', value: `${projects}` },
-    { icon: <Languages size={14} />, label: lang === 'bn' ? 'ভাষা' : 'Languages', value: lang === 'bn' ? 'বাংলা • English • عربي' : 'Bangla • English • Arabic' },
+    { icon: <BookOpen size={15} />, label: bn ? 'হাফেজে কুরআন' : 'Hafez of the Holy Quran', value: bn ? 'হিফজ সম্পন্ন' : 'Hifz completed', sub: bn ? 'দারুল ইহসান ও দারুল উলূম ঢাকা, ২০১১' : 'Darul Ihsan & Darul Uloom Dhaka, 2011' },
+    { icon: <GraduationCap size={15} />, label: bn ? 'একাডেমিক যোগ্যতা' : 'Academic', value: bn ? 'মাস্টার্স, আল-কুরআন ও ইসলামিক স্টাডিজ' : "Master's in Al-Quran & Islamic Studies", sub: bn ? 'ইসলামী আরবি বিশ্ববিদ্যালয়, ২০২৪' : 'Islamic Arabic University, 2024' },
+    { icon: <Briefcase size={15} />, label: bn ? 'বর্তমান দায়িত্ব' : 'Currently', value: bn ? 'ম্যানেজার — অ্যাডমিন ও আইটি অপারেশনস' : 'Manager — Admin & IT Operations', sub: bn ? '৬+ বছরের পেশাদার অভিজ্ঞতা' : '6+ years of professional experience' },
+    { icon: <FolderGit2 size={15} />, label: bn ? 'ডিজিটাল কাজ' : 'Digital work', value: bn ? `${projects}টি লাইভ প্রজেক্ট` : `${projects} live projects`, sub: bn ? `${categories}টি ক্যাটাগরিতে, এআই-চালিত ডেভেলপমেন্ট` : `Across ${categories} categories, AI-driven development` },
   ];
   return (
-    <div className="mt-8 grid w-full grid-cols-2 gap-3 md:grid-cols-4">
+    <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((it, i) => (
-        <div key={i} className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/60 dark:bg-[#1a0640]/60 px-3 py-3 text-left backdrop-blur hover:border-fuchsia-400/60 transition-colors">
+        <div key={i} className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/60 dark:bg-[#1a0640]/60 px-4 py-3.5 text-left backdrop-blur hover:border-fuchsia-400/60 transition-colors">
           <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-600 dark:text-fuchsia-300">{it.icon}{it.label}</div>
-          <div className="mt-1 text-sm font-bold text-slate-900 dark:text-white">{it.value}</div>
+          <div className="mt-1.5 text-sm font-bold leading-snug text-slate-900 dark:text-white">{it.value}</div>
+          <div className="mt-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">{it.sub}</div>
         </div>
       ))}
     </div>
