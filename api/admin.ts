@@ -1,0 +1,213 @@
+import { handle, json, readBody, origin, HttpError, type Req, type Res } from './_lib/http.js';
+import { isConfigured, getDoc, putDoc, ConflictError } from './_lib/store.js';
+import {
+  assertNotLocked, clearFails, createFirstPassword, endSession, isAdmin, loadAuth, recordFail, requireAdmin,
+  safeEqual, setPassword, signToken, startSession, verifyPassword, verifyToken,
+} from './_lib/auth.js';
+import { SITE, cancelBooking, listBookings, loadBookingByToken, normalizeSettings, saveBooking, type SiteDoc } from './_lib/booking.js';
+import { loadIntegrations, maskIntegrations, saveIntegrations } from './_lib/integrations.js';
+import { testGoogle, testZoom } from './_lib/meet.js';
+import { isDateStr } from './_lib/schedule.js';
+import type { AppointmentSettings, AppointmentType, Provider } from '../shared/appointments.js';
+
+const MIN_PASSWORD = 10;
+const slug = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+
+const sanitizeAppointments = (raw: any): AppointmentSettings => {
+  const s = normalizeSettings(raw);
+  const clampN = (v: any, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : d; };
+  const tzOk = (() => { try { new Intl.DateTimeFormat('en', { timeZone: s.timezone }); return true; } catch { return false; } })();
+  const weekly: AppointmentSettings['weekly'] = {};
+  for (let i = 0; i < 7; i++) {
+    weekly[String(i)] = (s.weekly[String(i)] || [])
+      .filter(w => /^\d{2}:\d{2}$/.test(w?.start) && /^\d{2}:\d{2}$/.test(w?.end) && w.start < w.end)
+      .map(w => ({ start: w.start, end: w.end }));
+  }
+  const seen = new Set<string>();
+  const types: AppointmentType[] = s.types.slice(0, 20).map((t, i) => {
+    let id = slug(t.id) || `type-${i + 1}`; while (seen.has(id)) id += '-x'; seen.add(id);
+    const provider: Provider = (['jitsi', 'google_meet', 'zoom', 'static'] as Provider[]).includes(t.provider) ? t.provider : 'jitsi';
+    return {
+      id, active: !!t.active, provider,
+      title: { en: String(t.title?.en || 'Appointment').slice(0, 80), bn: String(t.title?.bn || t.title?.en || 'অ্যাপয়েন্টমেন্ট').slice(0, 80) },
+      desc: { en: String(t.desc?.en || '').slice(0, 300), bn: String(t.desc?.bn || t.desc?.en || '').slice(0, 300) },
+      duration: clampN(t.duration, 5, 240, 30),
+      price: clampN(t.price, 0, 1_000_000, 0),
+      staticLink: /^https?:\/\//i.test(t.staticLink || '') ? String(t.staticLink).slice(0, 400) : '',
+      color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#d946ef',
+    };
+  });
+  return {
+    enabled: !!s.enabled,
+    timezone: tzOk ? s.timezone : 'Asia/Dhaka',
+    minNoticeHours: clampN(s.minNoticeHours, 0, 720, 6),
+    maxDaysAhead: clampN(s.maxDaysAhead, 1, 365, 45),
+    bufferMinutes: clampN(s.bufferMinutes, 0, 120, 10),
+    slotStepMinutes: clampN(s.slotStepMinutes, 5, 240, 30),
+    weekly,
+    blockedDates: [...new Set((s.blockedDates || []).filter(isDateStr))].sort().slice(0, 400),
+    requirePhone: !!s.requirePhone,
+    intro: { en: String(s.intro?.en || '').slice(0, 300), bn: String(s.intro?.bn || '').slice(0, 300) },
+    types: types.length ? types : normalizeSettings(null).types,
+  };
+};
+
+export default handle(async (req: Req, res: Res) => {
+  const action = String(req.query.action || '');
+  const configured = isConfigured();
+
+  /* ---- public: status ---- */
+  if (action === 'status') {
+    if (!configured) return json(res, 200, { configured: false, setupRequired: false, authed: false, setupKeySet: !!process.env.ADMIN_SETUP_KEY });
+    const auth = await loadAuth();
+    return json(res, 200, { configured: true, setupRequired: !auth, authed: await isAdmin(req), setupKeySet: !!process.env.ADMIN_SETUP_KEY });
+  }
+  if (!configured) throw new HttpError(503, 'Storage is not connected yet.', 'not_configured');
+
+  /* ---- public: Google OAuth callback (authenticated by the signed state, not the cookie) ---- */
+  if (action === 'google_callback' && req.method === 'GET') {
+    const state = await verifyToken<{ purpose: string }>(String(req.query.state || ''));
+    if (!state || state.purpose !== 'google_connect') throw new HttpError(400, 'Invalid state', 'bad_state');
+    const i = await loadIntegrations();
+    const g = i.google;
+    if (!g?.clientId || !g.clientSecret) throw new HttpError(400, 'Google credentials missing', 'no_google');
+    const code = String(req.query.code || '');
+    if (!code) { res.redirect(302, '/?google=denied#admin'); return; }
+    const r = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code, client_id: g.clientId, client_secret: g.clientSecret, redirect_uri: `${origin(req)}/api/admin?action=google_callback`, grant_type: 'authorization_code' }),
+    });
+    const j: any = await r.json().catch(() => ({}));
+    if (!r.ok || !j.refresh_token) { res.redirect(302, `/?google=error#admin`); return; }
+    let email = '';
+    try { email = JSON.parse(Buffer.from(String(j.id_token).split('.')[1], 'base64url').toString('utf8')).email || ''; } catch { /* ignore */ }
+    await saveIntegrations({ ...i, google: { ...g, refreshToken: j.refresh_token, email, connectedAt: new Date().toISOString() } });
+    res.redirect(302, '/?google=connected#admin');
+    return;
+  }
+
+  /* ---- first-time setup & login ---- */
+  if (action === 'setup' && req.method === 'POST') {
+    const body = await readBody(req);
+    await assertNotLocked();
+    const key = process.env.ADMIN_SETUP_KEY || '';
+    if (!key) throw new HttpError(503, 'ADMIN_SETUP_KEY is not set on the server.', 'no_setup_key');
+    if (await loadAuth()) throw new HttpError(409, 'An admin password already exists.', 'already_setup');
+    if (!safeEqual(String(body.key || '').trim(), key)) { await recordFail(); throw new HttpError(403, 'Wrong setup key.', 'bad_key'); }
+    const pw = String(body.password || '');
+    if (pw.length < MIN_PASSWORD) throw new HttpError(400, `Use a password of at least ${MIN_PASSWORD} characters.`, 'weak_password');
+    try { const doc = await createFirstPassword(pw); await clearFails(); await startSession(res, doc.epoch); }
+    catch (e) { if (e instanceof ConflictError) throw new HttpError(409, 'An admin password already exists.', 'already_setup'); throw e; }
+    return json(res, 200, { ok: true });
+  }
+
+  if (action === 'login' && req.method === 'POST') {
+    const body = await readBody(req);
+    await assertNotLocked();
+    const auth = await loadAuth();
+    if (!auth) throw new HttpError(409, 'Setup is not finished yet.', 'setup_required');
+    if (!(await verifyPassword(String(body.password || ''), auth))) { await recordFail(); throw new HttpError(401, 'Wrong password.', 'bad_password'); }
+    await clearFails();
+    await startSession(res, auth.epoch);
+    return json(res, 200, { ok: true });
+  }
+
+  if (action === 'logout') { endSession(res); return json(res, 200, { ok: true }); }
+
+  /* ---- everything below needs an admin session ---- */
+  await requireAdmin(req);
+
+  if (action === 'google_connect' && req.method === 'GET') {
+    const g = (await loadIntegrations()).google;
+    if (!g?.clientId || !g.clientSecret) throw new HttpError(400, 'Save your Google client ID and secret first.', 'no_google');
+    const state = await signToken({ purpose: 'google_connect', exp: Math.floor(Date.now() / 1000) + 600 });
+    const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    url.search = new URLSearchParams({
+      client_id: g.clientId, redirect_uri: `${origin(req)}/api/admin?action=google_callback`, response_type: 'code',
+      scope: 'https://www.googleapis.com/auth/calendar.events openid email', access_type: 'offline', prompt: 'consent', state,
+    }).toString();
+    res.redirect(302, url.toString());
+    return;
+  }
+
+  if (action === 'site' && req.method === 'GET') {
+    const doc = await getDoc<SiteDoc>(SITE);
+    return json(res, 200, { site: doc ? { ...doc.data, appointments: normalizeSettings(doc.data.appointments) } : null });
+  }
+
+  if (action === 'site_save' && req.method === 'POST') {
+    const body = await readBody(req);
+    const site = body?.site;
+    if (!site || site.version !== 1 || !Array.isArray(site.projects)) throw new HttpError(400, 'Invalid site data', 'bad_site');
+    const clean: SiteDoc = { ...site, appointments: sanitizeAppointments(site.appointments) };
+    if (JSON.stringify(clean).length > 950_000) throw new HttpError(413, 'Site data is too large (remove big images).', 'too_large');
+    await putDoc(SITE, clean);
+    return json(res, 200, { ok: true, site: clean });
+  }
+
+  if (action === 'bookings' && req.method === 'GET') return json(res, 200, { bookings: await listBookings() });
+
+  if (action === 'booking_update' && req.method === 'POST') {
+    const body = await readBody(req);
+    const all = await listBookings();
+    const b = all.find(x => x.id === body?.id);
+    if (!b) throw new HttpError(404, 'Booking not found', 'not_found');
+    if (body.action === 'cancel') return json(res, 200, { booking: await cancelBooking(b, 'admin') });
+    if (body.action === 'notes') { const nb = { ...b, adminNotes: String(body.adminNotes || '').slice(0, 2000) }; await saveBooking(nb); return json(res, 200, { booking: nb }); }
+    throw new HttpError(400, 'Unknown action', 'bad_action');
+  }
+
+  if (action === 'integrations' && req.method === 'GET') {
+    return json(res, 200, { integrations: maskIntegrations(await loadIntegrations()), redirectUri: `${origin(req)}/api/admin?action=google_callback` });
+  }
+
+  if (action === 'integrations_save' && req.method === 'POST') {
+    const b = await readBody(req);
+    const cur = await loadIntegrations();
+    const next = { ...cur };
+    if (b.google) {
+      const keepToken = cur.google?.clientId === String(b.google.clientId || '').trim() ? cur.google?.refreshToken : undefined;
+      next.google = { ...cur.google, clientId: String(b.google.clientId || '').trim(), clientSecret: b.google.clientSecret ? String(b.google.clientSecret).trim() : cur.google?.clientSecret || '', refreshToken: keepToken, email: keepToken ? cur.google?.email : '' };
+    }
+    if (b.zoom) next.zoom = { accountId: String(b.zoom.accountId || '').trim(), clientId: String(b.zoom.clientId || '').trim(), clientSecret: b.zoom.clientSecret ? String(b.zoom.clientSecret).trim() : cur.zoom?.clientSecret || '' };
+    if (b.resend) next.resend = { from: String(b.resend.from || '').trim(), apiKey: b.resend.apiKey ? String(b.resend.apiKey).trim() : cur.resend?.apiKey || '' };
+    await saveIntegrations(next);
+    return json(res, 200, { integrations: maskIntegrations(next) });
+  }
+
+  if (action === 'integrations_test' && req.method === 'POST') {
+    const b = await readBody(req);
+    const i = await loadIntegrations();
+    try {
+      const out = b.which === 'zoom' ? await testZoom(i) : await testGoogle(i);
+      return json(res, 200, { ok: true, ...out });
+    } catch (e: any) { return json(res, 200, { ok: false, error: String(e?.message || e).slice(0, 300) }); }
+  }
+
+  if (action === 'google_disconnect' && req.method === 'POST') {
+    const i = await loadIntegrations();
+    if (i.google) await saveIntegrations({ ...i, google: { ...i.google, refreshToken: undefined, email: '', connectedAt: '' } });
+    return json(res, 200, { ok: true });
+  }
+
+  if (action === 'password_change' && req.method === 'POST') {
+    const body = await readBody(req);
+    const auth = await loadAuth();
+    if (!auth || !(await verifyPassword(String(body.current || ''), auth))) throw new HttpError(401, 'Current password is wrong.', 'bad_password');
+    const pw = String(body.password || '');
+    if (pw.length < MIN_PASSWORD) throw new HttpError(400, `Use a password of at least ${MIN_PASSWORD} characters.`, 'weak_password');
+    const doc = await setPassword(pw, auth.epoch + 1);
+    await startSession(res, doc.epoch);
+    return json(res, 200, { ok: true });
+  }
+
+  if (action === 'sessions_revoke' && req.method === 'POST') {
+    const auth = await loadAuth();
+    if (!auth) throw new HttpError(409, 'Setup required', 'setup_required');
+    await putDoc('private/auth.json', { ...auth, epoch: auth.epoch + 1 });
+    await startSession(res, auth.epoch + 1);
+    return json(res, 200, { ok: true });
+  }
+
+  throw new HttpError(404, 'Not found', 'not_found');
+});

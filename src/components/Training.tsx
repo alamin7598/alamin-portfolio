@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { Calendar, GraduationCap, MapPin, Rocket } from 'lucide-react';
 import type { Lang } from '../data/siteData';
 import { Icon3D } from './Showcase';
-import { BOOTCAMP_PROGRESS } from './Journey';
+import { useBootcampProgress } from './Journey';
 
 type Course = { name: string; institution: string; duration: string; loc: string };
 
@@ -15,10 +15,11 @@ const yearOf = (c: Course) => {
 const palette: [string, string][] = [['#f0abfc', '#9333ea'], ['#93c5fd', '#2563eb'], ['#fcd34d', '#d97706'], ['#86efac', '#059669'], ['#fda4af', '#e11d48']];
 
 export const TrainingTimeline = ({ lang, list, heading }: { lang: Lang; list: Course[]; heading: React.ReactNode }) => {
+  const BOOTCAMP_PROGRESS = useBootcampProgress();
   const bn = lang === 'bn';
   const sorted = [...list].sort((a, b) => yearOf(b) - yearOf(a));
   return (
-    <section id="trainings" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+    <section id="trainings" className="overflow-x-clip px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
       <div className="mx-auto max-w-[1520px]">
         {heading}
 

@@ -1,43 +1,43 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { defaultSiteData, type SiteData } from './siteData';
+import { mergeContent } from './content';
+import { defaultAppointmentSettings, type AppointmentSettings } from '../../shared/appointments';
+import type { SiteCtx } from './siteContext';
 
-const KEY = 'portfolio-site-data-v1';
+type Remote = { configured: boolean; site: (Partial<SiteData> & { content?: unknown; appointments?: Partial<AppointmentSettings> }) | null };
 
-export const loadSiteData = (): SiteData => {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return defaultSiteData;
-    const parsed = JSON.parse(raw) as SiteData;
-    if (parsed?.version !== 1 || !Array.isArray(parsed.projects)) return defaultSiteData;
-    return { ...defaultSiteData, ...parsed, settings: { ...defaultSiteData.settings, ...parsed.settings }, testimonials: Array.isArray(parsed.testimonials) ? parsed.testimonials : defaultSiteData.testimonials };
-  } catch {
-    return defaultSiteData;
-  }
+export const fetchSite = async (): Promise<Remote> => {
+  const r = await fetch('/api/site', { headers: { Accept: 'application/json' } });
+  if (!r.ok) throw new Error('site');
+  return r.json();
 };
 
+/** Public site data: built-in defaults, overridden by whatever the owner saved from the dashboard. */
 export const useSiteData = () => {
-  const [data, setData] = useState<SiteData>(loadSiteData);
-
-  const save = useCallback((next: SiteData): boolean => {
-    setData(next);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next));
-      return true;
-    } catch {
-      return false; // storage full or blocked
-    }
-  }, []);
-
-  const reset = useCallback(() => {
-    try { localStorage.removeItem(KEY); } catch { /* ignore */ }
-    setData(defaultSiteData);
-  }, []);
+  const [remote, setRemote] = useState<Remote | null>(null);
 
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => { if (e.key === KEY) setData(loadSiteData()); };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    let alive = true;
+    fetchSite().then(r => { if (alive) setRemote(r); }).catch(() => { /* offline or no backend: defaults */ });
+    return () => { alive = false; };
   }, []);
 
-  return { data, save, reset };
+  const data = useMemo<SiteData>(() => {
+    const s = remote?.site;
+    if (!s) return defaultSiteData;
+    return {
+      ...defaultSiteData,
+      settings: { ...defaultSiteData.settings, ...(s.settings || {}) },
+      projects: Array.isArray(s.projects) ? s.projects : defaultSiteData.projects,
+      testimonials: Array.isArray(s.testimonials) ? s.testimonials : defaultSiteData.testimonials,
+    };
+  }, [remote]);
+
+  const ctx = useMemo<SiteCtx>(() => ({
+    content: mergeContent(remote?.site?.content as never),
+    appointments: { ...defaultAppointmentSettings, ...(remote?.site?.appointments || {}) } as AppointmentSettings,
+    configured: !!remote?.configured,
+  }), [remote]);
+
+  return { data, ctx };
 };
