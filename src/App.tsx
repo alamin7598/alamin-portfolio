@@ -1253,13 +1253,17 @@ export default function App() {
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1, y: [0, -10, 0] }}
             transition={{ opacity: { duration: 0.5 }, scale: { duration: 0.5 }, y: { repeat: Infinity, duration: 4, ease: "easeInOut" } }}
-            className="mb-8 w-28 h-28 md:w-36 md:h-36 rounded-2xl overflow-hidden border border-fuchsia-300 dark:border-fuchsia-900/50 flex items-center justify-center bg-white dark:bg-[#090226] mx-auto shadow-xl shadow-fuchsia-900/20"
+            className="mb-10 relative mx-auto w-40 h-40 md:w-52 md:h-52"
           >
-            <img src={profileImg} alt="Al Amin" className="w-full h-full object-cover object-top" onError={(e) => {
-              (e.target as HTMLImageElement).style.display = 'none';
-              (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
-            }} />
-            <span className="hidden font-display text-4xl font-bold text-slate-900 dark:text-white">AA</span>
+            <div className="absolute -inset-5 rounded-full bg-fuchsia-500/30 blur-2xl" />
+            <div className="absolute -inset-[5px] rounded-full motion-safe:animate-[spin_8s_linear_infinite]" style={{ background: 'conic-gradient(from 0deg, #d946ef, #6366f1, #22d3ee, #d946ef)' }} />
+            <div className="absolute inset-0 rounded-full overflow-hidden bg-white ring-4 ring-white dark:ring-[#090226] shadow-2xl">
+              <img src={profileImg} alt="Al Amin" className="w-full h-full object-cover" style={{ objectPosition: '50% 18%' }} onError={(e) => {
+                (e.target as HTMLImageElement).style.display = 'none';
+                (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
+              }} />
+              <span className="hidden absolute inset-0 flex items-center justify-center font-display text-5xl font-bold text-slate-900">AA</span>
+            </div>
           </motion.div>
           
           <motion.h2 
@@ -1330,6 +1334,12 @@ export default function App() {
               <HoverGlowBackground />
               <div className="absolute top-0 right-0 w-32 h-32 bg-fuchsia-600/5 rounded-bl-full z-0 pointer-events-none"></div>
               
+              <div className="z-10 mb-6 flex flex-col items-center text-center">
+                <div className="w-28 h-28 rounded-full p-[3px] bg-gradient-to-br from-fuchsia-500 via-purple-500 to-cyan-400 shadow-lg shadow-fuchsia-900/30">
+                  <img src={profileImg} alt="Al Amin" loading="lazy" className="w-full h-full rounded-full object-cover bg-white" style={{ objectPosition: '50% 18%' }} />
+                </div>
+                <div className="mt-3 font-display text-lg font-bold text-slate-900 dark:text-white">{currentLangData.hero.name}</div>
+              </div>
               <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white mb-6 z-10 border-b border-slate-200 dark:border-slate-800 pb-4">{currentLangData.profile.personalInfo}</h3>
               
               <div className="space-y-6 flex-1 z-10">
