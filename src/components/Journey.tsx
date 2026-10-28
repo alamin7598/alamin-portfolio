@@ -63,7 +63,7 @@ export const JourneySection = ({ lang }: { lang: Lang }) => {
   const left = 100 - BOOTCAMP_PROGRESS;
   return (
     <section id="journey" className="relative overflow-hidden px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="mx-auto max-w-[1360px] relative z-10">
+      <div className="mx-auto max-w-[1720px] relative z-10">
         <div className="mb-12 max-w-3xl">
           <h2 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-purple-500">
             <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />{bn ? 'বর্তমান ফোকাস' : 'Current focus'}

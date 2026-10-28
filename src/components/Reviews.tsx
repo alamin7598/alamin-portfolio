@@ -8,7 +8,7 @@ const grads = ['from-fuchsia-500 to-purple-600', 'from-sky-500 to-indigo-600', '
 const useVisibleCount = () => {
   const [n, setN] = useState(3);
   useEffect(() => {
-    const f = () => setN(window.innerWidth >= 1024 ? 3 : window.innerWidth >= 700 ? 2 : 1);
+    const f = () => setN(window.innerWidth >= 1536 ? 4 : window.innerWidth >= 1024 ? 3 : window.innerWidth >= 700 ? 2 : 1);
     f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f);
   }, []);
   return n;
@@ -35,7 +35,7 @@ export const ReviewsCarousel = ({ lang, items, settings, heading }: { lang: Lang
 
   return (
     <section id="testimonials" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div className="mx-auto max-w-[1360px]">
+      <div className="mx-auto max-w-[1720px]">
         <div className="flex flex-wrap items-end justify-between gap-4">
           {heading}
           <a href={`https://wa.me/${settings.whatsapp}?text=${msg}`} target="_blank" rel="noreferrer" className="mb-12 inline-flex items-center gap-2 rounded-xl border border-fuchsia-400/40 bg-fuchsia-500/10 px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-300 transition-colors hover:bg-fuchsia-500/20">
