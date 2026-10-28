@@ -4,6 +4,8 @@ import logoImg from './logo.jpg';
 import { useSiteData } from './data/store';
 import { ProjectsGallery } from './components/ProjectsSection';
 import { AdminPanel } from './admin/AdminPanel';
+import { Background3D } from './components/Background3D';
+import { BioStatement, ToolkitRings, TechOrbit, Icon3D } from './components/Showcase';
 import { GreetingPill, ArabicSalam, WelcomePill, HeroStats } from './components/HeroExtras';
 import { ServicesSection, FaqSection, CtaBanner } from './components/Services';
 import type { SiteSettings } from './data/siteData';
@@ -570,6 +572,20 @@ const testimonials = [
   { name: "Mahmud Hasan", role: "Parent", quote: "A dedicated teacher who truly cares about his students' spiritual and academic growth. Highly recommended." }
 ];
 
+const expIcons: [typeof Briefcase, string, string][] = [
+  [Briefcase, '#38bdf8', '#4f46e5'],
+  [GraduationCap, '#f0abfc', '#9333ea'],
+  [Award, '#fcd34d', '#ea580c'],
+  [Star, '#86efac', '#059669'],
+];
+const eduIcons: [typeof Briefcase, string, string][] = [
+  [GraduationCap, '#f0abfc', '#9333ea'],
+  [GraduationCap, '#93c5fd', '#2563eb'],
+  [Award, '#fcd34d', '#d97706'],
+  [Award, '#fda4af', '#e11d48'],
+  [Star, '#86efac', '#059669'],
+];
+
 // --- Sub-components ---
 const SectionHeading = ({ title, subtitle }: { title: string, subtitle: string }) => (
   <motion.div 
@@ -1076,8 +1092,9 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen bg-slate-50 dark:bg-transparent text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${language === 'bn' ? 'font-bengali' : 'font-sans'}`}>
+    <div className={`min-h-screen bg-transparent text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${language === 'bn' ? 'font-bengali' : 'font-sans'}`}>
       
+      <Background3D dark={isDarkMode} />
       <motion.div className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-fuchsia-400 to-purple-600 z-[100] origin-left" style={{ scaleX }} />
       
       {/* Navigation */}
@@ -1274,6 +1291,8 @@ export default function App() {
         </div>
       </motion.section>
 
+      <BioStatement lang={language} stats={{ years: 6, projects: site.data.projects.filter(p => p.visible).length, categories: new Set(site.data.projects.filter(p => p.visible).map(p => p.category)).size, techs: new Set(site.data.projects.filter(p => p.visible).flatMap(p => p.tech)).size }} />
+
       {/* Profile & {(currentLangData.profile as any).highlights} Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="profile" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
         <div className="max-w-[1360px] mx-auto">
@@ -1431,7 +1450,7 @@ export default function App() {
                 {currentLangData.experiences.map((exp, i) => (
                   <div key={i} className="relative pl-8">
                     <div className={`absolute top-0 -left-[9px] w-4 h-4 rounded-full border-4 border-[#05011a] ${i === 0 ? 'bg-fuchsia-500' : 'bg-slate-600'}`}></div>
-                    <div className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-6 rounded-xl hover:border-fuchsia-300 dark:border-fuchsia-900/50 transition-colors">
+                    <div className="relative bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 py-6 pr-6 pl-24 rounded-xl hover:border-fuchsia-300 dark:border-fuchsia-900/50 transition-colors"><Icon3D className="absolute left-5 top-6" icon={expIcons[i % expIcons.length][0]} from={expIcons[i % expIcons.length][1]} to={expIcons[i % expIcons.length][2]} />
                       <div className="flex flex-col md:flex-row md:items-start md:justify-between mb-2 gap-2">
                         <h4 className="text-base font-bold text-slate-900 dark:text-white">{exp.role}</h4>
                         <span className="shrink-0 inline-block px-3 py-1 bg-fuchsia-900/20 text-fuchsia-500 text-[10px] font-bold rounded-full uppercase tracking-wider h-fit">
@@ -1462,7 +1481,7 @@ export default function App() {
                 {currentLangData.education.map((edu, i) => (
                   <div key={i} className="relative pl-8">
                     <div className="absolute top-0 -left-[9px] w-4 h-4 rounded-full border-4 border-[#05011a] bg-slate-600"></div>
-                    <div className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-6 rounded-xl hover:border-fuchsia-300 dark:border-fuchsia-900/50 transition-colors">
+                    <div className="relative bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 py-6 pr-6 pl-24 rounded-xl hover:border-fuchsia-300 dark:border-fuchsia-900/50 transition-colors"><Icon3D className="absolute left-5 top-6" icon={eduIcons[i % eduIcons.length][0]} from={eduIcons[i % eduIcons.length][1]} to={eduIcons[i % eduIcons.length][2]} />
                       <div className="flex flex-col md:flex-row md:items-start md:justify-between mb-2 gap-2">
                         <h4 className="text-base font-bold text-slate-900 dark:text-white pr-4">{edu.degree}</h4>
                         <span className="shrink-0 inline-block px-3 py-1 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[10px] font-bold rounded-full uppercase tracking-wider h-fit">
@@ -1619,6 +1638,10 @@ export default function App() {
       </motion.section>
 
       
+      <ToolkitRings lang={language} items={skillBars[1].skills} heading={<SectionHeading subtitle={language === 'bn' ? 'এআই ও অটোমেশন' : 'AI & automation'} title={language === 'bn' ? 'আমার এআই টুলকিট' : 'My AI Toolkit'} />} />
+
+      <TechOrbit lang={language} logo={logoImg} heading={<SectionHeading subtitle={language === 'bn' ? 'প্রযুক্তি' : 'Technology'} title={language === 'bn' ? 'টেক স্ট্যাক ও টুলস' : 'Tech Stack & Tools'} />} />
+
       {/* Services Section */}
       <ServicesSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'আমি যা করি' : 'What I do'} title={language === 'bn' ? 'আমার সার্ভিসসমূহ' : 'Services & Expertise'} />} />
 
