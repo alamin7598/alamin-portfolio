@@ -1,0 +1,640 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  CalendarCheck, CalendarX2, Check, Copy, Download, Eye, EyeOff, FolderGit2, Loader2, MessageSquareQuote, Pencil, Plus, Star, Trash2, Unplug, Upload, Video, Plus as PlusIcon
+} from 'lucide-react';
+import { adminApi } from './api';
+import { BiField, BiLines, Card, Empty, Field, ListEditor, PageHead, Pill, Stat, Toggle, btnGhost, btnPrimary, input, label } from './ui';
+import { ProjectEditor, ReviewEditor, blankProject, blankReview } from './editors';
+import { iconOptions, defaultContent, mergeContent, type SiteContent, type TeachingData } from '../data/content';
+import { defaultSiteData, type Project, type SiteSettings, type Testimonial } from '../data/siteData';
+import type { AppointmentSettings, AppointmentType, Booking, Provider } from '../../shared/appointments';
+
+export type SiteDocT = {
+  version: 1;
+  settings: SiteSettings;
+  projects: Project[];
+  testimonials: Testimonial[];
+  content: SiteContent;
+  appointments: AppointmentSettings;
+};
+type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT>) => void; flash: (k: 'ok' | 'err', t: string) => void };
+type Flash = { flash: P['flash'] };
+
+const PROVIDERS: { id: Provider; label: string; note: string }[] = [
+  { id: 'jitsi', label: 'Jitsi video call (works now)', note: 'Instant, no account needed.' },
+  { id: 'google_meet', label: 'Google Meet', note: 'Needs Google connected in "Meet / Zoom / Email".' },
+  { id: 'zoom', label: 'Zoom', note: 'Needs Zoom credentials in "Meet / Zoom / Email".' },
+  { id: 'static', label: 'My own fixed link', note: 'Same link for everyone (e.g. a personal Zoom room).' },
+];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const fmtDT = (iso: string, tz: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: tz }).format(new Date(iso));
+
+/* ============ Overview ============ */
+export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [integ, setInteg] = useState<any>(null);
+  useEffect(() => {
+    adminApi<{ bookings: Booking[] }>('bookings').then(r => setBookings(r.bookings)).catch(() => setBookings([]));
+    adminApi<{ integrations: any }>('integrations').then(r => setInteg(r.integrations)).catch(() => undefined);
+  }, []);
+  const now = Date.now();
+  const upcoming = (bookings || []).filter(b => b.status === 'confirmed' && new Date(b.end).getTime() > now).sort((a, b) => a.start.localeCompare(b.start));
+  const tz = doc.appointments.timezone;
+  const checks = [
+    { ok: doc.appointments.enabled, text: doc.appointments.enabled ? 'Online booking is open' : 'Online booking is closed', to: 'availability' },
+    { ok: !!integ?.google?.connected, text: integ?.google?.connected ? `Google Meet connected (${integ.google.email || 'account'})` : 'Google Meet not connected — bookings use Jitsi links', to: 'integrations' },
+    { ok: !!integ?.zoom?.hasSecret, text: integ?.zoom?.hasSecret ? 'Zoom credentials saved' : 'Zoom not connected (optional)', to: 'integrations' },
+    { ok: !!integ?.resend?.hasKey, text: integ?.resend?.hasKey ? 'Confirmation emails on' : 'Email notifications off — guests see the link on screen only', to: 'integrations' },
+  ];
+  return (
+    <>
+      <PageHead title="Welcome back" sub="Everything on your website is managed from here. Changes go live when you press Save & publish." />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat icon={<CalendarCheck size={16} />} label="Upcoming" value={bookings ? upcoming.length : '…'} sub="confirmed appointments" />
+        <Stat icon={<CalendarX2 size={16} />} label="All bookings" value={bookings ? bookings.length : '…'} sub="including past & cancelled" />
+        <Stat icon={<FolderGit2 size={16} />} label="Projects" value={doc.projects.filter(p => p.visible).length} sub={`${doc.projects.length} total`} />
+        <Stat icon={<MessageSquareQuote size={16} />} label="Reviews" value={doc.testimonials.filter(t => t.visible).length} sub={`${doc.testimonials.length} total`} />
+      </div>
+      <div className="mt-6 grid gap-6 lg:grid-cols-5">
+        <Card className="lg:col-span-3" title="Next appointments" action={<button className={btnGhost} onClick={() => go('appointments')}>View all</button>}>
+          {!bookings ? <Loader2 className="animate-spin text-fuchsia-400" /> : upcoming.length ? (
+            <ul className="divide-y divide-white/10">
+              {upcoming.slice(0, 5).map(b => (
+                <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                  <div><div className="font-semibold text-white">{b.name}</div><div className="text-xs text-slate-400">{b.typeTitle.en} · {fmtDT(b.start, tz)}</div></div>
+                  <a href={b.meeting.hostUrl || b.meeting.joinUrl} target="_blank" rel="noreferrer" className={btnGhost}><Video size={14} />Join</a>
+                </li>
+              ))}
+            </ul>
+          ) : <Empty>No upcoming appointments yet.</Empty>}
+        </Card>
+        <Card className="lg:col-span-2" title="Setup checklist">
+          <ul className="space-y-3">
+            {checks.map(c => (
+              <li key={c.text} className="flex items-start gap-3 text-sm">
+                <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${c.ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>{c.ok ? <Check size={12} /> : '!'}</span>
+                <button className="text-left text-slate-300 hover:text-white" onClick={() => go(c.to)}>{c.text}</button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+    </>
+  );
+};
+
+/* ============ Bookings ============ */
+export const AppointmentsPage = ({ flash }: Flash) => {
+  const [list, setList] = useState<Booking[] | null>(null);
+  const [tz, setTz] = useState('Asia/Dhaka');
+  const [filter, setFilter] = useState<'upcoming' | 'past' | 'cancelled' | 'all'>('upcoming');
+  const [open, setOpen] = useState<string | null>(null);
+  const load = useCallback(() => {
+    adminApi<{ bookings: Booking[] }>('bookings').then(r => setList(r.bookings)).catch(e => flash('err', e.message));
+    adminApi<{ site: any }>('site').then(r => r.site?.appointments?.timezone && setTz(r.site.appointments.timezone)).catch(() => undefined);
+  }, [flash]);
+  useEffect(load, [load]);
+  const now = Date.now();
+  const rows = useMemo(() => (list || []).filter(b => {
+    const over = new Date(b.end).getTime() < now;
+    return filter === 'all' ? true : filter === 'cancelled' ? b.status === 'cancelled' : filter === 'past' ? b.status === 'confirmed' && over : b.status === 'confirmed' && !over;
+  }).sort((a, b) => (filter === 'upcoming' ? a.start.localeCompare(b.start) : b.start.localeCompare(a.start))), [list, filter, now]);
+
+  const cancel = async (b: Booking) => {
+    if (!confirm(`Cancel ${b.name}'s appointment? They will be notified if email is set up.`)) return;
+    try { await adminApi('booking_update', { id: b.id, action: 'cancel' }); flash('ok', 'Appointment cancelled.'); load(); } catch (e: any) { flash('err', e.message); }
+  };
+  const saveNotes = async (b: Booking, adminNotes: string) => { try { await adminApi('booking_update', { id: b.id, action: 'notes', adminNotes }); flash('ok', 'Notes saved.'); load(); } catch (e: any) { flash('err', e.message); } };
+
+  return (
+    <>
+      <PageHead title="Bookings" sub={`Times are shown in your timezone (${tz}).`} />
+      <div className="mb-4 flex flex-wrap gap-2">
+        {(['upcoming', 'past', 'cancelled', 'all'] as const).map(f => (
+          <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize ${filter === f ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-white/5 text-slate-400 hover:text-white'}`}>{f}</button>
+        ))}
+      </div>
+      {!list ? <Loader2 className="animate-spin text-fuchsia-400" /> : !rows.length ? <Empty>Nothing here.</Empty> : (
+        <div className="space-y-3">
+          {rows.map(b => (
+            <div key={b.id} className="rounded-2xl border border-white/10 bg-[#0d0436]/70">
+              <button className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left" onClick={() => setOpen(open === b.id ? null : b.id)}>
+                <div>
+                  <div className="font-semibold text-white">{b.name} <span className="ml-1 text-xs font-normal text-slate-500">{b.email}</span></div>
+                  <div className="mt-0.5 text-xs text-slate-400">{b.typeTitle.en} · {fmtDT(b.start, tz)}</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Pill tone="fuchsia">{b.meeting.provider.replace('_', ' ')}</Pill>
+                  <Pill tone={b.status === 'confirmed' ? 'green' : 'red'}>{b.status}</Pill>
+                </div>
+              </button>
+              {open === b.id && (
+                <div className="space-y-3 border-t border-white/10 p-4 text-sm">
+                  <div className="grid gap-2 sm:grid-cols-2 text-slate-300">
+                    <div>Phone: {b.phone || '—'}</div>
+                    <div>Guest timezone: {b.timezone}</div>
+                    <div className="sm:col-span-2">Guest note: {b.notes || '—'}</div>
+                    {b.meeting.fallback && <div className="sm:col-span-2 text-amber-300">Preferred service failed ({b.meeting.error || 'unknown'}), so a backup Jitsi link was used.</div>}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <a href={b.meeting.hostUrl || b.meeting.joinUrl} target="_blank" rel="noreferrer" className={btnPrimary}><Video size={14} />Start / join</a>
+                    <button className={btnGhost} onClick={() => navigator.clipboard.writeText(b.meeting.joinUrl).then(() => flash('ok', 'Guest link copied'))}><Copy size={14} />Copy guest link</button>
+                    {b.status === 'confirmed' && <button className={`${btnGhost} !border-red-500/40 !text-red-300`} onClick={() => cancel(b)}><CalendarX2 size={14} />Cancel</button>}
+                  </div>
+                  <Notes b={b} onSave={saveNotes} />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+};
+const Notes = ({ b, onSave }: { b: Booking; onSave: (b: Booking, n: string) => void }) => {
+  const [v, setV] = useState(b.adminNotes || '');
+  return (
+    <div>
+      <label className={label}>Private notes (only you see this)</label>
+      <textarea rows={2} className={input} value={v} onChange={e => setV(e.target.value)} />
+      <button className={`${btnGhost} mt-2`} onClick={() => onSave(b, v)}>Save note</button>
+    </div>
+  );
+};
+
+/* ============ Availability ============ */
+export const AvailabilityPage = ({ doc, update }: P) => {
+  const a = doc.appointments;
+  const set = (patch: Partial<AppointmentSettings>) => update({ appointments: { ...a, ...patch } });
+  const num = (k: keyof AppointmentSettings, label_: string, hint?: string) => (
+    <Field label={label_} hint={hint}><input type="number" min={0} className={input} value={a[k] as number} onChange={e => set({ [k]: Number(e.target.value) } as any)} /></Field>
+  );
+  const [blk, setBlk] = useState('');
+  return (
+    <>
+      <PageHead title="Availability" sub="When people can book. Times are in your own timezone; guests see them converted to theirs." />
+      <div className="space-y-6">
+        <Card title="Booking status">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <Toggle checked={a.enabled} onChange={v => set({ enabled: v })}>Accept online bookings</Toggle>
+            <Toggle checked={a.requirePhone} onChange={v => set({ requirePhone: v })}>Require phone number</Toggle>
+          </div>
+          <div className="mt-5"><BiField label="Intro text above the booking form" rows={2} value={a.intro} onChange={intro => set({ intro })} /></div>
+        </Card>
+        <Card title="Weekly hours" hint="Add one or more time windows per day. Leave a day empty to mark it as off.">
+          <div className="space-y-4">
+            {DAYS.map((d, i) => {
+              const wins = a.weekly[String(i)] || [];
+              const setWins = (w: typeof wins) => set({ weekly: { ...a.weekly, [String(i)]: w } });
+              return (
+                <div key={d} className="grid items-start gap-2 sm:grid-cols-[120px_1fr]">
+                  <div className="pt-2 text-sm font-semibold text-slate-200">{d}</div>
+                  <div className="space-y-2">
+                    {wins.length === 0 && <div className="pt-2 text-xs text-slate-500">Off</div>}
+                    {wins.map((w, k) => (
+                      <div key={k} className="flex flex-wrap items-center gap-2">
+                        <input type="time" className={`${input} !w-32`} value={w.start} onChange={e => setWins(wins.map((x, j) => (j === k ? { ...x, start: e.target.value } : x)))} />
+                        <span className="text-slate-500">to</span>
+                        <input type="time" className={`${input} !w-32`} value={w.end} onChange={e => setWins(wins.map((x, j) => (j === k ? { ...x, end: e.target.value } : x)))} />
+                        <button className="rounded p-2 text-red-400 hover:bg-red-500/10" aria-label="Remove window" onClick={() => setWins(wins.filter((_, j) => j !== k))}><Trash2 size={14} /></button>
+                      </div>
+                    ))}
+                    <button className="text-xs font-bold text-fuchsia-300 hover:underline" onClick={() => setWins([...wins, { start: '10:00', end: '13:00' }])}>+ Add hours</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+        <Card title="Rules">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="Your timezone" hint="IANA name, e.g. Asia/Dhaka"><input className={input} value={a.timezone} onChange={e => set({ timezone: e.target.value })} /></Field>
+            {num('minNoticeHours', 'Minimum notice (hours)')}
+            {num('maxDaysAhead', 'Bookable up to (days ahead)')}
+            {num('bufferMinutes', 'Break after each meeting (min)')}
+            {num('slotStepMinutes', 'Start-time interval (min)', 'e.g. 30 = 10:00, 10:30, 11:00')}
+          </div>
+        </Card>
+        <Card title="Days off" hint="Block specific dates (holidays, travel).">
+          <div className="flex flex-wrap items-center gap-2">
+            <input type="date" className={`${input} !w-48`} value={blk} onChange={e => setBlk(e.target.value)} />
+            <button className={btnGhost} disabled={!blk} onClick={() => { set({ blockedDates: [...new Set([...a.blockedDates, blk])].sort() }); setBlk(''); }}><Plus size={14} />Block date</button>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {a.blockedDates.length === 0 && <span className="text-xs text-slate-500">No blocked dates.</span>}
+            {a.blockedDates.map(d => <button key={d} onClick={() => set({ blockedDates: a.blockedDates.filter(x => x !== d) })} className="rounded-full bg-white/10 px-3 py-1 text-xs text-slate-200 hover:bg-red-500/20">{d} ✕</button>)}
+          </div>
+        </Card>
+      </div>
+    </>
+  );
+};
+
+/* ============ Session types ============ */
+export const TypesPage = ({ doc, update }: P) => {
+  const a = doc.appointments;
+  const blank = (): AppointmentType => ({ id: 'session-' + Date.now().toString(36), active: true, title: { en: 'New session', bn: 'নতুন সেশন' }, desc: { en: '', bn: '' }, duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#d946ef' });
+  return (
+    <>
+      <PageHead title="Session types" sub="The kinds of appointments people can book, and which meeting service each one uses." />
+      <Card>
+        <ListEditor items={a.types} onChange={types => update({ appointments: { ...a, types } })} blank={blank} addLabel="Add session type"
+          title={t => `${t.title.en || 'Untitled'} · ${t.duration} min · ${t.price ? '৳' + t.price : 'Free'} · ${t.provider.replace('_', ' ')}${t.active ? '' : ' (hidden)'}`}
+          render={(t, set) => (
+            <>
+              <BiField label="Title" value={t.title} onChange={title => set({ ...t, title })} />
+              <BiField label="Description" rows={2} value={t.desc} onChange={desc => set({ ...t, desc })} />
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Field label="Duration (minutes)"><input type="number" min={5} className={input} value={t.duration} onChange={e => set({ ...t, duration: Number(e.target.value) })} /></Field>
+                <Field label="Fee (৳ BDT)" hint="0 = free"><input type="number" min={0} className={input} value={t.price ?? 0} onChange={e => set({ ...t, price: Number(e.target.value) })} /></Field>
+                <Field label="Meeting service">
+                  <select className={input} value={t.provider} onChange={e => set({ ...t, provider: e.target.value as Provider })}>
+                    {PROVIDERS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+                  </select>
+                </Field>
+                <Field label="Colour"><input type="color" className="h-10 w-full rounded-lg border border-slate-700 bg-transparent" value={t.color} onChange={e => set({ ...t, color: e.target.value })} /></Field>
+              </div>
+              <p className="text-xs text-slate-500">{PROVIDERS.find(p => p.id === t.provider)?.note}</p>
+              {t.provider === 'static' && <Field label="Fixed meeting link"><input className={input} placeholder="https://…" value={t.staticLink} onChange={e => set({ ...t, staticLink: e.target.value })} /></Field>}
+              <Toggle checked={t.active} onChange={v => set({ ...t, active: v })}>Visible for booking</Toggle>
+            </>
+          )} />
+      </Card>
+    </>
+  );
+};
+
+/* ============ Projects ============ */
+export const ProjectsPage = ({ doc, update }: P) => {
+  const [edit, setEdit] = useState<Project | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const list = doc.projects;
+  const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= list.length) return; const c = [...list]; [c[i], c[j]] = [c[j], c[i]]; update({ projects: c }); };
+  const save = (p: Project) => {
+    update({ projects: isNew ? [...list, p] : list.map(x => (x.id === edit?.id ? p : x)) });
+    setEdit(null);
+  };
+  return (
+    <>
+      <PageHead title="Projects" sub={`${list.length} projects · reorder, hide or edit them. Remember to Save & publish.`} action={<button className={btnPrimary} onClick={() => { setIsNew(true); setEdit(blankProject()); }}><Plus size={14} />New project</button>} />
+      <div className="space-y-3">
+        {list.map((p, i) => (
+          <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0d0436]/70 p-3">
+            <div className="h-14 w-20 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br" style={{ backgroundImage: p.image ? undefined : `linear-gradient(135deg, ${p.accent[0]}, ${p.accent[1]})` }}>
+              {p.image && <img src={p.image} alt="" className="h-full w-full object-cover object-top" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-semibold text-white">{p.title.en}</div>
+              <div className="truncate text-xs text-slate-400">{p.category} · {p.live || 'no link'}</div>
+            </div>
+            {p.featured && <Star size={14} className="text-amber-300" />}
+            <button className="rounded p-2 text-slate-400 hover:bg-white/10" aria-label="Toggle visibility" onClick={() => update({ projects: list.map(x => (x.id === p.id ? { ...x, visible: !x.visible } : x)) })}>{p.visible ? <Eye size={16} /> : <EyeOff size={16} className="text-amber-300" />}</button>
+            <button className="rounded p-2 text-slate-400 hover:bg-white/10" aria-label="Up" onClick={() => move(i, -1)}>↑</button>
+            <button className="rounded p-2 text-slate-400 hover:bg-white/10" aria-label="Down" onClick={() => move(i, 1)}>↓</button>
+            <button className="rounded p-2 text-slate-300 hover:bg-white/10" aria-label="Edit" onClick={() => { setIsNew(false); setEdit(p); }}><Pencil size={16} /></button>
+            <button className="rounded p-2 text-red-400 hover:bg-red-500/10" aria-label="Delete" onClick={() => confirm(`Delete "${p.title.en}"?`) && update({ projects: list.filter(x => x.id !== p.id) })}><Trash2 size={16} /></button>
+          </div>
+        ))}
+      </div>
+      {edit && <ProjectEditor initial={edit} onSave={save} onCancel={() => setEdit(null)} />}
+    </>
+  );
+};
+
+/* ============ Reviews ============ */
+export const ReviewsPage = ({ doc, update }: P) => {
+  const [edit, setEdit] = useState<Testimonial | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const list = doc.testimonials;
+  return (
+    <>
+      <PageHead title="Reviews" sub="Client & student feedback shown on the site." action={<button className={btnPrimary} onClick={() => { setIsNew(true); setEdit(blankReview()); }}><Plus size={14} />New review</button>} />
+      <div className="space-y-3">
+        {!list.length && <Empty>No reviews yet.</Empty>}
+        {list.map(t => (
+          <div key={t.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0d0436]/70 p-4">
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold text-white">{t.name.en} <span className="text-xs font-normal text-slate-500">{t.role.en}</span></div>
+              <div className="truncate text-xs text-slate-400">“{t.quote.en}”</div>
+            </div>
+            <span className="text-xs text-amber-300">{'★'.repeat(t.rating)}</span>
+            <button className="rounded p-2 text-slate-400 hover:bg-white/10" aria-label="Toggle" onClick={() => update({ testimonials: list.map(x => (x.id === t.id ? { ...x, visible: !x.visible } : x)) })}>{t.visible ? <Eye size={16} /> : <EyeOff size={16} className="text-amber-300" />}</button>
+            <button className="rounded p-2 text-slate-300 hover:bg-white/10" aria-label="Edit" onClick={() => { setIsNew(false); setEdit(t); }}><Pencil size={16} /></button>
+            <button className="rounded p-2 text-red-400 hover:bg-red-500/10" aria-label="Delete" onClick={() => confirm('Delete this review?') && update({ testimonials: list.filter(x => x.id !== t.id) })}><Trash2 size={16} /></button>
+          </div>
+        ))}
+      </div>
+      {edit && <ReviewEditor initial={edit} onSave={t => { update({ testimonials: isNew ? [...list, t] : list.map(x => (x.id === edit.id ? t : x)) }); setEdit(null); }} onCancel={() => setEdit(null)} />}
+    </>
+  );
+};
+
+/* ============ Content editors ============ */
+const IconSelect = ({ value, onChange }: { value: string; onChange: (v: any) => void }) => (
+  <Field label="Icon"><select className={input} value={value} onChange={e => onChange(e.target.value)}>{iconOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>
+);
+const setContent = (doc: SiteDocT, update: P['update'], patch: Partial<SiteContent>) => update({ content: { ...doc.content, ...patch } });
+const ResetBtn = ({ onClick }: { onClick: () => void }) => <button className={btnGhost} onClick={() => confirm('Restore the original text for this section?') && onClick()}>Restore defaults</button>;
+
+export const ServicesPage = ({ doc, update }: P) => (
+  <>
+    <PageHead title="Services" sub="Cards in the Services section (also used by the quick-enquiry builder)." action={<ResetBtn onClick={() => setContent(doc, update, { services: defaultContent.services })} />} />
+    <Card>
+      <ListEditor items={doc.content.services} onChange={services => setContent(doc, update, { services })} addLabel="Add service"
+        blank={() => ({ id: 's' + Date.now().toString(36), icon: 'sparkles' as const, accent: 'from-fuchsia-500 to-purple-600', title: { en: '', bn: '' }, desc: { en: '', bn: '' }, points: { en: [], bn: [] } })}
+        title={s => s.title.en || 'New service'}
+        render={(s, set) => (<>
+          <BiField label="Title" value={s.title} onChange={title => set({ ...s, title })} />
+          <BiField label="Description" rows={3} value={s.desc} onChange={desc => set({ ...s, desc })} />
+          <BiLines label="Bullet points" value={s.points} onChange={points => set({ ...s, points })} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <IconSelect value={s.icon} onChange={icon => set({ ...s, icon })} />
+            <Field label="Colour"><select className={input} value={s.accent} onChange={e => set({ ...s, accent: e.target.value })}>
+              {['from-emerald-500 to-teal-500', 'from-fuchsia-500 to-purple-600', 'from-sky-500 to-indigo-500', 'from-amber-500 to-orange-500', 'from-pink-500 to-rose-500', 'from-violet-500 to-fuchsia-500'].map(c => <option key={c} value={c}>{c.replace('from-', '').replace(' to-', ' → ')}</option>)}
+            </select></Field>
+          </div>
+        </>)} />
+    </Card>
+  </>
+);
+
+export const TeachingPage = ({ doc, update }: P) => {
+  const t = doc.content.teaching;
+  const set = (patch: Partial<TeachingData>) => setContent(doc, update, { teaching: { ...t, ...patch } });
+  const st = t.settings;
+  const setSt = (patch: Partial<typeof st>) => set({ settings: { ...st, ...patch } });
+  const num = (v: string) => Math.max(0, Number(v) || 0);
+  return (
+    <>
+      <PageHead title="Teaching" sub="The “Teaching Experience” section: your Quran courses and 1-to-1 session plans." action={<ResetBtn onClick={() => setContent(doc, update, { teaching: defaultContent.teaching })} />} />
+      <Card title="Settings">
+        <div className="space-y-4">
+          <Toggle checked={st.open} onChange={open => setSt({ open })}>Accepting new students <span className="text-slate-500">(off = “enrolment paused” notice and “Request a slot” buttons)</span></Toggle>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="TeacherOn (or booking) profile link" className="sm:col-span-2"><input className={input} value={st.profileUrl} onChange={e => setSt({ profileUrl: e.target.value })} placeholder="https://…" /></Field>
+            <Field label="Currency symbol"><input className={input} value={st.currency} onChange={e => setSt({ currency: e.target.value })} placeholder="$" /></Field>
+          </div>
+          <BiField label="Line under the courses heading" value={st.courseNote} onChange={courseNote => setSt({ courseNote })} />
+          <BiField label="Line under the plans heading" value={st.planSubNote} onChange={planSubNote => setSt({ planSubNote })} />
+          <BiField label="Note under the plans (e.g. discount)" value={st.planNote} onChange={planNote => setSt({ planNote })} />
+          <p className="text-xs text-slate-500">Leave a line empty to hide it.</p>
+        </div>
+      </Card>
+      <Card className="mt-6" title="Courses" hint="Group courses such as Quran Revolution.">
+        <ListEditor items={t.courses} onChange={courses => set({ courses })} addLabel="Add course"
+          blank={() => ({ id: 'c' + Date.now().toString(36), visible: true, popular: false, name: '', level: { en: '', bn: '' }, points: { en: [], bn: [] } })}
+          title={c => `${c.name || 'New course'}${c.visible ? '' : ' (hidden)'}`}
+          render={(c, s) => (<>
+            <Field label="Course name"><input className={input} value={c.name} onChange={e => s({ ...c, name: e.target.value })} /></Field>
+            <BiField label="Level badge" value={c.level} onChange={level => s({ ...c, level })} />
+            <BiLines label="What it covers" value={c.points} onChange={points => s({ ...c, points })} />
+            <div className="flex flex-wrap gap-6"><Toggle checked={c.visible} onChange={visible => s({ ...c, visible })}>Visible on the site</Toggle><Toggle checked={c.popular} onChange={popular => s({ ...c, popular })}>Highlight as popular</Toggle></div>
+          </>)} />
+      </Card>
+      <Card className="mt-6" title="1-to-1 live plans" hint="Monthly one-to-one session packages.">
+        <ListEditor items={t.plans} onChange={plans => set({ plans })} addLabel="Add plan"
+          blank={() => ({ id: 'p' + Date.now().toString(36), visible: true, popular: false, name: '', price: 0, days: 1, lessons: 4 })}
+          title={p => `${p.name || 'New plan'} — ${st.currency}${p.price}/month${p.visible ? '' : ' (hidden)'}`}
+          render={(p, s) => (<>
+            <Field label="Plan name"><input className={input} value={p.name} onChange={e => s({ ...p, name: e.target.value })} placeholder="Silver" /></Field>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label={`Price per month (${st.currency})`}><input type="number" min={0} className={input} value={p.price} onChange={e => s({ ...p, price: num(e.target.value) })} /></Field>
+              <Field label="Days per week"><input type="number" min={1} max={7} className={input} value={p.days} onChange={e => s({ ...p, days: num(e.target.value) })} /></Field>
+              <Field label="Lessons per month"><input type="number" min={1} className={input} value={p.lessons} onChange={e => s({ ...p, lessons: num(e.target.value) })} /></Field>
+            </div>
+            <div className="flex flex-wrap gap-6"><Toggle checked={p.visible} onChange={visible => s({ ...p, visible })}>Visible on the site</Toggle><Toggle checked={p.popular} onChange={popular => s({ ...p, popular })}>Highlight as popular</Toggle></div>
+          </>)} />
+      </Card>
+    </>
+  );
+};
+
+export const FaqPage = ({ doc, update }: P) => (
+  <>
+    <PageHead title="FAQ" sub="Questions and answers shown on the site." action={<ResetBtn onClick={() => setContent(doc, update, { faqs: defaultContent.faqs })} />} />
+    <Card>
+      <ListEditor items={doc.content.faqs} onChange={faqs => setContent(doc, update, { faqs })} addLabel="Add question"
+        blank={() => ({ id: 'f' + Date.now().toString(36), q: { en: '', bn: '' }, a: { en: '', bn: '' } })} title={f => f.q.en || 'New question'}
+        render={(f, set) => (<><BiField label="Question" value={f.q} onChange={q => set({ ...f, q })} /><BiField label="Answer" rows={3} value={f.a} onChange={a => set({ ...f, a })} /></>)} />
+    </Card>
+  </>
+);
+
+export const PlatformsPage = ({ doc, update }: P) => (
+  <>
+    <PageHead title="Platforms & workflows" sub="The five cards under “Platforms & Workflows”." action={<ResetBtn onClick={() => setContent(doc, update, { platforms: defaultContent.platforms })} />} />
+    <Card>
+      <ListEditor items={doc.content.platforms} onChange={platforms => setContent(doc, update, { platforms })} addLabel="Add card"
+        blank={() => ({ id: 'p' + Date.now().toString(36), icon: 'sparkles' as const, href: '#projects', title: { en: '', bn: '' }, desc: { en: '', bn: '' } })} title={p => p.title.en || 'New card'}
+        render={(p, set) => (<>
+          <BiField label="Title" value={p.title} onChange={title => set({ ...p, title })} />
+          <BiField label="Description" rows={3} value={p.desc} onChange={desc => set({ ...p, desc })} />
+          <div className="grid gap-4 sm:grid-cols-2"><IconSelect value={p.icon} onChange={icon => set({ ...p, icon })} />
+            <Field label="Link" hint="e.g. #projects, #services or https://…"><input className={input} value={p.href} onChange={e => set({ ...p, href: e.target.value })} /></Field></div>
+        </>)} />
+    </Card>
+  </>
+);
+
+export const AutomationsPage = ({ doc, update }: P) => {
+  const au = doc.content.automations;
+  const setA = (patch: Partial<typeof au>) => setContent(doc, update, { automations: { ...au, ...patch } });
+  return (
+    <>
+      <PageHead title="Automations" action={<ResetBtn onClick={() => setContent(doc, update, { automations: defaultContent.automations })} />} />
+      <div className="space-y-6">
+        <Card title="Section text"><div className="space-y-4"><BiField label="Heading" value={au.heading} onChange={heading => setA({ heading })} /><BiField label="Intro" rows={2} value={au.text} onChange={text => setA({ text })} /></div></Card>
+        <Card title="Items">
+          <ListEditor items={au.items} onChange={items => setA({ items })} addLabel="Add item" blank={() => ({ id: 'a' + Date.now().toString(36), title: { en: '', bn: '' }, desc: { en: '', bn: '' } })} title={i => i.title.en || 'New item'}
+            render={(i, set) => (<><BiField label="Title" value={i.title} onChange={title => set({ ...i, title })} /><BiField label="Description" rows={3} value={i.desc} onChange={desc => set({ ...i, desc })} /></>)} />
+        </Card>
+      </div>
+    </>
+  );
+};
+
+export const JourneyPage = ({ doc, update }: P) => {
+  const j = doc.content.journey;
+  const setJ = (patch: Partial<typeof j>) => setContent(doc, update, { journey: { ...j, ...patch } });
+  return (
+    <>
+      <PageHead title="Current focus" sub="Your learning / bootcamp progress section." action={<ResetBtn onClick={() => setContent(doc, update, { journey: defaultContent.journey })} />} />
+      <div className="space-y-6">
+        <Card title="Overall progress">
+          <div className="flex items-center gap-4"><input type="range" min={0} max={100} value={j.progress} onChange={e => setJ({ progress: Number(e.target.value) })} className="flex-1 accent-fuchsia-500" /><span className="w-14 text-right font-display text-2xl font-bold text-white">{j.progress}%</span></div>
+        </Card>
+        <Card title="Skill bars">
+          <ListEditor items={j.skills} onChange={skills => setJ({ skills })} addLabel="Add skill" blank={() => ({ id: 'j' + Date.now().toString(36), icon: 'code' as const, color: '#a78bfa', pct: 50, name: { en: '', bn: '' }, stack: { en: '', bn: '' } })} title={s => `${s.name.en || 'New skill'} · ${s.pct}%`}
+            render={(s, set) => (<>
+              <BiField label="Name" value={s.name} onChange={name => set({ ...s, name })} />
+              <BiField label="Stack / note" value={s.stack} onChange={stack => set({ ...s, stack })} />
+              <div className="grid gap-4 sm:grid-cols-3"><IconSelect value={s.icon} onChange={icon => set({ ...s, icon })} />
+                <Field label={`Progress ${s.pct}%`}><input type="range" min={0} max={100} className="w-full accent-fuchsia-500" value={s.pct} onChange={e => set({ ...s, pct: Number(e.target.value) })} /></Field>
+                <Field label="Colour"><input type="color" className="h-10 w-full rounded-lg border border-slate-700 bg-transparent" value={s.color} onChange={e => set({ ...s, color: e.target.value })} /></Field></div>
+            </>)} />
+        </Card>
+        <Card title="Roadmap phases">
+          <ListEditor items={j.phases} onChange={phases => setJ({ phases })} addLabel="Add phase" blank={() => ({ id: 'ph' + Date.now().toString(36), state: 'next' as const, title: { en: '', bn: '' } })} title={p => `${p.title.en || 'New phase'} · ${p.state}`}
+            render={(p, set) => (<><BiField label="Title" value={p.title} onChange={title => set({ ...p, title })} />
+              <Field label="Status"><select className={input} value={p.state} onChange={e => set({ ...p, state: e.target.value as any })}><option value="done">Done</option><option value="doing">In progress</option><option value="next">Next</option></select></Field></>)} />
+        </Card>
+      </div>
+    </>
+  );
+};
+
+export const HeroContactPage = ({ doc, update }: P) => {
+  const s = doc.settings;
+  const f = (k: keyof SiteSettings, l: string, ph = '') => <Field label={l}><input className={input} placeholder={ph} value={s[k]} onChange={e => update({ settings: { ...s, [k]: e.target.value } })} /></Field>;
+  return (
+    <>
+      <PageHead title="Hero & contact" sub="Rotating job titles in the hero, plus your contact details and social links." />
+      <div className="space-y-6">
+        <Card title="Hero rotating titles"><BiLines label="Titles" value={doc.content.heroRoles} onChange={heroRoles => setContent(doc, update, { heroRoles })} /></Card>
+        <Card title="Contact details"><div className="grid gap-4 sm:grid-cols-2">
+          {f('email', 'Email')}{f('phone', 'Phone')}{f('whatsapp', 'WhatsApp number', '8801XXXXXXXXX (digits only)')}{f('address', 'Address')}{f('website', 'Website')}
+        </div></Card>
+        <Card title="Social links"><div className="grid gap-4 sm:grid-cols-2">
+          {f('facebook', 'Facebook', 'https://…')}{f('linkedin', 'LinkedIn', 'https://…')}{f('github', 'GitHub', 'https://…')}{f('youtube', 'YouTube', 'https://…')}{f('instagram', 'Instagram', 'https://…')}{f('twitter', 'X / Twitter', 'https://…')}
+        </div></Card>
+      </div>
+    </>
+  );
+};
+
+/* ============ Integrations ============ */
+export const IntegrationsPage = ({ flash }: Flash) => {
+  const [data, setData] = useState<any>(null);
+  const [redirectUri, setRedirectUri] = useState('');
+  const [g, setG] = useState({ clientId: '', clientSecret: '' });
+  const [z, setZ] = useState({ accountId: '', clientId: '', clientSecret: '' });
+  const [r, setR] = useState({ from: '', apiKey: '' });
+  const [busy, setBusy] = useState('');
+  const load = useCallback(() => adminApi<{ integrations: any; redirectUri: string }>('integrations').then(x => {
+    setData(x.integrations); setRedirectUri(x.redirectUri);
+    setG(p => ({ ...p, clientId: x.integrations.google.clientId, clientSecret: '' }));
+    setZ(p => ({ ...p, accountId: x.integrations.zoom.accountId, clientId: x.integrations.zoom.clientId, clientSecret: '' }));
+    setR(p => ({ ...p, from: x.integrations.resend.from, apiKey: '' }));
+  }).catch(e => flash('err', e.message)), [flash]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get('google'); if (q) { flash(q === 'connected' ? 'ok' : 'err', q === 'connected' ? 'Google account connected.' : 'Google connection was not completed.'); window.history.replaceState({}, '', '/#admin'); } }, [flash]);
+
+  const save = async (which: 'google' | 'zoom' | 'resend') => {
+    setBusy(which);
+    try { await adminApi('integrations_save', { [which]: which === 'google' ? g : which === 'zoom' ? z : r }); flash('ok', 'Saved.'); await load(); } catch (e: any) { flash('err', e.message); } finally { setBusy(''); }
+  };
+  const test = async (which: 'google' | 'zoom') => {
+    setBusy('t' + which);
+    try { const x = await adminApi<{ ok: boolean; error?: string }>('integrations_test', { which }); flash(x.ok ? 'ok' : 'err', x.ok ? 'Connection works.' : `Test failed: ${x.error}`); } catch (e: any) { flash('err', e.message); } finally { setBusy(''); }
+  };
+  if (!data) return <Loader2 className="animate-spin text-fuchsia-400" />;
+  const copy = (t: string) => navigator.clipboard.writeText(t).then(() => flash('ok', 'Copied'));
+  return (
+    <>
+      <PageHead title="Meet, Zoom & email" sub="Connect the services that create meeting links and send confirmations. Secrets are stored privately on the server and are never shown again." />
+      <div className="space-y-6">
+        <Card title={<span className="flex items-center gap-2">Google Meet {data.google.connected ? <Pill tone="green">connected</Pill> : <Pill tone="amber">not connected</Pill>}</span>}
+          hint="Every booking creates a Google Calendar event with a Meet link and emails the guest an invitation.">
+          <ol className="mb-4 list-decimal space-y-1 pl-5 text-xs text-slate-400">
+            <li>Google Cloud Console → create a project → enable <b>Google Calendar API</b>.</li>
+            <li>OAuth consent screen → External → add yourself as a test user (or publish).</li>
+            <li>Credentials → <b>OAuth client ID</b> (Web application). Add this redirect URI:
+              <button onClick={() => copy(redirectUri)} className="ml-1 break-all rounded bg-white/10 px-1.5 py-0.5 text-left text-fuchsia-200">{redirectUri}</button></li>
+            <li>Paste the Client ID and secret below, Save, then press <b>Connect Google account</b>.</li>
+          </ol>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Client ID"><input className={input} value={g.clientId} onChange={e => setG({ ...g, clientId: e.target.value })} /></Field>
+            <Field label="Client secret" hint={data.google.hasSecret ? 'A secret is saved. Leave blank to keep it.' : ''}><input className={input} type="password" autoComplete="off" value={g.clientSecret} onChange={e => setG({ ...g, clientSecret: e.target.value })} /></Field>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button className={btnPrimary} disabled={busy === 'google'} onClick={() => save('google')}>Save</button>
+            <a className={`${btnGhost} ${data.google.hasSecret ? '' : 'pointer-events-none opacity-40'}`} href="/api/admin?action=google_connect">Connect Google account</a>
+            {data.google.connected && <button className={btnGhost} onClick={() => test('google')} disabled={busy === 'tgoogle'}>Test</button>}
+            {data.google.connected && <button className={`${btnGhost} !text-red-300`} onClick={async () => { await adminApi('google_disconnect', {}); load(); }}><Unplug size={14} />Disconnect</button>}
+          </div>
+          {data.google.connected && <p className="mt-3 text-xs text-slate-400">Connected as {data.google.email || 'your account'}.</p>}
+        </Card>
+
+        <Card title={<span className="flex items-center gap-2">Zoom {data.zoom.hasSecret ? <Pill tone="green">saved</Pill> : <Pill>optional</Pill>}</span>} hint="Creates a Zoom meeting for each booking that uses the Zoom service.">
+          <ol className="mb-4 list-decimal space-y-1 pl-5 text-xs text-slate-400">
+            <li>Zoom App Marketplace → Develop → <b>Build App</b> → <b>Server-to-Server OAuth</b>.</li>
+            <li>Add scopes <code className="rounded bg-white/10 px-1">meeting:write:meeting:admin</code> (or <code className="rounded bg-white/10 px-1">meeting:write:admin</code>) and activate the app.</li>
+            <li>Copy Account ID, Client ID and Client secret here.</li>
+          </ol>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Account ID"><input className={input} value={z.accountId} onChange={e => setZ({ ...z, accountId: e.target.value })} /></Field>
+            <Field label="Client ID"><input className={input} value={z.clientId} onChange={e => setZ({ ...z, clientId: e.target.value })} /></Field>
+            <Field label="Client secret" hint={data.zoom.hasSecret ? 'Saved. Leave blank to keep.' : ''}><input className={input} type="password" autoComplete="off" value={z.clientSecret} onChange={e => setZ({ ...z, clientSecret: e.target.value })} /></Field>
+          </div>
+          <div className="mt-4 flex gap-2"><button className={btnPrimary} disabled={busy === 'zoom'} onClick={() => save('zoom')}>Save</button>{data.zoom.hasSecret && <button className={btnGhost} onClick={() => test('zoom')} disabled={busy === 'tzoom'}>Test</button>}</div>
+        </Card>
+
+        <Card title={<span className="flex items-center gap-2">Confirmation emails (Resend) {data.resend.hasKey ? <Pill tone="green">on</Pill> : <Pill>optional</Pill>}</span>} hint="Sends the guest a confirmation with the join link, and notifies you of each new booking. Without this, guests still see the link on screen.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="From address" hint="Must be on a domain verified in Resend, e.g. Al Amin <book@alamin.us>"><input className={input} value={r.from} onChange={e => setR({ ...r, from: e.target.value })} /></Field>
+            <Field label="API key" hint={data.resend.hasKey ? 'Saved. Leave blank to keep.' : ''}><input className={input} type="password" autoComplete="off" value={r.apiKey} onChange={e => setR({ ...r, apiKey: e.target.value })} /></Field>
+          </div>
+          <div className="mt-4"><button className={btnPrimary} disabled={busy === 'resend'} onClick={() => save('resend')}>Save</button></div>
+        </Card>
+      </div>
+    </>
+  );
+};
+
+/* ============ Security ============ */
+export const SecurityPage = ({ flash, onLogout }: Flash & { onLogout: () => void }) => {
+  const [cur, setCur] = useState(''); const [n1, setN1] = useState(''); const [n2, setN2] = useState('');
+  const change = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (n1 !== n2) return flash('err', 'The new passwords do not match.');
+    try { await adminApi('password_change', { current: cur, password: n1 }); setCur(''); setN1(''); setN2(''); flash('ok', 'Password changed. Other devices were signed out.'); } catch (x: any) { flash('err', x.message); }
+  };
+  return (
+    <>
+      <PageHead title="Security" sub="Only you can open this dashboard. Sign-in is protected by a password, a secure cookie and login lockout." />
+      <div className="space-y-6">
+        <Card title="Change password">
+          <form onSubmit={change} className="grid gap-4 sm:grid-cols-3">
+            <Field label="Current password"><input type="password" className={input} value={cur} onChange={e => setCur(e.target.value)} required autoComplete="current-password" /></Field>
+            <Field label="New password (min 10)"><input type="password" className={input} value={n1} onChange={e => setN1(e.target.value)} required autoComplete="new-password" /></Field>
+            <Field label="Repeat new password"><input type="password" className={input} value={n2} onChange={e => setN2(e.target.value)} required autoComplete="new-password" /></Field>
+            <div className="sm:col-span-3"><button className={btnPrimary} type="submit">Update password</button></div>
+          </form>
+        </Card>
+        <Card title="Sign out everywhere" hint="Ends every active session on every device, including this one if you wish.">
+          <button className={`${btnGhost} !border-red-500/40 !text-red-300`} onClick={async () => { if (!confirm('Sign out all devices?')) return; try { await adminApi('sessions_revoke', {}); flash('ok', 'All other sessions ended.'); } catch (x: any) { flash('err', x.message); } }}>Sign out other devices</button>
+          <button className={`${btnGhost} ml-2`} onClick={onLogout}>Sign out here</button>
+        </Card>
+        <Card title="After first setup" hint="Once your password is created, delete the ADMIN_SETUP_KEY environment variable in Vercel. Setup can never run twice, but removing the key is good hygiene." children={null} />
+      </div>
+    </>
+  );
+};
+
+/* ============ Backup ============ */
+export const BackupPage = ({ doc, update, flash }: P) => {
+  const download = () => {
+    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `portfolio-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+  };
+  const restore = async (f?: File) => {
+    if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (j?.version !== 1 || !Array.isArray(j.projects)) throw new Error('Not a valid backup');
+      update({ settings: { ...defaultSiteData.settings, ...j.settings }, projects: j.projects, testimonials: j.testimonials || [], content: mergeContent(j.content), appointments: j.appointments || doc.appointments });
+      flash('ok', 'Backup loaded — press Save & publish to apply it.');
+    } catch (e: any) { flash('err', e.message); }
+  };
+  return (
+    <>
+      <PageHead title="Backup" sub="Download everything you edit here as a file, or restore from one." />
+      <Card>
+        <div className="flex flex-wrap gap-3">
+          <button className={btnPrimary} onClick={download}><Download size={14} />Download backup</button>
+          <label className={`${btnGhost} cursor-pointer`}><Upload size={14} />Restore from file<input type="file" accept="application/json" hidden onChange={e => restore(e.target.files?.[0])} /></label>
+        </div>
+      </Card>
+    </>
+  );
+};

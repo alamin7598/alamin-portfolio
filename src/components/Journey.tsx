@@ -2,27 +2,12 @@ import React, { useEffect, useRef } from 'react';
 import { animate, motion, useInView } from 'motion/react';
 import { ArrowRight, Check, Database, FileCode2, Loader2, MonitorPlay, Rocket, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import type { Lang } from '../data/siteData';
+import { useSite } from '../data/siteContext';
+import { getIcon } from '../data/content';
+
+export const useBootcampProgress = () => useSite().content.journey.progress;
 
 type Bi = { en: string; bn: string };
-
-/** Bootcamp progress — edit these numbers to update the section. */
-export const BOOTCAMP_PROGRESS = 80;
-
-const skills: { icon: React.ReactNode; name: Bi; stack: Bi; pct: number; color: string }[] = [
-  { icon: <MonitorPlay size={18} />, color: '#38bdf8', pct: 90, name: { en: 'Frontend Engineering', bn: 'ফ্রন্টএন্ড ইঞ্জিনিয়ারিং' }, stack: { en: 'React, Next.js, Tailwind CSS', bn: 'React, Next.js, Tailwind CSS' } },
-  { icon: <Database size={18} />, color: '#a78bfa', pct: 80, name: { en: 'Backend APIs & Database', bn: 'ব্যাকএন্ড এপিআই ও ডেটাবেস' }, stack: { en: 'Node.js, Express, MongoDB', bn: 'Node.js, Express, MongoDB' } },
-  { icon: <FileCode2 size={18} />, color: '#818cf8', pct: 75, name: { en: 'TypeScript & ES6+', bn: 'টাইপস্ক্রিপ্ট ও ES6+' }, stack: { en: 'Advanced concepts', bn: 'অ্যাডভান্সড কনসেপ্ট' } },
-  { icon: <Sparkles size={18} />, color: '#e879f9', pct: 85, name: { en: 'AI-Assisted Coding', bn: 'এআই-সহায়ক কোডিং' }, stack: { en: 'Cursor, agentic dev, AI tools', bn: 'Cursor, এজেন্টিক ডেভ, এআই টুলস' } },
-  { icon: <ShieldCheck size={18} />, color: '#f472b6', pct: 70, name: { en: 'Auth, Security & Payments', bn: 'অথেনটিকেশন, সিকিউরিটি ও পেমেন্ট' }, stack: { en: 'RBAC, secure login, payment integration', bn: 'RBAC, নিরাপদ লগইন, পেমেন্ট ইন্টিগ্রেশন' } },
-];
-
-const phases: { title: Bi; state: 'done' | 'doing' | 'next' }[] = [
-  { title: { en: 'Frontend with React & Next.js', bn: 'React ও Next.js দিয়ে ফ্রন্টএন্ড' }, state: 'done' },
-  { title: { en: 'Backend APIs & MongoDB', bn: 'ব্যাকএন্ড এপিআই ও MongoDB' }, state: 'done' },
-  { title: { en: 'TypeScript & AI-assisted workflow', bn: 'টাইপস্ক্রিপ্ট ও এআই-সহায়ক ওয়ার্কফ্লো' }, state: 'done' },
-  { title: { en: 'Auth, security & payment integration', bn: 'অথ, সিকিউরিটি ও পেমেন্ট ইন্টিগ্রেশন' }, state: 'doing' },
-  { title: { en: 'Final projects & deployment', bn: 'ফাইনাল প্রজেক্ট ও ডিপ্লয়মেন্ট' }, state: 'next' },
-];
 
 const bnDigits = (n: number | string) => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)]);
 
@@ -60,6 +45,10 @@ const BigRing = ({ pct, lang }: { pct: number; lang: Lang }) => {
 
 export const JourneySection = ({ lang }: { lang: Lang }) => {
   const bn = lang === 'bn';
+  const j = useSite().content.journey;
+  const BOOTCAMP_PROGRESS = j.progress;
+  const skills = j.skills.map(x => { const I = getIcon(x.icon); return { ...x, icon: <I size={18} /> }; });
+  const phases = j.phases;
   const left = 100 - BOOTCAMP_PROGRESS;
   return (
     <section id="journey" className="relative overflow-hidden px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">

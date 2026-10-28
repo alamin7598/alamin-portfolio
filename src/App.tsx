@@ -3,7 +3,9 @@ import profileImg from './profile.jpg';
 import logoImg from './logo.jpg';
 import { useSiteData } from './data/store';
 import { ProjectsGallery } from './components/ProjectsSection';
-import { AdminPanel } from './admin/AdminPanel';
+import { AdminApp } from './admin/AdminApp';
+import { AppointmentSection, BookingPage } from './components/Appointment';
+import { SiteContext } from './data/siteContext';
 import { ProfileCard } from './components/ProfileCard';
 import { PlatformCards, AutomationsSection } from './components/Platforms';
 import { JourneySection } from './components/Journey';
@@ -86,7 +88,7 @@ const tData = {
       subtitle: "Delivering professional excellence across Islamic instruction, IT management, and digital engineering."
     },
     nav: {
-      letsTalk: "LET'S TALK", available: "Available"
+      letsTalk: "BOOK APPOINTMENT", available: "Available"
     },
     profile: {
       subtitle: "Discover",
@@ -174,7 +176,7 @@ const tData = {
     },
     contact: {
       subtitle: "Connect",
-      title: "Get in Touch",
+      title: "Book an Appointment",
       sendMessage: "Send a Message",
       processSend: "Send Message",
       firstName: "First Name",
@@ -276,7 +278,7 @@ const tData = {
       subtitle: "ইসলামিক নির্দেশনা, আইটি ম্যানেজমেন্ট এবং ডিজিটাল ইঞ্জিনিয়ারিংয়ে পেশাদারিত্ব প্রদান করছি।"
     },
     nav: {
-      letsTalk: "যোগাযোগ", available: "উন্মুক্ত"
+      letsTalk: "অ্যাপয়েন্টমেন্ট বুক করুন", available: "উন্মুক্ত"
     },
     profile: {
       subtitle: "আবিষ্কার",
@@ -364,7 +366,7 @@ const tData = {
     },
     contact: {
       subtitle: "সংযোগ",
-      title: "যোগাযোগ করুন",
+      title: "অ্যাপয়েন্টমেন্ট বুক করুন",
       sendMessage: "বার্তা পাঠান",
       processSend: "বার্তা পাঠান",
       firstName: "প্রথম নাম",
@@ -901,6 +903,7 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
 
 export default function App() {
   const site = useSiteData();
+  const siteCtx = site.ctx;
   const [route, setRoute] = useState(() => window.location.hash);
   useEffect(() => {
     const onHash = () => setRoute(window.location.hash);
@@ -1052,11 +1055,12 @@ export default function App() {
     { name: 'Contact', href: '#contact' },
   ];
 
-  if (route === '#admin') {
-    return <AdminPanel data={site.data} save={site.save} reset={site.reset} exit={() => { window.location.hash = ''; window.scrollTo(0, 0); }} />;
-  }
+  const leave = () => { window.location.hash = ''; window.scrollTo(0, 0); };
+  if (route === '#admin') return <AdminApp exit={leave} />;
+  if (route.startsWith('#booking/')) return <BookingPage token={route.slice(9)} lang={language} exit={leave} />;
 
   return (
+    <SiteContext.Provider value={siteCtx}>
     <div className={`min-h-screen bg-transparent text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${language === 'bn' ? 'font-bengali' : 'font-sans'}`}>
       
       <Background3D dark={isDarkMode} />
@@ -1098,7 +1102,7 @@ export default function App() {
                 {link.name}
               </a>
             ))}
-            <a href="#contact" className="ml-2 p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded group transition-all"><div className="px-5 py-2 whitespace-nowrap bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white group-hover:bg-transparent group-hover:text-white rounded text-[11px] font-bold tracking-wider transition-all h-full flex items-center justify-center">{currentLangData.nav.letsTalk}</div></a>
+            <a href="#appointment" className="ml-2 p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded group transition-all"><div className="px-5 py-2 whitespace-nowrap bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white group-hover:bg-transparent group-hover:text-white rounded text-[11px] font-bold tracking-wider transition-all h-full flex items-center justify-center">{currentLangData.nav.letsTalk}</div></a>
             <button
               onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')}
               className="ml-2 w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-fuchsia-500 transition-colors"
@@ -1219,7 +1223,7 @@ export default function App() {
             {currentLangData.hero.greeting} <span className="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-purple-400 to-amber-300">{currentLangData.hero.name}</span>
           </motion.h1>
           
-          <RoleCarousel roles={currentLangData.hero.roles} />
+          <RoleCarousel roles={siteCtx.content.heroRoles[language]} />
           
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
@@ -1375,7 +1379,7 @@ export default function App() {
 
 
       {/* Teaching Experience Section */}
-      <TeachingSection lang={language} settings={site.data.settings} teaching={site.data.teaching} heading={<SectionHeading subtitle={language === 'bn' ? 'কুরআন ও ইসলামিক স্টাডিজ' : 'Quran & Islamic Studies'} title={language === 'bn' ? 'শিক্ষকতার অভিজ্ঞতা' : 'Teaching Experience'} />} />
+      <TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'কুরআন ও ইসলামিক স্টাডিজ' : 'Quran & Islamic Studies'} title={language === 'bn' ? 'শিক্ষকতার অভিজ্ঞতা' : 'Teaching Experience'} />} />
 
       {/* Featured Projects Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="projects" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
@@ -1416,7 +1420,7 @@ export default function App() {
       <FaqSection lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'জানতে চান?' : 'Good to know'} title={language === 'bn' ? 'সচরাচর জিজ্ঞাসিত প্রশ্ন' : 'Frequently Asked Questions'} />} />
 
       {/* Contact Section */}
-      <ContactSection lang={language} settings={site.data.settings} social={<SocialLinks s={site.data.settings} size={14} className="flex items-center gap-2" />} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />
+      <ContactSection lang={language} settings={site.data.settings} booking={<AppointmentSection bare lang={language} settings={site.data.settings} />} social={<SocialLinks s={site.data.settings} size={14} className="flex items-center gap-2" />} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />
 
       <CtaBanner lang={language} settings={site.data.settings} />
 
@@ -1459,7 +1463,6 @@ export default function App() {
               <button onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')} className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-white/15 px-3 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-500 transition-colors"><Languages size={13} />{language === 'en' ? 'বাংলা' : 'English'}</button>
               <button onClick={() => setIsDarkMode(!isDarkMode)} className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-white/15 px-3 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-500 transition-colors">{isDarkMode ? <Sun size={13} /> : <Moon size={13} />}{isDarkMode ? (language === 'bn' ? 'লাইট' : 'Light') : (language === 'bn' ? 'ডার্ক' : 'Dark')}</button>
               <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3 py-1.5 text-[11px] font-bold text-white hover:opacity-90 transition-opacity"><ArrowUp size={13} />{language === 'bn' ? 'উপরে' : 'Top'}</button>
-              <a href="#admin" className="text-[10px] uppercase tracking-widest text-slate-500 hover:text-fuchsia-500 transition-colors">Admin</a>
             </div>
           </div>
         </div>
@@ -1501,5 +1504,6 @@ export default function App() {
         </AnimatePresence>
       </div>
     </div>
+    </SiteContext.Provider>
   );
 }

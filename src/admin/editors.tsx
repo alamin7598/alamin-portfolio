@@ -1,0 +1,165 @@
+import React, { useRef, useState } from 'react';
+import { ImageIcon, Save, Upload, X } from 'lucide-react';
+import { categories, type CategoryId, type Project, type Testimonial } from '../data/siteData';
+
+export const input = 'w-full rounded-lg border border-slate-700 bg-[#0d0436] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-fuchsia-500 focus:outline-none';
+export const label = 'block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5';
+export const btn = 'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition-colors';
+export const btnPrimary = `${btn} bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white hover:opacity-90`;
+export const btnGhost = `${btn} border border-slate-700 text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-400`;
+
+export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
+
+export const blankProject = (): Project => ({
+  id: 'new-project-' + Date.now().toString(36),
+  visible: true,
+  featured: false,
+  category: 'saas-ai',
+  title: { en: '', bn: '' },
+  tagline: { en: '', bn: '' },
+  desc: { en: '', bn: '' },
+  highlights: { en: [], bn: [] },
+  tech: [],
+  live: '',
+  github: '',
+  image: '',
+  accent: ['#7c3aed', '#ec4899'],
+});
+
+export const fileToDataUrl = (file: File, maxW = 1200): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const scale = Math.min(1, maxW / img.width);
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+    img.src = url;
+  });
+
+/* ---------- project editor ---------- */
+export const ProjectEditor = ({ initial, onSave, onCancel }: { initial: Project; onSave: (p: Project) => void; onCancel: () => void }) => {
+  const [p, setP] = useState<Project>(initial);
+  const [techText, setTechText] = useState(initial.tech.join(', '));
+  const [hlEn, setHlEn] = useState(initial.highlights.en.join('\n'));
+  const [hlBn, setHlBn] = useState(initial.highlights.bn.join('\n'));
+  const [err, setErr] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const set = <K extends keyof Project>(k: K, v: Project[K]) => setP(prev => ({ ...prev, [k]: v }));
+  const setBi = (k: 'title' | 'tagline' | 'desc', lang: 'en' | 'bn', v: string) => setP(prev => ({ ...prev, [k]: { ...prev[k], [lang]: v } }));
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!p.title.en.trim()) { setErr('English title is required.'); return; }
+    if (p.live && p.live !== '#' && !/^https?:\/\//i.test(p.live)) { setErr('Live link must start with http:// or https://'); return; }
+    if (p.github && p.github !== '#' && !/^https?:\/\//i.test(p.github)) { setErr('Source link must start with http:// or https://'); return; }
+    const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean);
+    onSave({
+      ...p,
+      id: slug(p.id),
+      title: { en: p.title.en.trim(), bn: p.title.bn.trim() || p.title.en.trim() },
+      tagline: { en: p.tagline.en.trim(), bn: p.tagline.bn.trim() || p.tagline.en.trim() },
+      desc: { en: p.desc.en.trim(), bn: p.desc.bn.trim() || p.desc.en.trim() },
+      tech: techText.split(',').map(x => x.trim()).filter(Boolean),
+      highlights: { en: lines(hlEn), bn: lines(hlBn).length ? lines(hlBn) : lines(hlEn) },
+    });
+  };
+
+  const upload = async (f?: File) => {
+    if (!f) return;
+    try { set('image', await fileToDataUrl(f)); setErr(''); } catch { setErr('Could not read that image.'); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
+      <form onSubmit={submit} className="w-full max-w-3xl rounded-2xl border border-fuchsia-900/40 bg-[#090226] p-6 sm:p-8 shadow-2xl">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="font-display text-xl font-bold text-white">{initial.title.en ? 'Edit project' : 'New project'}</h2>
+          <button type="button" onClick={onCancel} aria-label="Close" className="text-slate-400 hover:text-white"><X size={20} /></button>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div><label className={label}>Title (English) *</label><input className={input} value={p.title.en} onChange={e => setBi('title', 'en', e.target.value)} /></div>
+          <div><label className={label}>Title (বাংলা)</label><input className={input} value={p.title.bn} onChange={e => setBi('title', 'bn', e.target.value)} /></div>
+          <div><label className={label}>Tagline (English)</label><input className={input} value={p.tagline.en} onChange={e => setBi('tagline', 'en', e.target.value)} /></div>
+          <div><label className={label}>Tagline (বাংলা)</label><input className={input} value={p.tagline.bn} onChange={e => setBi('tagline', 'bn', e.target.value)} /></div>
+          <div><label className={label}>Description (English)</label><textarea rows={4} className={input} value={p.desc.en} onChange={e => setBi('desc', 'en', e.target.value)} /></div>
+          <div><label className={label}>Description (বাংলা)</label><textarea rows={4} className={input} value={p.desc.bn} onChange={e => setBi('desc', 'bn', e.target.value)} /></div>
+          <div><label className={label}>Highlights (English) — one per line</label><textarea rows={4} className={input} value={hlEn} onChange={e => setHlEn(e.target.value)} /></div>
+          <div><label className={label}>Highlights (বাংলা) — one per line</label><textarea rows={4} className={input} value={hlBn} onChange={e => setHlBn(e.target.value)} /></div>
+          <div>
+            <label className={label}>Category</label>
+            <select className={input} value={p.category} onChange={e => set('category', e.target.value as CategoryId)}>
+              {categories.map(c => <option key={c.id} value={c.id}>{c.label.en}</option>)}
+            </select>
+          </div>
+          <div><label className={label}>Tech stack — comma separated</label><input className={input} value={techText} onChange={e => setTechText(e.target.value)} placeholder="React, Tailwind CSS, Vercel" /></div>
+          <div><label className={label}>Live demo link</label><input className={input} value={p.live} onChange={e => set('live', e.target.value)} placeholder="https://…" /></div>
+          <div><label className={label}>Source code link (optional)</label><input className={input} value={p.github} onChange={e => set('github', e.target.value)} placeholder="https://github.com/…" /></div>
+          <div className="sm:col-span-2">
+            <label className={label}>Cover image (optional — leave empty for the generated 3D mockup)</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <input className={`${input} flex-1 min-w-[200px]`} value={p.image.startsWith('data:') ? '(uploaded image)' : p.image} readOnly={p.image.startsWith('data:')} onChange={e => set('image', e.target.value)} placeholder="https://… or upload" />
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} />
+              <button type="button" className={btnGhost} onClick={() => fileRef.current?.click()}><Upload size={14} /> Upload</button>
+              <button type="button" className={btnGhost} disabled={!p.live} onClick={() => set('image', `https://s0.wp.com/mshots/v1/${encodeURIComponent(p.live)}?w=1200&h=750`)} title="Uses a public screenshot service"><ImageIcon size={14} /> Live screenshot</button>
+              {p.image && <button type="button" className={btnGhost} onClick={() => set('image', '')}><X size={14} /> Clear</button>}
+            </div>
+            {p.image && <img src={p.image} alt="cover preview" className="mt-3 h-32 rounded-lg border border-slate-700 object-cover object-top" onError={e => ((e.target as HTMLImageElement).style.display = 'none')} />}
+          </div>
+          <div><label className={label}>Accent colour 1</label><input type="color" value={p.accent[0]} onChange={e => set('accent', [e.target.value, p.accent[1]])} className="h-10 w-full rounded-lg bg-transparent" /></div>
+          <div><label className={label}>Accent colour 2</label><input type="color" value={p.accent[1]} onChange={e => set('accent', [p.accent[0], e.target.value])} className="h-10 w-full rounded-lg bg-transparent" /></div>
+          <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={p.visible} onChange={e => set('visible', e.target.checked)} /> Visible on the site</label>
+          <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={p.featured} onChange={e => set('featured', e.target.checked)} /> Mark as featured</label>
+        </div>
+
+        {err && <p role="alert" className="mt-4 text-xs text-red-400">{err}</p>}
+        <div className="mt-6 flex justify-end gap-3">
+          <button type="button" onClick={onCancel} className={btnGhost}>Cancel</button>
+          <button type="submit" className={btnPrimary}><Save size={14} /> Save project</button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+/* ---------- review editor ---------- */
+export const blankReview = (): Testimonial => ({ id: 'r' + Date.now().toString(36), visible: true, rating: 5, name: { en: '', bn: '' }, role: { en: '', bn: '' }, quote: { en: '', bn: '' } });
+
+export const ReviewEditor = ({ initial, onSave, onCancel }: { initial: Testimonial; onSave: (t: Testimonial) => void; onCancel: () => void }) => {
+  const [t, setT] = useState<Testimonial>(initial);
+  const [err, setErr] = useState('');
+  const setBi = (k: 'name' | 'role' | 'quote', l: 'en' | 'bn', v: string) => setT(p => ({ ...p, [k]: { ...p[k], [l]: v } }));
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!t.name.en.trim() || !t.quote.en.trim()) { setErr('English name and review text are required.'); return; }
+    onSave({ ...t, name: { en: t.name.en.trim(), bn: t.name.bn.trim() || t.name.en.trim() }, role: { en: t.role.en.trim(), bn: t.role.bn.trim() || t.role.en.trim() }, quote: { en: t.quote.en.trim(), bn: t.quote.bn.trim() || t.quote.en.trim() } });
+  };
+  return (
+    <div className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
+      <form onSubmit={submit} className="w-full max-w-2xl rounded-2xl border border-fuchsia-900/40 bg-[#090226] p-6 sm:p-8 shadow-2xl">
+        <div className="mb-6 flex items-center justify-between"><h2 className="font-display text-xl font-bold text-white">{initial.name.en ? 'Edit review' : 'New review'}</h2><button type="button" onClick={onCancel} aria-label="Close" className="text-slate-400 hover:text-white"><X size={20} /></button></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><label className={label}>Name (English) *</label><input className={input} value={t.name.en} onChange={e => setBi('name', 'en', e.target.value)} /></div>
+          <div><label className={label}>Name (বাংলা)</label><input className={input} value={t.name.bn} onChange={e => setBi('name', 'bn', e.target.value)} /></div>
+          <div><label className={label}>Role (English)</label><input className={input} value={t.role.en} onChange={e => setBi('role', 'en', e.target.value)} placeholder="Client, Student, Parent…" /></div>
+          <div><label className={label}>Role (বাংলা)</label><input className={input} value={t.role.bn} onChange={e => setBi('role', 'bn', e.target.value)} /></div>
+          <div className="sm:col-span-2"><label className={label}>Review (English) *</label><textarea rows={3} className={input} value={t.quote.en} onChange={e => setBi('quote', 'en', e.target.value)} /></div>
+          <div className="sm:col-span-2"><label className={label}>Review (বাংলা)</label><textarea rows={3} className={input} value={t.quote.bn} onChange={e => setBi('quote', 'bn', e.target.value)} /></div>
+          <div><label className={label}>Rating</label><select className={input} value={t.rating} onChange={e => setT({ ...t, rating: Number(e.target.value) })}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} ★</option>)}</select></div>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-300"><input type="checkbox" checked={t.visible} onChange={e => setT({ ...t, visible: e.target.checked })} /> Visible on the site</label>
+        </div>
+        {err && <p role="alert" className="mt-4 text-xs text-red-400">{err}</p>}
+        <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={onCancel} className={btnGhost}>Cancel</button><button type="submit" className={btnPrimary}><Save size={14} /> Save review</button></div>
+      </form>
+    </div>
+  );
+};
+

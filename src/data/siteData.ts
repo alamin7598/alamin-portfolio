@@ -51,39 +51,7 @@ export type Testimonial = {
   quote: Bi;
 };
 
-export type TeachingCourse = {
-  id: string;
-  visible: boolean;
-  popular: boolean;
-  name: string;
-  level: Bi;
-  points: Bi<string[]>;
-};
-
-export type TeachingPlan = {
-  id: string;
-  visible: boolean;
-  popular: boolean;
-  name: string;
-  price: number;
-  days: number;
-  lessons: number;
-};
-
-export type TeachingSettings = {
-  /** false = "enrolment paused" notice + "Request a slot" wording. */
-  open: boolean;
-  profileUrl: string;
-  currency: string;
-  /** Short line under the plans, e.g. a discount. Empty = hidden. */
-  planNote: Bi;
-  courseNote: Bi;
-  planSubNote: Bi;
-};
-
-export type TeachingData = { settings: TeachingSettings; courses: TeachingCourse[]; plans: TeachingPlan[] };
-
-export type SiteData = { version: 1; settings: SiteSettings; projects: Project[]; testimonials: Testimonial[]; teaching: TeachingData };
+export type SiteData = { version: 1; settings: SiteSettings; projects: Project[]; testimonials: Testimonial[] };
 
 export const defaultSettings: SiteSettings = {
   email: 'alaminbd7598@gmail.com',
@@ -418,41 +386,9 @@ export const defaultTestimonials: Testimonial[] = [
     quote: bi("A dedicated teacher who truly cares about his students' spiritual and academic growth. Highly recommended.", 'একজন নিবেদিতপ্রাণ শিক্ষক যিনি তার ছাত্রদের আধ্যাত্মিক ও শিক্ষাগত বৃদ্ধির ব্যাপারে সত্যই যত্নশীল। অত্যন্ত সুপারিশকৃত।') },
 ];
 
-export const defaultTeaching: TeachingData = {
-  settings: {
-    open: false,
-    profileUrl: 'https://www.teacheron.com/tutor/9uzX',
-    currency: '$',
-    courseNote: bi('3 months · 36 live classes · certificate included · group of 6–10', '৩ মাস · ৩৬ লাইভ ক্লাস · সার্টিফিকেটসহ · গ্রুপ ৬–১০ জন'),
-    planSubNote: bi('40/55 min per lesson · Zoom / Meet / Teams', 'প্রতি ক্লাস ৪০/৫৫ মিনিট · Zoom / Meet / Teams'),
-    planNote: bi('🇧🇩 30% special discount for students living in Bangladesh · Payment & classes via TeacherOn', '🇧🇩 বাংলাদেশে বসবাসকারী ছাত্রদের জন্য ৩০% বিশেষ ছাড় · পেমেন্ট ও ক্লাস TeacherOn-এর মাধ্যমে'),
-  },
-  courses: [
-    { id: 'quran-revolution-01', visible: true, popular: true, name: 'Quran Revolution 01', level: bi('Basic', 'বেসিক'), points: hl(
-      ['Qaida & Tajweed (modern method)', 'Quran reading & purification', '20+ Surah memorization · Learn Salat'],
-      ['কায়েদা ও তাজবীদ (আধুনিক পদ্ধতি)', 'তিলাওয়াত ও কুরআন পিউরিফিকেশন', '২০+ সূরা মুখস্থ · নামাজ শেখা']) },
-    { id: 'quran-revolution-02', visible: true, popular: false, name: 'Quran Revolution 02', level: bi('Advanced', 'অ্যাডভান্স'), points: hl(
-      ['3 Juz recitation with Tajweed', 'Dua, Hadith & 99 Names memorization', 'Surah Baqarah portions, Yaseen, Mulk, Kahf'],
-      ['৩ পারা তিলাওয়াত ও তাজবীদ', 'দোয়া-হাদিস ও ৯৯ নাম মুখস্থ', 'সূরা বাকারাহ অংশ, ইয়াসীন, মুলক, কাহফ']) },
-  ],
-  plans: [
-    { id: 'silver', visible: true, popular: false, name: 'Silver', price: 50, days: 1, lessons: 4 },
-    { id: 'gold', visible: true, popular: true, name: 'Gold', price: 75, days: 2, lessons: 8 },
-    { id: 'diamond', visible: true, popular: false, name: 'Diamond', price: 100, days: 3, lessons: 12 },
-  ],
-};
-
 export const defaultSiteData: SiteData = {
   version: 1,
   settings: defaultSettings,
   projects: defaultProjects,
   testimonials: defaultTestimonials,
-  teaching: defaultTeaching,
 };
-
-/** Merge a stored/imported teaching block over the defaults. */
-export const mergeTeaching = (t?: Partial<TeachingData>): TeachingData => ({
-  settings: { ...defaultTeaching.settings, ...(t?.settings || {}) },
-  courses: Array.isArray(t?.courses) ? t!.courses! : defaultTeaching.courses,
-  plans: Array.isArray(t?.plans) ? t!.plans! : defaultTeaching.plans,
-});

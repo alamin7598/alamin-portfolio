@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { BookOpen, CalendarCheck, ExternalLink, GraduationCap, Globe2, MessageCircle, Mic2, PauseCircle, Send, Star, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { Lang, SiteSettings, TeachingData } from '../data/siteData';
+import type { Lang, SiteSettings } from '../data/siteData';
+import { useSite } from '../data/siteContext';
 import { Icon3D } from './Showcase';
 
 type Bi = { en: string; bn: string };
@@ -29,8 +30,9 @@ const timeline: { role: Bi; org: string; period: Bi }[] = [
   { role: { en: 'Assistant Teacher', bn: 'সহকারী শিক্ষক' }, org: 'Talimul Quran Institute, Dhaka', period: { en: '2016 – 2018', bn: '২০১৬ – ২০১৮' } },
 ];
 
-export const TeachingSection = ({ lang, settings, teaching, heading }: { lang: Lang; settings: SiteSettings; teaching: TeachingData; heading: React.ReactNode }) => {
+export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; settings: SiteSettings; heading: React.ReactNode }) => {
   const bn = lang === 'bn';
+  const teaching = useSite().content.teaching;
   const ts = teaching.settings;
   const TEACHING_OPEN = ts.open;
   const TEACHERON_URL = ts.profileUrl;
