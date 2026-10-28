@@ -21,3 +21,13 @@ html {
 body {
   @apply bg-slate-50 text-slate-900 dark:bg-[#030014] dark:text-slate-200 font-sans antialiased transition-colors duration-300;
 }
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0) translateZ(70px); }
+  50% { transform: translateY(-8px) translateZ(70px); }
+}
+
+@media print {
+  .fixed { display: none !important; }
+  nav { display: none !important; }
+}
