@@ -507,6 +507,35 @@ export const HeroContactPage = ({ doc, update }: P) => {
   );
 };
 
+export const MediaPage = ({ doc, update }: P) => {
+  const m = doc.content.media;
+  const setM = (patch: Partial<typeof m>) => setContent(doc, update, { media: { ...m, ...patch } });
+  const CAT: Record<string, string> = { prayer: 'Salah teaching', recitation: 'Quran recitation', class: 'Class recording' };
+  return (
+    <>
+      <PageHead title="Videos" sub="Salah teaching, Quran recitations and class recordings. Paste a YouTube link on each item; until then the demo cover is shown." action={<ResetBtn onClick={() => setContent(doc, update, { media: defaultContent.media })} />} />
+      <div className="space-y-6">
+        <Card title="Section text"><div className="space-y-4"><BiField label="Heading" value={m.heading} onChange={heading => setM({ heading })} /><BiField label="Intro" rows={2} value={m.text} onChange={text => setM({ text })} /></div>
+          <p className="mt-3 text-xs text-slate-500">The “YouTube channel” button uses the link in Hero &amp; contact → YouTube.</p></Card>
+        <Card title="Videos">
+          <ListEditor items={m.items} onChange={items => setM({ items })} addLabel="Add video"
+            blank={() => ({ id: 'm' + Date.now().toString(36), category: 'prayer' as const, url: '', duration: '', title: { en: '', bn: '' }, desc: { en: '', bn: '' } })}
+            title={i => `${i.title.en || 'New video'} · ${CAT[i.category]}${i.url ? '' : ' (demo)'}`}
+            render={(i, set) => (<>
+              <BiField label="Title" value={i.title} onChange={title => set({ ...i, title })} />
+              <BiField label="Description" rows={2} value={i.desc} onChange={desc => set({ ...i, desc })} />
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field label="Category"><select className={input} value={i.category} onChange={e => set({ ...i, category: e.target.value as any })}>{Object.entries(CAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+                <Field label="YouTube link" hint="watch, youtu.be, shorts or embed link" className="sm:col-span-1"><input className={input} placeholder="https://www.youtube.com/watch?v=…" value={i.url} onChange={e => set({ ...i, url: e.target.value })} /></Field>
+                <Field label="Length" hint="e.g. 12:30"><input className={input} value={i.duration} onChange={e => set({ ...i, duration: e.target.value })} /></Field>
+              </div>
+            </>)} />
+        </Card>
+      </div>
+    </>
+  );
+};
+
 /* ============ Integrations ============ */
 export const IntegrationsPage = ({ flash }: Flash) => {
   const [data, setData] = useState<any>(null);
