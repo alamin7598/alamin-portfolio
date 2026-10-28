@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import profileImg from './profile.jpg';
 import logoImg from './logo.jpg';
 import { useSiteData } from './data/store';
 import { ProjectsGallery } from './components/ProjectsSection';
-import { AdminApp } from './admin/AdminApp';
+const AdminApp = lazy(() => import('./admin/AdminApp').then(m => ({ default: m.AdminApp })));
 import { AppointmentSection, BookingPage } from './components/Appointment';
 import { MediaSection } from './components/MediaSection';
 import { SiteContext } from './data/siteContext';
@@ -21,7 +21,6 @@ import { GreetingPill, ArabicSalam, WelcomePill, HeroStats, HeroCardFx } from '.
 import { ServicesSection, FaqSection } from './components/Services';
 import type { SiteSettings } from './data/siteData';
 import { motion, useScroll, useSpring, animate, useInView, AnimatePresence } from 'motion/react';
-import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import {
   Menu, X, Download, Phone, Mail, MapPin, Globe, Calendar, Heart, Share2,
   Briefcase, GraduationCap, Award, CheckCircle2, ChevronRight,
@@ -950,6 +949,8 @@ export default function App() {
     return () => window.removeEventListener('scroll', checkScrollTop);
   }, [showScroll]);
 
+  useEffect(() => { document.documentElement.lang = language; }, [language]);
+
   useEffect(() => {
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
@@ -1059,7 +1060,7 @@ export default function App() {
   ];
 
   const leave = () => { window.location.hash = ''; window.scrollTo(0, 0); };
-  if (route === '#admin') return <AdminApp exit={leave} />;
+  if (route === '#admin') return <Suspense fallback={null}><AdminApp exit={leave} /></Suspense>;
   if (route.startsWith('#booking/')) return <BookingPage token={route.slice(9)} lang={language} exit={leave} />;
 
   return (
