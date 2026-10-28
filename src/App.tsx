@@ -1080,7 +1080,6 @@ export default function App() {
                   {(currentLangData.nav as any).available}
                 </span>
               </div>
-              <span className="mt-1 hidden text-[10px] font-semibold uppercase tracking-widest text-amber-500 dark:text-amber-300 sm:block">{language === 'bn' ? 'হাফেজ • ওয়েব ইঞ্জিনিয়ার' : 'Hafez • Web Engineer'}</span>
             </div>
           </a>
           
