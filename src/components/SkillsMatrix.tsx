@@ -28,7 +28,7 @@ export const SkillsMatrix = ({ lang, radar, groups, core, heading, domainTitle, 
 
   return (
     <section id="skills" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="mx-auto max-w-[1720px]">
+      <div className="mx-auto max-w-[1520px]">
         {heading}
         <div className="grid gap-8 lg:grid-cols-12">
           {/* left: radar + core */}

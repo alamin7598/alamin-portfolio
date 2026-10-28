@@ -58,7 +58,7 @@ export const ContactSection = ({ lang, settings, social, heading }: { lang: Lang
 
   return (
     <motion.section initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-50px' }} transition={{ duration: 0.6 }} id="contact" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="mx-auto max-w-[1720px]">
+      <div className="mx-auto max-w-[1520px]">
         {heading}
         <div className="grid gap-8 lg:grid-cols-5">
           {/* left */}

@@ -19,7 +19,7 @@ export const TrainingTimeline = ({ lang, list, heading }: { lang: Lang; list: Co
   const sorted = [...list].sort((a, b) => yearOf(b) - yearOf(a));
   return (
     <section id="trainings" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="mx-auto max-w-[1720px]">
+      <div className="mx-auto max-w-[1520px]">
         {heading}
 
         {/* ongoing */}
