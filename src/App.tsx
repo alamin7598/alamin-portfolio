@@ -1076,7 +1076,7 @@ export default function App() {
     const toBlog = () => { window.location.hash = '#blog'; setTimeout(() => document.getElementById('blog')?.scrollIntoView(), 60); };
     return <BlogPage route={route} lang={language} exit={toBlog} tools={prefTools} />;
   }
-  if (route.startsWith('#booking/')) return <BookingPage token={route.slice(9)} lang={language} exit={leave} />;
+  if (route.startsWith('#booking/')) return <BookingPage token={route.slice(9)} lang={language} exit={leave} settings={site.data.settings} />;
 
   return (
     <SiteContext.Provider value={siteCtx}>

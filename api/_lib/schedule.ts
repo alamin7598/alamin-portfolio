@@ -36,7 +36,8 @@ export const ownerDateOf = (ms: number, tz: string) => {
   return `${p.year}-${p.month}-${p.day}`;
 };
 
-export type Range = { id: string; start: number; end: number };
+/** A reserved time. `exp` (ms) marks a temporary hold that frees itself after that moment. */
+export type Range = { id: string; start: number; end: number; exp?: number };
 
 const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 

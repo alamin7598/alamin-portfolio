@@ -5,7 +5,7 @@ import {
   assertNotLocked, clearFails, createFirstPassword, endSession, isAdmin, loadAuth, recordFail, requireAdmin,
   safeEqual, setPassword, signToken, startSession, verifyPassword, verifyToken,
 } from './_lib/auth.js';
-import { SITE, cancelBooking, listBookings, loadBookingByToken, normalizeSettings, saveBooking, type SiteDoc } from './_lib/booking.js';
+import { SITE, cancelBooking, listBookings, loadBookingByToken, normalizeSettings, saveBooking, verifyPayment, type SiteDoc } from './_lib/booking.js';
 import { loadIntegrations, maskIntegrations, saveIntegrations } from './_lib/integrations.js';
 import { testGoogle, testZoom } from './_lib/meet.js';
 import { apiKeyInfo, loadIndex, loadPost, newApiKey, removePost, revokeApiKey, savePost } from './_lib/blog.js';
@@ -54,6 +54,17 @@ const sanitizeAppointments = (raw: any): AppointmentSettings => {
     requirePhone: !!s.requirePhone,
     intro: { en: String(s.intro?.en || '').slice(0, 300), bn: String(s.intro?.bn || '').slice(0, 300) },
     types: types.length ? types : normalizeSettings(null).types,
+    payment: {
+      enabled: !!s.payment.enabled,
+      holdHours: clampN(s.payment.holdHours, 1, 168, 12),
+      methods: (s.payment.methods || []).slice(0, 8).map((m, i) => ({
+        id: slug(m?.id) || `method-${i + 1}`,
+        label: String(m?.label || 'Payment').slice(0, 60),
+        account: String(m?.account || '').slice(0, 120),
+        instructions: { en: String(m?.instructions?.en || '').slice(0, 300), bn: String(m?.instructions?.bn || '').slice(0, 300) },
+      })),
+      note: { en: String(s.payment.note?.en || '').slice(0, 400), bn: String(s.payment.note?.bn || '').slice(0, 400) },
+    },
   };
 };
 
@@ -183,6 +194,7 @@ export default handle(async (req: Req, res: Res) => {
     const b = all.find(x => x.id === body?.id);
     if (!b) throw new HttpError(404, 'Booking not found', 'not_found');
     if (body.action === 'cancel') return json(res, 200, { booking: await cancelBooking(b, 'admin') });
+    if (body.action === 'verify_payment') return json(res, 200, { booking: await verifyPayment(b, origin(req)) });
     if (body.action === 'notes') { const nb = { ...b, adminNotes: String(body.adminNotes || '').slice(0, 2000) }; await saveBooking(nb); return json(res, 200, { booking: nb }); }
     throw new HttpError(400, 'Unknown action', 'bad_action');
   }

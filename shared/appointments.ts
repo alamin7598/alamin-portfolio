@@ -20,6 +20,17 @@ export type AppointmentType = {
 
 export type TimeWindow = { start: string; end: string }; // 'HH:MM' in owner timezone
 
+/** A way to pay for paid sessions (manual mobile banking / bank transfer). Hidden on the site while `account` is empty. */
+export type PaymentMethod = { id: string; label: string; account: string; instructions: Bi };
+export type PaymentSettings = {
+  /** When on, paid sessions are held as "awaiting payment" and the meeting link is released after you verify it. */
+  enabled: boolean;
+  /** Unpaid holds without a submitted transaction are released after this many hours (or at the session start, if sooner). */
+  holdHours: number;
+  methods: PaymentMethod[];
+  note: Bi;
+};
+
 export type AppointmentSettings = {
   enabled: boolean;
   timezone: string; // IANA, owner's timezone
@@ -32,6 +43,7 @@ export type AppointmentSettings = {
   requirePhone: boolean;
   intro: Bi;
   types: AppointmentType[];
+  payment: PaymentSettings;
 };
 
 const bi = (en: string, bn: string): Bi => ({ en, bn });
@@ -58,6 +70,16 @@ export const defaultAppointmentSettings: AppointmentSettings = {
     'Pick a time that suits you. You will get a meeting link right after booking.',
     'আপনার সুবিধামতো সময় বেছে নিন। বুকিংয়ের পরপরই মিটিং লিংক পেয়ে যাবেন।'
   ),
+  payment: {
+    enabled: true,
+    holdHours: 12,
+    methods: [
+      { id: 'bkash', label: 'bKash (Send Money)', account: '', instructions: bi('Send Money to this personal number and use your name as the reference.', 'এই পার্সোনাল নম্বরে সেন্ড মানি করুন, রেফারেন্সে আপনার নাম লিখুন।') },
+      { id: 'nagad', label: 'Nagad (Send Money)', account: '', instructions: bi('Send Money to this personal number.', 'এই পার্সোনাল নম্বরে সেন্ড মানি করুন।') },
+      { id: 'bank', label: 'Bank transfer', account: '', instructions: bi('Transfer to this account and keep the receipt.', 'এই অ্যাকাউন্টে ট্রান্সফার করে রসিদ রাখুন।') },
+    ],
+    note: bi('Your slot is held for you. Pay and submit the transaction ID — the meeting link is sent as soon as the payment is verified.', 'আপনার সময়টি সংরক্ষিত আছে। পেমেন্ট করে ট্রানজেকশন আইডি দিন — পেমেন্ট যাচাই হলেই মিটিং লিংক পাঠানো হবে।'),
+  },
   types: [
     { id: 'quran-consultation', active: true, duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#34d399',
       title: bi('Quran Learning Consultation', 'কুরআন শিক্ষা সংক্রান্ত পরামর্শ'),
@@ -95,7 +117,7 @@ export const defaultAppointmentSettings: AppointmentSettings = {
 export type Booking = {
   id: string;
   token: string;
-  status: 'confirmed' | 'cancelled';
+  status: 'pending_payment' | 'confirmed' | 'cancelled';
   typeId: string;
   typeTitle: Bi;
   start: string; // UTC ISO
@@ -114,11 +136,25 @@ export type Booking = {
     fallback: boolean;
     error: string;
   };
+  /** Present on paid sessions. */
+  payment?: {
+    amount: string;
+    method: string;
+    txId: string;
+    sender: string;
+    submittedAt: string;
+    verifiedAt: string;
+    /** Unpaid hold ends at this time unless a transaction is submitted. */
+    expiresAt: string;
+  };
   createdAt: string;
   cancelledAt: string;
-  cancelledBy: '' | 'attendee' | 'admin';
+  cancelledBy: '' | 'attendee' | 'admin' | 'expired';
 };
 
-export type PublicBooking = Pick<Booking, 'id' | 'status' | 'typeId' | 'typeTitle' | 'start' | 'end' | 'timezone' | 'name'> & {
+export const isPaidType = (t: Pick<AppointmentType, 'price' | 'priceText'>) => !!(t.price || t.priceText?.en || t.priceText?.bn);
+
+export type PublicBooking = Pick<Booking, 'id' | 'status' | 'typeId' | 'typeTitle' | 'start' | 'end' | 'timezone' | 'name' | 'cancelledBy'> & {
   meeting: { provider: Provider; joinUrl: string };
+  payment?: Pick<NonNullable<Booking['payment']>, 'amount' | 'method' | 'txId' | 'submittedAt' | 'expiresAt'> & { methods: PaymentMethod[]; note: Bi };
 };

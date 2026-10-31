@@ -3,10 +3,10 @@ import { ConflictError, createDoc, deleteDoc, getDoc, listDocs, putDoc } from '.
 import { HttpError } from './http.js';
 import { loadIntegrations } from './integrations.js';
 import { createMeeting, deleteMeeting } from './meet.js';
-import { confirmationHtml, ownerHtml, sendMail } from './mail.js';
+import { confirmationHtml, ownerHtml, paymentPendingHtml, sendMail } from './mail.js';
 import { icsDate, ownerDateOf, slotsForDate, zonedToUtc, type Range } from './schedule.js';
 import { safeEqual } from './auth.js';
-import { defaultAppointmentSettings, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
+import { defaultAppointmentSettings, isPaidType, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
 
 export type SiteDoc = { version: 1; settings?: any; projects?: any[]; testimonials?: any[]; content?: any; appointments?: AppointmentSettings };
 export const SITE = 'config/site.json';
@@ -24,6 +24,12 @@ export const normalizeSettings = (s?: Partial<AppointmentSettings> | null): Appo
     blockedDates: Array.isArray(s?.blockedDates) ? s!.blockedDates! : [],
     types: Array.isArray(s?.types) && s!.types!.length ? s!.types! : d.types,
     intro: { ...d.intro, ...(s?.intro || {}) },
+    payment: {
+      ...d.payment,
+      ...(s?.payment || {}),
+      methods: Array.isArray(s?.payment?.methods) ? s!.payment!.methods : d.payment.methods,
+      note: { ...d.payment.note, ...(s?.payment?.note || {}) },
+    },
   };
 };
 export const loadSettings = async () => normalizeSettings((await loadSiteDoc())?.data.appointments);
@@ -33,11 +39,14 @@ const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const lockPath = (day: string) => `locks/${day}.json`;
 type LockDoc = { ranges: Range[] };
 
+/** Temporary holds (unpaid bookings) stop blocking the calendar once they expire. */
+const live = (r: Range) => !r.exp || r.exp > Date.now();
+
 const loadRanges = async (fromMs: number, toMs: number): Promise<Range[]> => {
   const days: string[] = [];
   for (let t = fromMs - 86400_000; t <= toMs + 86400_000; t += 86400_000) days.push(utcDay(t));
   const docs = await Promise.all([...new Set(days)].map(d => getDoc<LockDoc>(lockPath(d))));
-  return docs.flatMap(d => d?.data.ranges || []);
+  return docs.flatMap(d => d?.data.ranges || []).filter(live);
 };
 
 export const takenForOwnerDate = async (s: AppointmentSettings, date: string) => {
@@ -52,9 +61,9 @@ const reserve = async (r: Range) => {
   for (let attempt = 0; attempt < 8; attempt++) {
     // The conflict check and the compare-and-set write use the SAME version of the day document.
     const [cur, before, after] = await Promise.all([getDoc<LockDoc>(lockPath(day)), getDoc<LockDoc>(lockPath(prev)), getDoc<LockDoc>(lockPath(next))]);
-    const existing = [...(cur?.data.ranges || []), ...(before?.data.ranges || []), ...(after?.data.ranges || [])];
+    const existing = [...(cur?.data.ranges || []), ...(before?.data.ranges || []), ...(after?.data.ranges || [])].filter(live);
     if (existing.some(x => r.start < x.end && r.end > x.start)) throw new HttpError(409, 'That time was just taken. Please pick another slot.', 'slot_taken');
-    const doc: LockDoc = { ranges: [...(cur?.data.ranges || []), r] };
+    const doc: LockDoc = { ranges: [...(cur?.data.ranges || []).filter(live), r] };
     try {
       if (cur) await putDoc(lockPath(day), doc, { ifMatch: cur.etag });
       else await createDoc(lockPath(day), doc);
@@ -65,6 +74,18 @@ const reserve = async (r: Range) => {
     }
   }
   throw new HttpError(409, 'Busy right now, please try again.', 'busy');
+};
+
+/** Change a reservation's hold expiry (undefined = keep it for good). */
+const setHold = async (id: string, startMs: number, exp: number | undefined) => {
+  const day = utcDay(startMs);
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const cur = await getDoc<LockDoc>(lockPath(day));
+    if (!cur) return;
+    const ranges = cur.data.ranges.map(x => (x.id === id ? { id: x.id, start: x.start, end: x.end, ...(exp ? { exp } : {}) } : x));
+    try { await putDoc(lockPath(day), { ranges }, { ifMatch: cur.etag }); return; }
+    catch (e) { if (e instanceof ConflictError) continue; throw e; }
+  }
 };
 
 const release = async (id: string, startMs: number) => {
@@ -81,9 +102,20 @@ const release = async (id: string, startMs: number) => {
 const validTz = (tz: unknown) => { try { if (typeof tz !== 'string' || !tz) return false; new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
 const clean = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
 
-export const toPublic = (b: Booking): PublicBooking => ({
-  id: b.id, status: b.status, typeId: b.typeId, typeTitle: b.typeTitle, start: b.start, end: b.end, timezone: b.timezone, name: b.name,
+/** An unpaid hold whose time ran out (and no transaction was submitted) reads as cancelled. */
+export const effective = (b: Booking): Booking =>
+  b.status === 'pending_payment' && b.payment && !b.payment.txId && Date.parse(b.payment.expiresAt) < Date.now()
+    ? { ...b, status: 'cancelled', cancelledBy: 'expired', cancelledAt: b.payment.expiresAt }
+    : b;
+
+/** What the guest may see. The meeting link is only revealed once the booking is confirmed (free, or payment verified). */
+export const toPublic = (b: Booking, s?: AppointmentSettings): PublicBooking => ({
+  id: b.id, status: b.status, typeId: b.typeId, typeTitle: b.typeTitle, start: b.start, end: b.end, timezone: b.timezone, name: b.name, cancelledBy: b.cancelledBy,
   meeting: { provider: b.meeting.provider, joinUrl: b.status === 'confirmed' ? b.meeting.joinUrl : '' },
+  ...(b.payment ? { payment: {
+    amount: b.payment.amount, method: b.payment.method, txId: b.payment.txId, submittedAt: b.payment.submittedAt, expiresAt: b.payment.expiresAt,
+    methods: (s?.payment.methods || []).filter(m => m.account.trim()), note: s?.payment.note || { en: '', bn: '' },
+  } } : {}),
 });
 
 const newToken = (id: string) => `${id}.${randomBytes(18).toString('base64url')}`;
@@ -93,7 +125,7 @@ export const loadBookingByToken = async (token: string): Promise<Booking> => {
   if (!/^bk_[a-z0-9]{8,20}$/.test(id)) throw new HttpError(404, 'Booking not found', 'not_found');
   const doc = await getDoc<Booking>(`bookings/${id}.json`);
   if (!doc || !safeEqual(doc.data.token, token)) throw new HttpError(404, 'Booking not found', 'not_found');
-  return doc.data;
+  return effective(doc.data);
 };
 
 export const listBookings = async (): Promise<Booking[]> => {
@@ -101,7 +133,7 @@ export const listBookings = async (): Promise<Booking[]> => {
   const out: Booking[] = [];
   for (let i = 0; i < names.length; i += 8) {
     const docs = await Promise.all(names.slice(i, i + 8).map(n => getDoc<Booking>(n)));
-    for (const d of docs) if (d) out.push(d.data);
+    for (const d of docs) if (d) out.push(effective(d.data));
   }
   return out.sort((a, b) => b.start.localeCompare(a.start));
 };
@@ -131,29 +163,61 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
 
   const id = 'bk_' + randomBytes(6).toString('hex');
   const end = start + type.duration * 60_000;
-  await reserve({ id, start, end: end + s.bufferMinutes * 60_000 });
+  const paid = isPaidType(type) && s.payment.enabled;
+  const holdUntil = paid ? Math.min(start, Date.now() + Math.max(1, s.payment.holdHours) * 3600_000) : undefined;
+  await reserve({ id, start, end: end + s.bufferMinutes * 60_000, ...(holdUntil ? { exp: holdUntil } : {}) });
 
   try {
     const integrations = await loadIntegrations();
     const booking: Booking = {
-      id, token: newToken(id), status: 'confirmed', typeId: type.id, typeTitle: type.title,
+      id, token: newToken(id), status: paid ? 'pending_payment' : 'confirmed', typeId: type.id, typeTitle: type.title,
       start: new Date(start).toISOString(), end: new Date(end).toISOString(), timezone: tz,
       name, email, phone, notes, adminNotes: '',
       meeting: { provider: type.provider, joinUrl: '', hostUrl: '', externalId: '', fallback: false, error: '' },
       createdAt: new Date().toISOString(), cancelledAt: '', cancelledBy: '',
+      ...(paid ? { payment: {
+        amount: type.priceText?.en || (type.price ? `৳${type.price}` : ''), method: '', txId: '', sender: '', submittedAt: '', verifiedAt: '',
+        expiresAt: new Date(holdUntil!).toISOString(),
+      } } : {}),
     };
     booking.meeting = await createMeeting(type, booking, integrations);
     await createDoc(`bookings/${id}.json`, booking);
 
     // Best-effort emails (only when Resend is configured; Google Meet also emails via Calendar invites).
     const manageUrl = `${origin}/#booking/${booking.token}`;
-    void sendMail(integrations, booking.email, `Appointment confirmed — ${type.title.en}`, confirmationHtml(booking, manageUrl));
+    if (paid) void sendMail(integrations, booking.email, `Complete your payment — ${type.title.en}`, paymentPendingHtml(booking, manageUrl, s));
+    else void sendMail(integrations, booking.email, `Appointment confirmed — ${type.title.en}`, confirmationHtml(booking, manageUrl));
     if (integrations.resend?.from) void sendMail(integrations, integrations.resend.from.replace(/^.*<|>.*$/g, ''), `New appointment: ${booking.name}`, ownerHtml(booking, s.timezone, `${origin}/#admin`));
     return booking;
   } catch (e) {
     await release(id, start).catch(() => {});
     throw e;
   }
+};
+
+/* ---------- payment ---------- */
+export const submitPayment = async (b: Booking, input: any, origin: string): Promise<Booking> => {
+  if (b.status !== 'pending_payment' || !b.payment) throw new HttpError(409, 'This booking is not waiting for a payment.', 'not_pending');
+  const s = await loadSettings();
+  const method = s.payment.methods.find(m => m.id === input?.method && m.account.trim());
+  const txId = clean(input?.txId, 40);
+  if (!method) throw new HttpError(400, 'Choose how you paid.', 'bad_method');
+  if (txId.length < 4) throw new HttpError(400, 'Enter the transaction ID from your payment message.', 'bad_tx');
+  const updated: Booking = { ...b, payment: { ...b.payment, method: method.label, txId, sender: clean(input?.sender, 40), submittedAt: new Date().toISOString(), expiresAt: b.start } };
+  await putDoc(`bookings/${b.id}.json`, updated);
+  await setHold(b.id, Date.parse(b.start), Date.parse(b.end)); // keep the slot until the session while you verify
+  const integrations = await loadIntegrations();
+  if (integrations.resend?.from) void sendMail(integrations, integrations.resend.from.replace(/^.*<|>.*$/g, ''), `Payment submitted: ${b.name} (${method.label} ${txId})`, ownerHtml(updated, s.timezone, `${origin}/#admin`));
+  return updated;
+};
+
+export const verifyPayment = async (b: Booking, origin: string): Promise<Booking> => {
+  if (b.status !== 'pending_payment' || !b.payment) throw new HttpError(409, 'This booking is not waiting for a payment.', 'not_pending');
+  const updated: Booking = { ...b, status: 'confirmed', payment: { ...b.payment, verifiedAt: new Date().toISOString() } };
+  await putDoc(`bookings/${b.id}.json`, updated);
+  await setHold(b.id, Date.parse(b.start), undefined);
+  void sendMail(await loadIntegrations(), b.email, `Payment received — your meeting link for ${b.typeTitle.en}`, confirmationHtml(updated, `${origin}/#booking/${b.token}`));
+  return updated;
 };
 
 export const cancelBooking = async (b: Booking, by: 'attendee' | 'admin') => {

@@ -1,6 +1,6 @@
 import { handle, json, readBody, origin, HttpError, type Req, type Res } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
-import { cancelBooking, createBooking, icsFor, loadBookingByToken, loadSettings, takenForOwnerDate, toPublic } from './_lib/booking.js';
+import { cancelBooking, createBooking, icsFor, loadBookingByToken, loadSettings, submitPayment, takenForOwnerDate, toPublic } from './_lib/booking.js';
 import { isDateStr, ownerDateOf, slotsForDate } from './_lib/schedule.js';
 import { clientIp } from './_lib/http.js';
 
@@ -49,12 +49,12 @@ export default handle(async (req: Req, res: Res) => {
     throttle(clientIp(req));
     const body = await readBody(req);
     const b = await createBooking(body, origin(req));
-    return json(res, 201, { booking: toPublic(b), token: b.token, fallback: b.meeting.fallback });
+    return json(res, 201, { booking: toPublic(b, await loadSettings()), token: b.token, fallback: b.meeting.fallback });
   }
 
   if (action === 'booking' && req.method === 'GET') {
     const b = await loadBookingByToken(String(req.query.token || ''));
-    return json(res, 200, { booking: toPublic(b) });
+    return json(res, 200, { booking: toPublic(b, await loadSettings()) });
   }
 
   if (action === 'cancel' && req.method === 'POST') {
@@ -62,11 +62,20 @@ export default handle(async (req: Req, res: Res) => {
     const body = await readBody(req);
     const b = await loadBookingByToken(String(body?.token || ''));
     const done = await cancelBooking(b, 'attendee');
-    return json(res, 200, { booking: toPublic(done) });
+    return json(res, 200, { booking: toPublic(done, await loadSettings()) });
+  }
+
+  if (action === 'pay' && req.method === 'POST') {
+    throttle(clientIp(req), 10);
+    const body = await readBody(req);
+    const b = await loadBookingByToken(String(body?.token || ''));
+    const done = await submitPayment(b, body, origin(req));
+    return json(res, 200, { booking: toPublic(done, await loadSettings()) });
   }
 
   if (action === 'ics' && req.method === 'GET') {
     const b = await loadBookingByToken(String(req.query.token || ''));
+    if (b.status === 'pending_payment') throw new HttpError(409, 'The calendar file is available once payment is verified.', 'not_confirmed');
     res.status(200);
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="appointment.ics"');
