@@ -337,9 +337,11 @@ export const ProjectsGallery = ({ projects, lang, categories = baseCategories }:
     window.addEventListener('hashchange', fromHash);
     return () => window.removeEventListener('hashchange', fromHash);
   }, [visible]);
-  const firstSync = useRef(true);
+  // Only react to an actual open/close (not to the first render, nor React re-running effects).
+  const lastOpen = useRef(openId);
   useEffect(() => {
-    if (firstSync.current) { firstSync.current = false; return; }
+    if (lastOpen.current === openId) return;
+    lastOpen.current = openId;
     const want = openId ? PROJECT_HASH + openId : '#projects';
     if (window.location.hash !== want) window.history.replaceState(null, '', want);
   }, [openId]);

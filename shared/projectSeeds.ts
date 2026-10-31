@@ -4,7 +4,8 @@
  * site and in the dashboard. After the owner saves, the merged list is stored and nothing is re-applied:
  * deleting or editing these projects afterwards sticks.
  */
-import type { Project } from '../src/data/siteData';
+import type { Project, Testimonial } from '../src/data/siteData';
+import { OLD_PLACEHOLDER_IDS, SAMPLE_REVIEWS } from './reviews.js';
 
 /** Newest work first: these go to the top of the projects list. */
 export const SEED_PROJECTS: Project[] = [
@@ -65,9 +66,13 @@ export const SEED_PROJECTS: Project[] = [
   // ---------- Immigration & Consular ----------
 ];
 
-type SeedDoc = { projects?: unknown; seeds?: string[] };
+type SeedDoc = { projects?: unknown; testimonials?: unknown; seeds?: string[] };
+type Seed = { id: string; apply?: (list: Project[]) => Project[]; applyReviews?: (list: Testimonial[]) => Testimonial[] };
 
-const SEEDS: { id: string; apply: (list: Project[]) => Project[] }[] = [
+/** Opening words of the three placeholder reviews the site first shipped with (left alone if the owner rewrote them). */
+const OLD_PLACEHOLDER_START = ["Al Amin's Tajweed instruction", 'His IT support is flawless', 'A dedicated teacher who truly cares'];
+
+const SEEDS: Seed[] = [
   {
     // Craft International Institute: new full website (ciidemo) replaces the old link; Maharat Model Madrasah website added.
     id: '2026-10-ciidemo-mmmdemo',
@@ -80,6 +85,17 @@ const SEEDS: { id: string; apply: (list: Project[]) => Project[] }[] = [
       return [...top, ...list.filter(x => !ids.has(x.id))];
     },
   },
+  {
+    // Sample reviews: two per service in three languages replace the three old placeholders; the owner's own reviews stay first.
+    id: '2026-10-sample-reviews',
+    applyReviews: list => {
+      const isOldPlaceholder = (t: Testimonial) =>
+        OLD_PLACEHOLDER_IDS.includes(t.id) && OLD_PLACEHOLDER_START.some(start => String(t.quote?.en || '').startsWith(start));
+      const kept = list.filter(t => !isOldPlaceholder(t));
+      const have = new Set(kept.map(t => t.id));
+      return [...kept, ...SAMPLE_REVIEWS.filter(t => !have.has(t.id))];
+    },
+  },
 ];
 
 /** Apply any project updates this document has not had yet. Documents without a project list (defaults) are left alone. */
@@ -89,8 +105,12 @@ export const applySeeds = <T extends SeedDoc>(doc: T): T => {
   const todo = SEEDS.filter(s => !done.has(s.id));
   if (!todo.length) return doc;
   let projects = doc.projects as Project[];
-  for (const s of todo) projects = s.apply(projects);
-  return { ...doc, projects, seeds: [...done, ...todo.map(s => s.id)] };
+  let testimonials = Array.isArray(doc.testimonials) ? (doc.testimonials as Testimonial[]) : null;
+  for (const s of todo) {
+    if (s.apply) projects = s.apply(projects);
+    if (s.applyReviews && testimonials) testimonials = s.applyReviews(testimonials);
+  }
+  return { ...doc, projects, ...(testimonials ? { testimonials } : {}), seeds: [...done, ...todo.map(s => s.id)] };
 };
 
 /** Ids of every update, for documents that start from the built-in defaults (which already include them). */
