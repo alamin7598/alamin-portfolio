@@ -213,5 +213,11 @@ html.admin-light img, html.admin-light video { filter: invert(1) hue-rotate(180d
 .prose-blog img { border-radius: 1rem; width: 100%; height: auto; }
 .prose-blog figcaption { margin-top: .5em; text-align: center; font-size: .85rem; color: rgb(100 116 139); }
 .prose-blog hr { border: 0; border-top: 1px solid rgb(148 163 184 / .3); margin: 2.2em 0; }
+.prose-blog .table-wrap { overflow-x: auto; border: 1px solid rgb(148 163 184 / .3); border-radius: 1rem; }
+.prose-blog table { width: 100%; border-collapse: collapse; font-size: .95rem; line-height: 1.5; }
+.prose-blog th { text-align: left; font-weight: 700; background: rgb(217 70 239 / .08); color: rgb(15 23 42); }
+.dark .prose-blog th { color: #fff; }
+.prose-blog th, .prose-blog td { padding: .7em 1em; border-bottom: 1px solid rgb(148 163 184 / .2); vertical-align: top; }
+.prose-blog tbody tr:last-child td { border-bottom: 0; }
 .prose-blog .embed { position: relative; aspect-ratio: 16 / 9; border-radius: 1rem; overflow: hidden; }
 .prose-blog .embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }

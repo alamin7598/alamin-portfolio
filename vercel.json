@@ -2,5 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/blog", "destination": "/api/blog?action=page" },
+    { "source": "/blog/:slug([^/.]+)", "destination": "/api/blog?action=page&slug=:slug" },
+    { "source": "/sitemap.xml", "destination": "/api/blog?action=sitemap" },
+    { "source": "/rss.xml", "destination": "/api/blog?action=rss" }
+  ]
 }

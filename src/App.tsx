@@ -937,20 +937,35 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
   );
 };
 
+/* Blog pages live at real paths (/blog, /blog/<slug>) so search engines can index them. */
+const blogPath = () => {
+  const p = window.location.pathname.replace(/\/+$/, '');
+  return p === '/blog' ? '#blog/all' : p.startsWith('/blog/') ? `#blog/${p.slice(6)}` : '';
+};
+const currentRoute = () => blogPath() || window.location.hash;
+/** Old shared links (#blog/<slug>) move to the new address. */
+const moveOldBlogLink = () => {
+  const h = window.location.hash;
+  if (!h.startsWith('#blog/')) return;
+  const slug = h.slice(6);
+  window.history.replaceState(null, '', !slug || slug === 'all' ? '/blog' : `/blog/${slug}`);
+};
+
 export default function App() {
   const rawSite = useSiteData();
-  const [route, setRoute] = useState(() => window.location.hash);
+  const [route, setRoute] = useState(() => { moveOldBlogLink(); return currentRoute(); });
   useEffect(() => {
-    const onHash = () => setRoute(window.location.hash);
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    const onNav = () => setRoute(currentRoute());
+    window.addEventListener('hashchange', onNav);
+    window.addEventListener('popstate', onNav);
+    return () => { window.removeEventListener('hashchange', onNav); window.removeEventListener('popstate', onNav); };
   }, []);
   // Shared links (#projects, #contact, #project-<id> …) must land on their section. The page is built
   // after load, so the browser's own jump finds nothing; retry while content above settles, and stop
   // as soon as the visitor scrolls or taps themselves.
   useEffect(() => {
     const raw = decodeURIComponent(window.location.hash.slice(1));
-    if (!raw || ['admin', 'terms', 'privacy', 'review'].includes(raw) || raw.startsWith('blog/') || raw.startsWith('booking/')) return;
+    if (blogPath() || !raw || ['admin', 'terms', 'privacy', 'review'].includes(raw) || raw.startsWith('blog/') || raw.startsWith('booking/')) return;
     const id = raw.startsWith('project-') ? 'projects' : raw;
     let cancelled = false;
     const stop = () => { cancelled = true; };
@@ -1145,7 +1160,7 @@ export default function App() {
     return <LegalPage kind={kind} lang={language} settings={site.data.settings} exit={leave} other={() => { window.location.hash = kind === 'terms' ? '#privacy' : '#terms'; }} />;
   }
   if (route.startsWith('#blog/')) {
-    const toBlog = () => { window.location.hash = '#blog'; setTimeout(() => document.getElementById('blog')?.scrollIntoView(), 60); };
+    const toBlog = () => { window.location.href = '/#blog'; };
     return <BlogPage route={route} lang={language} exit={toBlog} tools={prefTools} />;
   }
   if (route === '#review') {
