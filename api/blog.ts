@@ -1,0 +1,43 @@
+import { handle, json, readBody, HttpError, type Req, type Res } from './_lib/http.js';
+import { isConfigured } from './_lib/store.js';
+import { checkApiKey, loadIndex, loadPost, savePost } from './_lib/blog.js';
+import { isLive } from '../shared/blog.js';
+
+/**
+ * Public blog:
+ *   GET  ?action=list             live posts (summaries, newest first)
+ *   GET  ?action=post&slug=...    one live post with its body
+ * Automation (AI agents, Make/Zapier/n8n):
+ *   POST ?action=publish          Authorization: Bearer <blog API key>; body = post fields.
+ *                                 Without status:"published" the post is saved as a draft for review.
+ */
+export default handle(async (req: Req, res: Res) => {
+  const action = String(req.query.action || '');
+  if (!isConfigured()) {
+    if (req.method === 'GET') return json(res, 200, { posts: [] }, { 'Cache-Control': 'public, s-maxage=30' });
+    throw new HttpError(503, 'Storage is not connected', 'not_configured');
+  }
+
+  if (action === 'list' && req.method === 'GET') {
+    const now = Date.now();
+    const posts = (await loadIndex()).filter(p => isLive(p, now));
+    return json(res, 200, { posts }, { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' });
+  }
+
+  if (action === 'post' && req.method === 'GET') {
+    const slug = String(req.query.slug || '');
+    const hit = (await loadIndex()).find(p => p.slug === slug);
+    const post = hit && isLive(hit) ? await loadPost(hit.id) : null;
+    if (!post || !isLive(post)) throw new HttpError(404, 'Post not found', 'not_found');
+    return json(res, 200, { post }, { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' });
+  }
+
+  if (action === 'publish' && req.method === 'POST') {
+    await checkApiKey(String(req.headers.authorization || ''));
+    const body = await readBody(req);
+    const post = await savePost({ ...body, id: undefined }, 'api');
+    return json(res, 201, { id: post.id, slug: post.slug, status: post.status, publishAt: post.publishAt });
+  }
+
+  throw new HttpError(404, 'Not found', 'not_found');
+});

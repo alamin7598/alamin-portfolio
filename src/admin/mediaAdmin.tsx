@@ -116,7 +116,7 @@ const CatSelect = ({ value, cats, onChange }: { value: string; cats: MediaCatego
 );
 
 /** Resize in the browser, then store the image on the server; only its URL goes into the site data. */
-const uploadPhoto = async (file: File): Promise<string> => {
+export const uploadPhoto = async (file: File): Promise<string> => {
   let url = await fileToDataUrl(file, 1600);
   if (url.length > 1_050_000) url = await fileToDataUrl(file, 1100);
   if (url.length > 1_050_000) throw new Error('Image is too large even after resizing.');

@@ -168,3 +168,25 @@ body {
 /* Dashboard light mode: the admin UI is authored dark, so invert it (and flip media back). */
 html.admin-light { filter: invert(1) hue-rotate(180deg); }
 html.admin-light img, html.admin-light video { filter: invert(1) hue-rotate(180deg); }
+
+/* ---------- Blog article typography ---------- */
+.prose-blog { font-size: 1.0625rem; line-height: 1.85; color: rgb(51 65 85); }
+.dark .prose-blog, .prose-blog.dark { color: rgb(226 232 240); }
+.prose-blog > * + * { margin-top: 1.15em; }
+.prose-blog h2, .prose-blog h3, .prose-blog h4 { font-family: var(--font-display); font-weight: 700; line-height: 1.3; color: rgb(15 23 42); margin-top: 1.9em; }
+.dark .prose-blog h2, .dark .prose-blog h3, .dark .prose-blog h4, .prose-blog.dark :is(h2,h3,h4,strong) { color: #fff; }
+.prose-blog h2 { font-size: 1.6rem; } .prose-blog h3 { font-size: 1.3rem; } .prose-blog h4 { font-size: 1.1rem; }
+.prose-blog a { color: #c026d3; text-decoration: underline; text-underline-offset: 3px; }
+.dark .prose-blog a { color: #f0abfc; }
+.prose-blog strong { color: rgb(15 23 42); font-weight: 700; } .dark .prose-blog strong { color: #fff; }
+.prose-blog ul, .prose-blog ol { padding-left: 1.4em; } .prose-blog ul { list-style: disc; } .prose-blog ol { list-style: decimal; }
+.prose-blog li + li { margin-top: .4em; } .prose-blog li::marker { color: #d946ef; }
+.prose-blog blockquote { border-left: 4px solid #d946ef; background: rgb(217 70 239 / .07); padding: .9em 1.2em; border-radius: 0 .9rem .9rem 0; font-style: italic; }
+.prose-blog code { font-size: .9em; background: rgb(148 163 184 / .18); padding: .15em .4em; border-radius: .35rem; }
+.prose-blog pre { background: #0f0628; color: #e2e8f0; padding: 1.1em 1.3em; border-radius: 1rem; overflow-x: auto; font-size: .9rem; line-height: 1.6; }
+.prose-blog pre code { background: none; padding: 0; }
+.prose-blog img { border-radius: 1rem; width: 100%; height: auto; }
+.prose-blog figcaption { margin-top: .5em; text-align: center; font-size: .85rem; color: rgb(100 116 139); }
+.prose-blog hr { border: 0; border-top: 1px solid rgb(148 163 184 / .3); margin: 2.2em 0; }
+.prose-blog .embed { position: relative; aspect-ratio: 16 / 9; border-radius: 1rem; overflow: hidden; }
+.prose-blog .embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }

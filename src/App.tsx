@@ -7,6 +7,7 @@ const AdminApp = lazy(() => import('./admin/AdminApp').then(m => ({ default: m.A
 import { AppointmentSection, BookingPage } from './components/Appointment';
 import { MediaSection } from './components/MediaSection';
 import { LegalPage } from './components/LegalPage';
+import { BlogSection, BlogPage } from './components/Blog';
 import { SiteContext } from './data/siteContext';
 import { ProfileCard } from './components/ProfileCard';
 import { PlatformCards, AutomationsSection } from './components/Platforms';
@@ -1071,6 +1072,10 @@ export default function App() {
     const kind = route === '#terms' ? 'terms' : 'privacy';
     return <LegalPage kind={kind} lang={language} settings={site.data.settings} exit={leave} other={() => { window.location.hash = kind === 'terms' ? '#privacy' : '#terms'; }} />;
   }
+  if (route.startsWith('#blog/')) {
+    const toBlog = () => { window.location.hash = '#blog'; setTimeout(() => document.getElementById('blog')?.scrollIntoView(), 60); };
+    return <BlogPage route={route} lang={language} exit={toBlog} tools={prefTools} />;
+  }
   if (route.startsWith('#booking/')) return <BookingPage token={route.slice(9)} lang={language} exit={leave} />;
 
   return (
@@ -1351,7 +1356,7 @@ export default function App() {
       <MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'মিডিয়া' : 'Media'} title={siteCtx.content.media.heading[language]} />} />
 
       {/* ===== Blog ===== */}
-      {/* BLOG_SECTION */}
+      <BlogSection lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'ব্লগ' : 'Blog'} title={language === 'bn' ? 'লেখা ও ভাবনা' : 'Articles & Insights'} />} />
 
       {/* ===== Social proof & answers ===== */}
       <ReviewsCarousel lang={language} items={site.data.testimonials} settings={site.data.settings} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />

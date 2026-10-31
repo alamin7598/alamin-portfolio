@@ -8,6 +8,7 @@ import {
 import { SITE, cancelBooking, listBookings, loadBookingByToken, normalizeSettings, saveBooking, type SiteDoc } from './_lib/booking.js';
 import { loadIntegrations, maskIntegrations, saveIntegrations } from './_lib/integrations.js';
 import { testGoogle, testZoom } from './_lib/meet.js';
+import { apiKeyInfo, loadIndex, loadPost, newApiKey, removePost, revokeApiKey, savePost } from './_lib/blog.js';
 import { isDateStr } from './_lib/schedule.js';
 import type { AppointmentSettings, AppointmentType, Provider } from '../shared/appointments.js';
 
@@ -158,6 +159,20 @@ export default handle(async (req: Req, res: Res) => {
     const id = randomBytes(12).toString('hex');
     await putDoc(`gallery/${id}.json`, { mime: m[1], b64: m[2] });
     return json(res, 200, { id, url: `/api/gallery?id=${id}` });
+  }
+
+  /* ---- blog ---- */
+  if (action === 'blog_list' && req.method === 'GET') return json(res, 200, { posts: await loadIndex(), apiKey: await apiKeyInfo() });
+  if (action === 'blog_get' && req.method === 'GET') {
+    const post = await loadPost(String(req.query.id || ''));
+    if (!post) throw new HttpError(404, 'Post not found', 'not_found');
+    return json(res, 200, { post });
+  }
+  if (action === 'blog_save' && req.method === 'POST') return json(res, 200, { post: await savePost((await readBody(req))?.post, 'manual') });
+  if (action === 'blog_delete' && req.method === 'POST') { await removePost(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
+  if (action === 'blog_key' && req.method === 'POST') {
+    if ((await readBody(req))?.revoke) { await revokeApiKey(); return json(res, 200, { key: '' }); }
+    return json(res, 200, { key: await newApiKey() });
   }
 
   if (action === 'bookings' && req.method === 'GET') return json(res, 200, { bookings: await listBookings() });
