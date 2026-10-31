@@ -803,10 +803,10 @@ const WhatsAppWidget = ({ language, phoneNumber }: { language: string, phoneNumb
       </AnimatePresence>
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="w-12 h-12 2xl:w-14 2xl:h-14 bg-[#25D366] hover:bg-[#1ebd5a] text-white rounded-full flex items-center justify-center shadow-lg shadow-green-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
+        className="h-[44px] w-[44px] 2xl:h-[48px] 2xl:w-[48px] bg-[#25D366] hover:bg-[#1ebd5a] text-white rounded-full flex items-center justify-center shadow-lg shadow-green-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
       >
-        {isOpen ? <X size={24} /> : (
-          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" viewBox="0 0 16 16">
+        {isOpen ? <X size={20} /> : (
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="currentColor" viewBox="0 0 16 16">
             <path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232"/>
           </svg>
         )}
@@ -926,9 +926,9 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
       </AnimatePresence>
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="w-12 h-12 2xl:w-14 2xl:h-14 bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-700 hover:to-purple-700 text-white rounded-full flex items-center justify-center shadow-lg shadow-fuchsia-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
+        className="h-[44px] w-[44px] 2xl:h-[48px] 2xl:w-[48px] bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-700 hover:to-purple-700 text-white rounded-full flex items-center justify-center shadow-lg shadow-fuchsia-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
       >
-        {isOpen ? <X size={24} /> : <Sparkles size={28} />}
+        {isOpen ? <X size={20} /> : <Sparkles size={22} />}
       </button>
     </div>
   );
@@ -1113,18 +1113,18 @@ export default function App() {
   ];
 
   // Display controls: one pill holding three round buttons, each icon in its own accent (same pattern in both themes)
-  const prefBtn = 'flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.06] shadow-sm transition-all hover:scale-105 hover:border-fuchsia-300 dark:hover:border-fuchsia-400/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400';
+  const prefBtn = 'flex h-[34px] w-[34px] items-center justify-center rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.06] shadow-sm transition-all hover:scale-105 hover:border-fuchsia-300 dark:hover:border-fuchsia-400/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400';
   const adminLabel = tl('Admin login', 'অ্যাডমিন লগইন');
   const toolsPill = (withAdmin: boolean) => (
-    <div role="group" aria-label={tl('Display settings', 'প্রদর্শন সেটিংস')} className="flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 p-1 backdrop-blur">
-      <button type="button" onClick={() => setLanguage(nextLang(language))} className={prefBtn} title={LANG_LABEL[nextLang(language)]} aria-label={`Language: ${LANG_LABEL[language]} (switch to ${LANG_LABEL[nextLang(language)]})`}><Languages size={16} className="text-amber-500 dark:text-amber-400" /></button>
-      <button type="button" onClick={() => setFontSizeIndex((prev) => (prev + 1) % 3)} className={prefBtn} title="Text size" aria-label="Change text size"><Type size={16} className="text-fuchsia-600 dark:text-fuchsia-300" /></button>
-      <button type="button" onClick={() => setIsDarkMode(!isDarkMode)} className={prefBtn} title={isDarkMode ? 'Light mode' : 'Dark mode'} aria-label="Toggle dark mode">{isDarkMode ? <Sun size={16} className="text-amber-400" /> : <Moon size={16} className="text-fuchsia-600" />}</button>
+    <div role="group" aria-label={tl('Display settings', 'প্রদর্শন সেটিংস')} className="flex items-center gap-1 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 p-1 backdrop-blur">
+      <button type="button" onClick={() => setLanguage(nextLang(language))} className={prefBtn} title={LANG_LABEL[nextLang(language)]} aria-label={`Language: ${LANG_LABEL[language]} (switch to ${LANG_LABEL[nextLang(language)]})`}><Languages size={15} className="text-amber-500 dark:text-amber-400" /></button>
+      <button type="button" onClick={() => setFontSizeIndex((prev) => (prev + 1) % 3)} className={prefBtn} title="Text size" aria-label="Change text size"><Type size={15} className="text-fuchsia-600 dark:text-fuchsia-300" /></button>
+      <button type="button" onClick={() => setIsDarkMode(!isDarkMode)} className={prefBtn} title={isDarkMode ? 'Light mode' : 'Dark mode'} aria-label="Toggle dark mode">{isDarkMode ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-fuchsia-600" />}</button>
       {withAdmin && (
         <>
           {/* Admin sits in the same pill on tablet/desktop; phones get it in the menu to keep the bar uncluttered */}
           <span aria-hidden="true" className="mx-0.5 hidden h-5 w-px bg-slate-300 dark:bg-white/15 sm:block" />
-          <a href="#admin" className={`${prefBtn} hidden sm:flex`} title={adminLabel} aria-label={adminLabel}><ShieldCheck size={16} className="text-sky-500 dark:text-sky-400" /></a>
+          <a href="#admin" className={`${prefBtn} hidden sm:flex`} title={adminLabel} aria-label={adminLabel}><ShieldCheck size={15} className="text-sky-500 dark:text-sky-400" /></a>
         </>
       )}
     </div>
@@ -1522,7 +1522,7 @@ export default function App() {
       </motion.div>
 
       {/* Floating Action Buttons */}
-      <div className="fixed bottom-4 right-3 sm:bottom-6 sm:right-6 z-[100] flex flex-col-reverse gap-3 sm:gap-4 items-end pointer-events-none">
+      <div className="fixed bottom-4 right-3 sm:bottom-6 sm:right-6 z-[100] flex flex-col-reverse gap-2.5 sm:gap-3 items-end pointer-events-none">
         <WhatsAppWidget language={language} phoneNumber={site.data.settings.whatsapp} />
         <AiChatbotWidget language={language} settings={site.data.settings} />
         <AnimatePresence>
@@ -1533,10 +1533,10 @@ export default function App() {
               exit={{ opacity: 0, scale: 0.5 }}
               transition={{ duration: 0.3 }}
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className={`w-12 h-12 2xl:w-14 2xl:h-14 p-[2px] bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-full shadow-xl shadow-fuchsia-900/20 hover:scale-110 transition-all flex items-center justify-center shrink-0 pointer-events-auto`}
+              className={`h-[44px] w-[44px] 2xl:h-[48px] 2xl:w-[48px] p-[2px] bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-full shadow-xl shadow-fuchsia-900/20 hover:scale-110 transition-all flex items-center justify-center shrink-0 pointer-events-auto`}
             >
               <div className="w-full h-full rounded-full bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white flex items-center justify-center transition-all hover:bg-transparent hover:text-white">
-                <ArrowUp size={24} />
+                <ArrowUp size={20} />
               </div>
             </motion.button>
           )}
