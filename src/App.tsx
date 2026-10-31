@@ -188,7 +188,7 @@ const tData = {
     footer: {
       designed: "DESIGNED WITH PROFESSIONAL INTEGRITY",
       rights: "All rights reserved.",
-      role: "Hafez, Instructor & IT Professional"
+      role: "Hafez & Quran Instructor · IT & AI Web Professional"
     },
     experiences: [
       { 
@@ -378,7 +378,7 @@ const tData = {
     footer: {
       designed: "পেশাদার সততার সাথে ডিজাইন করা হয়েছে",
       rights: "সর্বস্বত্ব সংরক্ষিত।",
-      role: "হাফেজ, প্রশিক্ষক ও আইটি প্রফেশনাল"
+      role: "হাফেজ ও কুরআন শিক্ষক · আইটি ও এআই ওয়েব প্রফেশনাল"
     },
     experiences: [
       { 
@@ -649,7 +649,7 @@ const RoleCarousel = ({ roles }: { roles: string[] }) => {
   }, [roles]);
 
   return (
-    <div className="h-16 sm:h-12 w-full flex justify-center items-center relative overflow-hidden">
+    <div className="hero-roles h-16 sm:h-12 w-full flex justify-center items-center relative overflow-hidden">
       <AnimatePresence mode="wait">
         <motion.div
           key={index}
@@ -993,14 +993,12 @@ export default function App() {
         nav: [
             { name: 'Home', href: '#home' },
             { name: 'Profile', href: '#profile' },
-            { name: 'Resume', href: '#resume' },
-            { name: 'Journey', href: '#journey' },
             { name: 'Skills', href: '#skills' },
-            { name: 'Services', href: '#services' },
             { name: 'Teaching', href: '#teaching' },
-            { name: 'Videos', href: '#media' },
+            { name: 'Services', href: '#services' },
             { name: 'Projects', href: '#projects' },
-            { name: 'Feedback', href: '#testimonials' },
+            { name: 'Media', href: '#media' },
+            { name: 'Blog', href: '#blog' },
             { name: 'Contact', href: '#contact' }
         ],
         hero: {
@@ -1032,14 +1030,12 @@ export default function App() {
     nav: [
             { name: 'হোম', href: '#home' },
             { name: 'প্রোফাইল', href: '#profile' },
-            { name: 'রেজুমে', href: '#resume' },
-            { name: 'যাত্রা', href: '#journey' },
             { name: 'দক্ষতা', href: '#skills' },
-            { name: 'সার্ভিস', href: '#services' },
             { name: 'শিক্ষকতা', href: '#teaching' },
-            { name: 'ভিডিও', href: '#media' },
+            { name: 'সার্ভিস', href: '#services' },
             { name: 'প্রজেক্ট', href: '#projects' },
-            { name: 'মতামত', href: '#testimonials' },
+            { name: 'মিডিয়া', href: '#media' },
+            { name: 'ব্লগ', href: '#blog' },
             { name: 'যোগাযোগ', href: '#contact' }
         ],
         
@@ -1088,23 +1084,21 @@ export default function App() {
       <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white dark:bg-[#05011a]/95 backdrop-blur-md border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 shadow-lg' : 'bg-transparent py-6'}`}>
         <div className="container-site gutter-x !max-w-[calc(var(--container)_+_2_*_var(--gutter))] flex justify-between items-center gap-4">
           <a href="#home" className="flex items-center gap-3 shrink-0 mr-2 sm:mr-6">
-            <div className="w-10 h-10 bg-fuchsia-600 rounded-full ring-2 ring-fuchsia-500 shadow-lg shadow-fuchsia-500/40 flex items-center justify-center font-bold text-black text-xl overflow-hidden shrink-0">
+            <div className="relative shrink-0"><div className="w-10 h-10 bg-fuchsia-600 rounded-full ring-2 ring-fuchsia-500 shadow-lg shadow-fuchsia-500/40 flex items-center justify-center font-bold text-black text-xl overflow-hidden shrink-0">
               <img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
                 (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
               }} />
               <span className="hidden">AA</span>
             </div>
+              <span className="absolute -bottom-0.5 -right-0.5 flex h-3 w-3" title={language === 'bn' ? 'এখন সক্রিয়' : 'Available now'}>
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-green-500 ring-2 ring-white dark:ring-[#05011a]" />
+              </span>
+            </div>
             <div className="flex flex-col leading-none">
               <div className="flex items-center gap-2">
                 <span className="text-lg font-display font-bold tracking-tight text-slate-900 dark:text-white uppercase whitespace-nowrap">{currentLangData.hero.name}</span>
-                <span className="hidden min-[1900px]:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-green-500/10 border border-green-500/20 text-[12.5px] font-bold text-green-600 dark:text-green-400 uppercase tracking-widest">
-                  <span className="relative flex h-1.5 w-1.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
-                  </span>
-                  {(currentLangData.nav as any).available}
-                </span>
               </div>
             </div>
           </a>
@@ -1115,12 +1109,12 @@ export default function App() {
               <a 
                 key={link.name} 
                 href={link.href}
-                className={`${['#resume', '#journey', '#testimonials'].includes(link.href) ? 'hidden' : ''} text-[12.5px] font-bold text-slate-600 dark:text-slate-300 hover:text-fuchsia-400 transition-colors uppercase tracking-wider 2xl:tracking-widest whitespace-nowrap`}
+                className={`text-[12.5px] font-bold text-slate-600 dark:text-slate-300 hover:text-fuchsia-400 transition-colors uppercase tracking-wider 2xl:tracking-widest whitespace-nowrap`}
               >
                 {link.name}
               </a>
             ))}
-            <a href="#appointment" className="ml-2 p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded group transition-all"><div className="px-5 py-2 whitespace-nowrap bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white group-hover:bg-transparent group-hover:text-white rounded text-[12.5px] font-bold tracking-wider transition-all h-full flex items-center justify-center">{currentLangData.nav.letsTalk}</div></a>
+            <a href="#appointment" className="ml-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2 text-[12.5px] font-bold text-white shadow-md shadow-fuchsia-900/25 transition hover:brightness-110"><CalendarCheck size={14} />{language === 'bn' ? 'কল বুক করুন' : 'Book a Call'}</a>
             <div className="ml-1">{prefTools}</div>
           </div>
 
@@ -1173,7 +1167,7 @@ export default function App() {
         </div>
         
         <div className="z-10 container-site flex flex-col items-center">
-          <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 px-5 pt-5 pb-8 sm:px-10 lg:px-14 lg:pt-6 lg:pb-10 rounded-[2rem] lg:rounded-[2.5rem] shadow-2xl relative isolate overflow-hidden"><HeroCardFx />
+          <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 hero-card px-5 pt-5 pb-8 sm:px-10 lg:px-14 lg:pt-6 lg:pb-10 rounded-[2rem] lg:rounded-[2.5rem] shadow-2xl relative isolate overflow-hidden"><HeroCardFx />
             <div className="mb-3 w-full flex justify-center"><GreetingPill lang={language} /></div>
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-5 flex flex-col items-center gap-2.5"><ArabicSalam lang={language} /><WelcomePill lang={language} /></motion.div>
 
@@ -1205,37 +1199,6 @@ export default function App() {
           </motion.h1>
           
           <RoleCarousel roles={siteCtx.content.heroRoles[language]} />
-          
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.6 }}
-            className="flex flex-wrap items-center justify-center gap-4 mt-2"
-          >
-            <a href="/Al_Amin_Resume.pdf" download onClick={handleResume} className="group p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-lg shadow-lg shadow-fuchsia-900/20 tracking-widest uppercase transition-all hover:scale-105 active:scale-95">
-              <div className="flex items-center justify-center gap-2 px-7 py-3 bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white group-hover:bg-transparent group-hover:text-white text-xs font-bold rounded-lg transition-all h-full">
-                <Download size={16} className="group-hover:-translate-y-0.5 transition-transform" />
-                {currentLangData.hero.downloadCV}
-              </div>
-            </a>
-            <button 
-              onClick={() => window.print()}
-              className="group p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-lg shadow-lg shadow-fuchsia-900/20 tracking-widest uppercase transition-all hover:scale-105 active:scale-95"
-            >
-              <div className="flex items-center justify-center gap-2 px-7 py-3 bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white group-hover:bg-transparent group-hover:text-white text-xs font-bold rounded-lg transition-all h-full">
-                <Printer size={16} className="group-hover:scale-110 transition-transform" />
-                {currentLangData.hero.printPortfolio}
-              </div>
-            </button>
-            <a 
-              href="#profile" 
-              className="group p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-lg shadow-lg shadow-fuchsia-900/20 tracking-widest uppercase transition-all hover:scale-105 active:scale-95"
-            >
-              <div className="flex items-center justify-center gap-2 px-7 py-3 bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white group-hover:bg-transparent group-hover:text-white text-xs font-bold rounded-lg transition-all h-full">
-                {currentLangData.hero.exploreProfile}
-              </div>
-            </a>
-          </motion.div>
           <HeroStats lang={language} projects={site.data.projects.filter(p => p.visible).length} categories={new Set(site.data.projects.filter(p => p.visible).map(p => p.category)).size} />
           </div>
         </div>
@@ -1338,33 +1301,24 @@ export default function App() {
         </div>
       </motion.section>
 
-      {/* Learning Journey Section */}
+      {/* ===== Profile story ===== */}
       <JourneySection lang={language} />
-
-      {/* Skills Matrix Section */}
-      <SkillsMatrix lang={language} radar={radarData} groups={skillBars} core={currentLangData.skills.coreSkills} domainTitle={currentLangData.skills.domain} coreTitle={currentLangData.skills.core} heading={<SectionHeading subtitle={currentLangData.skills.subtitle} title={currentLangData.skills.title} />} />
-
-      <ToolkitRings lang={language} items={skillBars[1].skills} heading={<SectionHeading subtitle={language === 'bn' ? 'এআই ও অটোমেশন' : 'AI & automation'} title={language === 'bn' ? 'আমার এআই টুলকিট' : 'My AI Toolkit'} />} />
-
-      <TechOrbit lang={language} logo={logoImg} heading={<SectionHeading subtitle={language === 'bn' ? 'প্রযুক্তি' : 'Technology'} title={language === 'bn' ? 'টেক স্ট্যাক ও টুলস' : 'Tech Stack & Tools'} />} />
-
-      <PlatformCards lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'আমার কাজের ক্ষেত্র' : 'Where I work'} title={language === 'bn' ? 'প্ল্যাটফর্ম ও ওয়ার্কফ্লো' : 'Platforms & Workflows'} />} />
-
-      <AutomationsSection lang={language} />
-
-      {/* Services Section */}
-      <ServicesSection lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'আমি যা করি' : 'What I do'} title={language === 'bn' ? 'আমার সার্ভিসসমূহ' : 'Services & Expertise'} />} />
-
-      {/* Training & Bootcamp Section */}
       <TrainingTimeline lang={language} list={currentLangData.trainings.list} heading={<SectionHeading subtitle={currentLangData.trainings.subtitle} title={currentLangData.trainings.title} />} />
 
-      <MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'ইলম ও তিলাওয়াত' : 'Learn & listen'} title={siteCtx.content.media.heading[language]} />} />
+      {/* ===== Skills ===== */}
+      <SkillsMatrix lang={language} radar={radarData} groups={skillBars} core={currentLangData.skills.coreSkills} domainTitle={currentLangData.skills.domain} coreTitle={currentLangData.skills.core} heading={<SectionHeading subtitle={currentLangData.skills.subtitle} title={currentLangData.skills.title} />} />
+      <ToolkitRings lang={language} items={skillBars[1].skills} heading={<SectionHeading subtitle={language === 'bn' ? 'এআই ও অটোমেশন' : 'AI & automation'} title={language === 'bn' ? 'আমার এআই টুলকিট' : 'My AI Toolkit'} />} />
+      <TechOrbit lang={language} logo={logoImg} heading={<SectionHeading subtitle={language === 'bn' ? 'প্রযুক্তি' : 'Technology'} title={language === 'bn' ? 'টেক স্ট্যাক ও টুলস' : 'Tech Stack & Tools'} />} />
 
-
-      {/* Teaching Experience Section */}
+      {/* ===== Teaching ===== */}
       <TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'কুরআন ও ইসলামিক স্টাডিজ' : 'Quran & Islamic Studies'} title={language === 'bn' ? 'শিক্ষকতার অভিজ্ঞতা' : 'Teaching Experience'} />} />
 
-      {/* Featured Projects Section */}
+      {/* ===== Services ===== */}
+      <ServicesSection lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'আমি যা করি' : 'What I do'} title={language === 'bn' ? 'আমার সার্ভিসসমূহ' : 'Services & Expertise'} />} />
+      <PlatformCards lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'আমার কাজের ক্ষেত্র' : 'Where I work'} title={language === 'bn' ? 'প্ল্যাটফর্ম ও ওয়ার্কফ্লো' : 'Platforms & Workflows'} />} />
+      <AutomationsSection lang={language} />
+
+      {/* ===== Projects ===== */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="projects" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
         <div className="container-site">
           <SectionHeading subtitle={currentLangData.projects.subtitle} title={currentLangData.projects.title} />
@@ -1393,16 +1347,17 @@ export default function App() {
 
         </div>
       </motion.section>
+      {/* ===== Media (photos & videos) ===== */}
+      <MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'মিডিয়া' : 'Media'} title={siteCtx.content.media.heading[language]} />} />
 
+      {/* ===== Blog ===== */}
+      {/* BLOG_SECTION */}
 
-
-      {/* Testimonials Section */}
+      {/* ===== Social proof & answers ===== */}
       <ReviewsCarousel lang={language} items={site.data.testimonials} settings={site.data.settings} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />
-
-      {/* FAQ Section */}
       <FaqSection lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'জানতে চান?' : 'Good to know'} title={language === 'bn' ? 'সচরাচর জিজ্ঞাসিত প্রশ্ন' : 'Frequently Asked Questions'} />} />
 
-      {/* Contact Section */}
+      {/* ===== Contact & booking ===== */}
       <ContactSection booking={<AppointmentSection bare lang={language} settings={site.data.settings} />} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />
 
 
@@ -1414,14 +1369,13 @@ export default function App() {
             const set = site.data.settings;
             const head = 'text-[12.5px] font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-400 mb-4';
             const lnk = 'hover:text-fuchsia-500 transition-colors';
+            // Footer columns follow the same order as the main menu, then the extra reading/proof pages.
             const groups: { title: string; links: { label: string; href: string }[] }[] = [
-              { title: bn ? 'এক্সপ্লোর' : 'Explore', links: [
-                { label: bn ? 'হোম' : 'Home', href: '#home' }, { label: bn ? 'প্রোফাইল' : 'Profile', href: '#profile' }, { label: bn ? 'যাত্রা' : 'Journey', href: '#journey' },
-                { label: bn ? 'দক্ষতা' : 'Skills', href: '#skills' }, { label: bn ? 'প্রজেক্ট' : 'Projects', href: '#projects' }, { label: bn ? 'মতামত' : 'Feedback', href: '#testimonials' },
-              ] },
-              { title: bn ? 'সেবা ও শিক্ষা' : 'Learn & services', links: [
-                { label: bn ? 'কুরআন ও তাজবীদ ক্লাস' : 'Quran & Tajweed classes', href: '#teaching' }, { label: bn ? 'ভিডিও ও ছবি' : 'Videos & photos', href: '#media' },
-                { label: bn ? 'আমার সার্ভিস' : 'Services', href: '#services' }, { label: bn ? 'প্রশ্নোত্তর' : 'FAQ', href: '#faq' }, { label: bn ? 'অ্যাপয়েন্টমেন্ট বুক করুন' : 'Book an appointment', href: '#appointment' },
+              { title: bn ? 'এক্সপ্লোর' : 'Explore', links: t.nav.filter(l => !['#media', '#blog', '#contact'].includes(l.href)).map(l => ({ label: l.name, href: l.href })) },
+              { title: bn ? 'রিসোর্স' : 'Resources', links: [
+                { label: bn ? 'মিডিয়া (ছবি ও ভিডিও)' : 'Media (photos & videos)', href: '#media' }, { label: bn ? 'ব্লগ' : 'Blog', href: '#blog' },
+                { label: bn ? 'অভিজ্ঞতা ও শিক্ষা' : 'Experience & education', href: '#resume' }, { label: bn ? 'মতামত' : 'Testimonials', href: '#testimonials' },
+                { label: bn ? 'প্রশ্নোত্তর' : 'FAQ', href: '#faq' },
               ] },
             ];
             return (
@@ -1469,9 +1423,8 @@ export default function App() {
               </div>
             </div>
             <div className="flex items-center gap-3 lg:pr-20">
-              <button onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')} className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-white/15 px-3 py-1.5 text-[12.5px] font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-500 transition-colors"><Languages size={13} />{language === 'en' ? 'বাংলা' : 'English'}</button>
-              <button onClick={() => setIsDarkMode(!isDarkMode)} className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-white/15 px-3 py-1.5 text-[12.5px] font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-500 transition-colors">{isDarkMode ? <Sun size={13} /> : <Moon size={13} />}{isDarkMode ? (language === 'bn' ? 'লাইট' : 'Light') : (language === 'bn' ? 'ডার্ক' : 'Dark')}</button>
-              <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3 py-1.5 text-[12.5px] font-bold text-white hover:opacity-90 transition-opacity"><ArrowUp size={13} />{language === 'bn' ? 'উপরে' : 'Top'}</button>
+              {prefTools}
+              <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3.5 py-2 text-[12.5px] font-bold text-white hover:opacity-90 transition-opacity"><ArrowUp size={13} />{language === 'bn' ? 'উপরে' : 'Top'}</button>
             </div>
           </div>
         </div>

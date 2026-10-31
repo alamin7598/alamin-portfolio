@@ -15,7 +15,7 @@ type Props = {
 /** Horizontal profile card: ring photo on the left, name + verified badge + role + socials on the right. */
 export const ProfileCard = ({ lang, settings, photo, name, social, onResume }: Props) => {
   const bn = lang === 'bn';
-  const chips = bn ? ['হাফেজে কুরআন', 'ইসলামিক প্রশিক্ষক', 'আইটি ম্যানেজার', 'এআই ওয়েব ইঞ্জিনিয়ার'] : ['Hafez of Quran', 'Islamic Instructor', 'IT Manager', 'AI Web Engineer'];
+  const chips = bn ? ['হাফেজে কুরআন', 'কুরআন শিক্ষক', 'আইটি অপারেশনস ম্যানেজার', 'এআই ওয়েব ইঞ্জিনিয়ার'] : ['Hafez of the Quran', 'Quran Instructor', 'IT Operations Manager', 'AI Web Engineer'];
   const phoneHref = `tel:${settings.phone.replace(/[^\d+]/g, '')}`;
   const info = [
     { icon: <Mail size={15} />, label: bn ? 'ইমেইল' : 'Email', value: settings.email, href: `mailto:${settings.email}` },

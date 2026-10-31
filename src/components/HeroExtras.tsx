@@ -69,12 +69,12 @@ export const HeroStats = ({ lang, projects, categories }: { lang: Lang; projects
     { icon: <FolderGit2 size={15} />, label: bn ? 'ডিজিটাল কাজ' : 'Digital work', value: bn ? `${projects}টি লাইভ প্রজেক্ট` : `${projects} live projects`, sub: bn ? `${categories}টি ক্যাটাগরিতে, এআই-চালিত ডেভেলপমেন্ট` : `Across ${categories} categories, AI-driven development` },
   ];
   return (
-    <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="hero-stats mt-8 grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((it, i) => (
         <div key={i} className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/60 dark:bg-[#1a0640]/60 px-4 py-3.5 text-left backdrop-blur hover:border-fuchsia-400/60 transition-colors">
           <div className="flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-wider text-fuchsia-600 dark:text-fuchsia-300">{it.icon}{it.label}</div>
           <div className="mt-1.5 text-sm font-bold leading-snug text-slate-900 dark:text-white">{it.value}</div>
-          <div className="mt-1 text-[12.5px] leading-snug text-slate-500 dark:text-slate-300">{it.sub}</div>
+          <div className="hero-stat-sub mt-1 text-[12.5px] leading-snug text-slate-500 dark:text-slate-300">{it.sub}</div>
         </div>
       ))}
     </div>
