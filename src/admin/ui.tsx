@@ -65,29 +65,33 @@ export const Empty = ({ children }: { children: React.ReactNode }) => (
 );
 
 /* ---------- bilingual inputs ---------- */
-export type Bi = { en: string; bn: string };
+export type Bi = { en: string; bn: string; ar?: string };
 export const BiField = ({ label: l, value, onChange, rows }: { label: string; value: Bi; onChange: (v: Bi) => void; rows?: number }) => {
   const El = rows ? 'textarea' : 'input';
+  const v = value || { en: '', bn: '' };
   return (
     <div>
       <label className={label}>{l}</label>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <El {...(rows ? { rows } : {})} className={input} placeholder="English" value={value.en} onChange={(e: React.ChangeEvent<any>) => onChange({ ...value, en: e.target.value })} />
-        <El {...(rows ? { rows } : {})} className={input} placeholder="বাংলা" value={value.bn} onChange={(e: React.ChangeEvent<any>) => onChange({ ...value, bn: e.target.value })} />
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <El {...(rows ? { rows } : {})} className={input} placeholder="English" value={v.en} onChange={(e: React.ChangeEvent<any>) => onChange({ ...v, en: e.target.value })} />
+        <El {...(rows ? { rows } : {})} className={input} placeholder="বাংলা" value={v.bn} onChange={(e: React.ChangeEvent<any>) => onChange({ ...v, bn: e.target.value })} />
+        <El {...(rows ? { rows } : {})} dir="rtl" lang="ar" className={input} placeholder="العربية (اختياري — يُترجم تلقائيًا إن تُرك فارغًا)" value={v.ar || ''} onChange={(e: React.ChangeEvent<any>) => onChange({ ...v, ar: e.target.value })} />
       </div>
     </div>
   );
 };
 
+type BiList = { en: string[]; bn: string[]; ar?: string[] };
 /** One item per line, per language. */
-export const BiLines = ({ label: l, value, onChange }: { label: string; value: { en: string[]; bn: string[] }; onChange: (v: { en: string[]; bn: string[] }) => void }) => {
+export const BiLines = ({ label: l, value, onChange }: { label: string; value: BiList; onChange: (v: BiList) => void }) => {
   const lines = (s: string) => s.split('\n');
   return (
     <div>
       <label className={label}>{l} <span className="normal-case tracking-normal text-slate-500">— one per line</span></label>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         <textarea rows={3} className={input} placeholder="English" value={value.en.join('\n')} onChange={e => onChange({ ...value, en: lines(e.target.value) })} />
         <textarea rows={3} className={input} placeholder="বাংলা" value={value.bn.join('\n')} onChange={e => onChange({ ...value, bn: lines(e.target.value) })} />
+        <textarea rows={3} dir="rtl" lang="ar" className={input} placeholder="العربية (اختياري)" value={(value.ar || []).join('\n')} onChange={e => onChange({ ...value, ar: lines(e.target.value) })} />
       </div>
     </div>
   );

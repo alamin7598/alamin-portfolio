@@ -1,7 +1,8 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import profileImg from './profile.jpg';
 import logoImg from './logo.jpg';
 import { useSiteData } from './data/store';
+import { LANG_LABEL, arabize, fillAr, fontClass, isRtl, nextLang, setLang, type Lang, tl } from './i18n';
 import { ProjectsGallery } from './components/ProjectsSection';
 const AdminApp = lazy(() => import('./admin/AdminApp').then(m => ({ default: m.AdminApp })));
 import { AppointmentSection, BookingPage } from './components/Appointment';
@@ -791,11 +792,15 @@ const WhatsAppWidget = ({ language, phoneNumber }: { language: string, phoneNumb
 const AiChatbotWidget = ({ language, settings }: { language: string, settings: SiteSettings }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<{role: 'user'|'bot', text: string}[]>([
-    { role: 'bot', text: language === 'bn' ? 'আসসালামু আলাইকুম! আমি আল আমিনের এআই অ্যাসিস্ট্যান্ট। আমি আপনাকে কীভাবে সাহায্য করতে পারি?' : 'Assalamu Alaikum! I am Al Amin\'s AI Assistant. How can I help you?' }
+    { role: 'bot', text: tl('Assalamu Alaikum! I am Al Amin\'s AI Assistant. How can I help you?', 'আসসালামু আলাইকুম! আমি আল আমিনের এআই অ্যাসিস্ট্যান্ট। আমি আপনাকে কীভাবে সাহায্য করতে পারি?') }
   ]);
   const [input, setInput] = useState('');
 
-  const suggestions = language === 'bn' ? [
+  const suggestions = language === 'ar' ? [
+    'ما الخدمات التي تقدمها؟',
+    'كم رسوم الاستشارة؟',
+    'كيف أتواصل معك؟'
+  ] : language === 'bn' ? [
     'আপনার সার্ভিসগুলো কী কী?',
     'কনসালটেন্সি ফি কত?',
     'আপনার সাথে কীভাবে যোগাযোগ করব?'
@@ -812,16 +817,16 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
     if (!textOverride) setInput('');
     
     setTimeout(() => {
-      let reply = language === 'bn' ? 'দুঃখিত, আমি বর্তমানে শুধু সাধারণ তথ্যের জন্য প্রোগ্রাম করা। আপনার যদি বিশেষ কিছু জানার থাকে তবে অনুগ্রহ করে WhatsApp এ যোগাযোগ করুন।' : 'Sorry, I am currently programmed for basic info only. If you need specific details, please contact via WhatsApp.';
+      let reply = tl('Sorry, I am currently programmed for basic info only. If you need specific details, please contact via WhatsApp.', 'দুঃখিত, আমি বর্তমানে শুধু সাধারণ তথ্যের জন্য প্রোগ্রাম করা। আপনার যদি বিশেষ কিছু জানার থাকে তবে অনুগ্রহ করে WhatsApp এ যোগাযোগ করুন।');
       const lowerInput = textToSend.toLowerCase();
-      if (lowerInput.includes('fee') || lowerInput.includes('ফি')) {
-         reply = language === 'bn' ? 'আমার কনসালটেন্সি ফি সাধারণত সেবার উপর নির্ভর করে। বিস্তারিত জানতে WhatsApp এ মেসেজ দিন।' : 'My consultancy fee depends on the service. Please message on WhatsApp for details.';
+      if (lowerInput.includes('fee') || lowerInput.includes('ফি') || lowerInput.includes('رسوم')) {
+         reply = tl('My consultancy fee depends on the service. Please message on WhatsApp for details.', 'আমার কনসালটেন্সি ফি সাধারণত সেবার উপর নির্ভর করে। বিস্তারিত জানতে WhatsApp এ মেসেজ দিন।');
       } else if (lowerInput.includes('skill') || lowerInput.includes('দক্ষতা') || lowerInput.includes('skil') || lowerInput.includes('সার্ভিস') || lowerInput.includes('service')) {
-         reply = language === 'bn' ? 'আমি ফুল স্ট্যাক ওয়েব ডেভেলপমেন্ট, আইটি ম্যানেজমেন্ট এবং ইসলামিক নির্দেশনায় দক্ষ এবং এ বিষয়ক সার্ভিস প্রদান করি।' : 'I am skilled in Full-Stack Web Development, IT Management, and Islamic Instruction and provide related services.';
+         reply = tl('I am skilled in Full-Stack Web Development, IT Management, and Islamic Instruction and provide related services.', 'আমি ফুল স্ট্যাক ওয়েব ডেভেলপমেন্ট, আইটি ম্যানেজমেন্ট এবং ইসলামিক নির্দেশনায় দক্ষ এবং এ বিষয়ক সার্ভিস প্রদান করি।');
       } else if (lowerInput.includes('hello') || lowerInput.includes('hi') || lowerInput.includes('সালাম')) {
-         reply = language === 'bn' ? 'ওয়ালাইকুম আসসালাম! বলুন কীভাবে সহায়তা করতে পারি?' : 'Hello! How can I assist you today?';
-      } else if (lowerInput.includes('contact') || lowerInput.includes('যোগাযোগ')) {
-         reply = language === 'bn' ? 'আপনি আমার সাথে সরাসরি WhatsApp (' + settings.phone + ') অথবা Email (' + settings.email + ') এর মাধ্যমে যোগাযোগ করতে পারেন।' : 'You can contact me directly via WhatsApp (' + settings.phone + ') or Email (' + settings.email + ').';
+         reply = tl('Hello! How can I assist you today?', 'ওয়ালাইকুম আসসালাম! বলুন কীভাবে সহায়তা করতে পারি?');
+      } else if (lowerInput.includes('contact') || lowerInput.includes('যোগাযোগ') || lowerInput.includes('تواصل')) {
+         reply = language === 'ar' ? 'يمكنك التواصل معي مباشرة عبر واتساب (' + settings.phone + ') أو البريد الإلكتروني (' + settings.email + ').' : language === 'bn' ? 'আপনি আমার সাথে সরাসরি WhatsApp (' + settings.phone + ') অথবা Email (' + settings.email + ') এর মাধ্যমে যোগাযোগ করতে পারেন।' : 'You can contact me directly via WhatsApp (' + settings.phone + ') or Email (' + settings.email + ').';
       }
       setMessages(prev => [...prev, { role: 'bot', text: reply }]);
     }, 1000);
@@ -840,7 +845,7 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
             <div className="flex items-center gap-2 p-4 bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white">
               <Sparkles size={18} />
               <span className="font-bold text-sm">
-                {language === 'bn' ? 'এআই অ্যাসিস্ট্যান্ট' : 'AI Assistant'}
+                {tl('AI Assistant', 'এআই অ্যাসিস্ট্যান্ট')}
               </span>
               <button onClick={() => setIsOpen(false)} className="ml-auto hover:bg-white/20 p-1 rounded-md transition-colors">
                 <X size={16} />
@@ -859,7 +864,7 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
               {messages.length === 1 && (
                 <div className="flex flex-col gap-2 mt-4 pt-2">
                   <span className="text-xs text-slate-400 dark:text-slate-400 font-medium px-1">
-                    {language === 'bn' ? 'সাধারণ জিজ্ঞাসা:' : 'Suggested queries:'}
+                    {tl('Suggested queries:', 'সাধারণ জিজ্ঞাসা:')}
                   </span>
                   {suggestions.map((suggestion, idx) => (
                     <button 
@@ -880,7 +885,7 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
                 value={input}
                 onChange={e => setInput(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && handleSend()}
-                placeholder={language === 'bn' ? 'মেসেজ টাইপ করুন...' : 'Type a message...'}
+                placeholder={tl('Type a message...', 'মেসেজ টাইপ করুন...')}
                 className="flex-1 bg-slate-100 dark:bg-[#05011a] border border-slate-200 dark:border-slate-800 rounded-full px-4 py-2 text-[13px] outline-none focus:border-fuchsia-500 dark:text-white"
               />
               <button 
@@ -904,8 +909,7 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
 };
 
 export default function App() {
-  const site = useSiteData();
-  const siteCtx = site.ctx;
+  const rawSite = useSiteData();
   const [route, setRoute] = useState(() => window.location.hash);
   useEffect(() => {
     const onHash = () => setRoute(window.location.hash);
@@ -915,7 +919,11 @@ export default function App() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(true); // default to dark mode
-  const [language, setLanguage] = useState<'en' | 'bn'>('en');
+  const [language, setLanguage] = useState<Lang>(() => { try { const l = localStorage.getItem('site-lang'); return l === 'bn' || l === 'ar' ? l : 'en'; } catch { return 'en'; } });
+  setLang(language);
+  // Arabic: every { en, bn } value also gets its Arabic (stored, else the built-in dictionary, else English)
+  const site = useMemo(() => (language === 'ar' ? { ...rawSite, data: fillAr(rawSite.data), ctx: fillAr(rawSite.ctx) } : rawSite), [rawSite, language]);
+  const siteCtx = site.ctx;
   const [fontSizeIndex, setFontSizeIndex] = useState(1); // 0 = Small, 1 = Normal, 2 = Large
   const [showScroll, setShowScroll] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
@@ -950,7 +958,11 @@ export default function App() {
     return () => window.removeEventListener('scroll', checkScrollTop);
   }, [showScroll]);
 
-  useEffect(() => { document.documentElement.lang = language; }, [language]);
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = isRtl(language) ? 'rtl' : 'ltr';
+    try { localStorage.setItem('site-lang', language); } catch { /* ignore */ }
+  }, [language]);
 
   useEffect(() => {
     if (isDarkMode) {
@@ -967,7 +979,8 @@ export default function App() {
     "AI-Driven Full Stack Web Engineer"
   ];
   
-  const currentLangData = tData[language as keyof typeof tData];
+  const arData = useMemo(() => arabize(tData.en), []);
+  const currentLangData = (language === 'ar' ? arData : tData[language]) as typeof tData.en;
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 50);
@@ -1042,7 +1055,7 @@ export default function App() {
         
     }
   };
-  const t = content[language];
+  const t = language === 'ar' ? arabize(content.en) : content[language];
 
 
   const navLinks = [
@@ -1059,8 +1072,8 @@ export default function App() {
   // Display controls: one pill holding three round buttons, each icon in its own accent (same pattern in both themes)
   const prefBtn = 'flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.06] shadow-sm transition-all hover:scale-105 hover:border-fuchsia-300 dark:hover:border-fuchsia-400/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400';
   const prefTools = (
-    <div role="group" aria-label={language === 'bn' ? 'প্রদর্শন সেটিংস' : 'Display settings'} className="flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 p-1 backdrop-blur">
-      <button type="button" onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')} className={prefBtn} title={language === 'en' ? 'বাংলা' : 'English'} aria-label="Toggle language"><Languages size={16} className="text-amber-500 dark:text-amber-400" /></button>
+    <div role="group" aria-label={tl('Display settings', 'প্রদর্শন সেটিংস')} className="flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 p-1 backdrop-blur">
+      <button type="button" onClick={() => setLanguage(nextLang(language))} className={prefBtn} title={LANG_LABEL[nextLang(language)]} aria-label={`Language: ${LANG_LABEL[language]} (switch to ${LANG_LABEL[nextLang(language)]})`}><Languages size={16} className="text-amber-500 dark:text-amber-400" /></button>
       <button type="button" onClick={() => setFontSizeIndex((prev) => (prev + 1) % 3)} className={prefBtn} title="Text size" aria-label="Change text size"><Type size={16} className="text-fuchsia-600 dark:text-fuchsia-300" /></button>
       <button type="button" onClick={() => setIsDarkMode(!isDarkMode)} className={prefBtn} title={isDarkMode ? 'Light mode' : 'Dark mode'} aria-label="Toggle dark mode">{isDarkMode ? <Sun size={16} className="text-amber-400" /> : <Moon size={16} className="text-fuchsia-600" />}</button>
     </div>
@@ -1080,7 +1093,7 @@ export default function App() {
 
   return (
     <SiteContext.Provider value={siteCtx}>
-    <div className={`min-h-screen bg-transparent text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${language === 'bn' ? 'font-bengali' : 'font-sans'}`}>
+    <div className={`min-h-screen bg-transparent text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${fontClass(language)}`}>
       
       <Background3D dark={isDarkMode} />
       <motion.div className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-fuchsia-400 to-purple-600 z-[100] origin-left" style={{ scaleX }} />
@@ -1096,7 +1109,7 @@ export default function App() {
               }} />
               <span className="hidden">AA</span>
             </div>
-              <span className="absolute -bottom-0.5 -right-0.5 flex h-3 w-3" title={language === 'bn' ? 'এখন সক্রিয়' : 'Available now'}>
+              <span className="absolute -bottom-0.5 -right-0.5 flex h-3 w-3" title={tl('Available now', 'এখন সক্রিয়')}>
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
                 <span className="relative inline-flex h-3 w-3 rounded-full bg-green-500 ring-2 ring-white dark:ring-[#05011a]" />
               </span>
@@ -1119,7 +1132,7 @@ export default function App() {
                 {link.name}
               </a>
             ))}
-            <a href="#appointment" className="ml-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2 text-[12.5px] font-bold text-white shadow-md shadow-fuchsia-900/25 transition hover:brightness-110"><CalendarCheck size={14} />{language === 'bn' ? 'কল বুক করুন' : 'Book a Call'}</a>
+            <a href="#appointment" className="ml-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2 text-[12.5px] font-bold text-white shadow-md shadow-fuchsia-900/25 transition hover:brightness-110"><CalendarCheck size={14} />{tl('Book a Call', 'কল বুক করুন')}</a>
             <div className="ml-1">{prefTools}</div>
           </div>
 
@@ -1312,15 +1325,15 @@ export default function App() {
 
       {/* ===== Skills ===== */}
       <SkillsMatrix lang={language} radar={radarData} groups={skillBars} core={currentLangData.skills.coreSkills} domainTitle={currentLangData.skills.domain} coreTitle={currentLangData.skills.core} heading={<SectionHeading subtitle={currentLangData.skills.subtitle} title={currentLangData.skills.title} />} />
-      <ToolkitRings lang={language} items={skillBars[1].skills} heading={<SectionHeading subtitle={language === 'bn' ? 'এআই ও অটোমেশন' : 'AI & automation'} title={language === 'bn' ? 'আমার এআই টুলকিট' : 'My AI Toolkit'} />} />
-      <TechOrbit lang={language} logo={logoImg} heading={<SectionHeading subtitle={language === 'bn' ? 'প্রযুক্তি' : 'Technology'} title={language === 'bn' ? 'টেক স্ট্যাক ও টুলস' : 'Tech Stack & Tools'} />} />
+      <ToolkitRings lang={language} items={skillBars[1].skills} heading={<SectionHeading subtitle={tl('AI & automation', 'এআই ও অটোমেশন')} title={tl('My AI Toolkit', 'আমার এআই টুলকিট')} />} />
+      <TechOrbit lang={language} logo={logoImg} heading={<SectionHeading subtitle={tl('Technology', 'প্রযুক্তি')} title={tl('Tech Stack & Tools', 'টেক স্ট্যাক ও টুলস')} />} />
 
       {/* ===== Teaching ===== */}
-      <TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'কুরআন ও ইসলামিক স্টাডিজ' : 'Quran & Islamic Studies'} title={language === 'bn' ? 'শিক্ষকতার অভিজ্ঞতা' : 'Teaching Experience'} />} />
+      <TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Quran & Islamic Studies', 'কুরআন ও ইসলামিক স্টাডিজ')} title={tl('Teaching Experience', 'শিক্ষকতার অভিজ্ঞতা')} />} />
 
       {/* ===== Services ===== */}
-      <ServicesSection lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'আমি যা করি' : 'What I do'} title={language === 'bn' ? 'আমার সার্ভিসসমূহ' : 'Services & Expertise'} />} />
-      <PlatformCards lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'আমার কাজের ক্ষেত্র' : 'Where I work'} title={language === 'bn' ? 'প্ল্যাটফর্ম ও ওয়ার্কফ্লো' : 'Platforms & Workflows'} />} />
+      <ServicesSection lang={language} heading={<SectionHeading subtitle={tl('What I do', 'আমি যা করি')} title={tl('Services & Expertise', 'আমার সার্ভিসসমূহ')} />} />
+      <PlatformCards lang={language} heading={<SectionHeading subtitle={tl('Where I work', 'আমার কাজের ক্ষেত্র')} title={tl('Platforms & Workflows', 'প্ল্যাটফর্ম ও ওয়ার্কফ্লো')} />} />
       <AutomationsSection lang={language} />
 
       {/* ===== Projects ===== */}
@@ -1353,14 +1366,14 @@ export default function App() {
         </div>
       </motion.section>
       {/* ===== Media (photos & videos) ===== */}
-      <MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'মিডিয়া' : 'Media'} title={siteCtx.content.media.heading[language]} />} />
+      <MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} />
 
       {/* ===== Blog ===== */}
-      <BlogSection lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'ব্লগ' : 'Blog'} title={language === 'bn' ? 'লেখা ও ভাবনা' : 'Articles & Insights'} />} />
+      <BlogSection lang={language} heading={<SectionHeading subtitle={tl('Blog', 'ব্লগ')} title={tl('Articles & Insights', 'লেখা ও ভাবনা')} />} />
 
       {/* ===== Social proof & answers ===== */}
       <ReviewsCarousel lang={language} items={site.data.testimonials} settings={site.data.settings} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />
-      <FaqSection lang={language} heading={<SectionHeading subtitle={language === 'bn' ? 'জানতে চান?' : 'Good to know'} title={language === 'bn' ? 'সচরাচর জিজ্ঞাসিত প্রশ্ন' : 'Frequently Asked Questions'} />} />
+      <FaqSection lang={language} heading={<SectionHeading subtitle={tl('Good to know', 'জানতে চান?')} title={tl('Frequently Asked Questions', 'সচরাচর জিজ্ঞাসিত প্রশ্ন')} />} />
 
       {/* ===== Contact & booking ===== */}
       <ContactSection booking={<AppointmentSection bare lang={language} settings={site.data.settings} />} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />
@@ -1376,11 +1389,11 @@ export default function App() {
             const lnk = 'hover:text-fuchsia-500 transition-colors';
             // Footer columns follow the same order as the main menu, then the extra reading/proof pages.
             const groups: { title: string; links: { label: string; href: string }[] }[] = [
-              { title: bn ? 'এক্সপ্লোর' : 'Explore', links: t.nav.filter(l => !['#media', '#blog', '#contact'].includes(l.href)).map(l => ({ label: l.name, href: l.href })) },
-              { title: bn ? 'রিসোর্স' : 'Resources', links: [
-                { label: bn ? 'মিডিয়া (ছবি ও ভিডিও)' : 'Media (photos & videos)', href: '#media' }, { label: bn ? 'ব্লগ' : 'Blog', href: '#blog' },
-                { label: bn ? 'অভিজ্ঞতা ও শিক্ষা' : 'Experience & education', href: '#resume' }, { label: bn ? 'মতামত' : 'Testimonials', href: '#testimonials' },
-                { label: bn ? 'প্রশ্নোত্তর' : 'FAQ', href: '#faq' },
+              { title: tl('Explore', 'এক্সপ্লোর'), links: t.nav.filter(l => !['#media', '#blog', '#contact'].includes(l.href)).map(l => ({ label: l.name, href: l.href })) },
+              { title: tl('Resources', 'রিসোর্স'), links: [
+                { label: tl('Media (photos & videos)', 'মিডিয়া (ছবি ও ভিডিও)'), href: '#media' }, { label: tl('Blog', 'ব্লগ'), href: '#blog' },
+                { label: tl('Experience & education', 'অভিজ্ঞতা ও শিক্ষা'), href: '#resume' }, { label: tl('Testimonials', 'মতামত'), href: '#testimonials' },
+                { label: tl('FAQ', 'প্রশ্নোত্তর'), href: '#faq' },
               ] },
             ];
             return (
@@ -1393,7 +1406,7 @@ export default function App() {
                       <div className="text-xs font-semibold text-amber-600 dark:text-amber-300">{(currentLangData.footer as any).role || 'Hafez, Instructor & IT Professional'}</div>
                     </div>
                   </div>
-                  <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-600 dark:text-slate-300">{bn ? 'ইসলামী শিক্ষা, আইটি অপারেশনস ও এআই-চালিত ওয়েব ডেভেলপমেন্টে পেশাদারিত্বের সাথে সেবা দিচ্ছি।' : 'Delivering professional excellence across Islamic instruction, IT operations and AI-driven web development.'}</p>
+                  <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-600 dark:text-slate-300">{tl('Delivering professional excellence across Islamic instruction, IT operations and AI-driven web development.', 'ইসলামী শিক্ষা, আইটি অপারেশনস ও এআই-চালিত ওয়েব ডেভেলপমেন্টে পেশাদারিত্বের সাথে সেবা দিচ্ছি।')}</p>
                   <SocialLinks s={set} size={16} className="mt-5 flex flex-wrap gap-3" />
                 </div>
                 {groups.map(g => (
@@ -1405,13 +1418,13 @@ export default function App() {
                   </nav>
                 ))}
                 <div className="lg:col-span-4">
-                  <h5 className={head}>{bn ? 'যোগাযোগ' : 'Contact'}</h5>
+                  <h5 className={head}>{tl('Contact', 'যোগাযোগ')}</h5>
                   <ul className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
                     <li className="flex items-start gap-2"><Phone size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`tel:${set.phone.replace(/[^\d+]/g, '')}`} className={lnk}>{set.phone}</a></li>
                     <li className="flex items-start gap-2"><Mail size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`mailto:${set.email}`} className={`break-all ${lnk}`}>{set.email}</a></li>
                     <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><span>{set.address}</span></li>
                   </ul>
-                  <a href="#appointment" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-fuchsia-900/30 hover:opacity-90"><CalendarCheck size={15} />{bn ? 'সেশন বুক করুন' : 'Book a session'}</a>
+                  <a href="#appointment" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-fuchsia-900/30 hover:opacity-90"><CalendarCheck size={15} />{tl('Book a session', 'সেশন বুক করুন')}</a>
                 </div>
               </div>
             );
@@ -1420,16 +1433,16 @@ export default function App() {
             <div className="flex flex-col items-center gap-2 text-center lg:items-start lg:text-left">
               <div className="text-[12.5px] font-bold uppercase tracking-wider text-slate-500">© {new Date().getFullYear()} AL AMIN • {currentLangData.footer.designed}</div>
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] font-semibold text-slate-600 dark:text-slate-300 lg:justify-start">
-                <a href="#terms" className="hover:text-fuchsia-500 transition-colors">{language === 'bn' ? 'শর্তাবলি' : 'Terms & Conditions'}</a>
+                <a href="#terms" className="hover:text-fuchsia-500 transition-colors">{tl('Terms & Conditions', 'শর্তাবলি')}</a>
                 <span aria-hidden className="text-slate-400">•</span>
-                <a href="#privacy" className="hover:text-fuchsia-500 transition-colors">{language === 'bn' ? 'গোপনীয়তা নীতি' : 'Privacy Policy'}</a>
+                <a href="#privacy" className="hover:text-fuchsia-500 transition-colors">{tl('Privacy Policy', 'গোপনীয়তা নীতি')}</a>
                 <span aria-hidden className="text-slate-400">•</span>
-                <a href="#admin" className="inline-flex items-center gap-1.5 hover:text-fuchsia-500 transition-colors"><Lock size={13} />{language === 'bn' ? 'অ্যাডমিন লগইন' : 'Admin login'}</a>
+                <a href="#admin" className="inline-flex items-center gap-1.5 hover:text-fuchsia-500 transition-colors"><Lock size={13} />{tl('Admin login', 'অ্যাডমিন লগইন')}</a>
               </div>
             </div>
             <div className="flex items-center gap-3 lg:pr-20">
               {prefTools}
-              <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3.5 py-2 text-[12.5px] font-bold text-white hover:opacity-90 transition-opacity"><ArrowUp size={13} />{language === 'bn' ? 'উপরে' : 'Top'}</button>
+              <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3.5 py-2 text-[12.5px] font-bold text-white hover:opacity-90 transition-opacity"><ArrowUp size={13} />{tl('Top', 'উপরে')}</button>
             </div>
           </div>
         </div>

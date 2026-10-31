@@ -1,5 +1,5 @@
-export type Lang = 'en' | 'bn';
-export type Bi<T = string> = { en: T; bn: T };
+export type { Lang } from '../i18n';
+export type Bi<T = string> = { en: T; bn: T; ar?: T };
 
 export type CategoryId = 'immigration' | 'travel-realestate' | 'saas-ai' | 'print-ecommerce' | 'education';
 

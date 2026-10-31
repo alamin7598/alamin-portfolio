@@ -13,7 +13,7 @@ export const useServices = () => {
   return content.services.map(s => { const I = getIcon(s.icon); return { ...s, icon: <I size={26} /> }; });
 };
 
-type Bi = { en: string; bn: string };
+type Bi = { en: string; bn: string; ar?: string };
 export const ServicesSection = ({ lang, heading }: { lang: Lang; heading: React.ReactNode }) => {
   const services = useServices();
 

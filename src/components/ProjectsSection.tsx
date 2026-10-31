@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { arabize, fillAr, fontClass } from '../i18n';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ExternalLink, FolderGit2, Github, Globe,
   Code, Layers, Plane, ShoppingBag, Sparkles, Stamp, X, Star
 } from 'lucide-react';
-import { categories, type CategoryId, type Lang, type Project } from '../data/siteData';
+import { categories as baseCategories, type CategoryId, type Lang, type Project } from '../data/siteData';
+
+const categories = fillAr(baseCategories);
 
 const catIcon = (id: CategoryId, size = 16) => {
   switch (id) {
@@ -208,7 +211,7 @@ const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[
   }, [index, list.length, onClose, onNav]);
 
   return createPortal(
-    <div className={`fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-6 ${lang === 'bn' ? 'font-bengali' : 'font-sans'} ${document.documentElement.classList.contains('dark') ? 'dark' : ''}`} role="dialog" aria-modal="true" aria-label={p.title[lang]}>
+    <div className={`fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-6 ${fontClass(lang)} ${document.documentElement.classList.contains('dark') ? 'dark' : ''}`} role="dialog" aria-modal="true" aria-label={p.title[lang]}>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <motion.div
         key={p.id}
@@ -287,7 +290,7 @@ const text = {
 };
 
 export const ProjectsGallery = ({ projects, lang }: { projects: Project[]; lang: Lang }) => {
-  const t = text[lang];
+  const t = lang === 'ar' ? arabize(text.en) : text[lang];
   const visible = useMemo(() => projects.filter(p => p.visible), [projects]);
   const [filter, setFilter] = useState<CategoryId | 'all'>('all');
   const [openId, setOpenId] = useState<string | null>(null);

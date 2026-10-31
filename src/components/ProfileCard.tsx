@@ -1,4 +1,5 @@
 import React from 'react';
+import { tl } from '../i18n';
 import { motion } from 'motion/react';
 import { BadgeCheck, Calendar, Download, Globe, Heart, Mail, MapPin, MessageCircle, Phone, Sparkles } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
@@ -15,15 +16,15 @@ type Props = {
 /** Horizontal profile card: ring photo on the left, name + verified badge + role + socials on the right. */
 export const ProfileCard = ({ lang, settings, photo, name, social, onResume }: Props) => {
   const bn = lang === 'bn';
-  const chips = bn ? ['হাফেজে কুরআন', 'কুরআন শিক্ষক', 'আইটি অপারেশনস ম্যানেজার', 'এআই ওয়েব ইঞ্জিনিয়ার'] : ['Hafez of the Quran', 'Quran Instructor', 'IT Operations Manager', 'AI Web Engineer'];
+  const chips = lang === 'ar' ? ['حافظ القرآن الكريم', 'معلّم القرآن', 'مدير عمليات تقنية المعلومات', 'مهندس ويب بالذكاء الاصطناعي'] : bn ? ['হাফেজে কুরআন', 'কুরআন শিক্ষক', 'আইটি অপারেশনস ম্যানেজার', 'এআই ওয়েব ইঞ্জিনিয়ার'] : ['Hafez of the Quran', 'Quran Instructor', 'IT Operations Manager', 'AI Web Engineer'];
   const phoneHref = `tel:${settings.phone.replace(/[^\d+]/g, '')}`;
   const info = [
-    { icon: <Mail size={15} />, label: bn ? 'ইমেইল' : 'Email', value: settings.email, href: `mailto:${settings.email}` },
-    { icon: <Phone size={15} />, label: bn ? 'ফোন / হোয়াটসঅ্যাপ' : 'Phone / WhatsApp', value: settings.phone, href: phoneHref },
-    { icon: <MapPin size={15} />, label: bn ? 'ঠিকানা' : 'Location', value: settings.address },
-    { icon: <Calendar size={15} />, label: bn ? 'জন্ম তারিখ' : 'Date of birth', value: bn ? '০৭/০৫/১৯৯৮ (চাঁদপুর)' : '07/05/1998 (Chandpur)' },
-    { icon: <Heart size={15} />, label: bn ? 'বৈবাহিক অবস্থা' : 'Marital status', value: bn ? 'বিবাহিত' : 'Married' },
-    { icon: <Globe size={15} />, label: bn ? 'ওয়েবসাইট' : 'Website', value: settings.website.replace(/^https?:\/\//, ''), href: settings.website },
+    { icon: <Mail size={15} />, label: tl('Email', 'ইমেইল'), value: settings.email, href: `mailto:${settings.email}` },
+    { icon: <Phone size={15} />, label: tl('Phone / WhatsApp', 'ফোন / হোয়াটসঅ্যাপ'), value: settings.phone, href: phoneHref },
+    { icon: <MapPin size={15} />, label: tl('Location', 'ঠিকানা'), value: settings.address },
+    { icon: <Calendar size={15} />, label: tl('Date of birth', 'জন্ম তারিখ'), value: tl('07/05/1998 (Chandpur)', '০৭/০৫/১৯৯৮ (চাঁদপুর)') },
+    { icon: <Heart size={15} />, label: tl('Marital status', 'বৈবাহিক অবস্থা'), value: tl('Married', 'বিবাহিত') },
+    { icon: <Globe size={15} />, label: tl('Website', 'ওয়েবসাইট'), value: settings.website.replace(/^https?:\/\//, ''), href: settings.website },
   ];
 
   return (
@@ -42,7 +43,7 @@ export const ProfileCard = ({ lang, settings, photo, name, social, onResume }: P
           <div className="absolute inset-0 overflow-hidden rounded-full bg-white ring-4 ring-white dark:ring-[#12042b]">
             <img src={photo} alt={name} loading="lazy" className="h-full w-full object-cover" style={{ objectPosition: '50% 18%' }} />
           </div>
-          <span className="absolute bottom-3 right-3 flex h-6 w-6 items-center justify-center rounded-full bg-[#12042b] ring-2 ring-[#12042b]" title={bn ? 'উন্মুক্ত' : 'Available'}>
+          <span className="absolute bottom-3 right-3 flex h-6 w-6 items-center justify-center rounded-full bg-[#12042b] ring-2 ring-[#12042b]" title={tl('Available', 'উন্মুক্ত')}>
             <span className="relative flex h-3.5 w-3.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
               <span className="relative inline-flex h-3.5 w-3.5 rounded-full bg-green-500" />
@@ -53,24 +54,24 @@ export const ProfileCard = ({ lang, settings, photo, name, social, onResume }: P
         {/* identity */}
         <div className="min-w-0 flex-1 text-center md:text-left">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-green-500/30 bg-green-500/10 px-3 py-1 text-[13px] font-bold uppercase tracking-widest text-green-600 dark:text-green-400">
-            <Sparkles size={12} />{bn ? 'নতুন সুযোগের জন্য উন্মুক্ত' : 'Open to opportunities'}
+            <Sparkles size={12} />{tl('Open to opportunities', 'নতুন সুযোগের জন্য উন্মুক্ত')}
           </div>
           <h3 className="mt-3 flex flex-wrap items-center justify-center gap-3 font-display text-4xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white md:justify-start md:text-5xl">
             <span>{name}</span>
             <BadgeCheck size={32} className="shrink-0 text-sky-500" aria-label="verified" />
           </h3>
           <p className="mt-2 text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-purple-400 to-amber-300 md:text-lg">
-            {bn ? 'এআই-চালিত ফুল-স্ট্যাক ওয়েব ইঞ্জিনিয়ার • ইসলামিক প্রশিক্ষক' : 'AI-Driven Full-Stack Web Engineer • Islamic Instructor'}
+            {tl('AI-Driven Full-Stack Web Engineer • Islamic Instructor', 'এআই-চালিত ফুল-স্ট্যাক ওয়েব ইঞ্জিনিয়ার • ইসলামিক প্রশিক্ষক')}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2 md:justify-start">
             {chips.map(c => <span key={c} className="rounded-full border border-slate-200 dark:border-white/15 bg-slate-100 dark:bg-white/5 px-3 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200">{c}</span>)}
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3 md:justify-start">
             <a href={`https://wa.me/${settings.whatsapp}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3 text-xs font-bold uppercase tracking-widest text-white shadow-lg shadow-fuchsia-900/30 transition-opacity hover:opacity-90">
-              <MessageCircle size={15} />{bn ? 'যোগাযোগ করুন' : 'Hire me'}
+              <MessageCircle size={15} />{tl('Hire me', 'যোগাযোগ করুন')}
             </a>
             <a href="/Al_Amin_Resume.pdf" onClick={onResume} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-white/20 px-5 py-3 text-xs font-bold uppercase tracking-widest text-slate-700 dark:text-slate-200 transition-colors hover:border-fuchsia-500 hover:text-fuchsia-500">
-              <Download size={15} />{bn ? 'রিজিউমি' : 'Resume'}
+              <Download size={15} />{tl('Resume', 'রিজিউমি')}
             </a>
             <div className="ml-1">{social}</div>
           </div>
@@ -85,7 +86,7 @@ export const ProfileCard = ({ lang, settings, photo, name, social, onResume }: P
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-fuchsia-500/10 text-fuchsia-500">{i.icon}</span>
               <span className="min-w-0">
                 <span className="block text-[13px] font-bold uppercase tracking-widest text-slate-500">{i.label}</span>
-                <span className="block break-words text-sm font-semibold text-slate-800 dark:text-slate-100">{i.value}</span>
+                <span className="block break-words text-sm font-semibold text-slate-800 dark:text-slate-100" style={/^[+\d]/.test(i.value) ? { direction: 'ltr', textAlign: lang === 'ar' ? 'right' : 'left' } : undefined}>{i.value}</span>
               </span>
             </div>
           );

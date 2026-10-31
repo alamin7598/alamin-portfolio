@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { tl } from '../i18n';
 import { animate, motion, useInView } from 'motion/react';
 import {
   Atom, Wind, Database, Sparkles, Bot, Palette, Cloud, Terminal, Triangle, Server, Layers, Code2,
@@ -39,10 +40,10 @@ const Counter = ({ to, suffix = '' }: { to: number; suffix?: string }) => {
 export const BioStatement = ({ lang, stats }: { lang: Lang; stats: { years: number; projects: number; categories: number; techs: number } }) => {
   const bn = lang === 'bn';
   const tiles = [
-    { v: stats.years, s: '+', l: bn ? 'বছরের অভিজ্ঞতা' : 'Years experience' },
-    { v: stats.projects, s: '', l: bn ? 'লাইভ প্রজেক্ট' : 'Live projects' },
-    { v: stats.categories, s: '', l: bn ? 'প্রজেক্ট ক্যাটাগরি' : 'Project categories' },
-    { v: stats.techs, s: '+', l: bn ? 'প্রযুক্তি ও টুল' : 'Technologies used' },
+    { v: stats.years, s: '+', l: tl('Years experience', 'বছরের অভিজ্ঞতা') },
+    { v: stats.projects, s: '', l: tl('Live projects', 'লাইভ প্রজেক্ট') },
+    { v: stats.categories, s: '', l: tl('Project categories', 'প্রজেক্ট ক্যাটাগরি') },
+    { v: stats.techs, s: '+', l: tl('Technologies used', 'প্রযুক্তি ও টুল') },
   ];
   return (
     <section className="section-pad">
@@ -50,7 +51,7 @@ export const BioStatement = ({ lang, stats }: { lang: Lang; stats: { years: numb
         <div className="grid gap-8 lg:grid-cols-12">
           <div className="lg:col-span-3">
             <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/40 bg-fuchsia-500/10 px-3 py-1 text-[12.5px] font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-fuchsia-500" />{bn ? 'সংক্ষিপ্ত পরিচিতি' : 'Biography'}
+              <span className="h-1.5 w-1.5 rounded-full bg-fuchsia-500" />{tl('Biography', 'সংক্ষিপ্ত পরিচিতি')}
             </span>
           </div>
           <motion.p
@@ -118,7 +119,7 @@ export const ToolkitRings = ({ lang, items, heading }: { lang: Lang; items: { na
           );
         })}
       </div>
-      <p className="mt-6 text-center text-xs text-slate-500">{lang === 'bn' ? 'ব্যক্তিগত দক্ষতার স্ব-মূল্যায়ন' : 'Self-assessed proficiency'}</p>
+      <p className="mt-6 text-center text-xs text-slate-500">{tl('Self-assessed proficiency', 'ব্যক্তিগত দক্ষতার স্ব-মূল্যায়ন')}</p>
     </div>
   </section>
 );

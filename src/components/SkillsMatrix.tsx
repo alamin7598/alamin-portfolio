@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { tl } from '../i18n';
 import { AnimatePresence, motion } from 'motion/react';
 import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer } from 'recharts';
 import { Bot, Cpu, Languages, Layers, LayoutGrid, Package } from 'lucide-react';
@@ -14,7 +15,7 @@ const catMeta: Record<string, { bn: string; icon: React.ReactNode; color: string
 };
 
 const level = (pct: number, bn: boolean) =>
-  pct >= 90 ? (bn ? 'এক্সপার্ট' : 'Expert') : pct >= 75 ? (bn ? 'অ্যাডভান্সড' : 'Advanced') : pct >= 50 ? (bn ? 'মধ্যম' : 'Intermediate') : (bn ? 'প্রাথমিক' : 'Basic');
+  pct >= 90 ? (tl('Expert', 'এক্সপার্ট')) : pct >= 75 ? (tl('Advanced', 'অ্যাডভান্সড')) : pct >= 50 ? (tl('Intermediate', 'মধ্যম')) : (tl('Basic', 'প্রাথমিক'));
 
 export const SkillsMatrix = ({ lang, radar, groups, core, heading, domainTitle, coreTitle }: {
   lang: Lang; radar: { subject: string; A: number; fullMark: number }[]; groups: Group[]; core: string[];
@@ -59,7 +60,7 @@ export const SkillsMatrix = ({ lang, radar, groups, core, heading, domainTitle, 
           {/* right: tabs + bars */}
           <div className="lg:col-span-7">
             <div className="mb-5 flex flex-wrap gap-2" role="tablist">
-              {[{ id: 'all', label: bn ? 'সবগুলো' : 'All', icon: <LayoutGrid size={14} />, count: all.length }, ...groups.map(g => ({ id: g.category, label: bn ? catMeta[g.category]?.bn ?? g.category : g.category, icon: catMeta[g.category]?.icon ?? <Layers size={14} />, count: g.skills.length }))].map(t => (
+              {[{ id: 'all', label: tl('All', 'সবগুলো'), icon: <LayoutGrid size={14} />, count: all.length }, ...groups.map(g => ({ id: g.category, label: bn ? catMeta[g.category]?.bn ?? g.category : tl(g.category, g.category), icon: catMeta[g.category]?.icon ?? <Layers size={14} />, count: g.skills.length }))].map(t => (
                 <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
                   className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition-all ${tab === t.id ? 'border-transparent bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-900/30' : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-fuchsia-400'}`}>
                   {t.icon}{t.label}<span className={`rounded-full px-1.5 text-[13px] ${tab === t.id ? 'bg-white/25' : 'bg-slate-100 dark:bg-white/10'}`}>{t.count}</span>

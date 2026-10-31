@@ -14,7 +14,10 @@ const KEY = 'private/blog-key.json';
 type Index = { posts: PostSummary[] };
 
 const clean = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
-const bi = (v: any, max: number) => ({ en: clean(v?.en, max), bn: clean(v?.bn, max) });
+const bi = (v: any, max: number) => {
+  const ar = clean(v?.ar, max);
+  return { en: clean(v?.en, max), bn: clean(v?.bn, max), ...(ar ? { ar } : {}) };
+};
 export const slugify = (s: string) =>
   s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ঀ-৿]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 const okUrl = (u: string) => !u || /^https:\/\//i.test(u) || /^\/api\/gallery\?id=[a-f0-9]{24}$/.test(u);
@@ -58,7 +61,7 @@ export const savePost = async (input: any, source: BlogPost['source']): Promise<
   if (input?.id && !existing) throw new HttpError(404, 'Post not found', 'not_found');
 
   const title = bi(input?.title, 160);
-  if (!title.en && !title.bn) throw new HttpError(400, 'Give the post a title.', 'no_title');
+  if (!title.en && !title.bn && !title.ar) throw new HttpError(400, 'Give the post a title.', 'no_title');
   const body = bi(input?.body, 60_000);
   const excerptIn = bi(input?.excerpt, 320);
   const excerpt = excerptIn; // left empty, lists fill it from the article (see summary)

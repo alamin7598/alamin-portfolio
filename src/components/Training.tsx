@@ -1,4 +1,5 @@
 import React from 'react';
+import { tl } from '../i18n';
 import { motion } from 'motion/react';
 import { Calendar, GraduationCap, MapPin, Rocket } from 'lucide-react';
 import type { Lang } from '../data/siteData';
@@ -31,10 +32,10 @@ export const TrainingTimeline = ({ lang, list, heading }: { lang: Lang; list: Co
             <div className="flex-1">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-green-500/15 px-2.5 py-1 text-[13px] font-bold uppercase tracking-widest text-green-600 dark:text-green-400">
                 <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" /></span>
-                {bn ? 'বর্তমানে শিখছি' : 'Currently learning'}
+                {tl('Currently learning', 'বর্তমানে শিখছি')}
               </span>
-              <h4 className="mt-2 font-display text-xl font-bold text-slate-900 dark:text-white md:text-2xl">{bn ? 'প্রোগ্রামিং হিরো — ওয়েব ডেভেলপমেন্ট বুটক্যাম্প' : 'Programming Hero — Web Development Bootcamp'}</h4>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{bn ? 'এআই-সহায়ক ওয়ার্কফ্লো, Next.js, MongoDB ও রোল-বেসড অ্যাক্সেস কন্ট্রোল।' : 'AI-assisted workflows, Next.js, MongoDB and role-based access control.'}</p>
+              <h4 className="mt-2 font-display text-xl font-bold text-slate-900 dark:text-white md:text-2xl">{tl('Programming Hero — Web Development Bootcamp', 'প্রোগ্রামিং হিরো — ওয়েব ডেভেলপমেন্ট বুটক্যাম্প')}</h4>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{tl('AI-assisted workflows, Next.js, MongoDB and role-based access control.', 'এআই-সহায়ক ওয়ার্কফ্লো, Next.js, MongoDB ও রোল-বেসড অ্যাক্সেস কন্ট্রোল।')}</p>
               <div className="mt-3 flex items-center gap-3">
                 <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
                   <motion.div className="h-full rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-300" initial={{ width: 0 }} whileInView={{ width: `${BOOTCAMP_PROGRESS}%` }} viewport={{ once: true }} transition={{ duration: 1.4, ease: 'easeOut' }} />

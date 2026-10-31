@@ -1,17 +1,18 @@
 import React, { useEffect, useState } from 'react';
+import { localeOf, tl } from '../i18n';
 import { Clock, MapPin, Sparkles, FolderGit2, BookOpen, GraduationCap, Briefcase } from 'lucide-react';
 import type { Lang } from '../data/siteData';
 
 const periodBn = (h: number) => (h < 5 ? 'রাত' : h < 12 ? 'সকাল' : h < 15 ? 'দুপুর' : h < 18 ? 'বিকাল' : h < 20 ? 'সন্ধ্যা' : 'রাত');
 
 const dhakaParts = (d: Date, lang: Lang) => {
-  const loc = lang === 'bn' ? 'bn-BD' : 'en-GB';
+  const loc = localeOf(lang);
   const hour24 = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', hour12: false }).format(d)) % 24;
-  const time = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit', hour12: true, numberingSystem: lang === 'bn' ? 'beng' : 'latn' })
+  const time = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit', hour12: true, numberingSystem: tl('latn', 'beng') })
     .formatToParts(d).filter(p => p.type !== 'dayPeriod').map(p => p.value).join('').trim();
-  const sec = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', second: '2-digit', numberingSystem: lang === 'bn' ? 'beng' : 'latn' }).format(d);
+  const sec = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', second: '2-digit', numberingSystem: tl('latn', 'beng') }).format(d);
   const date = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
-  const period = lang === 'bn' ? periodBn(hour24) : hour24 < 12 ? 'AM' : 'PM';
+  const period = lang === 'bn' ? periodBn(hour24) : lang === 'ar' ? (hour24 < 12 ? 'ص' : 'م') : hour24 < 12 ? 'AM' : 'PM';
   return { time, sec, date, period };
 };
 
@@ -31,7 +32,7 @@ export const GreetingPill = ({ lang }: { lang: Lang }) => {
       <span aria-hidden className="h-4 w-px bg-slate-300/60 dark:bg-white/10" />
       <span className="font-semibold text-slate-800 dark:text-white">{p.date}</span>
       <span aria-hidden className="hidden h-4 w-px bg-slate-300/60 dark:bg-white/10 sm:block" />
-      <span className="hidden items-center gap-1 font-semibold text-slate-700 dark:text-slate-200 sm:inline-flex"><MapPin size={12} className="text-fuchsia-500" />{lang === 'bn' ? 'উত্তরা, ঢাকা' : 'Uttara, Dhaka'}</span>
+      <span className="hidden items-center gap-1 font-semibold text-slate-700 dark:text-slate-200 sm:inline-flex"><MapPin size={12} className="text-fuchsia-500" />{tl('Uttara, Dhaka', 'উত্তরা, ঢাকা')}</span>
     </div>
   );
 };
@@ -42,7 +43,7 @@ export const ArabicSalam = ({ lang }: { lang: Lang }) => (
     <div dir="rtl" lang="ar" className="salam-ar text-2xl leading-[1.6] text-slate-900 dark:text-white sm:text-3xl md:text-[2.6rem]" style={{ textShadow: '0 0 30px rgba(217,70,239,0.45)' }}>
       السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ
     </div>
-    {lang === 'bn' ? (
+    {lang === 'ar' ? null : lang === 'bn' ? (
       <div className="salam-bn mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200 md:text-base">আসসালামু আলাইকুম ওয়া রাহমাতুল্লাহ</div>
     ) : (
       <div className="salam-en mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200 md:text-base">Assalamu Alaikum Wa Rahmatullah</div>
@@ -54,7 +55,8 @@ export const ArabicSalam = ({ lang }: { lang: Lang }) => (
 export const WelcomePill = ({ lang }: { lang: Lang }) => (
   <div className="inline-flex items-center justify-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3.5 py-1.5 text-center text-[13px] sm:text-sm font-bold whitespace-nowrap text-slate-800 dark:text-white">
     <Sparkles size={15} className="shrink-0 text-amber-500 dark:text-amber-300" />
-    {lang === 'bn' ? <span>আল আমিন <span className="text-amber-600 dark:text-amber-300">পোর্টফোলিও ওয়েবসাইটে</span> স্বাগতম</span>
+    {lang === 'ar' ? <span>مرحبًا بكم في <span className="text-amber-600 dark:text-amber-300">موقع الأمين</span> الشخصي</span>
+      : lang === 'bn' ? <span>আল আমিন <span className="text-amber-600 dark:text-amber-300">পোর্টফোলিও ওয়েবসাইটে</span> স্বাগতম</span>
       : <span>Welcome to <span className="text-amber-600 dark:text-amber-300">Al Amin Portfolio</span> Website</span>}
   </div>
 );
@@ -63,10 +65,10 @@ export const WelcomePill = ({ lang }: { lang: Lang }) => (
 export const HeroStats = ({ lang, projects, categories }: { lang: Lang; projects: number; categories: number }) => {
   const bn = lang === 'bn';
   const items = [
-    { icon: <BookOpen size={15} />, label: bn ? 'হাফেজে কুরআন' : 'Hafez of the Holy Quran', value: bn ? 'হিফজ সম্পন্ন' : 'Hifz completed', sub: bn ? 'দারুল ইহসান ও দারুল উলূম ঢাকা, ২০১১' : 'Darul Ihsan & Darul Uloom Dhaka, 2011' },
-    { icon: <GraduationCap size={15} />, label: bn ? 'একাডেমিক যোগ্যতা' : 'Academic', value: bn ? 'মাস্টার্স, আল-কুরআন ও ইসলামিক স্টাডিজ' : "Master's in Al-Quran & Islamic Studies", sub: bn ? 'ইসলামী আরবি বিশ্ববিদ্যালয়, ২০২৪' : 'Islamic Arabic University, 2024' },
-    { icon: <Briefcase size={15} />, label: bn ? 'বর্তমান দায়িত্ব' : 'Currently', value: bn ? 'ম্যানেজার — অ্যাডমিন ও আইটি অপারেশনস' : 'Manager — Admin & IT Operations', sub: bn ? '৬+ বছরের পেশাদার অভিজ্ঞতা' : '6+ years of professional experience' },
-    { icon: <FolderGit2 size={15} />, label: bn ? 'ডিজিটাল কাজ' : 'Digital work', value: bn ? `${projects}টি লাইভ প্রজেক্ট` : `${projects} live projects`, sub: bn ? `${categories}টি ক্যাটাগরিতে, এআই-চালিত ডেভেলপমেন্ট` : `Across ${categories} categories, AI-driven development` },
+    { icon: <BookOpen size={15} />, label: tl('Hafez of the Holy Quran', 'হাফেজে কুরআন'), value: tl('Hifz completed', 'হিফজ সম্পন্ন'), sub: tl('Darul Ihsan & Darul Uloom Dhaka, 2011', 'দারুল ইহসান ও দারুল উলূম ঢাকা, ২০১১') },
+    { icon: <GraduationCap size={15} />, label: tl('Academic', 'একাডেমিক যোগ্যতা'), value: tl("Master's in Al-Quran & Islamic Studies", 'মাস্টার্স, আল-কুরআন ও ইসলামিক স্টাডিজ'), sub: tl('Islamic Arabic University, 2024', 'ইসলামী আরবি বিশ্ববিদ্যালয়, ২০২৪') },
+    { icon: <Briefcase size={15} />, label: tl('Currently', 'বর্তমান দায়িত্ব'), value: tl('Manager — Admin & IT Operations', 'ম্যানেজার — অ্যাডমিন ও আইটি অপারেশনস'), sub: tl('6+ years of professional experience', '৬+ বছরের পেশাদার অভিজ্ঞতা') },
+    { icon: <FolderGit2 size={15} />, label: tl('Digital work', 'ডিজিটাল কাজ'), value: tl(`${projects} live projects`, `${projects}টি লাইভ প্রজেক্ট`, `${projects} مشروعًا منشورًا`), sub: tl(`Across ${categories} categories, AI-driven development`, `${categories}টি ক্যাটাগরিতে, এআই-চালিত ডেভেলপমেন্ট`, `في ${categories} فئات، تطوير مدعوم بالذكاء الاصطناعي`) },
   ];
   return (
     <div className="hero-stats mt-8 grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">

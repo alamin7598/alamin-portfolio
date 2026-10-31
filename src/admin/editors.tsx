@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { BiField, BiLines } from './ui';
 import { ImageIcon, Save, Upload, X } from 'lucide-react';
 import { categories, type CategoryId, type Project, type Testimonial } from '../data/siteData';
 
@@ -47,28 +48,27 @@ export const fileToDataUrl = (file: File, maxW = 1200): Promise<string> =>
 export const ProjectEditor = ({ initial, onSave, onCancel }: { initial: Project; onSave: (p: Project) => void; onCancel: () => void }) => {
   const [p, setP] = useState<Project>(initial);
   const [techText, setTechText] = useState(initial.tech.join(', '));
-  const [hlEn, setHlEn] = useState(initial.highlights.en.join('\n'));
-  const [hlBn, setHlBn] = useState(initial.highlights.bn.join('\n'));
   const [err, setErr] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP(prev => ({ ...prev, [k]: v }));
-  const setBi = (k: 'title' | 'tagline' | 'desc', lang: 'en' | 'bn', v: string) => setP(prev => ({ ...prev, [k]: { ...prev[k], [lang]: v } }));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!p.title.en.trim()) { setErr('English title is required.'); return; }
     if (p.live && p.live !== '#' && !/^https?:\/\//i.test(p.live)) { setErr('Live link must start with http:// or https://'); return; }
     if (p.github && p.github !== '#' && !/^https?:\/\//i.test(p.github)) { setErr('Source link must start with http:// or https://'); return; }
-    const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean);
+    const tri = (b: { en: string; bn: string; ar?: string }) => ({ en: b.en.trim(), bn: b.bn.trim() || b.en.trim(), ...(b.ar?.trim() ? { ar: b.ar.trim() } : {}) });
+    const clean = (a: string[] = []) => a.map(x => x.trim()).filter(Boolean);
+    const h = p.highlights;
     onSave({
       ...p,
       id: slug(p.id),
-      title: { en: p.title.en.trim(), bn: p.title.bn.trim() || p.title.en.trim() },
-      tagline: { en: p.tagline.en.trim(), bn: p.tagline.bn.trim() || p.tagline.en.trim() },
-      desc: { en: p.desc.en.trim(), bn: p.desc.bn.trim() || p.desc.en.trim() },
+      title: tri(p.title),
+      tagline: tri(p.tagline),
+      desc: tri(p.desc),
       tech: techText.split(',').map(x => x.trim()).filter(Boolean),
-      highlights: { en: lines(hlEn), bn: lines(hlBn).length ? lines(hlBn) : lines(hlEn) },
+      highlights: { en: clean(h.en), bn: clean(h.bn).length ? clean(h.bn) : clean(h.en), ...(clean(h.ar).length ? { ar: clean(h.ar) } : {}) },
     });
   };
 
@@ -86,14 +86,12 @@ export const ProjectEditor = ({ initial, onSave, onCancel }: { initial: Project;
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4">
-          <div><label className={label}>Title (English) *</label><input className={input} value={p.title.en} onChange={e => setBi('title', 'en', e.target.value)} /></div>
-          <div><label className={label}>Title (বাংলা)</label><input className={input} value={p.title.bn} onChange={e => setBi('title', 'bn', e.target.value)} /></div>
-          <div><label className={label}>Tagline (English)</label><input className={input} value={p.tagline.en} onChange={e => setBi('tagline', 'en', e.target.value)} /></div>
-          <div><label className={label}>Tagline (বাংলা)</label><input className={input} value={p.tagline.bn} onChange={e => setBi('tagline', 'bn', e.target.value)} /></div>
-          <div><label className={label}>Description (English)</label><textarea rows={4} className={input} value={p.desc.en} onChange={e => setBi('desc', 'en', e.target.value)} /></div>
-          <div><label className={label}>Description (বাংলা)</label><textarea rows={4} className={input} value={p.desc.bn} onChange={e => setBi('desc', 'bn', e.target.value)} /></div>
-          <div><label className={label}>Highlights (English) — one per line</label><textarea rows={4} className={input} value={hlEn} onChange={e => setHlEn(e.target.value)} /></div>
-          <div><label className={label}>Highlights (বাংলা) — one per line</label><textarea rows={4} className={input} value={hlBn} onChange={e => setHlBn(e.target.value)} /></div>
+          <div className="sm:col-span-2 space-y-4">
+            <BiField label="Title * (English required)" value={p.title} onChange={title => set('title', title)} />
+            <BiField label="Tagline" value={p.tagline} onChange={tagline => set('tagline', tagline)} />
+            <BiField label="Description" rows={4} value={p.desc} onChange={desc => set('desc', desc)} />
+            <BiLines label="Highlights" value={p.highlights} onChange={highlights => set('highlights', highlights)} />
+          </div>
           <div>
             <label className={label}>Category</label>
             <select className={input} value={p.category} onChange={e => set('category', e.target.value as CategoryId)}>
@@ -136,23 +134,22 @@ export const blankReview = (): Testimonial => ({ id: 'r' + Date.now().toString(3
 export const ReviewEditor = ({ initial, onSave, onCancel }: { initial: Testimonial; onSave: (t: Testimonial) => void; onCancel: () => void }) => {
   const [t, setT] = useState<Testimonial>(initial);
   const [err, setErr] = useState('');
-  const setBi = (k: 'name' | 'role' | 'quote', l: 'en' | 'bn', v: string) => setT(p => ({ ...p, [k]: { ...p[k], [l]: v } }));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!t.name.en.trim() || !t.quote.en.trim()) { setErr('English name and review text are required.'); return; }
-    onSave({ ...t, name: { en: t.name.en.trim(), bn: t.name.bn.trim() || t.name.en.trim() }, role: { en: t.role.en.trim(), bn: t.role.bn.trim() || t.role.en.trim() }, quote: { en: t.quote.en.trim(), bn: t.quote.bn.trim() || t.quote.en.trim() } });
+    const tri = (b: { en: string; bn: string; ar?: string }) => ({ en: b.en.trim(), bn: b.bn.trim() || b.en.trim(), ...(b.ar?.trim() ? { ar: b.ar.trim() } : {}) });
+    onSave({ ...t, name: tri(t.name), role: tri(t.role), quote: tri(t.quote) });
   };
   return (
     <div className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
       <form onSubmit={submit} className="w-full max-w-2xl rounded-2xl border border-fuchsia-900/40 bg-[#090226] p-6 sm:p-8 shadow-2xl">
         <div className="mb-6 flex items-center justify-between"><h2 className="font-display text-xl font-bold text-white">{initial.name.en ? 'Edit review' : 'New review'}</h2><button type="button" onClick={onCancel} aria-label="Close" className="text-slate-400 hover:text-white"><X size={20} /></button></div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div><label className={label}>Name (English) *</label><input className={input} value={t.name.en} onChange={e => setBi('name', 'en', e.target.value)} /></div>
-          <div><label className={label}>Name (বাংলা)</label><input className={input} value={t.name.bn} onChange={e => setBi('name', 'bn', e.target.value)} /></div>
-          <div><label className={label}>Role (English)</label><input className={input} value={t.role.en} onChange={e => setBi('role', 'en', e.target.value)} placeholder="Client, Student, Parent…" /></div>
-          <div><label className={label}>Role (বাংলা)</label><input className={input} value={t.role.bn} onChange={e => setBi('role', 'bn', e.target.value)} /></div>
-          <div className="sm:col-span-2"><label className={label}>Review (English) *</label><textarea rows={3} className={input} value={t.quote.en} onChange={e => setBi('quote', 'en', e.target.value)} /></div>
-          <div className="sm:col-span-2"><label className={label}>Review (বাংলা)</label><textarea rows={3} className={input} value={t.quote.bn} onChange={e => setBi('quote', 'bn', e.target.value)} /></div>
+          <div className="sm:col-span-2 space-y-4">
+            <BiField label="Name * (English required)" value={t.name} onChange={name => setT({ ...t, name })} />
+            <BiField label="Role (Client, Student, Parent…)" value={t.role} onChange={role => setT({ ...t, role })} />
+            <BiField label="Review * (English required)" rows={3} value={t.quote} onChange={quote => setT({ ...t, quote })} />
+          </div>
           <div><label className={label}>Rating</label><select className={input} value={t.rating} onChange={e => setT({ ...t, rating: Number(e.target.value) })}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} ★</option>)}</select></div>
           <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-300"><input type="checkbox" checked={t.visible} onChange={e => setT({ ...t, visible: e.target.checked })} /> Visible on the site</label>
         </div>
