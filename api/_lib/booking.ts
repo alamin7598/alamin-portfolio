@@ -9,7 +9,13 @@ import { safeEqual } from './auth.js';
 import { addFromTrial } from './students.js';
 import { LEGACY_PLAN_TYPE_IDS, defaultAppointmentSettings, isPaidType, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
 
-export type SiteDoc = { version: 1; settings?: any; projects?: any[]; testimonials?: any[]; content?: any; appointments?: AppointmentSettings };
+export type SiteDoc = {
+  version: 1; settings?: any; projects?: any[]; testimonials?: any[]; categories?: any[]; content?: any; appointments?: AppointmentSettings;
+  /** Increases on every save; a save based on an older revision is refused (two tabs or devices). */
+  rev?: number; savedAt?: string;
+  /** Bundled project updates already merged in (see shared/projectSeeds.ts). */
+  seeds?: string[];
+};
 export const SITE = 'config/site.json';
 
 export const loadSiteDoc = () => getDoc<SiteDoc>(SITE);

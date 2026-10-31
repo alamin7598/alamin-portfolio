@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { defaultSiteData, type SiteData } from './siteData';
+import { defaultSiteData, type ProjectCategory, type SiteData } from './siteData';
 import { mergeContent } from './content';
 import { defaultAppointmentSettings, type AppointmentSettings } from '../../shared/appointments';
 import type { SiteCtx } from './siteContext';
 
-type Remote = { configured: boolean; site: (Partial<SiteData> & { content?: unknown; appointments?: Partial<AppointmentSettings> }) | null };
+type Remote = { configured: boolean; site: (Partial<SiteData> & { categories?: ProjectCategory[]; content?: unknown; appointments?: Partial<AppointmentSettings> }) | null };
 
 export const fetchSite = async (): Promise<Remote> => {
-  const r = await fetch('/api/site', { headers: { Accept: 'application/json' } });
+  // The owner's browser remembers the last revision it saved, so it asks for that exact version (fresh, not a cached copy).
+  let v = '';
+  try { v = localStorage.getItem('admin-site-rev') || ''; } catch { /* private mode */ }
+  const r = await fetch(v ? `/api/site?v=${encodeURIComponent(v)}` : '/api/site', { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error('site');
   return r.json();
 };
@@ -30,6 +33,7 @@ export const useSiteData = () => {
       settings: { ...defaultSiteData.settings, ...(s.settings || {}) },
       projects: Array.isArray(s.projects) ? s.projects : defaultSiteData.projects,
       testimonials: Array.isArray(s.testimonials) ? s.testimonials : defaultSiteData.testimonials,
+      categories: Array.isArray(s.categories) && s.categories.length ? s.categories : defaultSiteData.categories,
     };
   }, [remote]);
 

@@ -78,7 +78,7 @@ const MarkdownEditor = ({ value, onChange, flash, lang }: { value: string; onCha
         : <textarea ref={ref} value={value} onChange={e => onChange(e.target.value)} dir="auto" lang={lang}
             placeholder={'Write with Markdown:\n## Heading\n**bold**, *italic*, [link](https://…)\n- list item\n> quote\nPaste a YouTube link on its own line to embed it.'}
             className="block min-h-[22rem] w-full resize-y bg-[#0d0436] p-4 font-mono text-sm leading-relaxed text-white placeholder-slate-500 outline-none" />}
-      <div className="border-t border-slate-700 bg-[#0a0330] px-3 py-1.5 text-[12px] text-slate-500">{value.trim() ? value.trim().split(/\s+/).length : 0} words · about {Math.max(1, Math.round((value.trim().split(/\s+/).length || 0) / 200))} min read</div>
+      <div className="border-t border-slate-700 bg-[#0a0330] px-3 py-1.5 text-[0.72rem] text-slate-500">{value.trim() ? value.trim().split(/\s+/).length : 0} words · about {Math.max(1, Math.round((value.trim().split(/\s+/).length || 0) / 200))} min read</div>
     </div>
   );
 };
@@ -189,10 +189,10 @@ const Automation = ({ info, flash, reload }: { info: { active: boolean; createdA
       {key && (
         <div className="mt-3 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-100">
           Copy this key now — it is not shown again:
-          <button className="mt-1.5 flex w-full items-center gap-2 break-all rounded bg-black/30 px-2 py-1.5 text-left font-mono text-[12px]" onClick={() => navigator.clipboard.writeText(key).then(() => flash('ok', 'Copied'))}><Copy size={13} className="shrink-0" />{key}</button>
+          <button className="mt-1.5 flex w-full items-center gap-2 break-all rounded bg-black/30 px-2 py-1.5 text-left font-mono text-[0.72rem]" onClick={() => navigator.clipboard.writeText(key).then(() => flash('ok', 'Copied'))}><Copy size={13} className="shrink-0" />{key}</button>
         </div>
       )}
-      <pre className="mt-3 overflow-x-auto rounded-lg bg-black/40 p-3 text-[12px] leading-relaxed text-slate-300">{example}</pre>
+      <pre className="mt-3 overflow-x-auto rounded-lg bg-black/40 p-3 text-[0.72rem] leading-relaxed text-slate-300">{example}</pre>
       <p className="mt-2 text-xs text-slate-500">Fields: title, body (Markdown), excerpt — each as {'{bn, en, ar}'} (Bangla first; write all three for every language to read it natively); cover (https image link), category, tags, featured, publishAt (ISO time), status (“draft” or “published”).</p>
     </Card>
   );
@@ -220,7 +220,7 @@ export const BlogAdminPage = ({ flash }: { flash: Flash }) => {
   const list = posts.filter(p => (tab === 'all' || stateOf(p) === tab) && (!q || `${p.title.en} ${p.title.bn} ${p.category} ${p.tags.join(' ')}`.toLowerCase().includes(q.toLowerCase())));
   return (
     <>
-      <PageHead title="Blog" sub="Write, schedule and publish articles. Saving here updates the website straight away (no Save & publish needed)."
+      <PageHead title="Blog" sub="Write, schedule and publish articles. Saving here updates the website straight away."
         action={<button className={btnPrimary} onClick={() => setEditing(blank())}><Plus size={14} />New post</button>} />
       <div className="space-y-6">
         <Card>

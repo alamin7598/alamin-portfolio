@@ -1,9 +1,15 @@
 export type { Lang } from '../i18n';
+import { SEED_PROJECTS } from '../../shared/projectSeeds';
 export type Bi<T = string> = { en: T; bn: T; ar?: T };
 
-export type CategoryId = 'immigration' | 'travel-realestate' | 'saas-ai' | 'print-ecommerce' | 'education';
+/** Project category id. The built-in ones are below; the owner can add more from the dashboard. */
+export type CategoryId = string;
+export type ProjectCategory = { id: CategoryId; label: Bi; icon: string };
 
-export const categories: { id: CategoryId; label: Bi; icon: string }[] = [
+/** Icons a category can use (rendered by the projects section and the dashboard). */
+export const CATEGORY_ICONS = ['passport', 'plane', 'sparkles', 'shopping', 'book', 'graduation', 'building', 'code', 'heart', 'briefcase', 'moon', 'globe'] as const;
+
+export const categories: ProjectCategory[] = [
   { id: 'immigration', label: { en: 'Immigration & Consular', bn: 'ইমিগ্রেশন ও কনস্যুলার' }, icon: 'passport' },
   { id: 'travel-realestate', label: { en: 'Travel & Real Estate', bn: 'ট্রাভেল ও রিয়েল এস্টেট' }, icon: 'plane' },
   { id: 'saas-ai', label: { en: 'SaaS & AI Tools', bn: 'সাস ও এআই টুলস' }, icon: 'sparkles' },
@@ -51,7 +57,7 @@ export type Testimonial = {
   quote: Bi;
 };
 
-export type SiteData = { version: 1; settings: SiteSettings; projects: Project[]; testimonials: Testimonial[] };
+export type SiteData = { version: 1; settings: SiteSettings; projects: Project[]; testimonials: Testimonial[]; categories: ProjectCategory[] };
 
 export const defaultSettings: SiteSettings = {
   email: 'alaminbd7598@gmail.com',
@@ -71,7 +77,7 @@ const bi = (en: string, bn: string): Bi => ({ en, bn });
 const hl = (en: string[], bn: string[]): Bi<string[]> => ({ en, bn });
 
 export const defaultProjects: Project[] = [
-  // ---------- Immigration & Consular ----------
+  ...SEED_PROJECTS,
   {
     id: 'heading-west-immigration',
     visible: true,
@@ -333,27 +339,6 @@ export const defaultProjects: Project[] = [
 
   // ---------- Education & Presentation ----------
   {
-    id: 'craft-international-institute',
-    visible: true,
-    featured: true,
-    category: 'education',
-    title: bi('Craft International Institute', 'ক্রাফট ইন্টারন্যাশনাল ইনস্টিটিউট'),
-    tagline: bi('Institute website for courses and admissions', 'কোর্স ও ভর্তির জন্য ইনস্টিটিউট ওয়েবসাইট'),
-    desc: bi(
-      'A website for Craft International Institute that presents its courses and learning programmes and guides prospective students toward admission and enquiry.',
-      'ক্রাফট ইন্টারন্যাশনাল ইনস্টিটিউটের ওয়েবসাইট, যেখানে কোর্স ও শিক্ষা কার্যক্রম তুলে ধরা হয়েছে এবং আগ্রহী শিক্ষার্থীদের ভর্তি ও অনুসন্ধানের দিকে পথ দেখানো হয়েছে।'
-    ),
-    highlights: hl(
-      ['Course and programme showcase', 'Admission and enquiry guidance', 'Credible, education-focused design'],
-      ['কোর্স ও প্রোগ্রামের শোকেস', 'ভর্তি ও অনুসন্ধান নির্দেশনা', 'বিশ্বাসযোগ্য, শিক্ষামুখী ডিজাইন']
-    ),
-    tech: ['React', 'TypeScript', 'Tailwind CSS'],
-    live: 'https://craft-international-institute.ai.studio',
-    github: '',
-    image: '',
-    accent: ['#1d4ed8', '#9333ea'],
-  },
-  {
     id: 'mahrat-madrasah-deck',
     visible: true,
     featured: true,
@@ -391,4 +376,5 @@ export const defaultSiteData: SiteData = {
   settings: defaultSettings,
   projects: defaultProjects,
   testimonials: defaultTestimonials,
+  categories,
 };

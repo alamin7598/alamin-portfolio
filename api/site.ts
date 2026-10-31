@@ -1,14 +1,21 @@
 import { handle, json, type Req, type Res } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
 import { loadSiteDoc, normalizeSettings } from './_lib/booking.js';
+import { applySeeds } from '../shared/projectSeeds.js';
+
+/**
+ * Browsers always re-check (so a reload after saving never shows an old copy); only Vercel's CDN keeps
+ * a copy for a few seconds. The owner's browser adds ?v=<revision> after a save, which skips that copy too.
+ */
+const CACHE = { 'Cache-Control': 'no-cache', 'Vercel-CDN-Cache-Control': 'max-age=10, stale-while-revalidate=30' };
 
 /** Public site content. Personal meeting links are never exposed here. */
 export default handle(async (req: Req, res: Res) => {
-  if (!isConfigured()) return json(res, 200, { configured: false, site: null }, { 'Cache-Control': 'public, s-maxage=10' });
+  if (!isConfigured()) return json(res, 200, { configured: false, site: null }, CACHE);
   const doc = await loadSiteDoc();
-  if (!doc) return json(res, 200, { configured: true, site: null }, { 'Cache-Control': 'public, s-maxage=10, stale-while-revalidate=30' });
-  const site = { ...doc.data };
+  if (!doc) return json(res, 200, { configured: true, site: null }, CACHE);
+  const { rev: _rev, savedAt: _savedAt, seeds: _seeds, ...site } = applySeeds({ ...doc.data });
   const a = normalizeSettings(site.appointments);
   site.appointments = { ...a, types: a.types.map(t => ({ ...t, staticLink: '' })) };
-  return json(res, 200, { configured: true, site }, { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60' });
+  return json(res, 200, { configured: true, site }, CACHE);
 });

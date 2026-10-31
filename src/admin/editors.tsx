@@ -1,10 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { BiField, BiLines } from './ui';
 import { ImageIcon, Save, Upload, X } from 'lucide-react';
-import { categories, type CategoryId, type Project, type Testimonial } from '../data/siteData';
+import { categories as defaultCategories, type CategoryId, type Project, type ProjectCategory, type Testimonial } from '../data/siteData';
 
 export const input = 'w-full rounded-lg border border-slate-700 bg-[#0d0436] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-fuchsia-500 focus:outline-none';
-export const label = 'block text-[13px] font-bold uppercase tracking-widest text-slate-400 mb-1.5';
+export const label = 'block text-[0.72rem] font-bold uppercase tracking-widest text-slate-400 mb-1.5';
 export const btn = 'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition-colors';
 export const btnPrimary = `${btn} bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white hover:opacity-90`;
 export const btnGhost = `${btn} border border-slate-700 text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-400`;
@@ -45,7 +45,7 @@ export const fileToDataUrl = (file: File, maxW = 1200): Promise<string> =>
   });
 
 /* ---------- project editor ---------- */
-export const ProjectEditor = ({ initial, onSave, onCancel }: { initial: Project; onSave: (p: Project) => void; onCancel: () => void }) => {
+export const ProjectEditor = ({ initial, categories = defaultCategories, onSave, onCancel }: { initial: Project; categories?: ProjectCategory[]; onSave: (p: Project) => void; onCancel: () => void }) => {
   const [p, setP] = useState<Project>(initial);
   const [techText, setTechText] = useState(initial.tech.join(', '));
   const [err, setErr] = useState('');
@@ -63,7 +63,7 @@ export const ProjectEditor = ({ initial, onSave, onCancel }: { initial: Project;
     const h = p.highlights;
     onSave({
       ...p,
-      id: slug(p.id),
+      id: p.id.startsWith('new-project-') ? slug(p.title.en) : p.id,
       title: tri(p.title),
       tagline: tri(p.tagline),
       desc: tri(p.desc),
@@ -95,6 +95,7 @@ export const ProjectEditor = ({ initial, onSave, onCancel }: { initial: Project;
           <div>
             <label className={label}>Category</label>
             <select className={input} value={p.category} onChange={e => set('category', e.target.value as CategoryId)}>
+              {!categories.some(c => c.id === p.category) && <option value={p.category}>{p.category || '— choose —'}</option>}
               {categories.map(c => <option key={c.id} value={c.id}>{c.label.en}</option>)}
             </select>
           </div>
