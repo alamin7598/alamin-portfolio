@@ -33,6 +33,20 @@ const todayIn = (tz: string) => {
   return p; // YYYY-MM-DD
 };
 
+/* ---------- month availability: one request per service + month, cached for a minute ---------- */
+type MonthData = { days: Record<string, number>; slots?: Record<string, string[]> };
+const monthCache = new Map<string, { at: number; p: Promise<MonthData> }>();
+const loadMonth = (typeId: string, month: string): Promise<MonthData> => {
+  const k = `${typeId}|${month}`;
+  const hit = monthCache.get(k);
+  if (hit && Date.now() - hit.at < 60_000) return hit.p;
+  const p = api<MonthData>(`/api/appointments?action=availability&type=${encodeURIComponent(typeId)}&month=${month}`);
+  monthCache.set(k, { at: Date.now(), p });
+  p.catch(() => monthCache.delete(k));
+  return p;
+};
+const addMonth = (month: string, n: number) => { const [y, m] = month.split('-').map(Number); const t = y * 12 + (m - 1) + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; };
+
 const inputCls = 'w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0b0220] px-4 py-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition focus:border-fuchsia-500 focus:ring-2 focus:ring-fuchsia-500/20';
 const label = 'mb-1.5 block text-[13px] font-bold uppercase tracking-widest text-slate-500';
 
@@ -84,61 +98,138 @@ const Wrap = ({ bare, children }: { bare?: boolean; children: React.ReactNode })
 /* ---------- payment step (paid sessions) ---------- */
 const priceTag = (t: AppointmentType, bn: boolean) => (t.priceText?.[tl('en', 'bn')] ? t.priceText[tl('en', 'bn')] : t.price ? `৳${num(t.price, bn)}` : (tl('Free', 'ফ্রি')));
 
+/** Brand colour for a payment method, guessed from its label (bKash, Nagad, Rocket, Upay, bank). */
+const brandOf = (label: string) =>
+  /bkash|বিকাশ/i.test(label) ? '#E2136E' : /nagad|নগদ/i.test(label) ? '#F7941D' : /rocket|রকেট/i.test(label) ? '#8C3494'
+    : /upay|উপায়/i.test(label) ? '#00A3E0' : /bank|ব্যাংক/i.test(label) ? '#2563EB' : '#C026D3';
+
+const CopyBtn = ({ value, label: l, big = false }: { value: string; label?: string; big?: boolean }) => {
+  const [ok, setOk] = useState(false);
+  const copy = () => {
+    const done = () => { setOk(true); setTimeout(() => setOk(false), 1600); };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(value).then(done, () => { /* ignore */ });
+    else { const t = document.createElement('textarea'); t.value = value; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } finally { t.remove(); } }
+  };
+  return (
+    <button type="button" onClick={copy} aria-label={tl('Copy', 'কপি', 'نسخ')}
+      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-bold transition active:scale-95 ${big ? 'px-4 py-2.5 text-sm' : 'px-2.5 py-1.5 text-xs'} ${ok ? 'bg-emerald-500 text-white' : 'bg-slate-900 text-white hover:bg-fuchsia-600 dark:bg-white/10 dark:hover:bg-fuchsia-600'}`}>
+      {ok ? <Check size={big ? 16 : 13} /> : <Copy size={big ? 16 : 13} />}{ok ? tl('Copied', 'কপি হয়েছে', 'تم النسخ') : (l || tl('Copy', 'কপি', 'نسخ'))}
+    </button>
+  );
+};
+
 export const PaymentPanel = ({ lang, booking, token, settings, onChange }: { lang: Lang; booking: PublicBooking; token: string; settings: SiteSettings; onChange: (b: PublicBooking) => void }) => {
   const bn = lang === 'bn';
   const pay = booking.payment!;
   const tz = attendeeTz();
   const [method, setMethod] = useState(pay.methods[0]?.id || '');
+  const [mode, setMode] = useState<'pay' | 'later'>('pay');
   const [txId, setTxId] = useState('');
   const [sender, setSender] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [copied, setCopied] = useState('');
+  const m = pay.methods.find(x => x.id === method) || pay.methods[0];
+  const amountDigits = pay.amount.replace(/[^\d.]/g, '') || pay.amount;
+  const until = `${fmtDate(pay.expiresAt, tz, bn)}, ${fmtTime(pay.expiresAt, tz, bn)}`;
+  const manage = `${window.location.origin}/#booking/${token}`;
+  const wa = (text: string) => `https://wa.me/${(settings.whatsapp || '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+  const proofMsg = (tx: string) => `Assalamu alaikum. Payment for booking ${booking.id} (${booking.typeTitle.en}) — ${pay.amount} via ${pay.method || m?.label || ''}${tx ? `, TrxID: ${tx}` : ''}. Screenshot attached.`;
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr('');
     try { const r = await api<{ booking: PublicBooking }>('/api/appointments?action=pay', { token, method, txId, sender }); onChange(r.booking); }
     catch (e2) { setErr((e2 as Error).message); } finally { setBusy(false); }
   };
+
   if (pay.txId) return (
     <div className="mt-5 rounded-2xl border border-emerald-400/40 bg-emerald-500/10 p-4 text-left text-sm text-slate-700 dark:text-slate-200">
-      <div className="flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-300"><CheckCircle2 size={18} />{tl('Payment details received', 'পেমেন্ট তথ্য পাওয়া গেছে')}</div>
+      <div className="flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-300"><CheckCircle2 size={18} />{tl('Payment details received', 'পেমেন্ট তথ্য পাওয়া গেছে', 'تم استلام بيانات الدفع')}</div>
       <p className="mt-1">{tl(`${pay.method} · transaction ${pay.txId}. As soon as it is verified, the meeting link is emailed to you and appears on this page.`, `${pay.method} · ট্রানজেকশন ${pay.txId}। যাচাই হলেই মিটিং লিংক ইমেইলে পাঠানো হবে এবং এই পাতায় দেখা যাবে।`, `${pay.method} · رقم العملية ${pay.txId}. فور التحقق من الدفع يُرسل رابط الاجتماع إلى بريدك ويظهر في هذه الصفحة.`)}</p>
+      <a href={wa(proofMsg(pay.txId))} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-bold text-white"><MessageCircle size={16} />{tl('Send the screenshot on WhatsApp', 'স্ক্রিনশট WhatsApp-এ পাঠান', 'أرسل لقطة الشاشة عبر واتساب')}</a>
     </div>
   );
+
   return (
-    <div className="mt-5 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-5 text-left">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="font-display text-lg font-bold text-slate-900 dark:text-white">{tl('Complete your payment', 'পেমেন্ট সম্পন্ন করুন')}</div>
-        <div className="font-display text-xl font-bold text-amber-600 dark:text-amber-300">{pay.amount}</div>
+    <div className="mt-5 overflow-hidden rounded-2xl border border-amber-400/40 bg-amber-400/[0.07] text-left">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-400/30 px-5 py-4">
+        <div>
+          <div className="font-display text-lg font-bold text-slate-900 dark:text-white">{tl('Complete your payment', 'পেমেন্ট সম্পন্ন করুন', 'أكمل الدفع')}</div>
+          <div className="mt-0.5 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-amber-700 dark:text-amber-300"><Clock size={13} />{tl('Your time is held until', 'আপনার সময় সংরক্ষিত থাকবে', 'موعدك محجوز حتى')} {until}</div>
+        </div>
+        <div className="flex items-center gap-2"><span className="font-display text-2xl font-bold text-amber-600 dark:text-amber-300">{pay.amount}</span><CopyBtn value={amountDigits} /></div>
       </div>
-      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{pickL(pay.note, lang) || pay.note.en}</p>
-      <p className="mt-1 text-[12.5px] font-semibold text-amber-700 dark:text-amber-300">{tl('Slot held until', 'সময় সংরক্ষিত থাকবে')} {fmtDate(pay.expiresAt, tz, bn)}, {fmtTime(pay.expiresAt, tz, bn)}</p>
+
       {pay.methods.length ? (
-        <form onSubmit={submit} className="mt-4 space-y-3">
-          <div className="grid gap-2 sm:grid-cols-2">
-            {pay.methods.map(m => (
-              <label key={m.id} className={`cursor-pointer rounded-xl border p-3 transition ${method === m.id ? 'border-fuchsia-500 bg-white dark:bg-white/5 ring-2 ring-fuchsia-500/20' : 'border-slate-200 dark:border-white/10 hover:border-fuchsia-400'}`}>
-                <input type="radio" name="pay-method" className="sr-only" checked={method === m.id} onChange={() => setMethod(m.id)} />
-                <div className="text-sm font-bold text-slate-900 dark:text-white">{m.label}</div>
-                <div className="mt-1 flex items-center gap-2 font-mono text-sm text-fuchsia-700 dark:text-fuchsia-300">
-                  {m.account}
-                  <button type="button" onClick={() => navigator.clipboard?.writeText(m.account).then(() => { setCopied(m.id); setTimeout(() => setCopied(''), 1500); })} className="rounded p-1 text-slate-400 hover:text-fuchsia-500" aria-label="Copy">{copied === m.id ? <Check size={13} /> : <Copy size={13} />}</button>
-                </div>
-                {pickL(m.instructions, lang) && <div className="mt-1 text-[12.5px] text-slate-500 dark:text-slate-400">{pickL(m.instructions, lang)}</div>}
-              </label>
+        <div className="space-y-4 p-5">
+          {pickL(pay.note, lang) && <p className="text-sm text-slate-600 dark:text-slate-300">{pickL(pay.note, lang)}</p>}
+          <div role="radiogroup" aria-label={tl('Payment method', 'পেমেন্ট মাধ্যম', 'طريقة الدفع')} className="flex flex-wrap gap-2">
+            {pay.methods.map(x => {
+              const on = x.id === m?.id; const c = brandOf(x.label);
+              return (
+                <button key={x.id} type="button" role="radio" aria-checked={on} onClick={() => setMethod(x.id)}
+                  className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-bold transition ${on ? 'text-white shadow-md' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200'}`}
+                  style={on ? { background: c, borderColor: c } : undefined}>
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: on ? '#fff' : c }} />{x.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {m && (
+            <div className="rounded-2xl border-2 bg-white p-4 dark:bg-[#0b0220]" style={{ borderColor: brandOf(m.label) }}>
+              <div className="text-[12px] font-bold uppercase tracking-widest" style={{ color: brandOf(m.label) }}>{m.label}</div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                <span className="break-all font-mono text-2xl font-bold tracking-wide text-slate-900 dark:text-white">{m.account}</span>
+                <CopyBtn value={m.account.replace(/\s+/g, ' ').trim()} label={tl('Copy number', 'নম্বর কপি', 'نسخ الرقم')} big />
+              </div>
+              {pickL(m.instructions, lang) && <p className="mt-2 text-[13px] text-slate-500 dark:text-slate-400">{pickL(m.instructions, lang)}</p>}
+              <ol className="mt-3 space-y-1.5 text-[13px] text-slate-600 dark:text-slate-300">
+                <li>1. {tl(`Open ${m.label} and send ${pay.amount} to the number above.`, `${m.label}-এ ওপরের নম্বরে ${pay.amount} পাঠান।`, `افتح ${m.label} وأرسل ${pay.amount} إلى الرقم أعلاه.`)}</li>
+                <li className="flex flex-wrap items-center gap-2">2. {tl('Your booking number (useful as the reference):', 'আপনার বুকিং নম্বর (রেফারেন্সে দিতে পারেন):', 'رقم حجزك (يمكن استخدامه مرجعًا):')} <b className="font-mono text-slate-900 dark:text-white">{booking.id}</b><CopyBtn value={booking.id} /></li>
+                <li>3. {tl('Enter the transaction ID (TrxID) below.', 'নিচে ট্রানজেকশন আইডি (TrxID) দিন।', 'أدخل رقم العملية (TrxID) أدناه.')}</li>
+              </ol>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-white/5">
+            {(['pay', 'later'] as const).map(k => (
+              <button key={k} type="button" onClick={() => setMode(k)} aria-pressed={mode === k}
+                className={`rounded-lg px-3 py-2.5 text-sm font-bold transition ${mode === k ? 'bg-white text-slate-900 shadow dark:bg-fuchsia-600 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`}>
+                {k === 'pay' ? tl('I have paid', 'পেমেন্ট করেছি', 'لقد دفعت') : tl('I will pay later', 'পরে পেমেন্ট করব', 'سأدفع لاحقًا')}
+              </button>
             ))}
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <input required className={inputCls} placeholder={tl('Transaction ID (TrxID)', 'ট্রানজেকশন আইডি (TrxID)')} value={txId} onChange={e => setTxId(e.target.value)} maxLength={40} />
-            <input className={inputCls} placeholder={tl('Sent from number / account (optional)', 'যে নম্বর/অ্যাকাউন্ট থেকে পাঠিয়েছেন (ঐচ্ছিক)')} value={sender} onChange={e => setSender(e.target.value)} maxLength={40} />
-          </div>
-          {err && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300"><XCircle size={14} className="mt-0.5 shrink-0" />{err}</div>}
-          <button type="submit" disabled={busy || !method} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/30 hover:brightness-110 disabled:opacity-50">
-            {busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}{tl('Submit payment', 'পেমেন্ট জমা দিন')}
-          </button>
-        </form>
+
+          {mode === 'pay' ? (
+            <form onSubmit={submit} className="space-y-3">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input required className={inputCls} placeholder={tl('Transaction ID (TrxID)', 'ট্রানজেকশন আইডি (TrxID)', 'رقم العملية (TrxID)')} value={txId} onChange={e => setTxId(e.target.value)} maxLength={40} autoComplete="off" />
+                <input className={inputCls} placeholder={tl('Sent from number / account (optional)', 'যে নম্বর/অ্যাকাউন্ট থেকে পাঠিয়েছেন (ঐচ্ছিক)', 'الرقم / الحساب المُرسِل (اختياري)')} value={sender} onChange={e => setSender(e.target.value)} maxLength={40} />
+              </div>
+              {err && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300"><XCircle size={14} className="mt-0.5 shrink-0" />{err}</div>}
+              <button type="submit" disabled={busy || !method} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/30 hover:brightness-110 disabled:opacity-50">
+                {busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}{tl('Submit payment', 'পেমেন্ট জমা দিন', 'إرسال بيانات الدفع')}
+              </button>
+              <a href={wa(proofMsg(txId))} target="_blank" rel="noreferrer" className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#25D366]/50 px-5 py-3 text-sm font-bold text-[#128C4A] hover:bg-[#25D366]/10 dark:text-[#4ade80]">
+                <MessageCircle size={16} />{tl('Also send the screenshot on WhatsApp', 'স্ক্রিনশট WhatsApp-এ পাঠান', 'أرسل لقطة الشاشة عبر واتساب')}
+              </a>
+            </form>
+          ) : (
+            <div className="space-y-3 rounded-xl border border-fuchsia-300/40 bg-fuchsia-500/5 p-4 text-sm text-slate-700 dark:border-fuchsia-500/20 dark:text-slate-200">
+              <p className="font-bold">{tl(`No problem — your time stays reserved until ${until}.`, `কোনো সমস্যা নেই — আপনার সময় ${until} পর্যন্ত সংরক্ষিত থাকবে।`, `لا مشكلة — يبقى موعدك محجوزًا حتى ${until}.`)}</p>
+              <p className="text-[13px] text-slate-500 dark:text-slate-400">{tl('Pay any time before then from this page. We have emailed you the link; save it here too:', 'এর আগে যেকোনো সময় এই পাতা থেকে পেমেন্ট করুন। লিংকটি আপনার ইমেইলে পাঠানো হয়েছে; এখানেও সংরক্ষণ করে রাখুন:', 'ادفع في أي وقت قبل ذلك من هذه الصفحة. أرسلنا لك الرابط بالبريد؛ احفظه هنا أيضًا:')}</p>
+              <div className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 dark:bg-black/30"><span className="min-w-0 flex-1 truncate font-mono text-xs">{manage}</span><CopyBtn value={manage} label={tl('Copy link', 'লিংক কপি', 'نسخ الرابط')} /></div>
+              <div className="flex flex-wrap gap-2">
+                <a href={`https://wa.me/?text=${encodeURIComponent(`${pickL(booking.typeTitle, lang)} — ${tl('payment link', 'পেমেন্ট লিংক', 'رابط الدفع')}: ${manage}`)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-[#25D366] px-3.5 py-2 text-xs font-bold text-white"><MessageCircle size={14} />{tl('Save to my WhatsApp', 'নিজের WhatsApp-এ রাখুন', 'احفظه في واتساب')}</a>
+                <button type="button" onClick={() => setMode('pay')} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-200">{tl('Pay now instead', 'এখনই পেমেন্ট করুন', 'ادفع الآن بدلًا من ذلك')}</button>
+              </div>
+            </div>
+          )}
+        </div>
       ) : (
-        <a href={`https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(`Payment for ${booking.typeTitle.en} (${booking.id})`)}`} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-sm font-bold text-white"><MessageCircle size={16} />{tl('Arrange payment on WhatsApp', 'পেমেন্টের জন্য হোয়াটসঅ্যাপ করুন')}</a>
+        <div className="p-5">
+          <a href={`https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(`Payment for ${booking.typeTitle.en} (${booking.id})`)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-sm font-bold text-white"><MessageCircle size={16} />{tl('Arrange payment on WhatsApp', 'পেমেন্টের জন্য হোয়াটসঅ্যাপ করুন', 'رتّب الدفع عبر واتساب')}</a>
+        </div>
       )}
     </div>
   );
@@ -148,27 +239,30 @@ export const PaymentPanel = ({ lang, booking, token, settings, onChange }: { lan
 export const startBooking = (typeId: string, plan = '') => window.dispatchEvent(new CustomEvent('start-booking', { detail: { typeId, plan } }));
 
 /* ---------- booking wizard: 1 service → 2 date & time → 3 details ---------- */
-const Steps = ({ step, bn, go }: { step: number; bn: boolean; go: (n: number) => void }) => (
+const Steps = ({ step, bn, go, paid = false }: { step: number; bn: boolean; go: (n: number) => void; paid?: boolean }) => {
+  const names = [tl('Service', 'সেবা'), tl('Date & time', 'তারিখ ও সময়'), tl('Your details', 'আপনার তথ্য'), ...(paid ? [tl('Payment', 'পেমেন্ট', 'الدفع')] : [])];
+  return (
   <ol className="mb-6 flex flex-wrap items-center gap-2 text-[13px] font-bold">
-    {[tl('Service', 'সেবা'), tl('Date & time', 'তারিখ ও সময়'), tl('Your details', 'আপনার তথ্য')].map((t, i) => {
+    {names.map((t, i) => {
       const n = i + 1, on = n === step, done = n < step;
       return (
         <li key={t} className="flex items-center gap-2">
-          <button type="button" disabled={!done} onClick={() => go(n)} className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 transition ${on ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow' : done ? 'bg-fuchsia-500/10 text-fuchsia-700 hover:bg-fuchsia-500/20 dark:text-fuchsia-200' : 'bg-slate-100 text-slate-400 dark:bg-white/5'}`}>
+          <button type="button" disabled={!done || step > 3} onClick={() => go(n)} className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 transition ${on ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow' : done ? 'bg-fuchsia-500/10 text-fuchsia-700 hover:bg-fuchsia-500/20 dark:text-fuchsia-200' : 'bg-slate-100 text-slate-400 dark:bg-white/5'}`}>
             <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${on ? 'bg-white/25' : done ? 'bg-fuchsia-500 text-white' : 'bg-slate-200 dark:bg-white/10'}`}>{done ? <Check size={12} /> : num(n, bn)}</span>{t}
           </button>
-          {n < 3 && <span className="h-px w-5 bg-slate-300 dark:bg-white/15" />}
+          {n < names.length && <span className="h-px w-5 bg-slate-300 dark:bg-white/15" />}
         </li>
       );
     })}
   </ol>
-);
+  );
+};
 
-const ServiceCard = ({ t, lang, onPick }: { t: AppointmentType; lang: Lang; onPick: () => void }) => {
+const ServiceCard = ({ t, lang, onPick, onWarm }: { t: AppointmentType; lang: Lang; onPick: () => void; onWarm?: () => void }) => {
   const bn = lang === 'bn';
   const paid = isPaidType(t);
   return (
-    <button type="button" onClick={onPick} className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-5 text-left transition-all hover:-translate-y-0.5 hover:border-fuchsia-400 hover:shadow-lg hover:shadow-fuchsia-900/10 dark:border-white/10 dark:bg-[#0b0220] dark:hover:border-fuchsia-500/50">
+    <button type="button" onClick={onPick} onPointerEnter={onWarm} onFocus={onWarm} onTouchStart={onWarm} className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-5 text-left transition-all hover:-translate-y-0.5 hover:border-fuchsia-400 hover:shadow-lg hover:shadow-fuchsia-900/10 dark:border-white/10 dark:bg-[#0b0220] dark:hover:border-fuchsia-500/50">
       <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: t.color }} />
       <div className="flex items-start justify-between gap-2">
         <span className="text-sm font-bold leading-snug text-slate-900 dark:text-white">{t.title[lang]}</span>
@@ -210,6 +304,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
   const [ty, tm] = today.split('-').map(Number);
   const [cursor, setCursor] = useState({ y: ty, m: tm });
   const [days, setDays] = useState<Record<string, number>>({});
+  const [monthSlots, setMonthSlots] = useState<Record<string, string[]> | null>(null);
   const [loadingDays, setLoadingDays] = useState(false);
   const [date, setDate] = useState('');
   const [slots, setSlots] = useState<string[]>([]);
@@ -240,11 +335,14 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
   useEffect(() => {
     if (!type || !configured || !cfg.enabled) return;
     let alive = true;
-    setLoadingDays(true);
-    api<{ days: Record<string, number> }>(`/api/appointments?action=availability&type=${encodeURIComponent(type.id)}&month=${month}`)
+    setLoadingDays(true); setMonthSlots(null);
+    loadMonth(type.id, month)
       .then(r => {
         if (!alive) return;
         setDays(r.days);
+        setMonthSlots(r.slots || null);
+        // warm the next month so "next" opens instantly
+        loadMonth(type.id, addMonth(month, 1)).catch(() => { /* ignore */ });
         // jump to the first free day so the guest sees times straight away
         const first = Object.keys(r.days).sort()[0];
         setDate(d => d || first || '');
@@ -256,6 +354,8 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
 
   useEffect(() => {
     if (!date || !type) return;
+    if (monthSlots && date.startsWith(month)) { setSlot(''); setSlots(monthSlots[date] || []); setLoadingSlots(false); return; }
+    if (loadingDays) return;
     let alive = true;
     setLoadingSlots(true); setSlot('');
     api<{ slots: string[] }>(`/api/appointments?action=availability&type=${encodeURIComponent(type.id)}&date=${date}`)
@@ -263,7 +363,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
       .catch(() => { if (alive) setSlots([]); })
       .finally(() => { if (alive) setLoadingSlots(false); });
     return () => { alive = false; };
-  }, [date, type?.id]);
+  }, [date, type?.id, monthSlots, loadingDays]);
 
   const pickType = (t: AppointmentType) => { if (!t.trial) setPlan(''); setTypeId(t.id); setDate(''); setSlot(''); setDays({}); setCursor({ y: ty, m: tm }); go(2); };
   const reset = () => { setDone(null); setSlot(''); setDate(''); setTypeId(''); setForm({ name: '', email: '', phone: '', notes: '' }); setErr(''); setCursor({ y: ty, m: tm }); go(1); };
@@ -275,6 +375,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
     try {
       const r = await api<{ booking: PublicBooking; token: string; fallback: boolean }>('/api/appointments?action=book', { typeId: type.id, start: slot, timezone: tz, ...form, plan: type.trial ? plan : '' });
       setDone(r);
+      monthCache.clear();
       requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     } catch (e2) {
       const ex = e2 as Error & { code?: string };
@@ -320,11 +421,12 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
     <Wrap bare={bare}>
       {heading}
       <div ref={topRef} className="scroll-mt-28" />
-      {!configured || !cfg.enabled || unavailable || !types.length ? fallbackCard : done ? (
+      {!configured || !cfg.enabled || unavailable || !types.length ? fallbackCard : done ? (<>
+        {done.booking.status === 'pending_payment' && <div className="mx-auto max-w-2xl"><Steps step={4} bn={bn} go={() => { /* finished steps */ }} paid /></div>}
         <Confirmation lang={lang} booking={done.booking} token={done.token} fallback={done.fallback} settings={settings} onAnother={reset} onChange={b => setDone(d => d && { ...d, booking: b })} />
-      ) : (
+      </>) : (
         <div className="rounded-3xl border border-fuchsia-300/40 dark:border-fuchsia-500/20 bg-white/70 dark:bg-[#12042b]/70 p-5 shadow-xl shadow-fuchsia-900/10 backdrop-blur sm:p-8">
-          <Steps step={step} bn={bn} go={go} />
+          <Steps step={step} bn={bn} go={go} paid={paid} />
 
           {step === 1 && (
             <div className="space-y-6">
@@ -332,7 +434,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
               {groups.map(g => (
                 <div key={g.key}>
                   <div className={label}>{g.title}</div>
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{g.items.map(t => <ServiceCard key={t.id} t={t} lang={lang} onPick={() => pickType(t)} />)}</div>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{g.items.map(t => <ServiceCard key={t.id} t={t} lang={lang} onPick={() => pickType(t)} onWarm={() => { loadMonth(t.id, `${ty}-${String(tm).padStart(2, '0')}`).catch(() => { /* ignore */ }); }} />)}</div>
                 </div>
               ))}
             </div>
@@ -349,7 +451,9 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                     <button type="button" disabled={!canNext} onClick={() => stepMonth(1)} aria-label="Next month" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-30"><ChevronRight size={18} /></button>
                   </div>
                   <div className="grid grid-cols-7 gap-1 text-center text-[12px] font-bold uppercase text-slate-400">{wd.map(w => <span key={w}>{w}</span>)}</div>
-                  <div className={`mt-1 grid grid-cols-7 gap-1 ${loadingDays ? 'opacity-50' : ''}`}>
+                  <div className="relative">
+                  {loadingDays && <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl bg-white/60 text-xs font-bold text-fuchsia-700 backdrop-blur-[1px] dark:bg-[#12042b]/60 dark:text-fuchsia-200"><Loader2 className="animate-spin" size={22} />{tl('Finding free times…', 'ফাঁকা সময় খোঁজা হচ্ছে…', 'جارٍ البحث عن المواعيد المتاحة…')}</div>}
+                  <div className={`mt-1 grid grid-cols-7 gap-1 ${loadingDays ? 'opacity-40' : ''}`}>
                     {cells.map((d, i) => {
                       if (!d) return <span key={i} />;
                       const ds = ymd(cursor.y, cursor.m, d);
@@ -363,6 +467,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                       );
                     })}
                   </div>
+                  </div>
                   {!loadingDays && !Object.keys(days).length && <p className="mt-3 text-center text-xs text-slate-500">{tl('No free times this month — try the next month.', 'এই মাসে ফাঁকা সময় নেই — পরের মাস দেখুন।')}</p>}
                 </div>
 
@@ -371,7 +476,9 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                     <span className="font-bold text-slate-700 dark:text-slate-200">{date ? fmtDate(`${date}T12:00:00Z`, 'UTC', bn) : (tl('Pick a date', 'একটি তারিখ বেছে নিন'))}</span>
                     <span className="inline-flex items-center gap-1"><Globe2 size={12} />{tz}</span>
                   </div>
-                  {!date ? <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-white/10">{tl('Choose a highlighted day on the calendar.', 'বাম পাশের ক্যালেন্ডার থেকে রঙিন তারিখে ক্লিক করুন।')}</p>
+                  {!date && loadingDays ? (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-hidden>{Array.from({ length: 6 }, (_, i) => <span key={i} className="h-11 animate-pulse rounded-xl bg-slate-200/70 dark:bg-white/10" />)}</div>
+                  ) : !date ? <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-white/10">{tl('Choose a highlighted day on the calendar.', 'বাম পাশের ক্যালেন্ডার থেকে রঙিন তারিখে ক্লিক করুন।')}</p>
                     : loadingSlots ? <div className="flex justify-center py-8"><Loader2 className="animate-spin text-fuchsia-500" /></div>
                     : slots.length ? (
                       <div className="grid max-h-[22rem] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
@@ -406,6 +513,13 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                       ? (tl('Free trial — you get the meeting link right away. After the trial we agree the plan, payment and weekly timetable together.', 'ফ্রি ট্রায়াল — নিশ্চিত করলেই মিটিং লিংক পাবেন। ট্রায়ালের পর প্ল্যান, পেমেন্ট ও সাপ্তাহিক রুটিন ঠিক করা হবে।'))
                       : (tl('Free session — you get the meeting link the moment you confirm.', 'ফ্রি সেশন — নিশ্চিত করার সাথে সাথে মিটিং লিংক পাবেন।'))}
                 </div>
+                {paid && !!cfg.payment?.methods?.length && (
+                  <div className="mt-3">
+                    <div className="text-[11.5px] font-bold uppercase tracking-widest text-slate-500">{tl('Pay with', 'পেমেন্ট মাধ্যম', 'الدفع عبر')}</div>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">{cfg.payment.methods.map(x => <span key={x.id} className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[12px] font-bold text-slate-700 ring-1 ring-slate-200 dark:bg-white/5 dark:text-slate-200 dark:ring-white/10"><span className="h-2 w-2 rounded-full" style={{ background: brandOf(x.label) }} />{x.label}</span>)}</div>
+                    <p className="mt-1.5 text-[12px] text-slate-500 dark:text-slate-400">{tl(`You can pay now or later — your time is held for ${cfg.payment.holdHours} hours.`, `এখনই বা পরে পেমেন্ট করতে পারবেন — সময়টি ${num(cfg.payment.holdHours, bn)} ঘণ্টা সংরক্ষিত থাকবে।`, `يمكنك الدفع الآن أو لاحقًا — يبقى موعدك محجوزًا ${cfg.payment.holdHours} ساعة.`)}</p>
+                  </div>
+                )}
                 <button type="button" onClick={() => go(2)} className="mt-3 text-xs font-bold text-fuchsia-600 hover:underline dark:text-fuchsia-300">{tl('← Change time', '← সময় পরিবর্তন')}</button>
               </div>
 

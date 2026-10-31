@@ -64,6 +64,10 @@ const loadRanges = async (fromMs: number, toMs: number): Promise<Range[]> => {
   return docs.flatMap(d => d?.data.ranges || []).filter(live);
 };
 
+/** Reservations touching an owner-local date range (inclusive), read in one parallel batch. */
+export const takenForOwnerRange = async (s: AppointmentSettings, firstDate: string, lastDate: string) =>
+  loadRanges(zonedToUtc(firstDate, '00:00', s.timezone), zonedToUtc(lastDate, '00:00', s.timezone) + 86400_000);
+
 export const takenForOwnerDate = async (s: AppointmentSettings, date: string) => {
   const from = zonedToUtc(date, '00:00', s.timezone);
   return loadRanges(from, from + 86400_000);

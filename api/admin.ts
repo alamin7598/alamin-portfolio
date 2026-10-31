@@ -60,7 +60,7 @@ const sanitizeAppointments = (raw: any): AppointmentSettings => {
     types: types.length ? types : normalizeSettings(null).types,
     payment: {
       enabled: !!s.payment.enabled,
-      holdHours: clampN(s.payment.holdHours, 1, 168, 12),
+      holdHours: clampN(s.payment.holdHours, 1, 168, 24),
       methods: (s.payment.methods || []).slice(0, 8).map((m, i) => ({
         id: slug(m?.id) || `method-${i + 1}`,
         label: String(m?.label || 'Payment').slice(0, 60),
