@@ -679,4 +679,11 @@ export const AR: Record<string, string> = {
   "Operating Systems": "أنظمة التشغيل",
   "2020 – 2023": "2020 – 2023",
   "Present": "حتى الآن",
+  "Quran & Tajweed": "القرآن والتجويد",
+  "Islamic Teaching": "التعليم الإسلامي",
+  "Operations": "العمليات",
+  "IT Support": "الدعم التقني",
+  "Web Development": "تطوير الويب",
+  "AI": "الذكاء الاصطناعي",
+  "Quran": "القرآن",
 };
