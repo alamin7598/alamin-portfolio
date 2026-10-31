@@ -23,12 +23,12 @@ import { BioStatement, ToolkitRings, TechOrbit, Icon3D } from './components/Show
 import { GreetingPill, ArabicSalam, WelcomePill, HeroStats, HeroCardFx } from './components/HeroExtras';
 import { ServicesSection, FaqSection } from './components/Services';
 import type { SiteSettings } from './data/siteData';
-import { motion, useScroll, useSpring, animate, useInView, AnimatePresence } from 'motion/react';
+import { motion, useScroll, useSpring, animate, useInView, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   Menu, X, Download, Phone, Mail, MapPin, Globe, Calendar, CalendarCheck, Heart, Share2,
   Briefcase, GraduationCap, Award, CheckCircle2, ChevronRight,
   Code, Database, Zap, MonitorPlay, Sparkles,
-  Moon, Sun, Quote, ExternalLink, Github, Printer, Filter, Languages, Lock, Linkedin, Facebook, Twitter, Instagram, Youtube, MessageCircle, ArrowUp, Star, Clock, FolderGit2, Type
+  Moon, Sun, Quote, ExternalLink, Github, Printer, Filter, Languages, Linkedin, Facebook, Twitter, Instagram, Youtube, MessageCircle, ArrowUp, Star, Clock, FolderGit2, Type, ShieldCheck
 } from 'lucide-react';
 
 
@@ -640,30 +640,56 @@ const SocialLinks = ({ s, size, className, big = false }: { s: SiteSettings, siz
 
 
 
+const ROLE_MS = 3200;
+/** Rotating roles in a glass pill: soft blur cross-fade plus a slim progress bar. Pauses on hover/focus. */
 const RoleCarousel = ({ roles }: { roles: string[] }) => {
   const [index, setIndex] = React.useState(0);
+  const [paused, setPaused] = React.useState(false);
+  const reduce = useReducedMotion();
+  const count = roles.length;
 
+  React.useEffect(() => { setIndex(0); }, [roles]);
   React.useEffect(() => {
-    const timer = setInterval(() => {
-      setIndex((prev) => (prev + 1) % roles.length);
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [roles]);
+    if (paused || count < 2) return;
+    const timer = setTimeout(() => setIndex(prev => (prev + 1) % count), ROLE_MS);
+    return () => clearTimeout(timer);
+  }, [index, paused, count]);
+
+  if (!count) return null;
+  const role = roles[index % count];
 
   return (
-    <div className="hero-roles h-16 sm:h-12 w-full flex justify-center items-center relative overflow-hidden">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={index}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -20 }}
-          transition={{ duration: 0.5, ease: "easeInOut" }}
-          className="absolute w-full text-center text-fuchsia-500 font-bold px-4 leading-tight text-lg md:text-xl"
-        >
-          {roles[index]}
-        </motion.div>
-      </AnimatePresence>
+    <div
+      className="hero-roles mt-4 sm:mt-5 flex w-full flex-col items-center gap-2.5 px-2"
+      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
+    >
+      <div className="hero-role-slot flex h-[4.25rem] w-full items-center justify-center sm:h-14" aria-live="polite" aria-atomic="true">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={index}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.97, filter: 'blur(8px)' }}
+            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.97, filter: 'blur(8px)' }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="inline-flex max-w-full items-center gap-2.5 rounded-2xl border border-fuchsia-300/60 bg-white/70 px-4 py-2.5 shadow-lg shadow-fuchsia-900/10 backdrop-blur-md dark:border-fuchsia-400/25 dark:bg-white/[0.06] dark:shadow-fuchsia-950/40 sm:rounded-full sm:px-6"
+          >
+            <Sparkles size={16} className="shrink-0 text-amber-500 dark:text-amber-300" aria-hidden="true" />
+            <span className="text-balance text-[15px] font-semibold leading-snug text-fuchsia-700 dark:text-fuchsia-200 sm:text-lg">{role}</span>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+      {count > 1 && (
+        <div className="h-[3px] w-24 overflow-hidden rounded-full bg-slate-300/60 dark:bg-white/10" aria-hidden="true">
+          <motion.div
+            key={`${index}-${paused}`}
+            className="h-full origin-left rounded-full bg-gradient-to-r from-fuchsia-500 via-purple-500 to-amber-400"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: paused || reduce ? 0.2 : ROLE_MS / 1000, ease: 'linear' }}
+          />
+        </div>
+      )}
     </div>
   );
 };
@@ -916,6 +942,23 @@ export default function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+  // Shared links (#projects, #contact, #project-<id> …) must land on their section. The page is built
+  // after load, so the browser's own jump finds nothing; retry while content above settles, and stop
+  // as soon as the visitor scrolls or taps themselves.
+  useEffect(() => {
+    const raw = decodeURIComponent(window.location.hash.slice(1));
+    if (!raw || ['admin', 'terms', 'privacy'].includes(raw) || raw.startsWith('blog/') || raw.startsWith('booking/')) return;
+    const id = raw.startsWith('project-') ? 'projects' : raw;
+    let cancelled = false;
+    const stop = () => { cancelled = true; };
+    const events = ['wheel', 'touchmove', 'keydown'] as const;
+    events.forEach(e => window.addEventListener(e, stop, { passive: true }));
+    const timers = [0, 200, 600, 1200, 2200, 3500].map(ms => window.setTimeout(() => {
+      if (cancelled) return;
+      document.getElementById(id)?.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' });
+    }, ms));
+    return () => { timers.forEach(clearTimeout); events.forEach(e => window.removeEventListener(e, stop)); };
+  }, []);
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(true); // default to dark mode
@@ -1071,13 +1114,23 @@ export default function App() {
 
   // Display controls: one pill holding three round buttons, each icon in its own accent (same pattern in both themes)
   const prefBtn = 'flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.06] shadow-sm transition-all hover:scale-105 hover:border-fuchsia-300 dark:hover:border-fuchsia-400/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400';
-  const prefTools = (
+  const adminLabel = tl('Admin login', 'অ্যাডমিন লগইন');
+  const toolsPill = (withAdmin: boolean) => (
     <div role="group" aria-label={tl('Display settings', 'প্রদর্শন সেটিংস')} className="flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 p-1 backdrop-blur">
       <button type="button" onClick={() => setLanguage(nextLang(language))} className={prefBtn} title={LANG_LABEL[nextLang(language)]} aria-label={`Language: ${LANG_LABEL[language]} (switch to ${LANG_LABEL[nextLang(language)]})`}><Languages size={16} className="text-amber-500 dark:text-amber-400" /></button>
       <button type="button" onClick={() => setFontSizeIndex((prev) => (prev + 1) % 3)} className={prefBtn} title="Text size" aria-label="Change text size"><Type size={16} className="text-fuchsia-600 dark:text-fuchsia-300" /></button>
       <button type="button" onClick={() => setIsDarkMode(!isDarkMode)} className={prefBtn} title={isDarkMode ? 'Light mode' : 'Dark mode'} aria-label="Toggle dark mode">{isDarkMode ? <Sun size={16} className="text-amber-400" /> : <Moon size={16} className="text-fuchsia-600" />}</button>
+      {withAdmin && (
+        <>
+          {/* Admin sits in the same pill on tablet/desktop; phones get it in the menu to keep the bar uncluttered */}
+          <span aria-hidden="true" className="mx-0.5 hidden h-5 w-px bg-slate-300 dark:bg-white/15 sm:block" />
+          <a href="#admin" className={`${prefBtn} hidden sm:flex`} title={adminLabel} aria-label={adminLabel}><ShieldCheck size={16} className="text-sky-500 dark:text-sky-400" /></a>
+        </>
+      )}
     </div>
   );
+  const prefTools = toolsPill(false);
+  const headerTools = toolsPill(true);
 
   const leave = () => { window.location.hash = ''; window.scrollTo(0, 0); };
   if (route === '#admin') return <Suspense fallback={null}><AdminApp exit={leave} /></Suspense>;
@@ -1133,12 +1186,12 @@ export default function App() {
               </a>
             ))}
             <a href="#appointment" className="ml-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2 text-[12.5px] font-bold text-white shadow-md shadow-fuchsia-900/25 transition hover:brightness-110"><CalendarCheck size={14} />{tl('Book a Call', 'কল বুক করুন')}</a>
-            <div className="ml-1">{prefTools}</div>
+            <div className="ml-1">{headerTools}</div>
           </div>
 
           {/* Mobile Nav Toggle */}
           <div className="xl:hidden flex items-center gap-3">
-            {prefTools}
+            {headerTools}
             <button 
               className="text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-white"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -1173,6 +1226,9 @@ export default function App() {
                 {link.name}
               </a>
             ))}
+            <a href="#admin" onClick={() => setMobileMenuOpen(false)} className="sm:hidden mt-1 inline-flex items-center gap-2 border-t border-slate-200 dark:border-white/10 pt-4 text-[12.5px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 hover:text-fuchsia-400 transition-colors">
+              <ShieldCheck size={15} className="text-sky-500 dark:text-sky-400" />{adminLabel}
+            </a>
           </motion.div>
           </>
         )}
@@ -1226,14 +1282,6 @@ export default function App() {
           </motion.p>
 
           <RoleCarousel roles={siteCtx.content.heroRoles[language]} />
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.6 }}
-            className="hero-tagline -mt-1 mb-2 font-display text-base italic text-slate-500 dark:text-slate-400"
-          >
-            {tl('Building with code, AI and faith.', 'কোড, এআই আর বিশ্বাস নিয়ে গড়ি।')}
-          </motion.p>
           <HeroStats lang={language} projects={site.data.projects.filter(p => p.visible).length} categories={new Set(site.data.projects.filter(p => p.visible).map(p => p.category)).size} />
           </div>
         </div>
@@ -1453,13 +1501,7 @@ export default function App() {
                 <a href="#terms" className="hover:text-fuchsia-500 transition-colors">{tl('Terms & Conditions', 'শর্তাবলি')}</a>
                 <span aria-hidden className="text-slate-400">•</span>
                 <a href="#privacy" className="hover:text-fuchsia-500 transition-colors">{tl('Privacy Policy', 'গোপনীয়তা নীতি')}</a>
-                <span aria-hidden className="text-slate-400">•</span>
-                <a href="#admin" className="inline-flex items-center gap-1.5 hover:text-fuchsia-500 transition-colors"><Lock size={13} />{tl('Admin login', 'অ্যাডমিন লগইন')}</a>
               </div>
-            </div>
-            <div className="flex items-center gap-3 lg:pr-20">
-              {prefTools}
-              <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3.5 py-2 text-[12.5px] font-bold text-white hover:opacity-90 transition-opacity"><ArrowUp size={13} />{tl('Top', 'উপরে')}</button>
             </div>
           </div>
         </div>
