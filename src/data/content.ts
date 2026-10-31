@@ -41,7 +41,35 @@ export type MediaItem = { id: string; category: string; title: Bi; desc: Bi; url
 /** `src` is a URL served by /api/gallery (uploaded from the dashboard) or any https image link. */
 export type PhotoItem = { id: string; category: string; title: Bi; src: string };
 
+/** Header mark, profile photo framing and the phone bottom bar — edited under Dashboard › Branding. */
+export type BrandMark = 'photo' | 'logo' | 'initials';
+export type BrandShape = 'circle' | 'rounded' | 'square';
+/** Framing of a photo in a fixed box: zoom in %, focus point in % of the image. */
+export type Crop = { zoom: number; x: number; y: number };
+export type Branding = {
+  /** Uploaded profile photo URL. Empty = the built-in photo. Used in the hero, header and footer. */
+  photo: string;
+  /** Uploaded brand logo (used when mark = 'logo'). */
+  logo: string;
+  mark: BrandMark;
+  initials: string;
+  shape: BrandShape;
+  /** Header mark size in px (phones use up to 44). */
+  size: number;
+  headerCrop: Crop;
+  heroCrop: Crop;
+  ring: boolean;
+  status: boolean;
+  showName: boolean;
+};
+export const MOBILE_NAV_KEYS = ['home', 'classes', 'book', 'blog', 'contact', 'services', 'projects', 'media', 'reviews', 'profile', 'whatsapp'] as const;
+export type MobileNavKey = typeof MOBILE_NAV_KEYS[number];
+/** Bottom bar on phones. The middle item is drawn as a raised, highlighted button. */
+export type MobileNav = { enabled: boolean; items: MobileNavKey[] };
+
 export type SiteContent = {
+  branding: Branding;
+  mobileNav: MobileNav;
   media: { heading: Bi; text: Bi; categories: MediaCategory[]; items: MediaItem[]; photoHeading: Bi; photoCategories: MediaCategory[]; photos: PhotoItem[] };
   heroRoles: Bi<string[]>;
   services: ServiceItem[];
@@ -55,7 +83,35 @@ export type SiteContent = {
 const b = (en: string, bn: string): Bi => ({ en, bn });
 const bl = (en: string[], bn: string[]): Bi<string[]> => ({ en, bn });
 
+export const defaultBranding: Branding = {
+  photo: '', logo: '', mark: 'photo', initials: 'AA', shape: 'circle', size: 44,
+  headerCrop: { zoom: 100, x: 50, y: 18 },
+  heroCrop: { zoom: 100, x: 50, y: 18 },
+  ring: true, status: true, showName: true,
+};
+export const defaultMobileNav: MobileNav = { enabled: true, items: ['home', 'classes', 'book', 'blog', 'contact'] };
+
+const clampN = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+const cropOf = (c: any, d: Crop): Crop => ({ zoom: clampN(c?.zoom, 100, 300, d.zoom), x: clampN(c?.x, 0, 100, d.x), y: clampN(c?.y, 0, 100, d.y) });
+export const mergeBranding = (b?: Partial<Branding> | null): Branding => {
+  const d = defaultBranding;
+  return {
+    ...d, ...(b || {}),
+    mark: (['photo', 'logo', 'initials'] as const).includes(b?.mark as BrandMark) ? b!.mark! : d.mark,
+    shape: (['circle', 'rounded', 'square'] as const).includes(b?.shape as BrandShape) ? b!.shape! : d.shape,
+    size: clampN(b?.size, 32, 64, d.size),
+    headerCrop: cropOf(b?.headerCrop, d.headerCrop),
+    heroCrop: cropOf(b?.heroCrop, d.heroCrop),
+  };
+};
+const mergeMobileNav = (n?: Partial<MobileNav> | null): MobileNav => {
+  const items = (Array.isArray(n?.items) ? n!.items : defaultMobileNav.items).filter((k): k is MobileNavKey => (MOBILE_NAV_KEYS as readonly string[]).includes(k)).slice(0, 5);
+  return { enabled: typeof n?.enabled === 'boolean' ? n.enabled : defaultMobileNav.enabled, items: items.length >= 3 ? items : defaultMobileNav.items };
+};
+
 export const defaultContent: SiteContent = {
+  branding: defaultBranding,
+  mobileNav: defaultMobileNav,
   media: {
     heading: b('Watch & Listen', 'দেখুন ও শুনুন'),
     text: b('Salah teaching, Quran recitations and recorded classes — straight from my YouTube channel.', 'নামাজ শিক্ষা, কুরআন তিলাওয়াত ও ক্লাসের রেকর্ড — সরাসরি আমার ইউটিউব চ্যানেল থেকে।'),
@@ -183,6 +239,8 @@ export const defaultContent: SiteContent = {
 
 /** Merge saved content over defaults, section by section (a missing section falls back to the default). */
 export const mergeContent = (saved?: Partial<SiteContent> | null): SiteContent => ({
+  branding: mergeBranding(saved?.branding),
+  mobileNav: mergeMobileNav(saved?.mobileNav),
   media: (() => {
     const m = { ...defaultContent.media, ...(saved?.media || {}) };
     if (!Array.isArray(m.categories) || !m.categories.length) m.categories = defaultContent.media.categories;

@@ -10,6 +10,8 @@ import { MediaSection } from './components/MediaSection';
 import { LegalPage } from './components/LegalPage';
 import { BlogSection, BlogPage } from './components/Blog';
 import { SiteContext } from './data/siteContext';
+import { BrandMark, CropImg, brandPhoto } from './components/Brand';
+import { MobileNav, mobileNavPad } from './components/MobileNav';
 import { ProfileCard } from './components/ProfileCard';
 import { PlatformCards, AutomationsSection } from './components/Platforms';
 import { JourneySection } from './components/Journey';
@@ -988,6 +990,8 @@ export default function App() {
   // Arabic: every { en, bn } value also gets its Arabic (stored, else the built-in dictionary, else English)
   const site = useMemo(() => (language === 'ar' ? { ...rawSite, data: fillAr(rawSite.data), ctx: fillAr(rawSite.ctx) } : rawSite), [rawSite, language]);
   const siteCtx = site.ctx;
+  const brand = siteCtx.content.branding;
+  const navOn = siteCtx.content.mobileNav.enabled;
   const [fontSizeIndex, setFontSizeIndex] = useState(1); // 0 = Small, 1 = Normal, 2 = Large
   const [showScroll, setShowScroll] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
@@ -1161,7 +1165,7 @@ export default function App() {
   }
   if (route.startsWith('#blog/')) {
     const toBlog = () => { window.location.href = '/#blog'; };
-    return <BlogPage route={route} lang={language} exit={toBlog} tools={prefTools} />;
+    return <BlogPage route={route} lang={language} exit={toBlog} tools={prefTools} nav={navOn ? <MobileNav cfg={siteCtx.content.mobileNav} whatsapp={site.data.settings.whatsapp} onHome={false} activeKey="blog" /> : null} />;
   }
   if (route === '#review') {
     const toReviews = () => { window.location.hash = '#testimonials'; setTimeout(() => document.getElementById('testimonials')?.scrollIntoView(), 80); };
@@ -1171,7 +1175,7 @@ export default function App() {
 
   return (
     <SiteContext.Provider value={siteCtx}>
-    <div className={`min-h-screen bg-transparent text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${fontClass(language)}`}>
+    <div className={`min-h-screen bg-transparent text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${fontClass(language)} ${navOn ? mobileNavPad : ''}`}>
       
       <Background3D dark={isDarkMode} />
       <motion.div className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-fuchsia-400 to-purple-600 z-[100] origin-left" style={{ scaleX }} />
@@ -1180,19 +1184,8 @@ export default function App() {
       <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white dark:bg-[#05011a]/95 backdrop-blur-md border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 shadow-lg' : 'bg-transparent py-6'}`}>
         <div className="container-site gutter-x !max-w-[calc(var(--container)_+_2_*_var(--gutter))] flex justify-between items-center gap-4">
           <a href="#home" className="flex items-center gap-3 shrink-0 mr-2 sm:mr-6">
-            <div className="relative shrink-0"><div className="w-10 h-10 bg-fuchsia-600 rounded-full ring-2 ring-fuchsia-500 shadow-lg shadow-fuchsia-500/40 flex items-center justify-center font-bold text-black text-xl overflow-hidden shrink-0">
-              <img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" onError={(e) => {
-                (e.target as HTMLImageElement).style.display = 'none';
-                (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
-              }} />
-              <span className="hidden">AA</span>
-            </div>
-              <span className="absolute -bottom-0.5 -right-0.5 flex h-3 w-3" title={tl('Available now', 'এখন সক্রিয়')}>
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
-                <span className="relative inline-flex h-3 w-3 rounded-full bg-green-500 ring-2 ring-white dark:ring-[#05011a]" />
-              </span>
-            </div>
-            <div className="flex flex-col leading-none">
+            <BrandMark b={brand} capOnPhone alt={`${currentLangData.hero.name} logo`} />
+            <div className={`flex flex-col leading-none ${brand.showName ? '' : 'sr-only'}`}>
               <div className="flex items-center gap-2">
                 <span className="text-lg font-display font-bold tracking-tight text-slate-900 dark:text-white uppercase whitespace-nowrap">{currentLangData.hero.name}</span>
               </div>
@@ -1279,11 +1272,7 @@ export default function App() {
             <div className="absolute -inset-5 rounded-full bg-fuchsia-500/30 blur-2xl" />
             <div className="absolute -inset-[5px] rounded-full motion-safe:animate-[spin_8s_linear_infinite]" style={{ background: 'conic-gradient(from 0deg, #d946ef, #6366f1, #22d3ee, #d946ef)' }} />
             <div className="absolute inset-0 rounded-full overflow-hidden bg-white ring-4 ring-white dark:ring-[#090226] shadow-2xl">
-              <img src={profileImg} alt="Al Amin" className="w-full h-full object-cover" style={{ objectPosition: '50% 18%' }} onError={(e) => {
-                (e.target as HTMLImageElement).style.display = 'none';
-                (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
-              }} />
-              <span className="hidden absolute inset-0 flex items-center justify-center font-display text-5xl font-bold text-slate-900">AA</span>
+              <CropImg src={brandPhoto(brand)} crop={brand.heroCrop} alt={currentLangData.hero.name} />
             </div>
           </motion.div>
 
@@ -1318,7 +1307,7 @@ export default function App() {
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="profile" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
         <div className="container-site">
           <SectionHeading subtitle={currentLangData.profile.subtitle} title={currentLangData.profile.title} />
-          <ProfileCard lang={language} settings={site.data.settings} photo={profileImg} name={currentLangData.hero.name} onResume={handleResume} social={<SocialLinks s={site.data.settings} size={15} className="flex items-center gap-2" />} />
+          <ProfileCard lang={language} settings={site.data.settings} photo={brandPhoto(brand)} name={currentLangData.hero.name} onResume={handleResume} social={<SocialLinks s={site.data.settings} size={15} className="flex items-center gap-2" />} />
 
           <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="mt-8 relative overflow-hidden rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12042b]/80 p-6 sm:p-8 backdrop-blur">
             <HoverGlowBackground />
@@ -1499,7 +1488,7 @@ export default function App() {
               <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
                 <div className="lg:col-span-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-14 h-14 rounded-full ring-2 ring-fuchsia-500/50 overflow-hidden shrink-0 bg-fuchsia-900/20"><img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" /></div>
+                    <BrandMark b={brand} size={56} status={false} alt={`${currentLangData.hero.name} logo`} />
                     <div>
                       <div className="font-display text-lg font-bold text-slate-900 dark:text-white">{currentLangData.hero.name}</div>
                       <div className="text-xs font-semibold text-amber-600 dark:text-amber-300">{(currentLangData.footer as any).role || 'Hafez, Educator & AI Technologist'}</div>
@@ -1547,7 +1536,7 @@ export default function App() {
         initial={{ opacity: 0, y: 50, scale: 0.9 }}
         animate={{ opacity: toastMessage ? 1 : 0, y: toastMessage ? 0 : 50, scale: toastMessage ? 1 : 0.9 }}
         transition={{ duration: 0.3 }}
-        className={`fixed bottom-8 left-1/2 -translate-x-1/2 z-50 pointer-events-none`}
+        className={`fixed ${navOn ? 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-8' : 'bottom-8'} left-1/2 -translate-x-1/2 z-50 pointer-events-none`}
       >
         <div className="bg-slate-900 text-white px-6 py-3 rounded-full shadow-2xl flex items-center gap-3 border border-slate-800">
           <CheckCircle2 size={18} className="text-green-500" />
@@ -1556,7 +1545,7 @@ export default function App() {
       </motion.div>
 
       {/* Floating Action Buttons */}
-      <div className="fixed bottom-4 right-3 sm:bottom-6 sm:right-6 z-[100] flex flex-col-reverse gap-2.5 sm:gap-3 items-end pointer-events-none">
+      <div className={`fixed ${navOn ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))]' : 'bottom-4'} right-3 sm:right-6 md:bottom-6 z-[100] flex flex-col-reverse gap-2.5 sm:gap-3 items-end pointer-events-none`}>
         <WhatsAppWidget language={language} phoneNumber={site.data.settings.whatsapp} />
         <AiChatbotWidget language={language} settings={site.data.settings} />
         <AnimatePresence>
@@ -1576,6 +1565,7 @@ export default function App() {
           )}
         </AnimatePresence>
       </div>
+      <MobileNav cfg={siteCtx.content.mobileNav} whatsapp={site.data.settings.whatsapp} onHome />
     </div>
     </SiteContext.Provider>
   );
