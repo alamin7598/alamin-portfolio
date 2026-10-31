@@ -53,6 +53,17 @@ export const renderMarkdown = (md: string): string => {
       out.push(`<blockquote>${q.map(inline).join('<br />')}</blockquote>`);
       continue;
     }
+    // GitHub-style table: | a | b | followed by |---|---|
+    if (t.startsWith('|') && /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$/.test((lines[i + 1] || '').trim())) {
+      flush();
+      const cells = (row: string) => row.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      const headRow = cells(t);
+      const rows: string[][] = [];
+      for (i += 2; i < lines.length && lines[i].trim().startsWith('|'); i++) rows.push(cells(lines[i]));
+      i--;
+      out.push(`<div class="table-wrap"><table><thead><tr>${headRow.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${headRow.map((_, k) => `<td>${inline(r[k] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+      continue;
+    }
     const ul = /^\s*[-*+]\s+/, ol = /^\s*\d+[.)]\s+/;
     if (ul.test(line) || ol.test(line)) {
       flush();
