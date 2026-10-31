@@ -1,6 +1,6 @@
 import { handle, json, readBody, origin, HttpError, type Req, type Res } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
-import { cancelBooking, createBooking, icsFor, loadBookingByToken, loadSettings, submitPayment, takenForOwnerDate, toPublic } from './_lib/booking.js';
+import { cancelBooking, createBooking, icsFor, loadBookingByToken, loadSettings, submitPayment, takenForOwnerDate, takenForOwnerRange, toPublic } from './_lib/booking.js';
 import { isDateStr, ownerDateOf, slotsForDate } from './_lib/schedule.js';
 import { clientIp } from './_lib/http.js';
 
@@ -28,21 +28,25 @@ export default handle(async (req: Req, res: Res) => {
       const taken = await takenForOwnerDate(s, date);
       return json(res, 200, { slots: slotsForDate(s, type, date, now, taken).map(ms => new Date(ms).toISOString()), timezone: s.timezone });
     }
-    // month overview: which dates have at least one free slot
+    // Month overview: every free slot of the month in one response. All reservations for the month
+    // are read in a single parallel batch (reading day by day took ~9 s), so the calendar and the
+    // times of any day show without another request.
     const month = String(req.query.month || '');
     if (!/^\d{4}-\d{2}$/.test(month)) throw new HttpError(400, 'Bad month', 'bad_month');
     const [y, m] = month.split('-').map(Number);
     const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    const days: Record<string, number> = {};
     const today = ownerDateOf(now, s.timezone);
-    for (let d = 1; d <= last; d++) {
-      const ds = `${month}-${String(d).padStart(2, '0')}`;
-      if (ds < today) continue;
-      const taken = await takenForOwnerDate(s, ds);
-      const n = slotsForDate(s, type, ds, now, taken).length;
-      if (n) days[ds] = n;
+    const dates = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`).filter(ds => ds >= today);
+    const days: Record<string, number> = {};
+    const slots: Record<string, string[]> = {};
+    if (dates.length) {
+      const taken = await takenForOwnerRange(s, dates[0], dates[dates.length - 1]);
+      for (const ds of dates) {
+        const list = slotsForDate(s, type, ds, now, taken);
+        if (list.length) { days[ds] = list.length; slots[ds] = list.map(ms => new Date(ms).toISOString()); }
+      }
     }
-    return json(res, 200, { days, timezone: s.timezone });
+    return json(res, 200, { days, slots, timezone: s.timezone });
   }
 
   if (action === 'book' && req.method === 'POST') {

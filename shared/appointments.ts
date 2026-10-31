@@ -74,7 +74,7 @@ export const defaultAppointmentSettings: AppointmentSettings = {
   ),
   payment: {
     enabled: true,
-    holdHours: 12,
+    holdHours: 24,
     methods: [
       { id: 'bkash', label: 'bKash (Send Money)', account: '', instructions: bi('Send Money to this personal number and use your name as the reference.', 'এই পার্সোনাল নম্বরে সেন্ড মানি করুন, রেফারেন্সে আপনার নাম লিখুন।') },
       { id: 'nagad', label: 'Nagad (Send Money)', account: '', instructions: bi('Send Money to this personal number.', 'এই পার্সোনাল নম্বরে সেন্ড মানি করুন।') },
