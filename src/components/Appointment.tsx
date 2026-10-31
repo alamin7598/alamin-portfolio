@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { CalendarDays, CalendarPlus, CheckCircle2, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Globe2, Loader2, MessageCircle, Send, Video, XCircle } from 'lucide-react';
+import { CalendarDays, CalendarPlus, CheckCircle2, Check, Star, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Globe2, Loader2, MessageCircle, Send, Video, XCircle } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
 import { useSite } from '../data/siteContext';
 import { isPaidType, type AppointmentType, type Provider, type PublicBooking } from '../../shared/appointments';
@@ -143,6 +143,9 @@ export const PaymentPanel = ({ lang, booking, token, settings, onChange }: { lan
   );
 };
 
+/** Open the booking flow from anywhere on the page with a service (and optionally a plan) already chosen. */
+export const startBooking = (typeId: string, plan = '') => window.dispatchEvent(new CustomEvent('start-booking', { detail: { typeId, plan } }));
+
 /* ---------- booking wizard: 1 service → 2 date & time → 3 details ---------- */
 const Steps = ({ step, bn, go }: { step: number; bn: boolean; go: (n: number) => void }) => (
   <ol className="mb-6 flex flex-wrap items-center gap-2 text-[13px] font-bold">
@@ -181,14 +184,14 @@ const ServiceCard = ({ t, lang, onPick }: { t: AppointmentType; lang: Lang; onPi
   );
 };
 
-const SelectedService = ({ t, lang, onChange }: { t: AppointmentType; lang: Lang; onChange: () => void }) => {
+const SelectedService = ({ t, lang, plan, onChange }: { t: AppointmentType; lang: Lang; plan?: string; onChange: () => void }) => {
   const bn = lang === 'bn';
   return (
     <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-fuchsia-300/40 bg-fuchsia-500/5 p-3 pl-4 dark:border-fuchsia-500/20">
       <span className="h-3 w-3 rounded-full" style={{ background: t.color }} />
       <div className="min-w-0 flex-1">
         <div className="text-sm font-bold text-slate-900 dark:text-white">{t.title[lang]}</div>
-        <div className="text-[12.5px] text-slate-500 dark:text-slate-400">{num(t.duration, bn)} {bn ? 'মিনিট' : 'min'} · {providerLabel(t.provider, bn)} · {priceTag(t, bn)}</div>
+        <div className="text-[12.5px] text-slate-500 dark:text-slate-400">{num(t.duration, bn)} {bn ? 'মিনিট' : 'min'} · {providerLabel(t.provider, bn)} · {priceTag(t, bn)}{plan && t.trial ? ` · ${bn ? 'আগ্রহ' : 'Interested in'}: ${plan}` : ''}</div>
       </div>
       <button type="button" onClick={onChange} className="rounded-full border border-slate-200 px-3 py-1 text-xs font-bold text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300">{bn ? 'পরিবর্তন' : 'Change'}</button>
     </div>
@@ -216,9 +219,21 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
   const [err, setErr] = useState('');
   const [unavailable, setUnavailable] = useState(false);
   const [done, setDone] = useState<{ booking: PublicBooking; token: string; fallback: boolean } | null>(null);
+  const [plan, setPlan] = useState('');
   const tz = attendeeTz();
   const topRef = useRef<HTMLDivElement>(null);
   const go = (n: number) => { setStep(n); requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })); };
+
+  useEffect(() => {
+    const onStart = (e: Event) => {
+      const { typeId: id, plan: p } = (e as CustomEvent<{ typeId: string; plan: string }>).detail;
+      const t = types.find(x => x.id === id) || types.find(x => x.trial);
+      setDone(null); setPlan(p || '');
+      if (t) { setTypeId(t.id); setDate(''); setSlot(''); setDays({}); setCursor({ y: ty, m: tm }); go(2); } else go(1);
+    };
+    window.addEventListener('start-booking', onStart);
+    return () => window.removeEventListener('start-booking', onStart);
+  }, [types, ty, tm]);
 
   const month = `${cursor.y}-${String(cursor.m).padStart(2, '0')}`;
   useEffect(() => {
@@ -249,7 +264,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
     return () => { alive = false; };
   }, [date, type?.id]);
 
-  const pickType = (t: AppointmentType) => { setTypeId(t.id); setDate(''); setSlot(''); setDays({}); setCursor({ y: ty, m: tm }); go(2); };
+  const pickType = (t: AppointmentType) => { if (!t.trial) setPlan(''); setTypeId(t.id); setDate(''); setSlot(''); setDays({}); setCursor({ y: ty, m: tm }); go(2); };
   const reset = () => { setDone(null); setSlot(''); setDate(''); setTypeId(''); setForm({ name: '', email: '', phone: '', notes: '' }); setErr(''); setCursor({ y: ty, m: tm }); go(1); };
 
   const submit = async (e: React.FormEvent) => {
@@ -257,7 +272,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
     if (!type || !slot) return;
     setBusy(true); setErr('');
     try {
-      const r = await api<{ booking: PublicBooking; token: string; fallback: boolean }>('/api/appointments?action=book', { typeId: type.id, start: slot, timezone: tz, ...form });
+      const r = await api<{ booking: PublicBooking; token: string; fallback: boolean }>('/api/appointments?action=book', { typeId: type.id, start: slot, timezone: tz, ...form, plan: type.trial ? plan : '' });
       setDone(r);
       requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     } catch (e2) {
@@ -324,7 +339,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
 
           {step === 2 && type && (
             <>
-              <SelectedService t={type} lang={lang} onChange={() => go(1)} />
+              <SelectedService t={type} lang={lang} plan={plan} onChange={() => go(1)} />
               <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
                 <div className="rounded-2xl border border-slate-200 dark:border-white/10 p-4">
                   <div className="mb-3 flex items-center justify-between">
@@ -361,7 +376,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                       <div className="grid max-h-[22rem] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
                         {slots.map(s => (
                           <button key={s} type="button" onClick={() => { setSlot(s); go(3); }}
-                            className="rounded-xl border border-slate-200 px-2 py-2.5 text-sm font-bold text-slate-700 transition-all hover:border-fuchsia-500 hover:bg-fuchsia-500/10 dark:border-white/10 dark:text-slate-200">
+                            className="rounded-xl border border-slate-200 px-2 py-2.5 text-sm font-bold text-slate-700 transition-all hover:border-fuchsia-500 hover:bg-fuchsia-500/10 dark:border-white/10 dark:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-500">
                             {fmtTime(s, tz, bn)}
                           </button>
                         ))}
@@ -381,11 +396,14 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                   <div className="flex items-center gap-2"><Clock size={15} className="text-fuchsia-500" />{fmtTime(slot, tz, bn)} · {num(type.duration, bn)} {bn ? 'মিনিট' : 'min'}</div>
                   <div className="flex items-center gap-2"><Video size={15} className="text-fuchsia-500" />{providerLabel(type.provider, bn)}</div>
                   <div className="flex items-center gap-2"><Globe2 size={15} className="text-fuchsia-500" />{tz}</div>
+                  {type.trial && plan && <div className="flex items-center gap-2"><Star size={15} className="text-fuchsia-500" />{bn ? 'আগ্রহী প্ল্যান' : 'Interested in'}: <b>{plan}</b></div>}
                 </div>
                 <div className={`mt-4 rounded-xl px-3 py-2 text-[13px] ${paid ? 'bg-amber-400/15 text-amber-800 dark:text-amber-200' : 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'}`}>
                   {paid
                     ? (bn ? `ফি ${priceTag(type, true)}। বুকিংয়ের পর পেমেন্ট করুন — যাচাই হলেই মিটিং লিংক পাঠানো হবে।` : `Fee ${priceTag(type, false)}. Pay after booking — the meeting link is sent as soon as the payment is verified.`)
-                    : (bn ? 'ফ্রি সেশন — নিশ্চিত করার সাথে সাথে মিটিং লিংক পাবেন।' : 'Free session — you get the meeting link the moment you confirm.')}
+                    : type.trial
+                      ? (bn ? 'ফ্রি ট্রায়াল — নিশ্চিত করলেই মিটিং লিংক পাবেন। ট্রায়ালের পর প্ল্যান, পেমেন্ট ও সাপ্তাহিক রুটিন ঠিক করা হবে।' : 'Free trial — you get the meeting link right away. After the trial we agree the plan, payment and weekly timetable together.')
+                      : (bn ? 'ফ্রি সেশন — নিশ্চিত করার সাথে সাথে মিটিং লিংক পাবেন।' : 'Free session — you get the meeting link the moment you confirm.')}
                 </div>
                 <button type="button" onClick={() => go(2)} className="mt-3 text-xs font-bold text-fuchsia-600 hover:underline dark:text-fuchsia-300">{bn ? '← সময় পরিবর্তন' : '← Change time'}</button>
               </div>

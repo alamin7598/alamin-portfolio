@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3, PlayCircle, Bot, CalendarCheck, CalendarClock, CircleHelp, Download, FolderGit2, Layers, ListChecks, LogOut, Menu, MessageSquareQuote,
-  GraduationCap, Plug, Route, Save, Settings2, ShieldCheck, Newspaper, Sparkles, Type, Languages, Sun, Moon, Upload, X, CheckCircle2, AlertTriangle, Loader2, ExternalLink
+  GraduationCap, Plug, Route, Save, Settings2, ShieldCheck, Newspaper, Users, Sparkles, Type, Languages, Sun, Moon, Upload, X, CheckCircle2, AlertTriangle, Loader2, ExternalLink
 } from 'lucide-react';
 import { adminApi } from './api';
 import { BlogAdminPage } from './blogAdmin';
+import { StudentsPage } from './studentsAdmin';
 import { btnGhost, btnPrimary } from './ui';
 import { defaultSiteData } from '../data/siteData';
 import { defaultContent, mergeContent } from '../data/content';
@@ -15,12 +16,13 @@ import {
   PlatformsPage, AutomationsPage, MediaPage, JourneyPage, TeachingPage, HeroContactPage, IntegrationsPage, SecurityPage, BackupPage,
 } from './pages';
 
-type PageId = 'blog' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'integrations' | 'security' | 'backup';
+type PageId = 'students' | 'blog' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'integrations' | 'security' | 'backup';
 
 const NAV: { group: string; items: { id: PageId; label: string; icon: React.ReactNode }[] }[] = [
   { group: 'Dashboard', items: [{ id: 'overview', label: 'Overview', icon: <BarChart3 size={16} /> }] },
   { group: 'Appointments', items: [
     { id: 'appointments', label: 'Bookings', icon: <CalendarCheck size={16} /> },
+    { id: 'students', label: 'Students', icon: <Users size={16} /> },
     { id: 'availability', label: 'Availability', icon: <CalendarClock size={16} /> },
     { id: 'types', label: 'Session types', icon: <ListChecks size={16} /> },
     { id: 'integrations', label: 'Meet / Zoom / Email', icon: <Plug size={16} /> },
@@ -46,7 +48,7 @@ const NAV: { group: string; items: { id: PageId; label: string; icon: React.Reac
 
 /** Bangla labels for the dashboard chrome (sidebar, header, buttons). Page bodies stay in English. */
 const BN: Record<string, string> = {
-  Dashboard: 'ড্যাশবোর্ড', Overview: 'ওভারভিউ', Appointments: 'অ্যাপয়েন্টমেন্ট', Bookings: 'বুকিং', Availability: 'সময়সূচি', 'Session types': 'সেশনের ধরন',
+  Dashboard: 'ড্যাশবোর্ড', Overview: 'ওভারভিউ', Appointments: 'অ্যাপয়েন্টমেন্ট', Bookings: 'বুকিং', Students: 'ছাত্র তালিকা', Availability: 'সময়সূচি', 'Session types': 'সেশনের ধরন',
   'Meet / Zoom / Email': 'মিট / জুম / ইমেইল', 'Website content': 'ওয়েবসাইট কনটেন্ট', 'Hero & contact': 'হিরো ও যোগাযোগ', Projects: 'প্রজেক্ট', Reviews: 'রিভিউ',
   'Videos & Photos': 'ভিডিও ও ছবি', Blog: 'ব্লগ', Services: 'সার্ভিস', Teaching: 'শিক্ষাদান', 'Current focus': 'বর্তমান ফোকাস', Platforms: 'প্ল্যাটফর্ম', Automations: 'অটোমেশন',
   FAQ: 'প্রশ্নোত্তর', Account: 'অ্যাকাউন্ট', Security: 'নিরাপত্তা', Backup: 'ব্যাকআপ', 'Owner dashboard': 'মালিকের ড্যাশবোর্ড', 'View website': 'ওয়েবসাইট দেখুন',
@@ -162,6 +164,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       case 'reviews': return <ReviewsPage {...p} />;
       case 'media': return <MediaPage {...p} />;
       case 'blog': return <BlogAdminPage flash={flash} />;
+      case 'students': return <StudentsPage flash={flash} plans={[...doc.content.teaching.plans.map(x => x.name), ...doc.content.teaching.courses.map(x => x.name)]} />;
       case 'services': return <ServicesPage {...p} />;
       case 'teaching': return <TeachingPage {...p} />;
       case 'faq': return <FaqPage {...p} />;
@@ -175,7 +178,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
     }
   };
 
-  const noSave = page === 'blog' || page === 'appointments' || page === 'integrations' || page === 'security';
+  const noSave = page === 'students' || page === 'blog' || page === 'appointments' || page === 'integrations' || page === 'security';
 
   return (
     <div className="min-h-screen bg-[#07011a] text-slate-200">

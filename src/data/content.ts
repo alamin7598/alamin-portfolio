@@ -163,7 +163,7 @@ export const defaultContent: SiteContent = {
       currency: '$',
       courseNote: b('3 months · 36 live classes · certificate included · group of 6–10', '৩ মাস · ৩৬ লাইভ ক্লাস · সার্টিফিকেটসহ · গ্রুপ ৬–১০ জন'),
       planSubNote: b('40/55 min per lesson · Zoom / Meet / Teams', 'প্রতি ক্লাস ৪০/৫৫ মিনিট · Zoom / Meet / Teams'),
-      planNote: b('🇧🇩 30% special discount for students living in Bangladesh · Payment & classes via TeacherOn', '🇧🇩 বাংলাদেশে বসবাসকারী ছাত্রদের জন্য ৩০% বিশেষ ছাড় · পেমেন্ট ও ক্লাস TeacherOn-এর মাধ্যমে'),
+      planNote: b('🇧🇩 30% special discount for students living in Bangladesh · Monthly fee by bKash / Nagad / bank after the free trial', '🇧🇩 বাংলাদেশে বসবাসকারী ছাত্রদের জন্য ৩০% বিশেষ ছাড় · ফ্রি ট্রায়ালের পর বিকাশ / নগদ / ব্যাংকে মাসিক ফি'),
     },
     courses: [
       { id: 'quran-revolution-01', visible: true, popular: true, name: 'Quran Revolution 01', level: b('Basic', 'বেসিক'), points: bl(

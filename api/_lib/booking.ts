@@ -6,12 +6,21 @@ import { createMeeting, deleteMeeting } from './meet.js';
 import { confirmationHtml, ownerHtml, paymentPendingHtml, sendMail } from './mail.js';
 import { icsDate, ownerDateOf, slotsForDate, zonedToUtc, type Range } from './schedule.js';
 import { safeEqual } from './auth.js';
-import { defaultAppointmentSettings, isPaidType, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
+import { addFromTrial } from './students.js';
+import { LEGACY_PLAN_TYPE_IDS, defaultAppointmentSettings, isPaidType, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
 
 export type SiteDoc = { version: 1; settings?: any; projects?: any[]; testimonials?: any[]; content?: any; appointments?: AppointmentSettings };
 export const SITE = 'config/site.json';
 
 export const loadSiteDoc = () => getDoc<SiteDoc>(SITE);
+
+/** Monthly plans are no longer booked directly: swap them for the free trial class (once, when they are still saved). */
+const migrateTypes = (types: AppointmentSettings['types']) => {
+  if (!types.some(t => LEGACY_PLAN_TYPE_IDS.includes(t.id))) return types;
+  const rest = types.filter(t => !LEGACY_PLAN_TYPE_IDS.includes(t.id));
+  const trial = defaultAppointmentSettings.types.find(t => t.trial)!;
+  return rest.some(t => t.trial) ? rest : [trial, ...rest];
+};
 
 export const normalizeSettings = (s?: Partial<AppointmentSettings> | null): AppointmentSettings => {
   const d = defaultAppointmentSettings;
@@ -22,7 +31,7 @@ export const normalizeSettings = (s?: Partial<AppointmentSettings> | null): Appo
     ...(s || {}),
     weekly,
     blockedDates: Array.isArray(s?.blockedDates) ? s!.blockedDates! : [],
-    types: Array.isArray(s?.types) && s!.types!.length ? s!.types! : d.types,
+    types: migrateTypes(Array.isArray(s?.types) && s!.types!.length ? s!.types! : d.types),
     intro: { ...d.intro, ...(s?.intro || {}) },
     payment: {
       ...d.payment,
@@ -173,6 +182,7 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
       id, token: newToken(id), status: paid ? 'pending_payment' : 'confirmed', typeId: type.id, typeTitle: type.title,
       start: new Date(start).toISOString(), end: new Date(end).toISOString(), timezone: tz,
       name, email, phone, notes, adminNotes: '',
+      ...(type.trial && clean(input?.plan, 60) ? { plan: clean(input.plan, 60) } : {}),
       meeting: { provider: type.provider, joinUrl: '', hostUrl: '', externalId: '', fallback: false, error: '' },
       createdAt: new Date().toISOString(), cancelledAt: '', cancelledBy: '',
       ...(paid ? { payment: {
@@ -182,6 +192,7 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
     };
     booking.meeting = await createMeeting(type, booking, integrations);
     await createDoc(`bookings/${id}.json`, booking);
+    if (type.trial) await addFromTrial(booking).catch(e => console.error('student list update failed:', e?.message));
 
     // Best-effort emails (only when Resend is configured; Google Meet also emails via Calendar invites).
     const manageUrl = `${origin}/#booking/${booking.token}`;

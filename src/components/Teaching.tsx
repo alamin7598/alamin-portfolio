@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { motion } from 'motion/react';
-import { BookOpen, CalendarCheck, ExternalLink, GraduationCap, Globe2, MessageCircle, Mic2, PauseCircle, Send, Star, Users } from 'lucide-react';
+import { BookOpen, CalendarCheck, CreditCard, ExternalLink, GraduationCap, Globe2, Mail, MessageCircle, Mic2, PauseCircle, PlayCircle, Star, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
 import { useSite } from '../data/siteContext';
 import { Icon3D } from './Showcase';
+import { startBooking } from './Appointment';
 
 type Bi = { en: string; bn: string };
 
@@ -41,22 +42,22 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
   const plans = teaching.plans.filter(p => p.visible);
   const planLabel = (p: { name: string; lessons: number; price: number }) => `${p.name} — ${bn ? `মাসে ${bnDigits(p.lessons)} ক্লাস` : `${p.lessons} lessons/month`} (${cur}${p.price})`;
   const t = (b: Bi) => (bn ? b.bn : b.en);
-  const options = [
-    ...plans.map(planLabel),
-    ...courses.map(c => c.name),
-    bn ? 'ট্রায়াল / আলোচনা' : 'Trial / just talk',
+  // Every plan / course starts the same way: a free trial class booked in the Contact section.
+  const trial = useSite().appointments.types.find(x => x.trial && x.active);
+  const waText = (topic: string) => `https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(bn ? `আসসালামু আলাইকুম। আমি ${topic} বিষয়ে জানতে চাই।` : `Assalamu alaikum. I'd like to ask about ${topic}.`)}`;
+  const start = (topic: string) => {
+    if (TEACHING_OPEN && trial) startBooking(trial.id, topic);
+    else window.open(waText(topic), '_blank', 'noopener');
+  };
+  const reqLabel = TEACHING_OPEN && trial ? (bn ? 'ফ্রি ট্রায়াল ক্লাস নিন' : 'Book a free trial') : (bn ? 'ওয়েটলিস্টে যোগ দিন' : 'Join the waitlist');
+  const steps: { icon: React.ReactNode; title: Bi; text: Bi }[] = [
+    { icon: <PlayCircle size={18} />, title: { en: 'Free trial class', bn: 'ফ্রি ট্রায়াল ক্লাস' }, text: { en: '30 minutes, 1-to-1. A level check and a short lesson.', bn: '৩০ মিনিট, ১-টু-১। লেভেল যাচাই ও ছোট একটি ক্লাস।' } },
+    { icon: <Star size={18} />, title: { en: 'Choose a plan', bn: 'প্ল্যান বেছে নিন' }, text: { en: 'We pick the plan and course that fit the student.', bn: 'ছাত্রের জন্য উপযুক্ত প্ল্যান ও কোর্স ঠিক করা হয়।' } },
+    { icon: <CreditCard size={18} />, title: { en: 'Pay & set the timetable', bn: 'পেমেন্ট ও রুটিন' }, text: { en: 'Monthly fee by bKash / Nagad / bank, fixed weekly times.', bn: 'বিকাশ / নগদ / ব্যাংকে মাসিক ফি, নির্দিষ্ট সাপ্তাহিক সময়।' } },
+    { icon: <GraduationCap size={18} />, title: { en: 'Classes begin', bn: 'ক্লাস শুরু' }, text: { en: 'Live on Zoom / Meet with regular progress updates.', bn: 'জুম / মিটে লাইভ ক্লাস, নিয়মিত অগ্রগতির খবর।' } },
   ];
-  const [f, setF] = useState({ name: '', contact: '', plan: options[Math.min(1, options.length - 1)], note: '' });
-  const [err, setErr] = useState(false);
-  const pick = (plan: string) => { setF(s => ({ ...s, plan })); document.getElementById('teaching-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
-  const msg = () => `${bn ? 'অ্যাপয়েন্টমেন্ট অনুরোধ' : 'Teaching appointment request'}\n${bn ? 'প্ল্যান/কোর্স' : 'Plan/Course'}: ${f.plan}\n${bn ? 'নাম' : 'Name'}: ${f.name}\n${bn ? 'যোগাযোগ' : 'Contact'}: ${f.contact}${f.note ? `\n${bn ? 'দেশ ও সময়' : 'Country & preferred time'}: ${f.note}` : ''}`;
-  const ok = () => { const v = f.name.trim() && f.contact.trim(); setErr(!v); return !!v; };
-  const sendWa = () => { if (ok()) window.open(`https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(msg())}`, '_blank'); };
-  const sendMail = (e: React.FormEvent) => { e.preventDefault(); if (ok()) window.location.href = `mailto:${settings.email}?subject=${encodeURIComponent(`Teaching request from ${f.name}`)}&body=${encodeURIComponent(msg())}`; };
-  const inp = `w-full rounded-lg border ${err ? 'border-red-500' : 'border-slate-200 dark:border-white/10'} bg-slate-100 dark:bg-[#0d0436] px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-fuchsia-500 focus:outline-none transition-colors`;
   const card = 'rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12042b]/80 p-6 backdrop-blur';
   const cta = 'inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-xs font-bold uppercase tracking-widest transition-all hover:scale-105 active:scale-95';
-  const reqLabel = TEACHING_OPEN ? (bn ? 'অ্যাপয়েন্টমেন্ট নিন' : 'Book appointment') : (bn ? 'অনুরোধ করুন' : 'Request a slot');
 
   return (
     <section id="teaching" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
@@ -66,7 +67,7 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
         {!TEACHING_OPEN && (
           <div className="mb-8 flex items-start gap-3 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm text-amber-700 dark:text-amber-300">
             <PauseCircle size={20} className="mt-0.5 shrink-0" />
-            <span>{bn ? 'বর্তমানে নতুন ছাত্র ভর্তি সাময়িক বন্ধ। অনুরোধ পাঠালে ক্লাস শুরুর আগে জানানো হবে।' : 'New student enrolment is paused for now. Send a request and you will be told before classes reopen.'}</span>
+            <span>{bn ? 'বর্তমানে নতুন ছাত্র ভর্তি সাময়িক বন্ধ। হোয়াটসঅ্যাপে ওয়েটলিস্টে যোগ দিলে আসন খালি হলে জানানো হবে।' : 'New student enrolment is paused for now. Join the waitlist on WhatsApp and you will be told as soon as a place opens.'}</span>
           </div>
         )}
 
@@ -92,6 +93,28 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
           ))}
         </div>
 
+        <div className="mt-14 rounded-3xl border border-fuchsia-300/40 bg-fuchsia-500/5 p-5 sm:p-7 dark:border-fuchsia-500/20">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white">{bn ? 'কীভাবে ভর্তি হবেন' : 'How to join the 1-to-1 classes'}</h3>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{bn ? 'সব প্ল্যান ও কোর্সের শুরু একটাই — একটি ফ্রি ট্রায়াল ক্লাস।' : 'Every plan and course starts the same way — with one free trial class.'}</p>
+            </div>
+            <button type="button" onClick={() => start(bn ? 'ফ্রি ট্রায়াল' : 'a free trial')} className={`${cta} bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white`}><CalendarCheck size={14} />{reqLabel}</button>
+          </div>
+          <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {steps.map((st, i) => (
+              <li key={i} className="relative rounded-2xl border border-slate-200 bg-white/80 p-4 dark:border-white/10 dark:bg-[#12042b]/70">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-purple-600 text-sm font-bold text-white">{bn ? bnDigits(i + 1) : i + 1}</span>
+                  <span className="text-fuchsia-500">{st.icon}</span>
+                </div>
+                <div className="mt-3 font-bold text-slate-900 dark:text-white">{t(st.title)}</div>
+                <p className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">{t(st.text)}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+
         {courses.length > 0 && <>
         <h3 className="mt-14 mb-1 font-display text-xl font-bold text-slate-900 dark:text-white">{bn ? 'কোর্স' : 'Courses'}</h3>
         {t(ts.courseNote) && <p className="mb-5 text-xs text-slate-500">{t(ts.courseNote)}</p>}
@@ -101,7 +124,7 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
               {t(c.level) && <span className="rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2.5 py-0.5 text-[13px] font-bold text-slate-900">{t(c.level)}</span>}
               <h4 className="mt-2 font-display text-xl font-bold text-slate-900 dark:text-white">{c.name}</h4>
               <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">{(bn ? c.points.bn : c.points.en).map((x, i) => <li key={i}>{x}</li>)}</ul>
-              <button type="button" onClick={() => pick(c.name)} className={`${cta} mt-4 ${c.popular ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white' : 'border border-slate-300 dark:border-white/15 text-slate-800 dark:text-white'}`}>{bn ? 'কোর্সে আগ্রহী' : 'I’m interested'}</button>
+              <button type="button" onClick={() => start(c.name)} className={`${cta} mt-4 ${c.popular ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white' : 'border border-slate-300 dark:border-white/15 text-slate-800 dark:text-white'}`}>{reqLabel}</button>
             </div>
           ))}
         </div>
@@ -118,7 +141,7 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
               <h4 className="mt-1 font-display text-xl font-bold text-slate-900 dark:text-white">{p.name}</h4>
               <p className="text-sm text-slate-600 dark:text-slate-300">{bn ? `সপ্তাহে ${bnDigits(p.days)} দিন · মাসে ${bnDigits(p.lessons)} ক্লাস` : `${p.days} day${p.days > 1 ? 's' : ''}/week · ${p.lessons} lessons/month`}</p>
               <div className="my-3 font-display text-3xl font-bold text-slate-900 dark:text-white">{cur}{bn ? bnDigits(p.price) : p.price}<span className="ml-1 text-sm font-normal text-slate-500">{bn ? '/মাস' : '/month'}</span></div>
-              <button type="button" onClick={() => pick(planLabel(p))} className={`${cta} ${p.popular ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white' : 'border border-slate-300 dark:border-white/15 text-slate-800 dark:text-white'}`}>{reqLabel}</button>
+              <button type="button" onClick={() => start(planLabel(p))} className={`${cta} ${p.popular ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white' : 'border border-slate-300 dark:border-white/15 text-slate-800 dark:text-white'}`}>{reqLabel}</button>
             </div>
           ))}
         </div>
@@ -127,21 +150,20 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
         </>}
 
         <div className="mt-12 grid gap-6 lg:grid-cols-2">
-          <form id="teaching-form" onSubmit={sendMail} className={card} noValidate>
-            <h4 className="mb-4 flex items-center gap-2 font-bold text-slate-900 dark:text-white"><CalendarCheck size={18} className="text-fuchsia-500" />{bn ? 'অ্যাপয়েন্টমেন্ট / ওয়েটলিস্ট অনুরোধ' : 'Appointment / waitlist request'}</h4>
-            <div className="space-y-3">
-              <input className={inp} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder={bn ? 'আপনার নাম' : 'Your name'} />
-              <input className={inp} value={f.contact} onChange={e => setF({ ...f, contact: e.target.value })} placeholder={bn ? 'ইমেইল / হোয়াটসঅ্যাপ' : 'Email / WhatsApp'} />
-              <select className={inp} value={f.plan} onChange={e => setF({ ...f, plan: e.target.value })}>{options.map(o => <option key={o}>{o}</option>)}</select>
-              <input className={inp} value={f.note} onChange={e => setF({ ...f, note: e.target.value })} placeholder={bn ? 'দেশ ও পছন্দের সময়' : 'Country & preferred time'} />
-              {err && <p className="text-xs text-red-500">{bn ? 'নাম ও যোগাযোগ আবশ্যক' : 'Name and contact are required'}</p>}
-              <div className="flex flex-wrap gap-3 pt-1">
-                <button type="submit" className={`${cta} bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white`}><Send size={14} />{bn ? 'ইমেইলে পাঠান' : 'Send by email'}</button>
-                <button type="button" onClick={sendWa} className={`${cta} bg-gradient-to-r from-green-500 to-emerald-600 text-white`}><MessageCircle size={14} />WhatsApp</button>
-                <a href={TEACHERON_URL} target="_blank" rel="noopener noreferrer" className={`${cta} border border-slate-300 dark:border-white/15 text-slate-800 dark:text-white`}><ExternalLink size={14} />{bn ? 'TeacherOn-এ বুক করুন' : 'Book on TeacherOn'}</a>
-              </div>
+          <div className={card}>
+            <h4 className="mb-2 flex items-center gap-2 font-bold text-slate-900 dark:text-white"><MessageCircle size={18} className="text-fuchsia-500" />{bn ? 'ভর্তির আগে প্রশ্ন আছে?' : 'Questions before you start?'}</h4>
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{bn ? 'ফি, সময় বা কোন কোর্স উপযুক্ত — যেকোনো প্রশ্ন সরাসরি জিজ্ঞেস করুন। সাধারণত একই দিনে উত্তর দিই।' : 'Fees, timings or which course suits — ask anything directly. I usually reply the same day.'}</p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <a href={waText(bn ? 'অনলাইন কুরআন ক্লাস' : 'online Quran classes')} target="_blank" rel="noopener noreferrer" className={`${cta} bg-gradient-to-r from-green-500 to-emerald-600 text-white`}><MessageCircle size={14} />WhatsApp</a>
+              <a href={`mailto:${settings.email}?subject=${encodeURIComponent('Online Quran classes')}`} className={`${cta} border border-slate-300 dark:border-white/15 text-slate-800 dark:text-white`}><Mail size={14} />{bn ? 'ইমেইল' : 'Email'}</a>
             </div>
-          </form>
+            {TEACHERON_URL && (
+              <p className="mt-6 border-t border-slate-200 pt-4 text-[13px] text-slate-500 dark:border-white/10 dark:text-slate-400">
+                {bn ? 'আন্তর্জাতিক প্ল্যাটফর্মে পড়তে চান?' : 'Prefer an international platform?'}{' '}
+                <a href={TEACHERON_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-bold text-fuchsia-600 hover:underline dark:text-fuchsia-300">{bn ? 'TeacherOn-এ ভর্তি হন' : 'Enrol through TeacherOn'}<ExternalLink size={12} /></a>
+              </p>
+            )}
+          </div>
 
           <div className={card}>
             <h4 className="mb-5 flex items-center gap-2 font-bold text-slate-900 dark:text-white"><GraduationCap size={18} className="text-fuchsia-500" />{bn ? 'শিক্ষকতার অভিজ্ঞতা' : 'Teaching experience'}</h4>

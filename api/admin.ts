@@ -8,6 +8,7 @@ import {
 import { SITE, cancelBooking, listBookings, loadBookingByToken, normalizeSettings, saveBooking, verifyPayment, type SiteDoc } from './_lib/booking.js';
 import { loadIntegrations, maskIntegrations, saveIntegrations } from './_lib/integrations.js';
 import { testGoogle, testZoom } from './_lib/meet.js';
+import { deleteStudent, listStudents, saveStudent } from './_lib/students.js';
 import { apiKeyInfo, loadIndex, loadPost, newApiKey, removePost, revokeApiKey, savePost } from './_lib/blog.js';
 import { isDateStr } from './_lib/schedule.js';
 import type { AppointmentSettings, AppointmentType, Provider } from '../shared/appointments.js';
@@ -39,6 +40,7 @@ const sanitizeAppointments = (raw: any): AppointmentSettings => {
       ...(t.badge?.en || t.badge?.bn ? { badge: { en: String(t.badge.en || '').slice(0, 24), bn: String(t.badge.bn || t.badge.en || '').slice(0, 24) } } : {}),
       ...(t.group?.en || t.group?.bn ? { group: { en: String(t.group.en || '').slice(0, 60), bn: String(t.group.bn || t.group.en || '').slice(0, 60) } } : {}),
       staticLink: /^https?:\/\//i.test(t.staticLink || '') ? String(t.staticLink).slice(0, 400) : '',
+      ...(t.trial ? { trial: true } : {}),
       color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#d946ef',
     };
   });
@@ -171,6 +173,11 @@ export default handle(async (req: Req, res: Res) => {
     await putDoc(`gallery/${id}.json`, { mime: m[1], b64: m[2] });
     return json(res, 200, { id, url: `/api/gallery?id=${id}` });
   }
+
+  /* ---- students (admissions) ---- */
+  if (action === 'students' && req.method === 'GET') return json(res, 200, { students: await listStudents() });
+  if (action === 'student_save' && req.method === 'POST') return json(res, 200, { student: await saveStudent((await readBody(req))?.student) });
+  if (action === 'student_delete' && req.method === 'POST') { await deleteStudent(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
 
   /* ---- blog ---- */
   if (action === 'blog_list' && req.method === 'GET') return json(res, 200, { posts: await loadIndex(), apiKey: await apiKeyInfo() });

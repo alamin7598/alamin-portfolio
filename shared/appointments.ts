@@ -13,6 +13,8 @@ export type AppointmentType = {
   priceText?: Bi; // optional label that replaces the price, e.g. "$50 / month"
   badge?: Bi; // optional small tag, e.g. "Popular"
   group?: Bi; // optional dropdown group title; default groups are Free / Paid
+  /** Free trial class for new students: the guest is also added to the Students list. */
+  trial?: boolean;
   provider: Provider;
   staticLink: string; // used when provider === 'static'
   color: string;
@@ -102,15 +104,10 @@ export const defaultAppointmentSettings: AppointmentSettings = {
     { id: 'company-profile', active: true, duration: 30, price: 500, provider: 'jitsi', staticLink: '', color: '#f472b6',
       title: bi('Company Profile & Presentation', 'কোম্পানি প্রোফাইল ও প্রেজেন্টেশন'),
       desc: bi('Plan a professional company profile or presentation deck.', 'প্রফেশনাল কোম্পানি প্রোফাইল বা প্রেজেন্টেশনের পরিকল্পনা।') },
-    { id: 'plan-silver', active: true, duration: 40, price: 0, priceText: bi('$50 / month', '$৫০ / মাস'), group: bi('1-to-1 live plans', '১-টু-১ লাইভ প্ল্যান'), provider: 'jitsi', staticLink: '', color: '#cbd5e1',
-      title: bi('Silver plan', 'সিলভার প্ল্যান'),
-      desc: bi('1 day/week · 4 lessons/month. 40 / 55 min per lesson, live 1-to-1. 30% discount for students living in Bangladesh.', 'সপ্তাহে ১ দিন · মাসে ৪টি লেসন। প্রতি লেসন ৪০ / ৫৫ মিনিট, সরাসরি ১-টু-১। বাংলাদেশে বসবাসকারী শিক্ষার্থীদের জন্য ৩০% বিশেষ ছাড়।') },
-    { id: 'plan-gold', active: true, duration: 40, price: 0, priceText: bi('$75 / month', '$৭৫ / মাস'), badge: bi('Popular', 'জনপ্রিয়'), group: bi('1-to-1 live plans', '১-টু-১ লাইভ প্ল্যান'), provider: 'jitsi', staticLink: '', color: '#fbbf24',
-      title: bi('Gold plan', 'গোল্ড প্ল্যান'),
-      desc: bi('2 days/week · 8 lessons/month. 40 / 55 min per lesson, live 1-to-1. 30% discount for students living in Bangladesh.', 'সপ্তাহে ২ দিন · মাসে ৮টি লেসন। প্রতি লেসন ৪০ / ৫৫ মিনিট, সরাসরি ১-টু-১। বাংলাদেশে বসবাসকারী শিক্ষার্থীদের জন্য ৩০% বিশেষ ছাড়।') },
-    { id: 'plan-diamond', active: true, duration: 40, price: 0, priceText: bi('$100 / month', '$১০০ / মাস'), group: bi('1-to-1 live plans', '১-টু-১ লাইভ প্ল্যান'), provider: 'jitsi', staticLink: '', color: '#22d3ee',
-      title: bi('Diamond plan', 'ডায়মন্ড প্ল্যান'),
-      desc: bi('3 days/week · 12 lessons/month. 40 / 55 min per lesson, live 1-to-1. 30% discount for students living in Bangladesh.', 'সপ্তাহে ৩ দিন · মাসে ১২টি লেসন। প্রতি লেসন ৪০ / ৫৫ মিনিট, সরাসরি ১-টু-১। বাংলাদেশে বসবাসকারী শিক্ষার্থীদের জন্য ৩০% বিশেষ ছাড়।') },
+    { id: 'trial-class', active: true, trial: true, duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#10b981',
+      badge: bi('Start here', 'এখান থেকে শুরু'), group: bi('Quran classes (1-to-1)', 'কুরআন ক্লাস (১-টু-১)'),
+      title: bi('Free trial Quran class', 'ফ্রি ট্রায়াল কুরআন ক্লাস'),
+      desc: bi('A 30-minute 1-to-1 trial: a level check, a short lesson and the plan that fits you. Monthly plans are agreed after the trial.', '৩০ মিনিটের ১-টু-১ ট্রায়াল: লেভেল যাচাই, ছোট একটি ক্লাস এবং আপনার জন্য উপযুক্ত প্ল্যান। মাসিক প্ল্যান ট্রায়ালের পর ঠিক হয়।') },
   ],
 };
 
@@ -128,6 +125,8 @@ export type Booking = {
   phone: string;
   notes: string;
   adminNotes: string;
+  /** Monthly plan the student is interested in (trial classes). */
+  plan?: string;
   meeting: {
     provider: Provider;
     joinUrl: string;
@@ -157,4 +156,25 @@ export const isPaidType = (t: Pick<AppointmentType, 'price' | 'priceText'>) => !
 export type PublicBooking = Pick<Booking, 'id' | 'status' | 'typeId' | 'typeTitle' | 'start' | 'end' | 'timezone' | 'name' | 'cancelledBy'> & {
   meeting: { provider: Provider; joinUrl: string };
   payment?: Pick<NonNullable<Booking['payment']>, 'amount' | 'method' | 'txId' | 'submittedAt' | 'expiresAt'> & { methods: PaymentMethod[]; note: Bi };
+};
+
+/** Monthly plans used to be bookable appointment types; they now start with the free trial class instead. */
+export const LEGACY_PLAN_TYPE_IDS = ['plan-silver', 'plan-gold', 'plan-diamond'];
+
+/* ---------- students (admissions) ---------- */
+export type StudentStatus = 'new' | 'trial_done' | 'enrolled' | 'dropped';
+export type Student = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  plan: string;
+  status: StudentStatus;
+  source: 'trial' | 'manual';
+  bookingId: string;
+  trialAt: string;
+  startedAt: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
 };
