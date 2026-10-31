@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { ConflictError, createDoc, deleteDoc, getDoc, putDoc } from './store.js';
+import { ConflictError, createDoc, deleteDoc, getDoc, getDocForUpdate, putDoc } from './store.js';
 import { HttpError } from './http.js';
 import { safeEqual } from './auth.js';
 import { readingMinutes, type BlogPost, type PostSummary } from '../../shared/blog.js';
@@ -37,7 +37,7 @@ export const loadPost = async (id: string) => (/^p_[a-z0-9]{8,20}$/.test(id) ? (
 /** Compare-and-set update of the index so two saves at once never drop a post. */
 const updateIndex = async (fn: (posts: PostSummary[]) => PostSummary[]) => {
   for (let attempt = 0; attempt < 8; attempt++) {
-    const cur = await getDoc<Index>(INDEX);
+    const cur = await getDocForUpdate<Index>(INDEX);
     const posts = fn(cur?.data.posts || []).sort((a, b) => b.publishAt.localeCompare(a.publishAt));
     try {
       if (cur) await putDoc(INDEX, { posts }, { ifMatch: cur.etag });

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { ConflictError, createDoc, deleteDoc, getDoc, listDocs, putDoc } from './store.js';
+import { ConflictError, createDoc, deleteDoc, getDoc, getDocForUpdate, listDocs, putDoc } from './store.js';
 import { HttpError } from './http.js';
 import { loadIntegrations } from './integrations.js';
 import { createMeeting, deleteMeeting } from './meet.js';
@@ -69,7 +69,7 @@ const reserve = async (r: Range) => {
   const next = utcDay(r.start + 86400_000);
   for (let attempt = 0; attempt < 8; attempt++) {
     // The conflict check and the compare-and-set write use the SAME version of the day document.
-    const [cur, before, after] = await Promise.all([getDoc<LockDoc>(lockPath(day)), getDoc<LockDoc>(lockPath(prev)), getDoc<LockDoc>(lockPath(next))]);
+    const [cur, before, after] = await Promise.all([getDocForUpdate<LockDoc>(lockPath(day)), getDoc<LockDoc>(lockPath(prev)), getDoc<LockDoc>(lockPath(next))]);
     const existing = [...(cur?.data.ranges || []), ...(before?.data.ranges || []), ...(after?.data.ranges || [])].filter(live);
     if (existing.some(x => r.start < x.end && r.end > x.start)) throw new HttpError(409, 'That time was just taken. Please pick another slot.', 'slot_taken');
     const doc: LockDoc = { ranges: [...(cur?.data.ranges || []).filter(live), r] };
@@ -89,7 +89,7 @@ const reserve = async (r: Range) => {
 const setHold = async (id: string, startMs: number, exp: number | undefined) => {
   const day = utcDay(startMs);
   for (let attempt = 0; attempt < 6; attempt++) {
-    const cur = await getDoc<LockDoc>(lockPath(day));
+    const cur = await getDocForUpdate<LockDoc>(lockPath(day));
     if (!cur) return;
     const ranges = cur.data.ranges.map(x => (x.id === id ? { id: x.id, start: x.start, end: x.end, ...(exp ? { exp } : {}) } : x));
     try { await putDoc(lockPath(day), { ranges }, { ifMatch: cur.etag }); return; }
@@ -100,7 +100,7 @@ const setHold = async (id: string, startMs: number, exp: number | undefined) => 
 const release = async (id: string, startMs: number) => {
   const day = utcDay(startMs);
   for (let attempt = 0; attempt < 6; attempt++) {
-    const cur = await getDoc<LockDoc>(lockPath(day));
+    const cur = await getDocForUpdate<LockDoc>(lockPath(day));
     if (!cur) return;
     try { await putDoc(lockPath(day), { ranges: cur.data.ranges.filter(x => x.id !== id) }, { ifMatch: cur.etag }); return; }
     catch (e) { if (e instanceof ConflictError) continue; throw e; }
