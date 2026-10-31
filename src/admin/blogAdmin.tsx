@@ -137,7 +137,7 @@ const Editor = ({ initial, categories, onDone, flash }: { initial: Draft; catego
                 <button className={btnPrimary} disabled={!!saving} onClick={() => save('publish')}>{saving === 'publish' ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}{Date.parse(d.publishAt) > Date.now() ? 'Schedule' : d.status === 'published' ? 'Update' : 'Publish'}</button>
                 <button className={btnGhost} disabled={!!saving} onClick={() => save('draft')}>{saving === 'draft' ? <Loader2 size={14} className="animate-spin" /> : null}{d.status === 'published' ? 'Unpublish' : 'Save draft'}</button>
               </div>
-              {d.id && d.status === 'published' && <a className="block text-xs font-bold text-fuchsia-300 hover:underline" href={`/#blog/${d.slug}`} target="_blank" rel="noreferrer">View on website ↗</a>}
+              {d.id && d.status === 'published' && <a className="block text-xs font-bold text-fuchsia-300 hover:underline" href={`/blog/${d.slug}`} target="_blank" rel="noreferrer">View on website ↗</a>}
             </div>
           </Card>
           <Card title="Cover image">
