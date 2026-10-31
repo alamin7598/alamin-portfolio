@@ -150,7 +150,7 @@ const rings: { r: number; dur: number; items: Orb[] }[] = [
   ] },
 ];
 
-export const TechOrbit = ({ lang, logo, heading }: { lang: Lang; logo: string; heading: React.ReactNode }) => {
+export const TechOrbit = ({ lang, photo, heading }: { lang: Lang; photo: React.ReactNode; heading: React.ReactNode }) => {
   const bn = lang === 'bn';
   return (
     <section id="stack" className="relative overflow-hidden section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
@@ -186,7 +186,7 @@ export const TechOrbit = ({ lang, logo, heading }: { lang: Lang; logo: string; h
               </React.Fragment>
             ))}
             <div className="absolute left-1/2 top-1/2 h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full p-[3px] shadow-2xl shadow-fuchsia-900/50" style={{ background: 'conic-gradient(from 0deg, #d946ef, #6366f1, #22d3ee, #fbbf24, #d946ef)' }}>
-              <img src={logo} alt="Al Amin" className="h-full w-full rounded-full bg-white object-cover" />
+              <div className="relative h-full w-full overflow-hidden rounded-full bg-white">{photo}</div>
             </div>
           </div>
         </div>
