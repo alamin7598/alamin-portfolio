@@ -9,7 +9,7 @@ import { SITE, cancelBooking, listBookings, loadBookingByToken, normalizeSetting
 import { loadIntegrations, maskIntegrations, saveIntegrations } from './_lib/integrations.js';
 import { testGoogle, testZoom } from './_lib/meet.js';
 import { deleteStudent, listStudents, saveStudent } from './_lib/students.js';
-import { apiKeyInfo, loadIndex, loadPost, newApiKey, removePost, revokeApiKey, savePost } from './_lib/blog.js';
+import { apiKeyInfo, loadIndex, loadPostForEdit, newApiKey, removePost, revokeApiKey, savePost } from './_lib/blog.js';
 import { isDateStr } from './_lib/schedule.js';
 import type { AppointmentSettings, AppointmentType, Provider } from '../shared/appointments.js';
 
@@ -182,7 +182,7 @@ export default handle(async (req: Req, res: Res) => {
   /* ---- blog ---- */
   if (action === 'blog_list' && req.method === 'GET') return json(res, 200, { posts: await loadIndex(), apiKey: await apiKeyInfo() });
   if (action === 'blog_get' && req.method === 'GET') {
-    const post = await loadPost(String(req.query.id || ''));
+    const post = await loadPostForEdit(String(req.query.id || ''));
     if (!post) throw new HttpError(404, 'Post not found', 'not_found');
     return json(res, 200, { post });
   }

@@ -34,6 +34,19 @@ const summary = (p: BlogPost): PostSummary => {
 export const loadIndex = async (): Promise<PostSummary[]> => (await getDoc<Index>(INDEX))?.data.posts || [];
 export const loadPost = async (id: string) => (/^p_[a-z0-9]{8,20}$/.test(id) ? (await getDoc<BlogPost>(postPath(id)))?.data ?? null : null);
 
+/**
+ * For the dashboard: the stored post, or, if only its list entry survived (its file is gone),
+ * that entry with an empty body, so the owner can still open, re-save or delete it.
+ */
+export const loadPostForEdit = async (id: string): Promise<BlogPost | null> => {
+  const post = await loadPost(id);
+  if (post) return post;
+  const hit = (await loadIndex()).find(p => p.id === id);
+  if (!hit) return null;
+  const { readMin: _readMin, ...rest } = hit;
+  return { ...rest, body: { en: '', bn: '' } };
+};
+
 /** Compare-and-set update of the index so two saves at once never drop a post. */
 const updateIndex = async (fn: (posts: PostSummary[]) => PostSummary[]) => {
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -54,7 +67,7 @@ const updateIndex = async (fn: (posts: PostSummary[]) => PostSummary[]) => {
 /** Validate and store a post. `input.id` updates an existing post; otherwise a new one is created. */
 export const savePost = async (input: any, source: BlogPost['source']): Promise<BlogPost> => {
   const now = new Date().toISOString();
-  const existing = input?.id ? await loadPost(String(input.id)) : null;
+  const existing = input?.id ? await loadPostForEdit(String(input.id)) : null;
   if (input?.id && !existing) throw new HttpError(404, 'Post not found', 'not_found');
 
   const title = bi(input?.title, 160);
@@ -92,9 +105,10 @@ export const savePost = async (input: any, source: BlogPost['source']): Promise<
 };
 
 export const removePost = async (id: string) => {
-  if (!(await loadPost(id))) throw new HttpError(404, 'Post not found', 'not_found');
-  await deleteDoc(postPath(id));
+  if (!(await loadPostForEdit(id))) throw new HttpError(404, 'Post not found', 'not_found');
+  // Take it off the list first: if deleting the file then fails, nothing visible is left behind.
   await updateIndex(posts => posts.filter(p => p.id !== id));
+  await deleteDoc(postPath(id));
 };
 
 /* ---------- API key for automated posting (stored as a hash; the key is shown once) ---------- */
