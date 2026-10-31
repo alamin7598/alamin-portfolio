@@ -88,7 +88,7 @@ export const useBlogPosts = () => {
 
 const bnDigits = (s: string) => s.replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)]);
 const fmtDate = (iso: string, bn: boolean) => new Intl.DateTimeFormat(localeOf(getLang()), { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
-const readLabel = (n: number, bn: boolean) => (tl(`${n} min read`, `${bnDigits(String(n))} মিনিট পড়া`, `${n} دقائق قراءة`));
+const readLabel = (n: number, bn: boolean) => (tl(`${n} min read`, `${bnDigits(String(n))} মিনিট পড়া`, `${n === 1 ? "دقيقة" : n + " دقائق"} قراءة`));
 // Posts without a cover get a gradient from the site palette, picked by slug so it stays the same
 const PALETTE: [string, string][] = [['#7c3aed', '#c026d3'], ['#4f46e5', '#7c3aed'], ['#c026d3', '#f59e0b'], ['#6d28d9', '#0ea5e9'], ['#9333ea', '#ec4899']];
 const fallbackCover = (seed: string) => {
@@ -106,7 +106,7 @@ const Cover = ({ post, className = '' }: { post: PostSummary; className?: string
 
 const Meta = ({ post, bn }: { post: PostSummary; bn: boolean }) => (
   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">
-    {post.category && <span className="rounded-full bg-fuchsia-500/10 px-2.5 py-0.5 text-fuchsia-600 dark:text-fuchsia-300">{post.category}</span>}
+    {post.category && <span className="rounded-full bg-fuchsia-500/10 px-2.5 py-0.5 text-fuchsia-600 dark:text-fuchsia-300">{tl(post.category, post.category)}</span>}
     <span className="inline-flex items-center gap-1"><CalendarDays size={12} />{fmtDate(post.publishAt, bn)}</span>
     <span className="inline-flex items-center gap-1"><Clock size={12} />{readLabel(post.readMin, bn)}</span>
   </div>
@@ -202,7 +202,7 @@ const Archive = ({ lang }: { lang: Lang }) => {
         {cats.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {['', ...cats].map(c => (
-              <button key={c || 'all'} type="button" onClick={() => setCat(c)} className={`rounded-full px-3.5 py-1.5 text-[13px] font-bold transition ${cat === c ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white' : 'border border-slate-200 text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300'}`}>{c || (tl('All', 'সব'))}</button>
+              <button key={c || 'all'} type="button" onClick={() => setCat(c)} className={`rounded-full px-3.5 py-1.5 text-[13px] font-bold transition ${cat === c ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white' : 'border border-slate-200 text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300'}`}>{c ? tl(c, c) : tl('All', 'সব')}</button>
             ))}
           </div>
         )}

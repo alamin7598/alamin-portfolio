@@ -3,6 +3,7 @@ import { ConflictError, createDoc, deleteDoc, getDoc, getDocForUpdate, putDoc } 
 import { HttpError } from './http.js';
 import { safeEqual } from './auth.js';
 import { readingMinutes, type BlogPost, type PostSummary } from '../../shared/blog.js';
+import { BLOG_AR } from './blog-ar.js';
 
 /**
  * Posts are stored one per document (posts can be long), plus a small index of summaries
@@ -30,12 +31,29 @@ const auto = (md: string) => md
 
 const summary = (p: BlogPost): PostSummary => {
   const { body, ...rest } = p;
-  const excerpt = { en: p.excerpt.en || auto(body.en), bn: p.excerpt.bn || auto(body.bn) };
+  const arEx = p.excerpt.ar || (body.ar ? auto(body.ar) : '');
+  const excerpt = { en: p.excerpt.en || auto(body.en), bn: p.excerpt.bn || auto(body.bn), ...(arEx ? { ar: arEx } : {}) };
   return { ...rest, excerpt, readMin: readingMinutes(body.en || body.bn) };
 };
 
-export const loadIndex = async (): Promise<PostSummary[]> => (await getDoc<Index>(INDEX))?.data.posts || [];
-export const loadPost = async (id: string) => (/^p_[a-z0-9]{8,20}$/.test(id) ? (await getDoc<BlogPost>(postPath(id)))?.data ?? null : null);
+/** Adds the bundled Arabic (see blog-ar.ts) to a post that has no Arabic of its own. */
+const withAr = <T extends { slug: string; title: BlogPost['title']; excerpt: BlogPost['excerpt']; body?: BlogPost['body'] }>(p: T): T => {
+  const t = BLOG_AR[p.slug];
+  if (!t || p.title.ar?.trim()) return p;
+  return {
+    ...p,
+    title: { ...p.title, ar: t.title },
+    excerpt: { ...p.excerpt, ar: p.excerpt.ar || t.excerpt },
+    ...(p.body ? { body: { ...p.body, ar: p.body.ar || t.body } } : {}),
+  };
+};
+
+export const loadIndex = async (): Promise<PostSummary[]> => ((await getDoc<Index>(INDEX))?.data.posts || []).map(withAr);
+export const loadPost = async (id: string) => {
+  if (!/^p_[a-z0-9]{8,20}$/.test(id)) return null;
+  const post = (await getDoc<BlogPost>(postPath(id)))?.data;
+  return post ? withAr(post) : null;
+};
 
 /**
  * For the dashboard: the stored post, or, if only its list entry survived (its file is gone),
