@@ -1,0 +1,117 @@
+import React, { useEffect, useState } from 'react';
+import { CalendarCheck, FolderGit2, GraduationCap, Home, Layers, MessageCircle, Newspaper, PlayCircle, Phone, Star, UserRound, type LucideIcon } from 'lucide-react';
+import type { MobileNav as MobileNavCfg, MobileNavKey } from '../data/content';
+import { tl } from '../i18n';
+
+type Item = { icon: LucideIcon; label: () => string; section?: string; href?: (whatsapp: string) => string };
+
+/** Everything the bar can show. `section` = an id on the home page; `href` = a link elsewhere. */
+export const MOBILE_NAV_ITEMS: Record<MobileNavKey, Item> = {
+  home: { icon: Home, label: () => tl('Home', 'হোম'), section: 'home' },
+  classes: { icon: GraduationCap, label: () => tl('Classes', 'ক্লাস'), section: 'teaching' },
+  book: { icon: CalendarCheck, label: () => tl('Book', 'বুক করুন'), section: 'appointment' },
+  blog: { icon: Newspaper, label: () => tl('Blog', 'ব্লগ'), href: () => '/blog' },
+  contact: { icon: Phone, label: () => tl('Contact', 'যোগাযোগ'), section: 'contact' },
+  services: { icon: Layers, label: () => tl('Services', 'সার্ভিস'), section: 'services' },
+  projects: { icon: FolderGit2, label: () => tl('Projects', 'প্রজেক্ট'), section: 'projects' },
+  media: { icon: PlayCircle, label: () => tl('Media', 'মিডিয়া'), section: 'media' },
+  reviews: { icon: Star, label: () => tl('Reviews', 'রিভিউ'), section: 'testimonials' },
+  profile: { icon: UserRound, label: () => tl('About', 'পরিচিতি'), section: 'profile' },
+  whatsapp: { icon: MessageCircle, label: () => 'WhatsApp', href: w => `https://wa.me/${w.replace(/\D/g, '')}` },
+};
+
+/** Labels for the dashboard's item picker. */
+export const MOBILE_NAV_LABELS: Record<MobileNavKey, string> = {
+  home: 'Home', classes: 'Classes (Teaching)', book: 'Book a session', blog: 'Blog', contact: 'Contact', services: 'Services',
+  projects: 'Projects', media: 'Videos & photos', reviews: 'Reviews', profile: 'About / profile', whatsapp: 'WhatsApp chat',
+};
+
+/** Which home-page section is on screen, for the highlighted tab. */
+const useActiveSection = (ids: string[], enabled: boolean) => {
+  const [active, setActive] = useState(ids[0] || '');
+  useEffect(() => {
+    if (!enabled) return;
+    const on = () => {
+      const line = window.innerHeight * 0.35;
+      let cur = '';
+      const doc = document.documentElement;
+      if (window.scrollY + window.innerHeight >= doc.scrollHeight - 4) {
+        // At the very bottom, the last section in the list wins
+        const last = [...ids].reverse().find(id => document.getElementById(id));
+        if (last) { setActive(last); return; }
+      }
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= line) cur = id;
+      }
+      setActive(cur || ids[0] || '');
+    };
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('resize', on);
+    return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on); };
+  }, [ids.join('|'), enabled]);
+  return active;
+};
+
+/**
+ * Phone-only bottom navigation. On the home page sections scroll into view;
+ * on other pages (blog) the same items link back to the home page.
+ */
+export const MobileNav = ({ cfg, whatsapp, onHome, activeKey }: { cfg: MobileNavCfg; whatsapp: string; onHome: boolean; activeKey?: MobileNavKey }) => {
+  const items = cfg.items.map(k => ({ key: k, ...MOBILE_NAV_ITEMS[k] }));
+  const sections = items.map(i => i.section).filter(Boolean) as string[];
+  const activeSection = useActiveSection(sections, onHome && cfg.enabled);
+  if (!cfg.enabled || items.length < 3) return null;
+  const mid = Math.floor(items.length / 2);
+
+  const go = (e: React.MouseEvent<HTMLAnchorElement>, section?: string) => {
+    if (!onHome || !section) return;
+    const el = document.getElementById(section);
+    if (!el) return;
+    e.preventDefault();
+    if (section === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
+    else el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    history.replaceState(null, '', `#${section}`);
+  };
+
+  return (
+    <nav aria-label={tl('Quick navigation', 'দ্রুত নেভিগেশন')}
+      className="fixed inset-x-0 bottom-0 z-[95] border-t border-fuchsia-200/70 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(76,29,149,0.12)] dark:border-fuchsia-500/15 dark:bg-[#07011a] md:hidden">
+      <ul className="mx-auto grid h-16 max-w-md" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+        {items.map((it, i) => {
+          const Icon = it.icon;
+          const href = it.href ? it.href(whatsapp) : onHome ? `#${it.section}` : `/#${it.section}`;
+          const external = /^https?:/.test(href);
+          const isActive = activeKey ? activeKey === it.key : onHome && !!it.section && activeSection === it.section;
+          const label = it.label();
+          if (i === mid) return (
+            <li key={it.key} className="relative flex justify-center">
+              <a href={href} onClick={e => go(e, it.section)} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                className="absolute -top-5 flex flex-col items-center gap-1" aria-label={label}>
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-lg shadow-fuchsia-600/40 ring-4 ring-white transition active:scale-95 dark:ring-[#07011a]">
+                  <Icon size={24} strokeWidth={2.2} />
+                </span>
+                <span className="text-[10.5px] font-bold leading-none text-fuchsia-700 dark:text-fuchsia-300">{label}</span>
+              </a>
+            </li>
+          );
+          return (
+            <li key={it.key} className="flex">
+              <a href={href} onClick={e => go(e, it.section)} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative flex flex-1 flex-col items-center justify-center gap-1 text-[10.5px] font-bold leading-none transition active:scale-95 ${isActive ? 'text-fuchsia-600 dark:text-fuchsia-300' : 'text-slate-500 dark:text-slate-400'}`}>
+                {isActive && <span className="absolute top-0 h-[3px] w-8 rounded-b-full bg-gradient-to-r from-purple-600 to-fuchsia-500" />}
+                <Icon size={21} strokeWidth={isActive ? 2.4 : 2} />
+                <span className="max-w-full truncate px-0.5">{label}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+};
+
+/** Bottom padding the page needs on phones so the bar never covers content. */
+export const mobileNavPad = 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0';

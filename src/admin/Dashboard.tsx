@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3, PlayCircle, Bot, CalendarCheck, CalendarClock, CircleHelp, Download, FolderGit2, Layers, ListChecks, LogOut, Menu, MessageSquareQuote,
-  GraduationCap, Plug, Route, Save, ChevronDown, RefreshCw, Settings2, ShieldCheck, Newspaper, Users, Sparkles, Type, Languages, Sun, Moon, Upload, X, CheckCircle2, AlertTriangle, Loader2, ExternalLink
+  GraduationCap, Plug, Route, Save, ChevronDown, RefreshCw, Settings2, ShieldCheck, Newspaper, Users, Sparkles, Type, Languages, Sun, Moon, Upload, X, CheckCircle2, AlertTriangle, Loader2, ExternalLink,
+  Palette,
 } from 'lucide-react';
 import { adminApi } from './api';
 import { BlogAdminPage } from './blogAdmin';
@@ -11,6 +12,7 @@ import { defaultSiteData } from '../data/siteData';
 import { defaultContent, mergeContent } from '../data/content';
 import { defaultAppointmentSettings } from '../../shared/appointments';
 import type { SiteDocT } from './pages';
+import { BrandingPage } from './brandingAdmin';
 import { ProjectsPage } from './projectsAdmin';
 import { ALL_SEED_IDS } from '../../shared/projectSeeds';
 import {
@@ -18,7 +20,7 @@ import {
   PlatformsPage, AutomationsPage, MediaPage, JourneyPage, TeachingPage, HeroContactPage, IntegrationsPage, SecurityPage, BackupPage,
 } from './pages';
 
-type PageId = 'students' | 'blog' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'integrations' | 'security' | 'backup';
+type PageId = 'students' | 'blog' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'branding' | 'integrations' | 'security' | 'backup';
 
 const NAV: { group: string; items: { id: PageId; label: string; icon: React.ReactNode }[] }[] = [
   { group: '', items: [{ id: 'overview', label: 'Overview', icon: <BarChart3 size={16} /> }] },
@@ -30,6 +32,7 @@ const NAV: { group: string; items: { id: PageId; label: string; icon: React.Reac
     { id: 'integrations', label: 'Meet / Zoom / Email', icon: <Plug size={16} /> },
   ] },
   { group: 'Homepage sections', items: [
+    { id: 'branding', label: 'Branding & logo', icon: <Palette size={16} /> },
     { id: 'hero', label: 'Hero & contact', icon: <Type size={16} /> },
     { id: 'journey', label: 'Current focus', icon: <Route size={16} /> },
     { id: 'services', label: 'Services', icon: <Layers size={16} /> },
@@ -55,7 +58,7 @@ const NAV: { group: string; items: { id: PageId; label: string; icon: React.Reac
 /** Bangla labels for the dashboard chrome (sidebar, header, buttons). Page bodies stay in English. */
 const BN: Record<string, string> = {
   Dashboard: 'ড্যাশবোর্ড', Overview: 'ওভারভিউ', Appointments: 'অ্যাপয়েন্টমেন্ট', Bookings: 'বুকিং', Students: 'ছাত্র তালিকা', Availability: 'সময়সূচি', 'Session types': 'সেশনের ধরন',
-  'Meet / Zoom / Email': 'মিট / জুম / ইমেইল', 'Website content': 'ওয়েবসাইট কনটেন্ট', 'Hero & contact': 'হিরো ও যোগাযোগ', Projects: 'প্রজেক্ট', Reviews: 'রিভিউ',
+  'Meet / Zoom / Email': 'মিট / জুম / ইমেইল', 'Website content': 'ওয়েবসাইট কনটেন্ট', 'Hero & contact': 'হিরো ও যোগাযোগ', 'Branding & logo': 'ব্র্যান্ডিং ও লোগো', Projects: 'প্রজেক্ট', Reviews: 'রিভিউ',
   'Videos & Photos': 'ভিডিও ও ছবি', Blog: 'ব্লগ', Services: 'সার্ভিস', Teaching: 'শিক্ষাদান', 'Current focus': 'বর্তমান ফোকাস', Platforms: 'প্ল্যাটফর্ম', Automations: 'অটোমেশন',
   FAQ: 'প্রশ্নোত্তর', Account: 'অ্যাকাউন্ট', 'Bookings & students': 'বুকিং ও ছাত্র', 'Homepage sections': 'হোমপেজের সেকশন', Portfolio: 'পোর্টফোলিও',
   Publishing: 'প্রকাশনা', Settings: 'সেটিংস', 'Saving…': 'সংরক্ষণ হচ্ছে…', 'Save now': 'এখনই সংরক্ষণ', 'All changes saved': 'সব পরিবর্তন সংরক্ষিত', Security: 'নিরাপত্তা', Backup: 'ব্যাকআপ', 'Owner dashboard': 'মালিকের ড্যাশবোর্ড', 'View website': 'ওয়েবসাইট দেখুন',
@@ -270,6 +273,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       case 'platforms': return <PlatformsPage {...p} />;
       case 'automations': return <AutomationsPage {...p} />;
       case 'journey': return <JourneyPage {...p} />;
+      case 'branding': return <BrandingPage {...p} />;
       case 'hero': return <HeroContactPage {...p} />;
       case 'integrations': return <IntegrationsPage flash={flash} />;
       case 'security': return <SecurityPage flash={flash} onLogout={onLogout} />;

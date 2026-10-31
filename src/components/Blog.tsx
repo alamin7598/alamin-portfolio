@@ -127,8 +127,8 @@ const card = 'rounded-2xl border border-slate-200 bg-white/80 p-5 dark:border-wh
 const widgetTitle = 'mb-4 flex items-center gap-2 font-display text-[15px] font-bold uppercase tracking-wider text-slate-900 dark:text-white';
 const chip = 'inline-flex items-center gap-1 rounded-full border border-slate-200 px-3 py-1 text-[12.5px] font-semibold text-slate-600 transition hover:border-fuchsia-400 hover:text-fuchsia-600 dark:border-white/10 dark:text-slate-300 dark:hover:text-fuchsia-300';
 
-const Shell = ({ lang, exit, tools, children }: { lang: Lang; exit: () => void; tools: React.ReactNode; children: React.ReactNode }) => (
-  <div className={`min-h-screen ${fontClass(lang)}`}>
+const Shell = ({ lang, exit, tools, children, nav }: { lang: Lang; exit: () => void; tools: React.ReactNode; children: React.ReactNode; nav?: React.ReactNode }) => (
+  <div className={`min-h-screen ${fontClass(lang)} ${nav ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0' : ''}`}>
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/85 backdrop-blur dark:border-white/10 dark:bg-[#07011a]/85">
       <div className="container-site gutter-x !max-w-[calc(var(--container)_+_2_*_var(--gutter))] flex h-16 items-center justify-between gap-3">
         <button type="button" onClick={exit} className="inline-flex items-center gap-2 text-sm font-bold text-fuchsia-700 hover:underline dark:text-fuchsia-300"><ArrowLeft size={16} /><span className="hidden sm:inline">{tl('Back to home', 'হোমে ফিরুন')}</span></button>
@@ -145,6 +145,7 @@ const Shell = ({ lang, exit, tools, children }: { lang: Lang; exit: () => void; 
         <a href="/#contact" className="hover:text-fuchsia-500">{tl('Contact', 'যোগাযোগ')}</a>
       </div>
     </footer>
+    {nav}
   </div>
 );
 
@@ -482,7 +483,7 @@ const Article = ({ slug, lang }: { slug: string; lang: Lang }) => {
   );
 };
 
-export const BlogPage = ({ route, lang, exit, tools }: { route: string; lang: Lang; exit: () => void; tools: React.ReactNode }) => {
+export const BlogPage = ({ route, lang, exit, tools, nav }: { route: string; lang: Lang; exit: () => void; tools: React.ReactNode; nav?: React.ReactNode }) => {
   const slug = decodeURIComponent(route.replace(/^#blog\/?/, '')).toLowerCase();
-  return <Shell lang={lang} exit={exit} tools={tools}>{!slug || slug === 'all' ? <Archive lang={lang} /> : <Article key={slug} slug={slug} lang={lang} />}</Shell>;
+  return <Shell lang={lang} exit={exit} tools={tools} nav={nav}>{!slug || slug === 'all' ? <Archive lang={lang} /> : <Article key={slug} slug={slug} lang={lang} />}</Shell>;
 };
