@@ -1341,7 +1341,7 @@ export default function App() {
         <div className="container-site">
           <SectionHeading subtitle={currentLangData.projects.subtitle} title={currentLangData.projects.title} />
 
-          <ProjectsGallery projects={site.data.projects} lang={language} />
+          <ProjectsGallery projects={site.data.projects} categories={site.data.categories} lang={language} />
 
           {/* Project Lifecycle Timeline */}
           <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.5 }} className="mt-16 bg-white dark:bg-[#12042b]/80 border border-slate-200 dark:border-white/10 p-6 sm:p-8 rounded-2xl backdrop-blur">

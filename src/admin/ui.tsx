@@ -33,7 +33,7 @@ export const Field = ({ label: l, children, hint, className = '' }: { label: str
   <div className={className}>
     <label className={label}>{l}</label>
     {children}
-    {hint && <p className="mt-1 text-[12.5px] text-slate-500">{hint}</p>}
+    {hint && <p className="mt-1 text-[0.75rem] text-slate-500">{hint}</p>}
   </div>
 );
 
@@ -49,12 +49,12 @@ export const Toggle = ({ checked, onChange, children }: { checked: boolean; onCh
 
 export const Pill = ({ tone = 'slate', children }: { tone?: 'slate' | 'green' | 'red' | 'amber' | 'fuchsia'; children: React.ReactNode }) => {
   const t = { slate: 'bg-white/10 text-slate-300', green: 'bg-emerald-500/15 text-emerald-300', red: 'bg-red-500/15 text-red-300', amber: 'bg-amber-500/15 text-amber-300', fuchsia: 'bg-fuchsia-500/15 text-fuchsia-300' }[tone];
-  return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[13px] font-bold uppercase tracking-wider ${t}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[0.72rem] font-bold uppercase tracking-wider ${t}`}>{children}</span>;
 };
 
 export const Stat = ({ icon, label: l, value, sub }: { icon: React.ReactNode; label: string; value: React.ReactNode; sub?: string }) => (
   <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#1a0a45]/80 to-[#0d0436]/80 p-4">
-    <div className="flex items-center justify-between text-slate-400">{icon}<span className="text-[13px] font-bold uppercase tracking-widest">{l}</span></div>
+    <div className="flex items-center justify-between text-slate-400">{icon}<span className="text-[0.72rem] font-bold uppercase tracking-widest">{l}</span></div>
     <div className="mt-3 font-display text-3xl font-bold text-white">{value}</div>
     {sub && <div className="mt-0.5 text-xs text-slate-500">{sub}</div>}
   </div>

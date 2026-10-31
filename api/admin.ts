@@ -1,5 +1,5 @@
 import { handle, json, readBody, origin, HttpError, type Req, type Res } from './_lib/http.js';
-import { isConfigured, getDoc, putDoc, ConflictError } from './_lib/store.js';
+import { isConfigured, getDoc, getDocForUpdate, putDoc, createDoc, ConflictError } from './_lib/store.js';
 import { randomBytes } from 'node:crypto';
 import {
   assertNotLocked, clearFails, createFirstPassword, endSession, isAdmin, loadAuth, recordFail, requireAdmin,
@@ -12,6 +12,7 @@ import { deleteStudent, listStudents, saveStudent } from './_lib/students.js';
 import { apiKeyInfo, loadIndex, loadPostForEdit, newApiKey, removePost, revokeApiKey, savePost } from './_lib/blog.js';
 import { isDateStr } from './_lib/schedule.js';
 import type { AppointmentSettings, AppointmentType, Provider } from '../shared/appointments.js';
+import { applySeeds } from '../shared/projectSeeds.js';
 
 const MIN_PASSWORD = 10;
 const slug = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
@@ -150,16 +151,29 @@ export default handle(async (req: Req, res: Res) => {
 
   if (action === 'site' && req.method === 'GET') {
     const doc = await getDoc<SiteDoc>(SITE);
-    return json(res, 200, { site: doc ? { ...doc.data, appointments: normalizeSettings(doc.data.appointments) } : null });
+    return json(res, 200, { site: doc ? applySeeds({ ...doc.data, rev: doc.data.rev || 0, appointments: normalizeSettings(doc.data.appointments) }) : null });
   }
 
   if (action === 'site_save' && req.method === 'POST') {
     const body = await readBody(req);
     const site = body?.site;
     if (!site || site.version !== 1 || !Array.isArray(site.projects)) throw new HttpError(400, 'Invalid site data', 'bad_site');
-    const clean: SiteDoc = { ...site, appointments: sanitizeAppointments(site.appointments) };
+    const baseRev = Number.isInteger(body?.baseRev) ? Number(body.baseRev) : null;
+    const stale = () => new HttpError(409, 'The site was changed in another tab or device after this page loaded. Reload the dashboard to get the latest version, then make your change again.', 'stale');
+    // Compare-and-set: a save made from an older copy (another tab, a phone left open) must never overwrite newer work.
+    const cur = await getDocForUpdate<SiteDoc>(SITE);
+    const curRev = cur?.data.rev || 0;
+    if (baseRev !== null && baseRev !== curRev) throw stale();
+    const seeds = [...new Set([...(cur?.data.seeds || []), ...(Array.isArray(site.seeds) ? site.seeds.filter((x: unknown) => typeof x === 'string') : [])])];
+    const clean: SiteDoc = { ...site, seeds, rev: curRev + 1, savedAt: new Date().toISOString(), appointments: sanitizeAppointments(site.appointments) };
     if (JSON.stringify(clean).length > 950_000) throw new HttpError(413, 'Site data is too large (remove big images).', 'too_large');
-    await putDoc(SITE, clean);
+    try {
+      if (cur) await putDoc(SITE, clean, { ifMatch: cur.etag });
+      else await createDoc(SITE, clean);
+    } catch (e) {
+      if (e instanceof ConflictError) throw stale();
+      throw e;
+    }
     return json(res, 200, { ok: true, site: clean });
   }
 

@@ -1,24 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { arabize, fillAr, fontClass } from '../i18n';
+import { arabize, fontClass } from '../i18n';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ExternalLink, FolderGit2, Github, Globe,
   Code, Layers, Plane, ShoppingBag, Sparkles, Stamp, X, Star
 } from 'lucide-react';
-import { categories as baseCategories, type CategoryId, type Lang, type Project } from '../data/siteData';
+import { categories as baseCategories, type CategoryId, type Lang, type Project, type ProjectCategory } from '../data/siteData';
+import { CategoryIcon } from './categoryIcon';
 
-const categories = fillAr(baseCategories);
-
-const catIcon = (id: CategoryId, size = 16) => {
-  switch (id) {
-    case 'immigration': return <Stamp size={size} />;
-    case 'travel-realestate': return <Plane size={size} />;
-    case 'saas-ai': return <Sparkles size={size} />;
-    case 'print-ecommerce': return <ShoppingBag size={size} />;
-    case 'education': return <BookOpen size={size} />;
-  }
+/** Categories come from the dashboard (with the built-in list as the fallback). */
+const CatsCtx = React.createContext<ProjectCategory[]>(baseCategories);
+const useCat = (id: CategoryId): ProjectCategory => {
+  const list = React.useContext(CatsCtx);
+  return list.find(c => c.id === id) || { id, label: { en: id, bn: id }, icon: 'sparkles' };
 };
+const labelOf = (c: ProjectCategory, lang: Lang) => c.label[lang] || c.label.en;
+
+const catIcon = (c: ProjectCategory, size = 16) => <CategoryIcon name={c.icon} size={size} />;
 
 const hostOf = (url: string) => {
   try { return new URL(url).host; } catch { return url.replace(/^https?:\/\//, ''); }
@@ -61,7 +60,7 @@ const Tilt3D = ({ children, className = '', max = 9 }: { children: React.ReactNo
 /* ---------- Cover: real screenshot or generated 3D browser mockup ---------- */
 const MockCover = ({ p, lang, big = false }: { p: Project; lang: Lang; big?: boolean }) => {
   const [c1, c2] = p.accent;
-  const cat = categories.find(c => c.id === p.category)!;
+  const cat = useCat(p.category);
   const bars = useMemo(() => {
     let h = 0;
     for (const ch of p.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -104,9 +103,9 @@ const MockCover = ({ p, lang, big = false }: { p: Project; lang: Lang; big?: boo
         </div>
       </div>
       <div className="absolute left-[3%] bottom-[6%] w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-xl motion-safe:animate-[floaty_6s_ease-in-out_infinite]" style={{ transform: 'translateZ(90px)', background: `linear-gradient(135deg, ${c1}, ${c2})` }}>
-        {catIcon(p.category, 20)}
+        {catIcon(cat, 20)}
       </div>
-      <span className="sr-only">{cat.label[lang]}</span>
+      <span className="sr-only">{labelOf(cat, lang)}</span>
     </div>
   );
 };
@@ -134,7 +133,7 @@ const Cover = ({ p, lang, big = false }: { p: Project; lang: Lang; big?: boolean
 
 /* ---------- Card ---------- */
 const ProjectCard = ({ p, lang, onOpen, t, index }: { p: Project; lang: Lang; onOpen: () => void; t: Record<string, string>; index: number }) => {
-  const cat = categories.find(c => c.id === p.category)!;
+  const cat = useCat(p.category);
   return (
     <motion.article
       initial={{ opacity: 0, y: 30, scale: 0.96 }}
@@ -152,7 +151,7 @@ const ProjectCard = ({ p, lang, onOpen, t, index }: { p: Project; lang: Lang; on
           <button type="button" onClick={onOpen} aria-label={`${t.details}: ${p.title[lang]}`} className="relative block h-52 w-full text-left cursor-pointer" style={{ transformStyle: 'preserve-3d' }}>
             <Cover p={p} lang={lang} />
             <span className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur px-2.5 py-1 text-[13px] font-bold uppercase tracking-wider text-white">
-              {catIcon(p.category, 12)} {cat.label[lang]}
+              {catIcon(cat, 12)} {labelOf(cat, lang)}
             </span>
             {p.featured && (
               <span className="absolute top-3 right-3 z-10 inline-flex items-center gap-1 rounded-full bg-amber-400 text-black px-2 py-1 text-[13px] font-bold uppercase tracking-wider">
@@ -196,7 +195,7 @@ const ProjectCard = ({ p, lang, onOpen, t, index }: { p: Project; lang: Lang; on
 /* ---------- Detail modal ---------- */
 const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[]; index: number; lang: Lang; t: Record<string, string>; onClose: () => void; onNav: (i: number) => void }) => {
   const p = list[index];
-  const cat = categories.find(c => c.id === p.category)!;
+  const cat = useCat(p.category);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -228,7 +227,7 @@ const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[
 
         <div className="p-6 sm:p-8">
           <div className="flex flex-wrap items-center gap-2 mb-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400 px-3 py-1 text-[12.5px] font-bold uppercase tracking-wider">{catIcon(p.category, 13)} {cat.label[lang]}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400 px-3 py-1 text-[12.5px] font-bold uppercase tracking-wider">{catIcon(cat, 13)} {labelOf(cat, lang)}</span>
             {p.featured && <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 text-black px-2.5 py-1 text-[12.5px] font-bold uppercase tracking-wider"><Star size={11} fill="currentColor" /> {t.featured}</span>}
           </div>
           <h3 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">{p.title[lang]}</h3>
@@ -289,7 +288,7 @@ const text = {
   },
 };
 
-export const ProjectsGallery = ({ projects, lang }: { projects: Project[]; lang: Lang }) => {
+export const ProjectsGallery = ({ projects, lang, categories = baseCategories }: { projects: Project[]; lang: Lang; categories?: ProjectCategory[] }) => {
   const t = lang === 'ar' ? arabize(text.en) : text[lang];
   const visible = useMemo(() => projects.filter(p => p.visible), [projects]);
   const [filter, setFilter] = useState<CategoryId | 'all'>('all');
@@ -307,7 +306,7 @@ export const ProjectsGallery = ({ projects, lang }: { projects: Project[]; lang:
   ];
 
   return (
-    <>
+    <CatsCtx.Provider value={categories}>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
         {stats.map((s, i) => (
           <motion.div key={i} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }} className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-5 rounded-2xl flex items-center gap-4">
@@ -321,7 +320,7 @@ export const ProjectsGallery = ({ projects, lang }: { projects: Project[]; lang:
       </div>
 
       <div className="flex flex-wrap gap-2 mb-8" role="tablist" aria-label="Project categories">
-        {[{ id: 'all' as const, label: t.all, icon: <Layers size={14} />, count: visible.length }, ...usedCats.map(c => ({ id: c.id, label: c.label[lang], icon: catIcon(c.id, 14), count: visible.filter(p => p.category === c.id).length }))].map(tab => (
+        {[{ id: 'all' as const, label: t.all, icon: <Layers size={14} />, count: visible.length }, ...usedCats.map(c => ({ id: c.id, label: labelOf(c, lang), icon: catIcon(c, 14), count: visible.filter(p => p.category === c.id).length }))].map(tab => (
           <button
             key={tab.id}
             role="tab"
@@ -349,6 +348,6 @@ export const ProjectsGallery = ({ projects, lang }: { projects: Project[]; lang:
           <ProjectModal list={shown} index={openIndex} lang={lang} t={t} onClose={() => setOpenId(null)} onNav={i => setOpenId(shown[i].id)} />
         )}
       </AnimatePresence>
-    </>
+    </CatsCtx.Provider>
   );
 };

@@ -140,13 +140,13 @@ export const MediaPage = ({ doc, update, flash }: P) => {
         try { added.push({ id: uid('p'), category: target, title: { en: '', bn: '' }, src: await uploadPhoto(f) }); }
         catch (e: any) { flash('err', `${f.name}: ${e.message || 'upload failed'}`); }
       }
-      if (added.length) { setM({ photos: [...m.photos, ...added] }); flash('ok', `${added.length} photo(s) added — press Save & publish.`); }
+      if (added.length) { setM({ photos: [...m.photos, ...added] }); flash('ok', `${added.length} photo(s) added.`); }
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   };
 
   return (
     <>
-      <PageHead title="Videos & Photos" sub="Organise the “Watch & Listen” section into categories. Expand a category to edit it, add items, or reorder with the arrows. Changes go live when you press Save & publish."
+      <PageHead title="Videos & Photos" sub="Organise the “Watch & Listen” section into categories. Expand a category to edit it, add items, or reorder with the arrows. Changes save automatically."
         action={<button className={btnGhost} onClick={() => confirm('Restore the original videos, categories and text? Uploaded photos will be removed from the list.') && setM(defaultContent.media)}>Restore defaults</button>} />
       <div className="space-y-6">
         <Card title="Section text"><div className="space-y-4">

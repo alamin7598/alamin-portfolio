@@ -6,7 +6,7 @@ import { adminApi } from './api';
 import { BiField, BiLines, Card, Empty, Field, ListEditor, PageHead, Pill, Stat, Toggle, btnGhost, btnPrimary, input, label } from './ui';
 import { ProjectEditor, ReviewEditor, blankProject, blankReview } from './editors';
 import { iconOptions, defaultContent, mergeContent, type SiteContent, type TeachingData } from '../data/content';
-import { defaultSiteData, type Project, type SiteSettings, type Testimonial } from '../data/siteData';
+import { defaultSiteData, type Project, type ProjectCategory, type SiteSettings, type Testimonial } from '../data/siteData';
 import type { AppointmentSettings, AppointmentType, Booking, Provider } from '../../shared/appointments';
 
 export type SiteDocT = {
@@ -14,8 +14,12 @@ export type SiteDocT = {
   settings: SiteSettings;
   projects: Project[];
   testimonials: Testimonial[];
+  categories: ProjectCategory[];
   content: SiteContent;
   appointments: AppointmentSettings;
+  /** Server revision this copy is based on (see site_save). */
+  rev: number;
+  seeds: string[];
 };
 type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT>) => void; flash: (k: 'ok' | 'err', t: string) => void };
 type Flash = { flash: P['flash'] };
@@ -48,7 +52,7 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
   ];
   return (
     <>
-      <PageHead title="Welcome back" sub="Everything on your website is managed from here. Changes go live when you press Save & publish." />
+      <PageHead title="Welcome back" sub="Everything on your website is managed from here. Changes save automatically a moment after you make them." />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat icon={<CalendarCheck size={16} />} label="Upcoming" value={bookings ? upcoming.length : '…'} sub="confirmed appointments" />
         <Stat icon={<CalendarX2 size={16} />} label="All bookings" value={bookings ? bookings.length : '…'} sub="including past & cancelled" />
@@ -305,42 +309,6 @@ export const TypesPage = ({ doc, update }: P) => {
 };
 
 /* ============ Projects ============ */
-export const ProjectsPage = ({ doc, update }: P) => {
-  const [edit, setEdit] = useState<Project | null>(null);
-  const [isNew, setIsNew] = useState(false);
-  const list = doc.projects;
-  const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= list.length) return; const c = [...list]; [c[i], c[j]] = [c[j], c[i]]; update({ projects: c }); };
-  const save = (p: Project) => {
-    update({ projects: isNew ? [...list, p] : list.map(x => (x.id === edit?.id ? p : x)) });
-    setEdit(null);
-  };
-  return (
-    <>
-      <PageHead title="Projects" sub={`${list.length} projects · reorder, hide or edit them. Remember to Save & publish.`} action={<button className={btnPrimary} onClick={() => { setIsNew(true); setEdit(blankProject()); }}><Plus size={14} />New project</button>} />
-      <div className="space-y-3">
-        {list.map((p, i) => (
-          <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0d0436]/70 p-3">
-            <div className="h-14 w-20 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br" style={{ backgroundImage: p.image ? undefined : `linear-gradient(135deg, ${p.accent[0]}, ${p.accent[1]})` }}>
-              {p.image && <img src={p.image} alt="" className="h-full w-full object-cover object-top" />}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-semibold text-white">{p.title.en}</div>
-              <div className="truncate text-xs text-slate-400">{p.category} · {p.live || 'no link'}</div>
-            </div>
-            {p.featured && <Star size={14} className="text-amber-300" />}
-            <button className="rounded p-2 text-slate-400 hover:bg-white/10" aria-label="Toggle visibility" onClick={() => update({ projects: list.map(x => (x.id === p.id ? { ...x, visible: !x.visible } : x)) })}>{p.visible ? <Eye size={16} /> : <EyeOff size={16} className="text-amber-300" />}</button>
-            <button className="rounded p-2 text-slate-400 hover:bg-white/10" aria-label="Up" onClick={() => move(i, -1)}>↑</button>
-            <button className="rounded p-2 text-slate-400 hover:bg-white/10" aria-label="Down" onClick={() => move(i, 1)}>↓</button>
-            <button className="rounded p-2 text-slate-300 hover:bg-white/10" aria-label="Edit" onClick={() => { setIsNew(false); setEdit(p); }}><Pencil size={16} /></button>
-            <button className="rounded p-2 text-red-400 hover:bg-red-500/10" aria-label="Delete" onClick={() => confirm(`Delete "${p.title.en}"?`) && update({ projects: list.filter(x => x.id !== p.id) })}><Trash2 size={16} /></button>
-          </div>
-        ))}
-      </div>
-      {edit && <ProjectEditor initial={edit} onSave={save} onCancel={() => setEdit(null)} />}
-    </>
-  );
-};
-
 /* ============ Reviews ============ */
 export const ReviewsPage = ({ doc, update }: P) => {
   const [edit, setEdit] = useState<Testimonial | null>(null);
@@ -664,8 +632,8 @@ export const BackupPage = ({ doc, update, flash }: P) => {
     try {
       const j = JSON.parse(await f.text());
       if (j?.version !== 1 || !Array.isArray(j.projects)) throw new Error('Not a valid backup');
-      update({ settings: { ...defaultSiteData.settings, ...j.settings }, projects: j.projects, testimonials: j.testimonials || [], content: mergeContent(j.content), appointments: j.appointments || doc.appointments });
-      flash('ok', 'Backup loaded — press Save & publish to apply it.');
+      update({ settings: { ...defaultSiteData.settings, ...j.settings }, projects: j.projects, testimonials: j.testimonials || [], categories: Array.isArray(j.categories) && j.categories.length ? j.categories : doc.categories, content: mergeContent(j.content), appointments: j.appointments || doc.appointments });
+      flash('ok', 'Backup loaded and saved.');
     } catch (e: any) { flash('err', e.message); }
   };
   return (

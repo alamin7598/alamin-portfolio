@@ -20,6 +20,18 @@
 }
 
 
+/* Owner dashboard: compact type scale (the site-wide sizes above are tuned for reading, not for a dense control panel). */
+.admin-ui {
+  --text-xs: 0.78rem;
+  --text-xs--line-height: 1.15rem;
+  --text-sm: 0.9rem;
+  --text-sm--line-height: 1.35rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.15rem;
+  --text-lg--line-height: 1.65rem;
+}
+
 .font-arabic, .font-arabic * {
   font-family: var(--font-arabic) !important;
   letter-spacing: 0 !important;
