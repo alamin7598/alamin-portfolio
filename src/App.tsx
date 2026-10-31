@@ -775,7 +775,7 @@ const WhatsAppWidget = ({ language, phoneNumber }: { language: string, phoneNumb
       </AnimatePresence>
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="w-12 h-12 sm:w-14 sm:h-14 bg-[#25D366] hover:bg-[#1ebd5a] text-white rounded-full flex items-center justify-center shadow-lg shadow-green-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
+        className="w-12 h-12 2xl:w-14 2xl:h-14 bg-[#25D366] hover:bg-[#1ebd5a] text-white rounded-full flex items-center justify-center shadow-lg shadow-green-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
       >
         {isOpen ? <X size={24} /> : (
           <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" viewBox="0 0 16 16">
@@ -894,7 +894,7 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
       </AnimatePresence>
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-700 hover:to-purple-700 text-white rounded-full flex items-center justify-center shadow-lg shadow-fuchsia-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
+        className="w-12 h-12 2xl:w-14 2xl:h-14 bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-700 hover:to-purple-700 text-white rounded-full flex items-center justify-center shadow-lg shadow-fuchsia-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
       >
         {isOpen ? <X size={24} /> : <Sparkles size={28} />}
       </button>
@@ -920,8 +920,7 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState('');
   
   useEffect(() => {
-    const sizes = ['14px', '16px', '18px'];
-    document.documentElement.style.fontSize = sizes[fontSizeIndex];
+    document.documentElement.style.setProperty('--fs-scale', String([0.9, 1, 1.12][fontSizeIndex]));
   }, [fontSizeIndex]);
 
   useEffect(() => {
@@ -1077,7 +1076,7 @@ export default function App() {
       
       {/* Navigation */}
       <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white dark:bg-[#05011a]/95 backdrop-blur-md border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 shadow-lg' : 'bg-transparent py-6'}`}>
-        <div className="max-w-[1680px] mx-auto px-6 flex justify-between items-center">
+        <div className="container-site gutter-x !max-w-[calc(var(--container)_+_2_*_var(--gutter))] flex justify-between items-center gap-4">
           <a href="#home" className="flex items-center gap-3 shrink-0 mr-2 sm:mr-6">
             <div className="w-10 h-10 bg-fuchsia-600 rounded-full ring-2 ring-fuchsia-500 shadow-lg shadow-fuchsia-500/40 flex items-center justify-center font-bold text-black text-xl overflow-hidden shrink-0">
               <img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" onError={(e) => {
@@ -1101,12 +1100,12 @@ export default function App() {
           </a>
           
           {/* Desktop Nav */}
-          <div className="hidden xl:flex items-center gap-5">
+          <div className="hidden xl:flex items-center gap-4 2xl:gap-6">
             {t.nav.map((link) => (
               <a 
                 key={link.name} 
                 href={link.href}
-                className="text-[12.5px] font-bold text-slate-600 dark:text-slate-300 hover:text-fuchsia-400 transition-colors uppercase tracking-widest whitespace-nowrap"
+                className={`${['#resume', '#journey', '#testimonials'].includes(link.href) ? 'hidden' : ''} text-[12.5px] font-bold text-slate-600 dark:text-slate-300 hover:text-fuchsia-400 transition-colors uppercase tracking-wider 2xl:tracking-widest whitespace-nowrap`}
               >
                 {link.name}
               </a>
@@ -1195,13 +1194,13 @@ export default function App() {
       </nav>
 
       {/* Hero Section */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="home" className="relative min-h-screen flex flex-col items-center justify-center pt-24 pb-10 px-6">
+      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="home" className="relative min-h-[100svh] flex flex-col items-center justify-center pt-[calc(var(--nav-h)_+_1.5rem)] pb-10 gutter-x">
         <div className="absolute inset-0 z-0">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-fuchsia-300/40 via-transparent to-transparent dark:from-fuchsia-500/20"></div>
         </div>
         
-        <div className="z-10 w-full max-w-[1680px] mx-auto flex flex-col items-center">
-          <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 p-8 md:px-16 md:py-10 rounded-[3rem] shadow-2xl relative isolate overflow-hidden"><HeroCardFx />
+        <div className="z-10 container-site flex flex-col items-center">
+          <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 px-5 py-8 sm:px-10 lg:px-14 lg:py-10 rounded-[2rem] lg:rounded-[2.5rem] shadow-2xl relative isolate overflow-hidden"><HeroCardFx />
             <div className="mb-5 w-full flex justify-center"><GreetingPill lang={language} /></div>
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-6 flex flex-col items-center gap-3"><ArabicSalam lang={language} /><WelcomePill lang={language} /><TeachingBadge lang={language} /></motion.div>
 
@@ -1209,7 +1208,7 @@ export default function App() {
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1, y: [0, -10, 0] }}
             transition={{ opacity: { duration: 0.5 }, scale: { duration: 0.5 }, y: { repeat: Infinity, duration: 4, ease: "easeInOut" } }}
-            className="mb-8 relative mx-auto w-40 h-40 md:w-52 md:h-52"
+            className="hero-photo mb-8 relative mx-auto w-36 h-36 sm:w-44 sm:h-44 lg:w-52 lg:h-52"
           >
             <div className="absolute -inset-5 rounded-full bg-fuchsia-500/30 blur-2xl" />
             <div className="absolute -inset-[5px] rounded-full motion-safe:animate-[spin_8s_linear_infinite]" style={{ background: 'conic-gradient(from 0deg, #d946ef, #6366f1, #22d3ee, #d946ef)' }} />
@@ -1227,7 +1226,7 @@ export default function App() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
-            className="text-5xl md:text-7xl font-display font-bold tracking-tight text-slate-900 dark:text-white mb-6 leading-none"
+            className="hero-title text-[clamp(2.5rem,1.6rem+3.6vw,4.75rem)] font-display font-bold tracking-tight text-slate-900 dark:text-white mb-6 leading-none"
           >
             {currentLangData.hero.greeting} <span className="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-purple-400 to-amber-300">{currentLangData.hero.name}</span>
           </motion.h1>
@@ -1272,8 +1271,8 @@ export default function App() {
       <BioStatement lang={language} stats={{ years: 6, projects: site.data.projects.filter(p => p.visible).length, categories: new Set(site.data.projects.filter(p => p.visible).map(p => p.category)).size, techs: new Set(site.data.projects.filter(p => p.visible).flatMap(p => p.tech)).size }} />
 
       {/* Profile & Highlights Section */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="profile" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-        <div className="max-w-[1520px] mx-auto">
+      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="profile" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+        <div className="container-site">
           <SectionHeading subtitle={currentLangData.profile.subtitle} title={currentLangData.profile.title} />
           <ProfileCard lang={language} settings={site.data.settings} photo={profileImg} name={currentLangData.hero.name} onResume={handleResume} social={<SocialLinks s={site.data.settings} size={15} className="flex items-center gap-2" />} />
 
@@ -1295,8 +1294,8 @@ export default function App() {
       </motion.section>
 
       {/* Resume Section (Experience & Education) */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="resume" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-white dark:bg-[#12042b]/50">
-        <div className="max-w-[1520px] mx-auto">
+      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="resume" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-white dark:bg-[#12042b]/50">
+        <div className="container-site">
           <SectionHeading subtitle={currentLangData.resume.subtitle} title={currentLangData.resume.title} />
           
           <div className="grid lg:grid-cols-2 gap-12">
@@ -1393,8 +1392,8 @@ export default function App() {
       <TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={language === 'bn' ? 'কুরআন ও ইসলামিক স্টাডিজ' : 'Quran & Islamic Studies'} title={language === 'bn' ? 'শিক্ষকতার অভিজ্ঞতা' : 'Teaching Experience'} />} />
 
       {/* Featured Projects Section */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="projects" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
-        <div className="max-w-[1520px] mx-auto">
+      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="projects" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
+        <div className="container-site">
           <SectionHeading subtitle={currentLangData.projects.subtitle} title={currentLangData.projects.title} />
 
           <ProjectsGallery projects={site.data.projects} lang={language} />
@@ -1435,8 +1434,8 @@ export default function App() {
 
 
       {/* Footer */}
-      <motion.footer initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} className="px-6 pt-14 pb-8 bg-slate-100 dark:bg-[#07011a]/80 border-t border-slate-200 dark:border-fuchsia-900/30 relative overflow-hidden">
-        <div className="max-w-[1520px] mx-auto">
+      <motion.footer initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} className="gutter-x pt-14 pb-8 bg-slate-100 dark:bg-[#07011a]/80 border-t border-slate-200 dark:border-fuchsia-900/30 relative overflow-hidden">
+        <div className="container-site">
           {(() => {
             const bn = language === 'bn';
             const set = site.data.settings;
@@ -1531,7 +1530,7 @@ export default function App() {
               exit={{ opacity: 0, scale: 0.5 }}
               transition={{ duration: 0.3 }}
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className={`w-12 h-12 sm:w-14 sm:h-14 p-[2px] bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-full shadow-xl shadow-fuchsia-900/20 hover:scale-110 transition-all flex items-center justify-center shrink-0 pointer-events-auto`}
+              className={`w-12 h-12 2xl:w-14 2xl:h-14 p-[2px] bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-full shadow-xl shadow-fuchsia-900/20 hover:scale-110 transition-all flex items-center justify-center shrink-0 pointer-events-auto`}
             >
               <div className="w-full h-full rounded-full bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white flex items-center justify-center transition-all hover:bg-transparent hover:text-white">
                 <ArrowUp size={24} />

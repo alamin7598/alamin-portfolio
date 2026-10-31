@@ -74,7 +74,7 @@ const Confirmation = ({ lang, booking, token, fallback, onAnother }: { lang: Lan
 
 const Wrap = ({ bare, children }: { bare?: boolean; children: React.ReactNode }) => bare
   ? <div id="appointment" className="scroll-mt-28">{children}</div>
-  : <section id="appointment" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30"><div className="mx-auto max-w-[1520px]">{children}</div></section>;
+  : <section id="appointment" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30"><div className="container-site">{children}</div></section>;
 
 
 /* ---------- service dropdown (grouped: free / paid) ---------- */

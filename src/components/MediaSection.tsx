@@ -59,14 +59,14 @@ export const MediaSection = ({ lang, settings, heading }: { lang: Lang; settings
   const [playing, setPlaying] = useState('');
 
   const photoBlock = <PhotoGallery lang={lang} />;
-  if (!media.items.length || !current) return media.photos.length ? <section id="media" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30"><div className="mx-auto max-w-[1520px]">{heading}{photoBlock}</div></section> : null;
+  if (!media.items.length || !current) return media.photos.length ? <section id="media" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30"><div className="container-site">{heading}{photoBlock}</div></section> : null;
   const vid = youtubeId(current.url);
   const isPlaying = playing === current.id;
   const channel = settings.youtube;
 
   return (
-    <section id="media" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="mx-auto max-w-[1520px]">
+    <section id="media" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+      <div className="container-site">
         {heading}
         <p className="-mt-6 mb-8 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">{media.text[lang]}</p>
 

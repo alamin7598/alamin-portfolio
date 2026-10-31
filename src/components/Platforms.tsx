@@ -15,8 +15,8 @@ type Bi = { en: string; bn: string };
 export const PlatformCards = ({ lang, heading }: { lang: Lang; heading: React.ReactNode }) => {
   const cards = useSite().content.platforms.map(c => ({ ...c, icon: getIcon(c.icon) }));
   return (
-  <section id="platforms" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-    <div className="mx-auto max-w-[1520px]">
+  <section id="platforms" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+    <div className="container-site">
       {heading}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {cards.map((c, i) => {
@@ -81,8 +81,8 @@ export const AutomationsSection = ({ lang, heading }: { lang: Lang; heading?: Re
   const items = auto.items;
   const [open, setOpen] = useState<number | null>(0);
   return (
-    <section id="automations" className="overflow-x-clip px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="mx-auto grid max-w-[1520px] items-center gap-12 lg:grid-cols-2">
+    <section id="automations" className="overflow-x-clip section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+      <div className="container-site grid items-center gap-12 lg:grid-cols-2">
         <motion.div initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.6 }} className="min-w-0"><WorkflowDiagram /></motion.div>
         <motion.div initial={{ opacity: 0, x: 30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.6 }} className="min-w-0 lg:pl-8">
           {heading}

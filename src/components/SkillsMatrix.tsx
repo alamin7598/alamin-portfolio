@@ -27,8 +27,8 @@ export const SkillsMatrix = ({ lang, radar, groups, core, heading, domainTitle, 
   const sorted = [...shown].sort((a, b) => b.pct - a.pct);
 
   return (
-    <section id="skills" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="mx-auto max-w-[1520px]">
+    <section id="skills" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+      <div className="container-site">
         {heading}
         <div className="grid gap-8 lg:grid-cols-12">
           {/* left: radar + core */}

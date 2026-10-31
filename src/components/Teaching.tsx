@@ -59,8 +59,8 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
   const reqLabel = TEACHING_OPEN ? (bn ? 'অ্যাপয়েন্টমেন্ট নিন' : 'Book appointment') : (bn ? 'অনুরোধ করুন' : 'Request a slot');
 
   return (
-    <section id="teaching" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="mx-auto max-w-[1520px]">
+    <section id="teaching" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+      <div className="container-site">
         {heading}
 
         {!TEACHING_OPEN && (
