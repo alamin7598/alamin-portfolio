@@ -1059,12 +1059,13 @@ export default function App() {
     { name: 'Contact', href: '#contact' },
   ];
 
-  const prefBtn = 'flex h-8 w-8 items-center justify-center rounded-full text-fuchsia-700 dark:text-fuchsia-200 transition-colors hover:bg-white dark:hover:bg-white/10 hover:text-fuchsia-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400';
+  // Display controls: one pill holding three round buttons, each icon in its own accent (same pattern in both themes)
+  const prefBtn = 'flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.06] shadow-sm transition-all hover:scale-105 hover:border-fuchsia-300 dark:hover:border-fuchsia-400/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400';
   const prefTools = (
-    <div role="group" aria-label={language === 'bn' ? 'প্রদর্শন সেটিংস' : 'Display settings'} className="flex items-center gap-0.5 rounded-full border border-fuchsia-200 dark:border-white/10 bg-fuchsia-50/80 dark:bg-white/5 p-1 shadow-sm backdrop-blur">
-      <button type="button" onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')} className={prefBtn} title={language === 'en' ? 'বাংলা' : 'English'} aria-label="Toggle language"><Languages size={15} /></button>
-      <button type="button" onClick={() => setFontSizeIndex((prev) => (prev + 1) % 3)} className={prefBtn} title="Text size" aria-label="Change text size"><Type size={15} /></button>
-      <button type="button" onClick={() => setIsDarkMode(!isDarkMode)} className={prefBtn} title={isDarkMode ? 'Light mode' : 'Dark mode'} aria-label="Toggle dark mode">{isDarkMode ? <Sun size={15} /> : <Moon size={15} />}</button>
+    <div role="group" aria-label={language === 'bn' ? 'প্রদর্শন সেটিংস' : 'Display settings'} className="flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 p-1 backdrop-blur">
+      <button type="button" onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')} className={prefBtn} title={language === 'en' ? 'বাংলা' : 'English'} aria-label="Toggle language"><Languages size={16} className="text-amber-500 dark:text-amber-400" /></button>
+      <button type="button" onClick={() => setFontSizeIndex((prev) => (prev + 1) % 3)} className={prefBtn} title="Text size" aria-label="Change text size"><Type size={16} className="text-fuchsia-600 dark:text-fuchsia-300" /></button>
+      <button type="button" onClick={() => setIsDarkMode(!isDarkMode)} className={prefBtn} title={isDarkMode ? 'Light mode' : 'Dark mode'} aria-label="Toggle dark mode">{isDarkMode ? <Sun size={16} className="text-amber-400" /> : <Moon size={16} className="text-fuchsia-600" />}</button>
     </div>
   );
 
