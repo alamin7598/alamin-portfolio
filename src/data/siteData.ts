@@ -1,3 +1,4 @@
+import { SAMPLE_REVIEWS } from '../../shared/reviews';
 export type { Lang } from '../i18n';
 import { SEED_PROJECTS } from '../../shared/projectSeeds';
 export type Bi<T = string> = { en: T; bn: T; ar?: T };
@@ -55,6 +56,14 @@ export type Testimonial = {
   name: Bi;
   role: Bi;
   quote: Bi;
+  /** Which service the review is about (see shared/reviews.ts). */
+  service?: string;
+  /** Uploaded reviewer photo (/api/gallery?id=…). */
+  photo?: string;
+  /** Built-in sample, shown with a "Sample" tag. */
+  sample?: boolean;
+  /** Set on reviews sent through the public review form. */
+  createdAt?: string;
 };
 
 export type SiteData = { version: 1; settings: SiteSettings; projects: Project[]; testimonials: Testimonial[]; categories: ProjectCategory[] };
@@ -361,15 +370,8 @@ export const defaultProjects: Project[] = [
   },
 ];
 
-// Sample reviews — replace with real ones in Admin -> Reviews.
-export const defaultTestimonials: Testimonial[] = [
-  { id: 'r1', visible: true, rating: 5, name: bi('Rafiqul Islam', 'রফিকুল ইসলাম'), role: bi('Quran Student', 'কুরআনের ছাত্র'),
-    quote: bi("Al Amin's Tajweed instruction is incredibly clear and patient. My recitation has improved immensely under his guidance.", 'আল আমিনের তাজবীদের নির্দেশনা অবিশ্বাস্যভাবে স্পষ্ট এবং ধৈর্যশীল। উনার নির্দেশনায় আমার তেলাওয়াত ব্যাপক উন্নতি হয়েছে।') },
-  { id: 'r2', visible: true, rating: 5, name: bi('Sarah Ahmed', 'সারা আহমেদ'), role: bi('Client', 'ক্লায়েন্ট'),
-    quote: bi('His IT support is flawless. Resolved our server issues quickly and set up an efficient workflow for our entire team.', 'উনার আইটি সাপোর্ট ত্রুটিহীন। আমাদের সার্ভারের সমস্যা দ্রুত সমাধান করেছেন এবং আমাদের পুরো টিমের জন্য একটি কার্যকরী ওয়ার্কফ্লো সেট আপ করেছেন।') },
-  { id: 'r3', visible: true, rating: 5, name: bi('Mahmud Hasan', 'মাহমুদ হাসান'), role: bi('Parent', 'অভিভাবক'),
-    quote: bi("A dedicated teacher who truly cares about his students' spiritual and academic growth. Highly recommended.", 'একজন নিবেদিতপ্রাণ শিক্ষক যিনি তার ছাত্রদের আধ্যাত্মিক ও শিক্ষাগত বৃদ্ধির ব্যাপারে সত্যই যত্নশীল। অত্যন্ত সুপারিশকৃত।') },
-];
+// Sample reviews (tagged "Sample" on the site) — real ones arrive through the review link and are approved in Admin -> Reviews.
+export const defaultTestimonials: Testimonial[] = SAMPLE_REVIEWS;
 
 export const defaultSiteData: SiteData = {
   version: 1,
