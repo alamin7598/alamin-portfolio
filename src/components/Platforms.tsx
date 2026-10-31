@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { tl } from '../i18n';
 import { motion } from 'motion/react';
 import {
   ArrowRight, ArrowUpRight, Bot, Cloud, Cpu, FileText, Globe, MessageCircle, MousePointer2, Network, RefreshCw,
@@ -8,7 +9,7 @@ import type { Lang } from '../data/siteData';
 import { useSite } from '../data/siteContext';
 import { getIcon } from '../data/content';
 
-type Bi = { en: string; bn: string };
+type Bi = { en: string; bn: string; ar?: string };
 
 /* ---------- 5 platform cards (Hostinger-style) ---------- */
 
@@ -105,7 +106,7 @@ export const AutomationsSection = ({ lang, heading }: { lang: Lang; heading?: Re
             })}
           </ul>
           <a href="#contact" className="mt-8 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-6 py-3.5 text-xs font-bold uppercase tracking-widest text-white shadow-lg shadow-fuchsia-900/30 hover:opacity-90">
-            {bn ? 'অটোমেশন নিয়ে কথা বলুন' : 'Discuss an automation'}<ArrowRight size={15} />
+            {tl('Discuss an automation', 'অটোমেশন নিয়ে কথা বলুন')}<ArrowRight size={15} />
           </a>
         </motion.div>
       </div>

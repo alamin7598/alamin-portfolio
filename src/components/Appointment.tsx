@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getLang, localeOf, pickL, tl } from '../i18n';
 import { motion } from 'motion/react';
 import { CalendarDays, CalendarPlus, CheckCircle2, Check, Star, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Globe2, Loader2, MessageCircle, Send, Video, XCircle } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
@@ -6,11 +7,11 @@ import { useSite } from '../data/siteContext';
 import { isPaidType, type AppointmentType, type Provider, type PublicBooking } from '../../shared/appointments';
 
 const providerLabel = (p: Provider, bn: boolean) =>
-  p === 'google_meet' ? 'Google Meet' : p === 'zoom' ? 'Zoom' : p === 'static' ? (bn ? 'অনলাইন মিটিং' : 'Online meeting') : (bn ? 'ভিডিও কল' : 'Video call');
+  p === 'google_meet' ? 'Google Meet' : p === 'zoom' ? 'Zoom' : p === 'static' ? (tl('Online meeting', 'অনলাইন মিটিং')) : (tl('Video call', 'ভিডিও কল'));
 
 const bnDigits = (s: string | number) => String(s).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)]);
 const num = (n: string | number, bn: boolean) => (bn ? bnDigits(n) : String(n));
-const locale = (bn: boolean) => (bn ? 'bn-BD' : 'en-GB');
+const locale = (_bn?: boolean) => localeOf(getLang());
 const attendeeTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } };
 
 const fmtTime = (iso: string, tz: string, bn: boolean) =>
@@ -46,11 +47,11 @@ const Confirmation = ({ lang, booking, token, fallback, settings, onAnother, onC
   return (
     <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="mx-auto max-w-2xl text-center">
       <span className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ${pending ? 'bg-amber-400/20 text-amber-500' : 'bg-emerald-500/15 text-emerald-500'}`}>{pending ? <Clock size={32} /> : <CheckCircle2 size={34} />}</span>
-      <h3 className="mt-4 font-display text-2xl font-bold text-slate-900 dark:text-white">{pending ? (bn ? 'সময় সংরক্ষিত হয়েছে — পেমেন্ট বাকি' : 'Your time is reserved — payment pending') : (bn ? 'অ্যাপয়েন্টমেন্ট নিশ্চিত হয়েছে!' : 'Your appointment is confirmed!')}</h3>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">{pending ? (bn ? 'নিচে পেমেন্ট করে ট্রানজেকশন আইডি দিন। এই পাতার লিংক ইমেইলেও পাঠানো হয়েছে।' : 'Pay below and submit the transaction ID. A link to this page was also emailed to you.') : (bn ? 'এই লিংকটি সংরক্ষণ করুন — সময় হলে এখান থেকেই জয়েন করবেন।' : 'Save this page — join the call from here when it is time.')}</p>
+      <h3 className="mt-4 font-display text-2xl font-bold text-slate-900 dark:text-white">{pending ? (tl('Your time is reserved — payment pending', 'সময় সংরক্ষিত হয়েছে — পেমেন্ট বাকি')) : (tl('Your appointment is confirmed!', 'অ্যাপয়েন্টমেন্ট নিশ্চিত হয়েছে!'))}</h3>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">{pending ? (tl('Pay below and submit the transaction ID. A link to this page was also emailed to you.', 'নিচে পেমেন্ট করে ট্রানজেকশন আইডি দিন। এই পাতার লিংক ইমেইলেও পাঠানো হয়েছে।')) : (tl('Save this page — join the call from here when it is time.', 'এই লিংকটি সংরক্ষণ করুন — সময় হলে এখান থেকেই জয়েন করবেন।'))}</p>
 
       <div className="mt-6 rounded-2xl border border-fuchsia-300/40 dark:border-fuchsia-500/20 bg-white dark:bg-[#12042b]/80 p-5 text-left shadow-lg shadow-fuchsia-900/10">
-        <div className="font-display text-lg font-bold text-slate-900 dark:text-white">{booking.typeTitle[lang]}</div>
+        <div className="font-display text-lg font-bold text-slate-900 dark:text-white">{pickL(booking.typeTitle, lang)}</div>
         <div className="mt-3 grid gap-2 text-sm text-slate-600 dark:text-slate-300">
           <div className="flex items-center gap-2"><CalendarDays size={16} className="text-fuchsia-500" />{fmtDate(booking.start, tz, bn)}</div>
           <div className="flex items-center gap-2"><Clock size={16} className="text-fuchsia-500" />{fmtTime(booking.start, tz, bn)} – {fmtTime(booking.end, tz, bn)} <span className="text-xs text-slate-400">({tz})</span></div>
@@ -59,18 +60,18 @@ const Confirmation = ({ lang, booking, token, fallback, settings, onAnother, onC
         {pending ? <PaymentPanel lang={lang} booking={booking} token={token} settings={settings} onChange={onChange} /> : <>
         <a href={booking.meeting.joinUrl} target="_blank" rel="noreferrer"
           className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/30 transition hover:brightness-110">
-          <Video size={18} />{bn ? 'মিটিংয়ে জয়েন করুন' : 'Join the meeting'}
+          <Video size={18} />{tl('Join the meeting', 'মিটিংয়ে জয়েন করুন')}
         </a>
         <div className="mt-2 break-all rounded-lg bg-slate-100 dark:bg-white/5 px-3 py-2 text-xs text-slate-500 dark:text-slate-300">{booking.meeting.joinUrl}</div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button onClick={copy} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-white/10 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-400"><Copy size={14} />{copied ? (bn ? 'কপি হয়েছে' : 'Copied') : (bn ? 'লিংক কপি' : 'Copy link')}</button>
-          <a href={`/api/appointments?action=ics&token=${token}`} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-white/10 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-400"><CalendarPlus size={14} />{bn ? 'ক্যালেন্ডারে যোগ' : 'Add to calendar'}</a>
-          <a href={manage} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-white/10 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-400">{bn ? 'পরিবর্তন / বাতিল' : 'Manage / cancel'}</a>
+          <button onClick={copy} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-white/10 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-400"><Copy size={14} />{copied ? (tl('Copied', 'কপি হয়েছে')) : (tl('Copy link', 'লিংক কপি'))}</button>
+          <a href={`/api/appointments?action=ics&token=${token}`} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-white/10 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-400"><CalendarPlus size={14} />{tl('Add to calendar', 'ক্যালেন্ডারে যোগ')}</a>
+          <a href={manage} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-white/10 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-fuchsia-400">{tl('Manage / cancel', 'পরিবর্তন / বাতিল')}</a>
         </div>
         </>}
-        {fallback && <p className="mt-3 text-[12.5px] text-amber-600 dark:text-amber-400">{bn ? 'নোট: নির্বাচিত মিটিং সার্ভিসে সমস্যা হওয়ায় বিকল্প ভিডিও লিংক দেওয়া হয়েছে।' : 'Note: the preferred meeting service was unavailable, so a backup video link was created.'}</p>}
+        {fallback && <p className="mt-3 text-[12.5px] text-amber-600 dark:text-amber-400">{tl('Note: the preferred meeting service was unavailable, so a backup video link was created.', 'নোট: নির্বাচিত মিটিং সার্ভিসে সমস্যা হওয়ায় বিকল্প ভিডিও লিংক দেওয়া হয়েছে।')}</p>}
       </div>
-      <button onClick={onAnother} className="mt-5 text-xs font-bold text-fuchsia-600 dark:text-fuchsia-400 hover:underline">{bn ? 'আরেকটি বুক করুন' : 'Book another'}</button>
+      <button onClick={onAnother} className="mt-5 text-xs font-bold text-fuchsia-600 dark:text-fuchsia-400 hover:underline">{tl('Book another', 'আরেকটি বুক করুন')}</button>
     </motion.div>
   );
 };
@@ -81,7 +82,7 @@ const Wrap = ({ bare, children }: { bare?: boolean; children: React.ReactNode })
 
 
 /* ---------- payment step (paid sessions) ---------- */
-const priceTag = (t: AppointmentType, bn: boolean) => (t.priceText?.[bn ? 'bn' : 'en'] ? t.priceText[bn ? 'bn' : 'en'] : t.price ? `৳${num(t.price, bn)}` : (bn ? 'ফ্রি' : 'Free'));
+const priceTag = (t: AppointmentType, bn: boolean) => (t.priceText?.[tl('en', 'bn')] ? t.priceText[tl('en', 'bn')] : t.price ? `৳${num(t.price, bn)}` : (tl('Free', 'ফ্রি')));
 
 export const PaymentPanel = ({ lang, booking, token, settings, onChange }: { lang: Lang; booking: PublicBooking; token: string; settings: SiteSettings; onChange: (b: PublicBooking) => void }) => {
   const bn = lang === 'bn';
@@ -100,18 +101,18 @@ export const PaymentPanel = ({ lang, booking, token, settings, onChange }: { lan
   };
   if (pay.txId) return (
     <div className="mt-5 rounded-2xl border border-emerald-400/40 bg-emerald-500/10 p-4 text-left text-sm text-slate-700 dark:text-slate-200">
-      <div className="flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-300"><CheckCircle2 size={18} />{bn ? 'পেমেন্ট তথ্য পাওয়া গেছে' : 'Payment details received'}</div>
-      <p className="mt-1">{bn ? `${pay.method} · ট্রানজেকশন ${pay.txId}। যাচাই হলেই মিটিং লিংক ইমেইলে পাঠানো হবে এবং এই পাতায় দেখা যাবে।` : `${pay.method} · transaction ${pay.txId}. As soon as it is verified, the meeting link is emailed to you and appears on this page.`}</p>
+      <div className="flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-300"><CheckCircle2 size={18} />{tl('Payment details received', 'পেমেন্ট তথ্য পাওয়া গেছে')}</div>
+      <p className="mt-1">{tl(`${pay.method} · transaction ${pay.txId}. As soon as it is verified, the meeting link is emailed to you and appears on this page.`, `${pay.method} · ট্রানজেকশন ${pay.txId}। যাচাই হলেই মিটিং লিংক ইমেইলে পাঠানো হবে এবং এই পাতায় দেখা যাবে।`, `${pay.method} · رقم العملية ${pay.txId}. فور التحقق من الدفع يُرسل رابط الاجتماع إلى بريدك ويظهر في هذه الصفحة.`)}</p>
     </div>
   );
   return (
     <div className="mt-5 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-5 text-left">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="font-display text-lg font-bold text-slate-900 dark:text-white">{bn ? 'পেমেন্ট সম্পন্ন করুন' : 'Complete your payment'}</div>
+        <div className="font-display text-lg font-bold text-slate-900 dark:text-white">{tl('Complete your payment', 'পেমেন্ট সম্পন্ন করুন')}</div>
         <div className="font-display text-xl font-bold text-amber-600 dark:text-amber-300">{pay.amount}</div>
       </div>
-      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{pay.note[lang] || pay.note.en}</p>
-      <p className="mt-1 text-[12.5px] font-semibold text-amber-700 dark:text-amber-300">{bn ? 'সময় সংরক্ষিত থাকবে' : 'Slot held until'} {fmtDate(pay.expiresAt, tz, bn)}, {fmtTime(pay.expiresAt, tz, bn)}</p>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{pickL(pay.note, lang) || pay.note.en}</p>
+      <p className="mt-1 text-[12.5px] font-semibold text-amber-700 dark:text-amber-300">{tl('Slot held until', 'সময় সংরক্ষিত থাকবে')} {fmtDate(pay.expiresAt, tz, bn)}, {fmtTime(pay.expiresAt, tz, bn)}</p>
       {pay.methods.length ? (
         <form onSubmit={submit} className="mt-4 space-y-3">
           <div className="grid gap-2 sm:grid-cols-2">
@@ -123,21 +124,21 @@ export const PaymentPanel = ({ lang, booking, token, settings, onChange }: { lan
                   {m.account}
                   <button type="button" onClick={() => navigator.clipboard?.writeText(m.account).then(() => { setCopied(m.id); setTimeout(() => setCopied(''), 1500); })} className="rounded p-1 text-slate-400 hover:text-fuchsia-500" aria-label="Copy">{copied === m.id ? <Check size={13} /> : <Copy size={13} />}</button>
                 </div>
-                {m.instructions[lang] && <div className="mt-1 text-[12.5px] text-slate-500 dark:text-slate-400">{m.instructions[lang]}</div>}
+                {pickL(m.instructions, lang) && <div className="mt-1 text-[12.5px] text-slate-500 dark:text-slate-400">{pickL(m.instructions, lang)}</div>}
               </label>
             ))}
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
-            <input required className={inputCls} placeholder={bn ? 'ট্রানজেকশন আইডি (TrxID)' : 'Transaction ID (TrxID)'} value={txId} onChange={e => setTxId(e.target.value)} maxLength={40} />
-            <input className={inputCls} placeholder={bn ? 'যে নম্বর/অ্যাকাউন্ট থেকে পাঠিয়েছেন (ঐচ্ছিক)' : 'Sent from number / account (optional)'} value={sender} onChange={e => setSender(e.target.value)} maxLength={40} />
+            <input required className={inputCls} placeholder={tl('Transaction ID (TrxID)', 'ট্রানজেকশন আইডি (TrxID)')} value={txId} onChange={e => setTxId(e.target.value)} maxLength={40} />
+            <input className={inputCls} placeholder={tl('Sent from number / account (optional)', 'যে নম্বর/অ্যাকাউন্ট থেকে পাঠিয়েছেন (ঐচ্ছিক)')} value={sender} onChange={e => setSender(e.target.value)} maxLength={40} />
           </div>
           {err && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300"><XCircle size={14} className="mt-0.5 shrink-0" />{err}</div>}
           <button type="submit" disabled={busy || !method} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/30 hover:brightness-110 disabled:opacity-50">
-            {busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}{bn ? 'পেমেন্ট জমা দিন' : 'Submit payment'}
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}{tl('Submit payment', 'পেমেন্ট জমা দিন')}
           </button>
         </form>
       ) : (
-        <a href={`https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(`Payment for ${booking.typeTitle.en} (${booking.id})`)}`} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-sm font-bold text-white"><MessageCircle size={16} />{bn ? 'পেমেন্টের জন্য হোয়াটসঅ্যাপ করুন' : 'Arrange payment on WhatsApp'}</a>
+        <a href={`https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(`Payment for ${booking.typeTitle.en} (${booking.id})`)}`} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-sm font-bold text-white"><MessageCircle size={16} />{tl('Arrange payment on WhatsApp', 'পেমেন্টের জন্য হোয়াটসঅ্যাপ করুন')}</a>
       )}
     </div>
   );
@@ -149,7 +150,7 @@ export const startBooking = (typeId: string, plan = '') => window.dispatchEvent(
 /* ---------- booking wizard: 1 service → 2 date & time → 3 details ---------- */
 const Steps = ({ step, bn, go }: { step: number; bn: boolean; go: (n: number) => void }) => (
   <ol className="mb-6 flex flex-wrap items-center gap-2 text-[13px] font-bold">
-    {[bn ? 'সেবা' : 'Service', bn ? 'তারিখ ও সময়' : 'Date & time', bn ? 'আপনার তথ্য' : 'Your details'].map((t, i) => {
+    {[tl('Service', 'সেবা'), tl('Date & time', 'তারিখ ও সময়'), tl('Your details', 'আপনার তথ্য')].map((t, i) => {
       const n = i + 1, on = n === step, done = n < step;
       return (
         <li key={t} className="flex items-center gap-2">
@@ -176,7 +177,7 @@ const ServiceCard = ({ t, lang, onPick }: { t: AppointmentType; lang: Lang; onPi
       {t.badge?.[lang] && <span className="mt-1.5 w-fit rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">{t.badge[lang]}</span>}
       <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">{t.desc[lang]}</p>
       <div className="mt-auto flex items-center gap-3 pt-3 text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">
-        <span className="inline-flex items-center gap-1"><Clock size={12} />{num(t.duration, bn)} {bn ? 'মিনিট' : 'min'}</span>
+        <span className="inline-flex items-center gap-1"><Clock size={12} />{num(t.duration, bn)} {tl('min', 'মিনিট')}</span>
         <span className="inline-flex items-center gap-1"><Video size={12} />{providerLabel(t.provider, bn)}</span>
         <ChevronRight size={16} className="ml-auto text-fuchsia-500 transition-transform group-hover:translate-x-0.5" />
       </div>
@@ -191,9 +192,9 @@ const SelectedService = ({ t, lang, plan, onChange }: { t: AppointmentType; lang
       <span className="h-3 w-3 rounded-full" style={{ background: t.color }} />
       <div className="min-w-0 flex-1">
         <div className="text-sm font-bold text-slate-900 dark:text-white">{t.title[lang]}</div>
-        <div className="text-[12.5px] text-slate-500 dark:text-slate-400">{num(t.duration, bn)} {bn ? 'মিনিট' : 'min'} · {providerLabel(t.provider, bn)} · {priceTag(t, bn)}{plan && t.trial ? ` · ${bn ? 'আগ্রহ' : 'Interested in'}: ${plan}` : ''}</div>
+        <div className="text-[12.5px] text-slate-500 dark:text-slate-400">{num(t.duration, bn)} {tl('min', 'মিনিট')} · {providerLabel(t.provider, bn)} · {priceTag(t, bn)}{plan && t.trial ? ` · ${tl('Interested in', 'আগ্রহ')}: ${plan}` : ''}</div>
       </div>
-      <button type="button" onClick={onChange} className="rounded-full border border-slate-200 px-3 py-1 text-xs font-bold text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300">{bn ? 'পরিবর্তন' : 'Change'}</button>
+      <button type="button" onClick={onChange} className="rounded-full border border-slate-200 px-3 py-1 text-xs font-bold text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300">{tl('Change', 'পরিবর্তন')}</button>
     </div>
   );
 };
@@ -285,7 +286,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
   const fallbackCard = (
     <div className="mx-auto max-w-xl rounded-2xl border border-fuchsia-300/40 dark:border-fuchsia-500/20 bg-white dark:bg-[#12042b]/80 p-8 text-center">
       <CalendarDays className="mx-auto text-fuchsia-500" size={32} />
-      <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{!cfg.enabled ? (bn ? 'এই মুহূর্তে অনলাইন বুকিং বন্ধ আছে।' : 'Online booking is closed right now.') : (bn ? 'অনলাইন বুকিং শিগগিরই চালু হচ্ছে। এর মধ্যে সরাসরি যোগাযোগ করুন।' : 'Online booking is opening soon. Please reach out directly in the meantime.')}</p>
+      <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{!cfg.enabled ? (tl('Online booking is closed right now.', 'এই মুহূর্তে অনলাইন বুকিং বন্ধ আছে।')) : (tl('Online booking is opening soon. Please reach out directly in the meantime.', 'অনলাইন বুকিং শিগগিরই চালু হচ্ছে। এর মধ্যে সরাসরি যোগাযোগ করুন।'))}</p>
       <div className="mt-5 flex flex-wrap justify-center gap-3">
         <a href={`https://wa.me/${settings.whatsapp}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-sm font-bold text-white"><MessageCircle size={16} />WhatsApp</a>
         <a href={`mailto:${settings.email}`} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 px-5 py-3 text-sm font-bold text-slate-700 dark:text-white hover:border-fuchsia-400"><Send size={16} />Email</a>
@@ -298,8 +299,8 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
   types.filter(t => t.group?.[lang]).forEach(t => custom.set(t.group![lang], [...(custom.get(t.group![lang]) || []), t]));
   const plain = types.filter(t => !t.group?.[lang]);
   const groups = [
-    { key: 'free', title: bn ? 'ফ্রি পরামর্শ' : 'Free consultations', items: plain.filter(t => !isPaidType(t)) },
-    { key: 'paid', title: bn ? 'পেইড কনসালটেশন' : 'Paid consultations', items: plain.filter(t => isPaidType(t)) },
+    { key: 'free', title: tl('Free consultations', 'ফ্রি পরামর্শ'), items: plain.filter(t => !isPaidType(t)) },
+    { key: 'paid', title: tl('Paid consultations', 'পেইড কনসালটেশন'), items: plain.filter(t => isPaidType(t)) },
     ...[...custom.entries()].map(([title, items]) => ({ key: title, title, items })),
   ].filter(g => g.items.length);
 
@@ -362,15 +363,15 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                       );
                     })}
                   </div>
-                  {!loadingDays && !Object.keys(days).length && <p className="mt-3 text-center text-xs text-slate-500">{bn ? 'এই মাসে ফাঁকা সময় নেই — পরের মাস দেখুন।' : 'No free times this month — try the next month.'}</p>}
+                  {!loadingDays && !Object.keys(days).length && <p className="mt-3 text-center text-xs text-slate-500">{tl('No free times this month — try the next month.', 'এই মাসে ফাঁকা সময় নেই — পরের মাস দেখুন।')}</p>}
                 </div>
 
                 <div>
                   <div className="mb-2 flex items-center justify-between text-xs text-slate-500">
-                    <span className="font-bold text-slate-700 dark:text-slate-200">{date ? fmtDate(`${date}T12:00:00Z`, 'UTC', bn) : (bn ? 'একটি তারিখ বেছে নিন' : 'Pick a date')}</span>
+                    <span className="font-bold text-slate-700 dark:text-slate-200">{date ? fmtDate(`${date}T12:00:00Z`, 'UTC', bn) : (tl('Pick a date', 'একটি তারিখ বেছে নিন'))}</span>
                     <span className="inline-flex items-center gap-1"><Globe2 size={12} />{tz}</span>
                   </div>
-                  {!date ? <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-white/10">{bn ? 'বাম পাশের ক্যালেন্ডার থেকে রঙিন তারিখে ক্লিক করুন।' : 'Choose a highlighted day on the calendar.'}</p>
+                  {!date ? <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-white/10">{tl('Choose a highlighted day on the calendar.', 'বাম পাশের ক্যালেন্ডার থেকে রঙিন তারিখে ক্লিক করুন।')}</p>
                     : loadingSlots ? <div className="flex justify-center py-8"><Loader2 className="animate-spin text-fuchsia-500" /></div>
                     : slots.length ? (
                       <div className="grid max-h-[22rem] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
@@ -381,7 +382,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                           </button>
                         ))}
                       </div>
-                    ) : <p className="text-sm text-slate-500">{bn ? 'এই দিনে কোনো সময় খালি নেই।' : 'No times left on this day.'}</p>}
+                    ) : <p className="text-sm text-slate-500">{tl('No times left on this day.', 'এই দিনে কোনো সময় খালি নেই।')}</p>}
                 </div>
               </div>
             </>
@@ -393,31 +394,31 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                 <div className="flex items-center gap-2"><span className="h-3 w-3 rounded-full" style={{ background: type.color }} /><span className="font-display text-lg font-bold text-slate-900 dark:text-white">{type.title[lang]}</span></div>
                 <div className="mt-3 grid gap-2 text-sm text-slate-600 dark:text-slate-300">
                   <div className="flex items-center gap-2"><CalendarDays size={15} className="text-fuchsia-500" />{fmtDate(slot, tz, bn)}</div>
-                  <div className="flex items-center gap-2"><Clock size={15} className="text-fuchsia-500" />{fmtTime(slot, tz, bn)} · {num(type.duration, bn)} {bn ? 'মিনিট' : 'min'}</div>
+                  <div className="flex items-center gap-2"><Clock size={15} className="text-fuchsia-500" />{fmtTime(slot, tz, bn)} · {num(type.duration, bn)} {tl('min', 'মিনিট')}</div>
                   <div className="flex items-center gap-2"><Video size={15} className="text-fuchsia-500" />{providerLabel(type.provider, bn)}</div>
                   <div className="flex items-center gap-2"><Globe2 size={15} className="text-fuchsia-500" />{tz}</div>
-                  {type.trial && plan && <div className="flex items-center gap-2"><Star size={15} className="text-fuchsia-500" />{bn ? 'আগ্রহী প্ল্যান' : 'Interested in'}: <b>{plan}</b></div>}
+                  {type.trial && plan && <div className="flex items-center gap-2"><Star size={15} className="text-fuchsia-500" />{tl('Interested in', 'আগ্রহী প্ল্যান')}: <b>{plan}</b></div>}
                 </div>
                 <div className={`mt-4 rounded-xl px-3 py-2 text-[13px] ${paid ? 'bg-amber-400/15 text-amber-800 dark:text-amber-200' : 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'}`}>
                   {paid
-                    ? (bn ? `ফি ${priceTag(type, true)}। বুকিংয়ের পর পেমেন্ট করুন — যাচাই হলেই মিটিং লিংক পাঠানো হবে।` : `Fee ${priceTag(type, false)}. Pay after booking — the meeting link is sent as soon as the payment is verified.`)
+                    ? (tl(`Fee ${priceTag(type, false)}. Pay after booking — the meeting link is sent as soon as the payment is verified.`, `ফি ${priceTag(type, true)}। বুকিংয়ের পর পেমেন্ট করুন — যাচাই হলেই মিটিং লিংক পাঠানো হবে।`, `الرسوم ${priceTag(type, false)}. ادفع بعد الحجز — يُرسل رابط الاجتماع فور التحقق من الدفع.`))
                     : type.trial
-                      ? (bn ? 'ফ্রি ট্রায়াল — নিশ্চিত করলেই মিটিং লিংক পাবেন। ট্রায়ালের পর প্ল্যান, পেমেন্ট ও সাপ্তাহিক রুটিন ঠিক করা হবে।' : 'Free trial — you get the meeting link right away. After the trial we agree the plan, payment and weekly timetable together.')
-                      : (bn ? 'ফ্রি সেশন — নিশ্চিত করার সাথে সাথে মিটিং লিংক পাবেন।' : 'Free session — you get the meeting link the moment you confirm.')}
+                      ? (tl('Free trial — you get the meeting link right away. After the trial we agree the plan, payment and weekly timetable together.', 'ফ্রি ট্রায়াল — নিশ্চিত করলেই মিটিং লিংক পাবেন। ট্রায়ালের পর প্ল্যান, পেমেন্ট ও সাপ্তাহিক রুটিন ঠিক করা হবে।'))
+                      : (tl('Free session — you get the meeting link the moment you confirm.', 'ফ্রি সেশন — নিশ্চিত করার সাথে সাথে মিটিং লিংক পাবেন।'))}
                 </div>
-                <button type="button" onClick={() => go(2)} className="mt-3 text-xs font-bold text-fuchsia-600 hover:underline dark:text-fuchsia-300">{bn ? '← সময় পরিবর্তন' : '← Change time'}</button>
+                <button type="button" onClick={() => go(2)} className="mt-3 text-xs font-bold text-fuchsia-600 hover:underline dark:text-fuchsia-300">{tl('← Change time', '← সময় পরিবর্তন')}</button>
               </div>
 
               <form onSubmit={submit} className="space-y-3">
-                <input required className={inputCls} placeholder={bn ? 'আপনার নাম' : 'Your name'} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} maxLength={80} />
-                <input required type="email" className={inputCls} placeholder={bn ? 'ইমেইল (লিংক এখানে যাবে)' : 'Email (the link is sent here)'} value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} maxLength={120} />
-                <input type="tel" required={cfg.requirePhone || paid} className={inputCls} placeholder={bn ? `ফোন / হোয়াটসঅ্যাপ${cfg.requirePhone || paid ? '' : ' (ঐচ্ছিক)'}` : `Phone / WhatsApp${cfg.requirePhone || paid ? '' : ' (optional)'}`} value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} maxLength={30} />
-                <textarea rows={3} className={inputCls} placeholder={bn ? 'কী নিয়ে কথা বলতে চান? (ঐচ্ছিক)' : 'What would you like to discuss? (optional)'} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} maxLength={1000} />
+                <input required className={inputCls} placeholder={tl('Your name', 'আপনার নাম')} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} maxLength={80} />
+                <input required type="email" className={inputCls} placeholder={tl('Email (the link is sent here)', 'ইমেইল (লিংক এখানে যাবে)')} value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} maxLength={120} />
+                <input type="tel" required={cfg.requirePhone || paid} className={inputCls} placeholder={tl(`Phone / WhatsApp${cfg.requirePhone || paid ? '' : ' (optional)'}`, `ফোন / হোয়াটসঅ্যাপ${cfg.requirePhone || paid ? '' : ' (ঐচ্ছিক)'}`, `الهاتف / واتساب${cfg.requirePhone || paid ? '' : ' (اختياري)'}`)} value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} maxLength={30} />
+                <textarea rows={3} className={inputCls} placeholder={tl('What would you like to discuss? (optional)', 'কী নিয়ে কথা বলতে চান? (ঐচ্ছিক)')} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} maxLength={1000} />
                 {err && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300"><XCircle size={14} className="mt-0.5 shrink-0" />{err}</div>}
                 <button type="submit" disabled={busy}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
                   {busy ? <Loader2 size={18} className="animate-spin" /> : <CalendarPlus size={18} />}
-                  {paid ? (bn ? 'সময় সংরক্ষণ করে পেমেন্টে যান' : 'Reserve & continue to payment') : (bn ? 'অ্যাপয়েন্টমেন্ট নিশ্চিত করুন' : 'Confirm appointment')}
+                  {paid ? (tl('Reserve & continue to payment', 'সময় সংরক্ষণ করে পেমেন্টে যান')) : (tl('Confirm appointment', 'অ্যাপয়েন্টমেন্ট নিশ্চিত করুন'))}
                 </button>
               </form>
             </div>
@@ -452,16 +453,16 @@ export const BookingPage = ({ token, lang, exit, settings }: { token: string; la
   return (
     <div className="min-h-screen bg-[#07011a] px-6 py-16 text-slate-200">
       <div className="mx-auto max-w-xl">
-        <button onClick={exit} className="mb-8 inline-flex items-center gap-2 text-xs font-bold text-fuchsia-300 hover:underline"><ChevronLeft size={14} />{bn ? 'হোমে ফিরুন' : 'Back to site'}</button>
+        <button onClick={exit} className="mb-8 inline-flex items-center gap-2 text-xs font-bold text-fuchsia-300 hover:underline"><ChevronLeft size={14} />{tl('Back to site', 'হোমে ফিরুন')}</button>
         {state === 'loading' && <div className="flex justify-center py-20"><Loader2 className="animate-spin text-fuchsia-400" size={30} /></div>}
-        {state === 'missing' && <div className="rounded-2xl border border-white/10 bg-white/5 p-8 text-center"><XCircle className="mx-auto text-red-400" size={32} /><p className="mt-3 text-sm">{bn ? 'এই অ্যাপয়েন্টমেন্ট পাওয়া যায়নি।' : 'We could not find this appointment.'}</p></div>}
+        {state === 'missing' && <div className="rounded-2xl border border-white/10 bg-white/5 p-8 text-center"><XCircle className="mx-auto text-red-400" size={32} /><p className="mt-3 text-sm">{tl('We could not find this appointment.', 'এই অ্যাপয়েন্টমেন্ট পাওয়া যায়নি।')}</p></div>}
         {state === 'ok' && b && (
           <div className="rounded-3xl border border-fuchsia-500/20 bg-[#12042b]/80 p-6 shadow-2xl shadow-fuchsia-900/30 sm:p-8">
             <span className={`inline-flex rounded-full px-3 py-1 text-[13px] font-bold uppercase tracking-widest ${b.status === 'confirmed' ? 'bg-emerald-500/15 text-emerald-300' : b.status === 'pending_payment' ? 'bg-amber-400/15 text-amber-300' : 'bg-red-500/15 text-red-300'}`}>
-              {b.status === 'confirmed' ? (bn ? 'নিশ্চিত' : 'Confirmed') : b.status === 'pending_payment' ? (bn ? 'পেমেন্টের অপেক্ষায়' : 'Awaiting payment') : b.cancelledBy === 'expired' ? (bn ? 'মেয়াদ শেষ' : 'Expired') : (bn ? 'বাতিল' : 'Cancelled')}
+              {b.status === 'confirmed' ? (tl('Confirmed', 'নিশ্চিত')) : b.status === 'pending_payment' ? (tl('Awaiting payment', 'পেমেন্টের অপেক্ষায়')) : b.cancelledBy === 'expired' ? (tl('Expired', 'মেয়াদ শেষ')) : (tl('Cancelled', 'বাতিল'))}
             </span>
-            <h1 className="mt-3 font-display text-2xl font-bold text-white">{b.typeTitle[lang]}</h1>
-            <p className="text-sm text-slate-400">{bn ? 'নাম:' : 'For'} {b.name}</p>
+            <h1 className="mt-3 font-display text-2xl font-bold text-white">{pickL(b.typeTitle, lang)}</h1>
+            <p className="text-sm text-slate-400">{tl('For', 'নাম:')} {b.name}</p>
             <div className="mt-5 grid gap-2 text-sm text-slate-300">
               <div className="flex items-center gap-2"><CalendarDays size={16} className="text-fuchsia-400" />{fmtDate(b.start, tz, bn)}</div>
               <div className="flex items-center gap-2"><Clock size={16} className="text-fuchsia-400" />{fmtTime(b.start, tz, bn)} – {fmtTime(b.end, tz, bn)} <span className="text-xs text-slate-500">({tz})</span></div>
@@ -469,22 +470,22 @@ export const BookingPage = ({ token, lang, exit, settings }: { token: string; la
             </div>
             {b.status === 'confirmed' && !over && (
               <>
-                <a href={b.meeting.joinUrl} target="_blank" rel="noreferrer" className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/30 hover:brightness-110"><Video size={18} />{bn ? 'মিটিংয়ে জয়েন করুন' : 'Join the meeting'}</a>
+                <a href={b.meeting.joinUrl} target="_blank" rel="noreferrer" className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/30 hover:brightness-110"><Video size={18} />{tl('Join the meeting', 'মিটিংয়ে জয়েন করুন')}</a>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <a href={`/api/appointments?action=ics&token=${token}`} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs font-bold text-slate-300 hover:border-fuchsia-400"><CalendarPlus size={14} />{bn ? 'ক্যালেন্ডারে যোগ' : 'Add to calendar'}</a>
-                  {!confirm ? <button onClick={() => setConfirm(true)} className="inline-flex items-center gap-2 rounded-lg border border-red-500/30 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-500/10">{bn ? 'অ্যাপয়েন্টমেন্ট বাতিল' : 'Cancel appointment'}</button> : (
+                  <a href={`/api/appointments?action=ics&token=${token}`} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs font-bold text-slate-300 hover:border-fuchsia-400"><CalendarPlus size={14} />{tl('Add to calendar', 'ক্যালেন্ডারে যোগ')}</a>
+                  {!confirm ? <button onClick={() => setConfirm(true)} className="inline-flex items-center gap-2 rounded-lg border border-red-500/30 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-500/10">{tl('Cancel appointment', 'অ্যাপয়েন্টমেন্ট বাতিল')}</button> : (
                     <span className="inline-flex items-center gap-2 text-xs">
-                      <span className="text-slate-400">{bn ? 'নিশ্চিত?' : 'Sure?'}</span>
-                      <button disabled={busy} onClick={cancel} className="rounded-lg bg-red-500 px-3 py-2 font-bold text-white disabled:opacity-60">{busy ? '…' : (bn ? 'হ্যাঁ, বাতিল করুন' : 'Yes, cancel')}</button>
-                      <button onClick={() => setConfirm(false)} className="rounded-lg border border-white/10 px-3 py-2 font-bold text-slate-300">{bn ? 'না' : 'No'}</button>
+                      <span className="text-slate-400">{tl('Sure?', 'নিশ্চিত?')}</span>
+                      <button disabled={busy} onClick={cancel} className="rounded-lg bg-red-500 px-3 py-2 font-bold text-white disabled:opacity-60">{busy ? '…' : (tl('Yes, cancel', 'হ্যাঁ, বাতিল করুন'))}</button>
+                      <button onClick={() => setConfirm(false)} className="rounded-lg border border-white/10 px-3 py-2 font-bold text-slate-300">{tl('No', 'না')}</button>
                     </span>
                   )}
                 </div>
               </>
             )}
             {b.status === 'pending_payment' && <PaymentPanel lang={lang} booking={b} token={token} settings={settings} onChange={setB} />}
-            {b.cancelledBy === 'expired' && <p className="mt-5 text-sm text-slate-400">{bn ? 'নির্ধারিত সময়ে পেমেন্ট না হওয়ায় সময়টি ছেড়ে দেওয়া হয়েছে। চাইলে আবার বুক করুন।' : 'The hold ended because no payment was received in time. You are welcome to book again.'}</p>}
-            {over && b.status === 'confirmed' && <p className="mt-5 text-xs text-slate-500">{bn ? 'এই সেশনের সময় শেষ হয়েছে।' : 'This session has ended.'}</p>}
+            {b.cancelledBy === 'expired' && <p className="mt-5 text-sm text-slate-400">{tl('The hold ended because no payment was received in time. You are welcome to book again.', 'নির্ধারিত সময়ে পেমেন্ট না হওয়ায় সময়টি ছেড়ে দেওয়া হয়েছে। চাইলে আবার বুক করুন।')}</p>}
+            {over && b.status === 'confirmed' && <p className="mt-5 text-xs text-slate-500">{tl('This session has ended.', 'এই সেশনের সময় শেষ হয়েছে।')}</p>}
           </div>
         )}
       </div>

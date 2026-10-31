@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Amiri:wght@400;700&family=Noto+Kufi+Arabic:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -7,6 +7,7 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-bengali: "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: "Noto Kufi Arabic", ui-sans-serif, system-ui, sans-serif;
   /* Slightly larger small/body sizes site-wide for readability (defaults: 12 / 14 / 16 / 18px) */
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.25rem;
@@ -18,6 +19,11 @@
   --text-lg--line-height: 1.8rem;
 }
 
+
+.font-arabic, .font-arabic * {
+  font-family: var(--font-arabic) !important;
+  letter-spacing: 0 !important;
+}
 
 .font-bengali, .font-bengali * {
   font-family: var(--font-bengali) !important;
@@ -44,6 +50,12 @@ html {
   scroll-padding-top: calc(var(--nav-h) + 0.75rem);
   -webkit-text-size-adjust: 100%;
 }
+/* Arabic (right-to-left): phone numbers and emails keep their left-to-right order */
+[dir="rtl"] a[href^="tel:"], [dir="rtl"] a[href^="mailto:"] { direction: ltr; unicode-bidi: isolate; }
+
+/* Direction arrows point the other way in right-to-left */
+[dir="rtl"] :is(.lucide-arrow-right, .lucide-arrow-left, .lucide-chevron-right, .lucide-chevron-left) { transform: scaleX(-1); }
+
 /* Off-screen slide-in animations must never create a sideways scroll */
 html, body { overflow-x: clip; }
 @utility container-site { width: 100%; max-width: var(--container); margin-inline: auto; }

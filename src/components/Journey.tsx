@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { tl } from '../i18n';
 import { animate, motion, useInView } from 'motion/react';
 import { ArrowRight, Check, Database, FileCode2, Loader2, MonitorPlay, Rocket, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import type { Lang } from '../data/siteData';
@@ -7,7 +8,7 @@ import { getIcon } from '../data/content';
 
 export const useBootcampProgress = () => useSite().content.journey.progress;
 
-type Bi = { en: string; bn: string };
+type Bi = { en: string; bn: string; ar?: string };
 
 const bnDigits = (n: number | string) => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)]);
 
@@ -37,7 +38,7 @@ const BigRing = ({ pct, lang }: { pct: number; lang: Lang }) => {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <div className="font-display text-6xl font-bold text-slate-900 dark:text-white"><span ref={ref}>0</span><span className="text-3xl text-fuchsia-500">%</span></div>
-        <div className="mt-1 text-[12.5px] font-bold uppercase tracking-widest text-amber-500 dark:text-amber-300">{lang === 'bn' ? 'সম্পন্ন' : 'Complete'}</div>
+        <div className="mt-1 text-[12.5px] font-bold uppercase tracking-widest text-amber-500 dark:text-amber-300">{tl('Complete', 'সম্পন্ন')}</div>
       </div>
     </div>
   );
@@ -55,10 +56,10 @@ export const JourneySection = ({ lang }: { lang: Lang }) => {
       <div className="container-site relative z-10">
         <div className="mb-12 max-w-3xl">
           <h2 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-purple-500">
-            <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />{bn ? 'বর্তমান ফোকাস' : 'Current focus'}
+            <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />{tl('Current focus', 'বর্তমান ফোকাস')}
           </h2>
           <h3 className="flex items-center gap-3 font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white md:text-4xl">
-            <Sparkles className="shrink-0 text-fuchsia-500" size={30} />{bn ? 'এআই-চালিত ফুল স্ট্যাক ওয়েব ইঞ্জিনিয়ারিং' : 'AI-Driven Full Stack Web Engineering'}
+            <Sparkles className="shrink-0 text-fuchsia-500" size={30} />{tl('AI-Driven Full Stack Web Engineering', 'এআই-চালিত ফুল স্ট্যাক ওয়েব ইঞ্জিনিয়ারিং')}
           </h3>
           <p className="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300 md:text-base">
             {bn
@@ -98,11 +99,11 @@ export const JourneySection = ({ lang }: { lang: Lang }) => {
             <div className="relative text-center">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-green-500/15 px-3 py-1 text-[13px] font-bold uppercase tracking-widest text-green-600 dark:text-green-400">
                 <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" /></span>
-                {bn ? 'চূড়ান্ত পর্যায়' : 'Final stretch'}
+                {tl('Final stretch', 'চূড়ান্ত পর্যায়')}
               </span>
-              <h4 className="mt-3 font-display text-lg font-bold text-slate-900 dark:text-white">{bn ? 'প্রোগ্রামিং হিরো বুটক্যাম্প' : 'Programming Hero Bootcamp'}</h4>
+              <h4 className="mt-3 font-display text-lg font-bold text-slate-900 dark:text-white">{tl('Programming Hero Bootcamp', 'প্রোগ্রামিং হিরো বুটক্যাম্প')}</h4>
               <div className="mt-5"><BigRing pct={BOOTCAMP_PROGRESS} lang={lang} /></div>
-              <p className="mt-4 text-xs text-slate-500 dark:text-slate-300">{bn ? `আর মাত্র ${bnDigits(left)}% বাকি` : `Only ${left}% left to go`}</p>
+              <p className="mt-4 text-xs text-slate-500 dark:text-slate-300">{tl(`Only ${left}% left to go`, `আর মাত্র ${bnDigits(left)}% বাকি`, `بقي ${left}% فقط`)}</p>
             </div>
 
             <ol className="relative mt-7 space-y-3.5 border-t border-slate-200 dark:border-white/10 pt-6">
@@ -112,13 +113,13 @@ export const JourneySection = ({ lang }: { lang: Lang }) => {
                     {p.state === 'done' ? <Check size={15} /> : p.state === 'doing' ? <Loader2 size={15} className="animate-spin" /> : <Rocket size={14} />}
                   </span>
                   <span className={`text-sm font-semibold ${p.state === 'next' ? 'text-slate-400 dark:text-slate-400' : 'text-slate-800 dark:text-slate-100'}`}>{p.title[lang]}</span>
-                  {p.state === 'doing' && <span className="ml-auto rounded-full bg-amber-400/20 px-2 py-0.5 text-[13px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300">{bn ? 'চলছে' : 'In progress'}</span>}
+                  {p.state === 'doing' && <span className="ml-auto rounded-full bg-amber-400/20 px-2 py-0.5 text-[13px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300">{tl('In progress', 'চলছে')}</span>}
                 </li>
               ))}
             </ol>
 
             <a href="#projects" className="relative mt-7 flex items-center justify-between rounded-2xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-4 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/30 transition-opacity hover:opacity-90">
-              <span className="flex items-center gap-2"><Zap size={16} />{bn ? 'ইতিমধ্যে তৈরি প্রজেক্টগুলো দেখুন' : 'See what I have already built'}</span><ArrowRight size={16} />
+              <span className="flex items-center gap-2"><Zap size={16} />{tl('See what I have already built', 'ইতিমধ্যে তৈরি প্রজেক্টগুলো দেখুন')}</span><ArrowRight size={16} />
             </a>
           </motion.div>
         </div>

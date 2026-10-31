@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { tl } from '../i18n';
 import { AnimatePresence, motion } from 'motion/react';
 import { BookOpen, Clock, GraduationCap, Headphones, Images, Play, X, Youtube } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
@@ -83,7 +84,7 @@ export const MediaSection = ({ lang, settings, heading }: { lang: Lang; settings
           })}
           {channel && (
             <a href={channel} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-red-900/30 hover:bg-red-500">
-              <Youtube size={15} />{bn ? 'ইউটিউব চ্যানেল' : 'YouTube channel'}
+              <Youtube size={15} />{tl('YouTube channel', 'ইউটিউব চ্যানেল')}
             </a>
           )}
         </div>
@@ -95,7 +96,7 @@ export const MediaSection = ({ lang, settings, heading }: { lang: Lang; settings
               {isPlaying && vid ? (
                 <iframe title={current.title[lang]} className="absolute inset-0 h-full w-full" src={`https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture" allowFullScreen />
               ) : (
-                <button type="button" onClick={() => setPlaying(current.id)} aria-label={bn ? 'ভিডিও চালান' : 'Play video'} className="group absolute inset-0 block w-full">
+                <button type="button" onClick={() => setPlaying(current.id)} aria-label={tl('Play video', 'ভিডিও চালান')} className="group absolute inset-0 block w-full">
                   <Thumb item={current} cats={CATS} big className="absolute inset-0" />
                   <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
                   <span className="absolute left-1/2 top-1/2 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/40 backdrop-blur transition-transform group-hover:scale-110">
@@ -103,7 +104,7 @@ export const MediaSection = ({ lang, settings, heading }: { lang: Lang; settings
                   </span>
                   {isPlaying && !vid && (
                     <span className="absolute inset-x-6 bottom-20 rounded-xl bg-black/70 px-4 py-3 text-center text-xs text-amber-200 backdrop-blur">
-                      {bn ? 'ডেমো ভিডিও — ড্যাশবোর্ড থেকে আসল ইউটিউব লিংক বসালে এখানে চলবে।' : 'Demo placeholder — add the real YouTube link from the dashboard and it will play here.'}
+                      {tl('Demo placeholder — add the real YouTube link from the dashboard and it will play here.', 'ডেমো ভিডিও — ড্যাশবোর্ড থেকে আসল ইউটিউব লিংক বসালে এখানে চলবে।')}
                     </span>
                   )}
                 </button>
@@ -114,7 +115,7 @@ export const MediaSection = ({ lang, settings, heading }: { lang: Lang; settings
               <motion.div key={current.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-5">
                 <h3 className="font-display text-2xl font-bold text-slate-900 dark:text-white">{current.title[lang]}</h3>
                 <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">{current.desc[lang]}</p>
-                {!vid && <span className="mt-3 inline-flex rounded-full bg-amber-400/15 px-3 py-1 text-[13px] font-bold uppercase tracking-widest text-amber-600 dark:text-amber-300">{bn ? 'ডেমো কনটেন্ট' : 'Demo content'}</span>}
+                {!vid && <span className="mt-3 inline-flex rounded-full bg-amber-400/15 px-3 py-1 text-[13px] font-bold uppercase tracking-widest text-amber-600 dark:text-amber-300">{tl('Demo content', 'ডেমো কনটেন্ট')}</span>}
               </motion.div>
             </AnimatePresence>
           </div>
@@ -122,7 +123,7 @@ export const MediaSection = ({ lang, settings, heading }: { lang: Lang; settings
           {/* playlist */}
           <div className="lg:col-span-4">
             <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-[#12042b]/70 p-3 backdrop-blur lg:max-h-[34rem] lg:overflow-y-auto">
-              <div className="px-2 pb-2 pt-1 text-[13px] font-bold uppercase tracking-widest text-slate-500">{bn ? 'প্লেলিস্ট' : 'Playlist'} · {list.length}</div>
+              <div className="px-2 pb-2 pt-1 text-[13px] font-bold uppercase tracking-widest text-slate-500">{tl('Playlist', 'প্লেলিস্ট')} · {list.length}</div>
               <ul className="space-y-2">
                 {list.map((it, i) => {
                   const on = it.id === current.id;
@@ -178,7 +179,7 @@ const PhotoGallery = ({ lang }: { lang: Lang }) => {
   const cur: PhotoItem | undefined = open === null ? undefined : list[open];
   return (
     <div className="mt-16">
-      <h3 className="mb-5 flex items-center gap-2 font-display text-2xl font-bold text-slate-900 dark:text-white"><Images className="text-fuchsia-500" size={22} />{media.photoHeading?.[lang] || (bn ? 'ফটো গ্যালারি' : 'Photo gallery')}</h3>
+      <h3 className="mb-5 flex items-center gap-2 font-display text-2xl font-bold text-slate-900 dark:text-white"><Images className="text-fuchsia-500" size={22} />{media.photoHeading?.[lang] || (tl('Photo gallery', 'ফটো গ্যালারি'))}</h3>
       <div className="mb-6 flex flex-wrap gap-2">
         {present.map(c => {
           const on = c.id === active;
@@ -192,7 +193,7 @@ const PhotoGallery = ({ lang }: { lang: Lang }) => {
       </div>
       <div className="columns-2 gap-3 sm:columns-3 lg:columns-4">
         {list.map((p, i) => (
-          <button key={p.id} type="button" onClick={() => setOpen(i)} aria-label={p.title[lang] || (bn ? 'ছবি দেখুন' : 'View photo')}
+          <button key={p.id} type="button" onClick={() => setOpen(i)} aria-label={p.title[lang] || (tl('View photo', 'ছবি দেখুন'))}
             className="group relative mb-3 block w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#12042b]">
             <img src={p.src} alt={p.title[lang]} loading="lazy" className="w-full transition-transform duration-500 group-hover:scale-105" />
             {p.title[lang] && <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-3 pt-8 text-left text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">{p.title[lang]}</span>}

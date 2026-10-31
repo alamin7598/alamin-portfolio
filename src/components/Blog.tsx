@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { fontClass, getLang, localeOf, tl } from '../i18n';
 import { motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, CalendarDays, Clock, Copy, Facebook, Link2, MessageCircle, Newspaper, Search, Sparkles, Tag } from 'lucide-react';
 import type { Lang } from '../data/siteData';
@@ -86,8 +87,8 @@ export const useBlogPosts = () => {
 };
 
 const bnDigits = (s: string) => s.replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)]);
-const fmtDate = (iso: string, bn: boolean) => new Intl.DateTimeFormat(bn ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
-const readLabel = (n: number, bn: boolean) => (bn ? `${bnDigits(String(n))} মিনিট পড়া` : `${n} min read`);
+const fmtDate = (iso: string, bn: boolean) => new Intl.DateTimeFormat(localeOf(getLang()), { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
+const readLabel = (n: number, bn: boolean) => (tl(`${n} min read`, `${bnDigits(String(n))} মিনিট পড়া`, `${n} دقائق قراءة`));
 // Posts without a cover get a gradient from the site palette, picked by slug so it stays the same
 const PALETTE: [string, string][] = [['#7c3aed', '#c026d3'], ['#4f46e5', '#7c3aed'], ['#c026d3', '#f59e0b'], ['#6d28d9', '#0ea5e9'], ['#9333ea', '#ec4899']];
 const fallbackCover = (seed: string) => {
@@ -120,7 +121,7 @@ const PostCard = ({ post, lang }: { post: PostSummary; lang: Lang }) => {
         <Meta post={post} bn={bn} />
         <h3 className="font-display text-lg font-bold leading-snug text-slate-900 group-hover:text-fuchsia-600 dark:text-white dark:group-hover:text-fuchsia-300">{pick(post.title, lang)}</h3>
         <p className="line-clamp-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{pick(post.excerpt, lang)}</p>
-        <span className="mt-auto inline-flex items-center gap-1.5 pt-2 text-[13px] font-bold text-fuchsia-600 dark:text-fuchsia-300">{bn ? 'পড়ুন' : 'Read article'}<ArrowRight size={14} className="transition-transform group-hover:translate-x-1" /></span>
+        <span className="mt-auto inline-flex items-center gap-1.5 pt-2 text-[13px] font-bold text-fuchsia-600 dark:text-fuchsia-300">{tl('Read article', 'পড়ুন')}<ArrowRight size={14} className="transition-transform group-hover:translate-x-1" /></span>
       </div>
     </a>
   );
@@ -140,8 +141,8 @@ export const BlogSection = ({ lang, heading }: { lang: Lang; heading: React.Reac
         {!featured ? (
           <div className="rounded-3xl border border-dashed border-fuchsia-300/60 bg-white/50 p-10 text-center dark:border-fuchsia-500/20 dark:bg-white/[0.03]">
             <Sparkles className="mx-auto mb-3 text-fuchsia-500" />
-            <p className="font-display text-lg font-bold text-slate-900 dark:text-white">{bn ? 'শীঘ্রই নতুন লেখা আসছে' : 'New articles are on the way'}</p>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{bn ? 'কুরআন শিক্ষা, প্রযুক্তি ও এআই নিয়ে নিয়মিত লেখা এখানে প্রকাশ হবে।' : 'Regular writing on Quran learning, technology and AI will appear here.'}</p>
+            <p className="font-display text-lg font-bold text-slate-900 dark:text-white">{tl('New articles are on the way', 'শীঘ্রই নতুন লেখা আসছে')}</p>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{tl('Regular writing on Quran learning, technology and AI will appear here.', 'কুরআন শিক্ষা, প্রযুক্তি ও এআই নিয়ে নিয়মিত লেখা এখানে প্রকাশ হবে।')}</p>
           </div>
         ) : (
           <>
@@ -149,7 +150,7 @@ export const BlogSection = ({ lang, heading }: { lang: Lang; heading: React.Reac
               className="group grid overflow-hidden rounded-3xl border border-slate-200 bg-white/80 shadow-lg transition-all hover:border-fuchsia-300 dark:border-white/10 dark:bg-[#12042b]/70 dark:hover:border-fuchsia-500/40 lg:grid-cols-2">
               <Cover post={featured} className="aspect-[16/9] lg:aspect-auto lg:min-h-[20rem]" />
               <div className="flex flex-col justify-center gap-3 p-6 sm:p-8">
-                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1 text-[12.5px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300"><Sparkles size={13} />{bn ? 'বিশেষ লেখা' : 'Featured'}</span>
+                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1 text-[12.5px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300"><Sparkles size={13} />{tl('Featured', 'বিশেষ লেখা')}</span>
                 <h3 className="font-display text-2xl font-bold leading-tight text-slate-900 group-hover:text-fuchsia-600 dark:text-white dark:group-hover:text-fuchsia-300 sm:text-3xl">{pick(featured.title, lang)}</h3>
                 <p className="text-base leading-relaxed text-slate-600 dark:text-slate-300">{pick(featured.excerpt, lang)}</p>
                 <Meta post={featured} bn={bn} />
@@ -158,7 +159,7 @@ export const BlogSection = ({ lang, heading }: { lang: Lang; heading: React.Reac
             {rest.length > 0 && <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{rest.map(p => <PostCard key={p.id} post={p} lang={lang} />)}</div>}
             <div className="mt-8 text-center">
               <a href="#blog/all" className="inline-flex items-center gap-2 rounded-full border border-fuchsia-300 px-5 py-2.5 text-sm font-bold text-fuchsia-700 transition hover:bg-fuchsia-50 dark:border-fuchsia-500/40 dark:text-fuchsia-200 dark:hover:bg-fuchsia-500/10">
-                <Newspaper size={16} />{bn ? 'সব লেখা দেখুন' : 'View all articles'}
+                <Newspaper size={16} />{tl('View all articles', 'সব লেখা দেখুন')}
               </a>
             </div>
           </>
@@ -170,11 +171,11 @@ export const BlogSection = ({ lang, heading }: { lang: Lang; heading: React.Reac
 
 /* ---------- full-page views: #blog/all and #blog/<slug> ---------- */
 const Shell = ({ lang, exit, tools, children }: { lang: Lang; exit: () => void; tools: React.ReactNode; children: React.ReactNode }) => (
-  <div className={`min-h-screen ${lang === 'bn' ? 'font-bengali' : 'font-sans'}`}>
+  <div className={`min-h-screen ${fontClass(lang)}`}>
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/85 backdrop-blur dark:border-white/10 dark:bg-[#07011a]/85">
       <div className="container-site gutter-x !max-w-[calc(var(--container)_+_2_*_var(--gutter))] flex h-16 items-center justify-between gap-3">
-        <button type="button" onClick={exit} className="inline-flex items-center gap-2 text-sm font-bold text-fuchsia-700 hover:underline dark:text-fuchsia-300"><ArrowLeft size={16} />{lang === 'bn' ? 'হোমে ফিরুন' : 'Back to home'}</button>
-        <a href="#blog/all" className="font-display text-lg font-bold text-slate-900 dark:text-white">{lang === 'bn' ? 'আল আমিন · ব্লগ' : 'Al Amin · Blog'}</a>
+        <button type="button" onClick={exit} className="inline-flex items-center gap-2 text-sm font-bold text-fuchsia-700 hover:underline dark:text-fuchsia-300"><ArrowLeft size={16} />{tl('Back to home', 'হোমে ফিরুন')}</button>
+        <a href="#blog/all" className="font-display text-lg font-bold text-slate-900 dark:text-white">{tl('Al Amin · Blog', 'আল আমিন · ব্লগ')}</a>
         {tools}
       </div>
     </header>
@@ -191,24 +192,24 @@ const Archive = ({ lang }: { lang: Lang }) => {
   const list = (posts || []).filter(p => (!cat || p.category === cat) && (!q || `${p.title.en} ${p.title.bn} ${p.excerpt.en} ${p.excerpt.bn} ${p.tags.join(' ')}`.toLowerCase().includes(q.toLowerCase())));
   return (
     <div className="container-site">
-      <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white sm:text-4xl">{bn ? 'সব লেখা' : 'All articles'}</h1>
-      <p className="mt-2 text-slate-600 dark:text-slate-300">{bn ? 'কুরআন শিক্ষা, প্রযুক্তি, এআই ও অভিজ্ঞতা নিয়ে লেখা।' : 'Writing on Quran learning, technology, AI and experience.'}</p>
+      <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white sm:text-4xl">{tl('All articles', 'সব লেখা')}</h1>
+      <p className="mt-2 text-slate-600 dark:text-slate-300">{tl('Writing on Quran learning, technology, AI and experience.', 'কুরআন শিক্ষা, প্রযুক্তি, এআই ও অভিজ্ঞতা নিয়ে লেখা।')}</p>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
         <label className="relative flex-1">
           <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder={bn ? 'খুঁজুন…' : 'Search articles…'} className="w-full rounded-full border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-fuchsia-400 dark:border-white/10 dark:bg-white/5 dark:text-white" />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder={tl('Search articles…', 'খুঁজুন…')} className="w-full rounded-full border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-fuchsia-400 dark:border-white/10 dark:bg-white/5 dark:text-white" />
         </label>
         {cats.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {['', ...cats].map(c => (
-              <button key={c || 'all'} type="button" onClick={() => setCat(c)} className={`rounded-full px-3.5 py-1.5 text-[13px] font-bold transition ${cat === c ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white' : 'border border-slate-200 text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300'}`}>{c || (bn ? 'সব' : 'All')}</button>
+              <button key={c || 'all'} type="button" onClick={() => setCat(c)} className={`rounded-full px-3.5 py-1.5 text-[13px] font-bold transition ${cat === c ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white' : 'border border-slate-200 text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300'}`}>{c || (tl('All', 'সব'))}</button>
             ))}
           </div>
         )}
       </div>
-      {!posts ? <p className="mt-10 text-slate-500">{bn ? 'লোড হচ্ছে…' : 'Loading…'}</p>
+      {!posts ? <p className="mt-10 text-slate-500">{tl('Loading…', 'লোড হচ্ছে…')}</p>
         : list.length ? <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{list.map(p => <PostCard key={p.id} post={p} lang={lang} />)}</div>
-        : <p className="mt-10 text-slate-500 dark:text-slate-400">{bn ? 'কোনো লেখা পাওয়া যায়নি।' : 'No articles found.'}</p>}
+        : <p className="mt-10 text-slate-500 dark:text-slate-400">{tl('No articles found.', 'কোনো লেখা পাওয়া যায়নি।')}</p>}
     </div>
   );
 };
@@ -230,14 +231,16 @@ const Article = ({ slug, lang }: { slug: string; lang: Lang }) => {
     return () => { document.title = prev; };
   }, [post, lang]);
 
-  if (post === null) return <p className="container-site text-slate-500">{bn ? 'লোড হচ্ছে…' : 'Loading…'}</p>;
+  if (post === null) return <p className="container-site text-slate-500">{tl('Loading…', 'লোড হচ্ছে…')}</p>;
   if (post === 'missing') return (
     <div className="container-site text-center">
-      <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">{bn ? 'লেখাটি পাওয়া যায়নি' : 'Article not found'}</h1>
-      <a href="#blog/all" className="mt-4 inline-block font-bold text-fuchsia-600 hover:underline">{bn ? 'সব লেখা দেখুন' : 'See all articles'}</a>
+      <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">{tl('Article not found', 'লেখাটি পাওয়া যায়নি')}</h1>
+      <a href="#blog/all" className="mt-4 inline-block font-bold text-fuchsia-600 hover:underline">{tl('See all articles', 'সব লেখা দেখুন')}</a>
     </div>
   );
   const body = pick(post.body, lang);
+  // The article may fall back to another language: keep its own reading direction
+  const shown = post.body[lang]?.trim() ? lang : lang === 'ar' ? (post.body.en?.trim() ? 'en' : 'bn') : lang === 'en' ? 'bn' : 'en';
   const url = `${window.location.origin}/#blog/${post.slug}`;
   const related = (all || []).filter(p => p.id !== post.id && (p.category === post.category || p.tags.some(t => post.tags.includes(t)))).slice(0, 3);
   const share = [
@@ -245,7 +248,7 @@ const Article = ({ slug, lang }: { slug: string; lang: Lang }) => {
     { label: 'Facebook', icon: <Facebook size={15} />, href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}` },
   ];
   return (
-    <article className="mx-auto max-w-3xl">
+    <article className="mx-auto max-w-3xl" dir={shown === 'ar' ? 'rtl' : 'ltr'} lang={shown}>
       <div className="mb-4"><Meta post={{ ...post, readMin: readingMinutes(body) }} bn={bn} /></div>
       <h1 className="font-display text-[clamp(1.9rem,1.4rem+2vw,2.9rem)] font-bold leading-tight text-slate-900 dark:text-white">{pick(post.title, lang)}</h1>
       {pick(post.excerpt, lang) && <p className="mt-4 text-lg leading-relaxed text-slate-600 dark:text-slate-300">{pick(post.excerpt, lang)}</p>}
@@ -254,13 +257,13 @@ const Article = ({ slug, lang }: { slug: string; lang: Lang }) => {
       <div className="prose-blog mt-10" dangerouslySetInnerHTML={{ __html: renderMarkdown(body) }} />
       {post.tags.length > 0 && <div className="mt-10 flex flex-wrap items-center gap-2">{post.tags.map(t => <span key={t} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-[12.5px] font-semibold text-slate-600 dark:bg-white/5 dark:text-slate-300"><Tag size={11} />{t}</span>)}</div>}
       <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-6 dark:border-white/10">
-        <span className="mr-1 text-sm font-bold text-slate-700 dark:text-slate-200">{bn ? 'শেয়ার করুন:' : 'Share:'}</span>
+        <span className="mr-1 text-sm font-bold text-slate-700 dark:text-slate-200">{tl('Share:', 'শেয়ার করুন:')}</span>
         {share.map(s => <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-[13px] font-semibold text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300">{s.icon}{s.label}</a>)}
-        <button type="button" onClick={() => navigator.clipboard?.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-[13px] font-semibold text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300">{copied ? <Copy size={15} /> : <Link2 size={15} />}{copied ? (bn ? 'কপি হয়েছে' : 'Copied') : (bn ? 'লিংক কপি' : 'Copy link')}</button>
+        <button type="button" onClick={() => navigator.clipboard?.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-[13px] font-semibold text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300">{copied ? <Copy size={15} /> : <Link2 size={15} />}{copied ? (tl('Copied', 'কপি হয়েছে')) : (tl('Copy link', 'লিংক কপি'))}</button>
       </div>
       {related.length > 0 && (
         <div className="mt-14">
-          <h2 className="mb-5 font-display text-xl font-bold text-slate-900 dark:text-white">{bn ? 'আরও পড়ুন' : 'Keep reading'}</h2>
+          <h2 className="mb-5 font-display text-xl font-bold text-slate-900 dark:text-white">{tl('Keep reading', 'আরও পড়ুন')}</h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{related.map(p => <PostCard key={p.id} post={p} lang={lang} />)}</div>
         </div>
       )}

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { tl } from '../i18n';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, MessageSquarePlus, Quote, Star } from 'lucide-react';
 import type { Lang, SiteSettings, Testimonial } from '../data/siteData';
@@ -30,7 +31,7 @@ export const ReviewsCarousel = ({ lang, items, settings, heading }: { lang: Lang
     return () => clearInterval(t);
   }, [paused, pages, go]);
 
-  const msg = encodeURIComponent(bn ? 'আসসালামু আলাইকুম, আমি আপনার কাজ সম্পর্কে একটি রিভিউ দিতে চাই।' : "Assalamu Alaikum, I'd like to share a review about your work.");
+  const msg = encodeURIComponent(tl("Assalamu Alaikum, I'd like to share a review about your work.", 'আসসালামু আলাইকুম, আমি আপনার কাজ সম্পর্কে একটি রিভিউ দিতে চাই।'));
   const slice = list.slice(page * per, page * per + per);
 
   return (
@@ -39,12 +40,12 @@ export const ReviewsCarousel = ({ lang, items, settings, heading }: { lang: Lang
         <div className="flex flex-wrap items-end justify-between gap-4">
           {heading}
           <a href={`https://wa.me/${settings.whatsapp}?text=${msg}`} target="_blank" rel="noreferrer" className="mb-12 inline-flex items-center gap-2 rounded-xl border border-fuchsia-400/40 bg-fuchsia-500/10 px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-300 transition-colors hover:bg-fuchsia-500/20">
-            <MessageSquarePlus size={15} />{bn ? 'রিভিউ দিন' : 'Write a review'}
+            <MessageSquarePlus size={15} />{tl('Write a review', 'রিভিউ দিন')}
           </a>
         </div>
 
         {list.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-fuchsia-400/40 p-12 text-center text-sm text-slate-500">{bn ? 'এখনো কোনো রিভিউ নেই — প্রথম রিভিউটি আপনার হতে পারে।' : 'No reviews yet — be the first to share one.'}</div>
+          <div className="rounded-2xl border border-dashed border-fuchsia-400/40 p-12 text-center text-sm text-slate-500">{tl('No reviews yet — be the first to share one.', 'এখনো কোনো রিভিউ নেই — প্রথম রিভিউটি আপনার হতে পারে।')}</div>
         ) : (
           <>
             <div className="grid gap-6" style={{ gridTemplateColumns: `repeat(${per}, minmax(0, 1fr))` }}>

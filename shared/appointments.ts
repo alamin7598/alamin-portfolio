@@ -1,5 +1,5 @@
 /** Types and defaults shared by the browser app and the serverless API. */
-export type Bi<T = string> = { en: T; bn: T };
+export type Bi<T = string> = { en: T; bn: T; ar?: T };
 
 export type Provider = 'jitsi' | 'google_meet' | 'zoom' | 'static';
 

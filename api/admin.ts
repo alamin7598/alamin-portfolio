@@ -32,13 +32,13 @@ const sanitizeAppointments = (raw: any): AppointmentSettings => {
     const provider: Provider = (['jitsi', 'google_meet', 'zoom', 'static'] as Provider[]).includes(t.provider) ? t.provider : 'jitsi';
     return {
       id, active: !!t.active, provider,
-      title: { en: String(t.title?.en || 'Appointment').slice(0, 80), bn: String(t.title?.bn || t.title?.en || 'অ্যাপয়েন্টমেন্ট').slice(0, 80) },
-      desc: { en: String(t.desc?.en || '').slice(0, 300), bn: String(t.desc?.bn || t.desc?.en || '').slice(0, 300) },
+      title: { en: String(t.title?.en || 'Appointment').slice(0, 80), bn: String(t.title?.bn || t.title?.en || 'অ্যাপয়েন্টমেন্ট').slice(0, 80), ...(t.title?.ar ? { ar: String(t.title.ar).slice(0, 80) } : {}) },
+      desc: { en: String(t.desc?.en || '').slice(0, 300), bn: String(t.desc?.bn || t.desc?.en || '').slice(0, 300), ...(t.desc?.ar ? { ar: String(t.desc.ar).slice(0, 300) } : {}) },
       duration: clampN(t.duration, 5, 240, 30),
       price: clampN(t.price, 0, 1_000_000, 0),
-      ...(t.priceText?.en || t.priceText?.bn ? { priceText: { en: String(t.priceText.en || '').slice(0, 40), bn: String(t.priceText.bn || t.priceText.en || '').slice(0, 40) } } : {}),
-      ...(t.badge?.en || t.badge?.bn ? { badge: { en: String(t.badge.en || '').slice(0, 24), bn: String(t.badge.bn || t.badge.en || '').slice(0, 24) } } : {}),
-      ...(t.group?.en || t.group?.bn ? { group: { en: String(t.group.en || '').slice(0, 60), bn: String(t.group.bn || t.group.en || '').slice(0, 60) } } : {}),
+      ...(t.priceText?.en || t.priceText?.bn ? { priceText: { en: String(t.priceText.en || '').slice(0, 40), bn: String(t.priceText.bn || t.priceText.en || '').slice(0, 40), ...(t.priceText.ar ? { ar: String(t.priceText.ar).slice(0, 40) } : {}) } } : {}),
+      ...(t.badge?.en || t.badge?.bn ? { badge: { en: String(t.badge.en || '').slice(0, 24), bn: String(t.badge.bn || t.badge.en || '').slice(0, 24), ...(t.badge.ar ? { ar: String(t.badge.ar).slice(0, 24) } : {}) } } : {}),
+      ...(t.group?.en || t.group?.bn ? { group: { en: String(t.group.en || '').slice(0, 60), bn: String(t.group.bn || t.group.en || '').slice(0, 60), ...(t.group.ar ? { ar: String(t.group.ar).slice(0, 60) } : {}) } } : {}),
       staticLink: /^https?:\/\//i.test(t.staticLink || '') ? String(t.staticLink).slice(0, 400) : '',
       ...(t.trial ? { trial: true } : {}),
       color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#d946ef',
@@ -54,7 +54,7 @@ const sanitizeAppointments = (raw: any): AppointmentSettings => {
     weekly,
     blockedDates: [...new Set((s.blockedDates || []).filter(isDateStr))].sort().slice(0, 400),
     requirePhone: !!s.requirePhone,
-    intro: { en: String(s.intro?.en || '').slice(0, 300), bn: String(s.intro?.bn || '').slice(0, 300) },
+    intro: { en: String(s.intro?.en || '').slice(0, 300), bn: String(s.intro?.bn || '').slice(0, 300), ...(s.intro?.ar ? { ar: String(s.intro.ar).slice(0, 300) } : {}) },
     types: types.length ? types : normalizeSettings(null).types,
     payment: {
       enabled: !!s.payment.enabled,
@@ -63,9 +63,9 @@ const sanitizeAppointments = (raw: any): AppointmentSettings => {
         id: slug(m?.id) || `method-${i + 1}`,
         label: String(m?.label || 'Payment').slice(0, 60),
         account: String(m?.account || '').slice(0, 120),
-        instructions: { en: String(m?.instructions?.en || '').slice(0, 300), bn: String(m?.instructions?.bn || '').slice(0, 300) },
+        instructions: { en: String(m?.instructions?.en || '').slice(0, 300), bn: String(m?.instructions?.bn || '').slice(0, 300), ...(m?.instructions?.ar ? { ar: String(m?.instructions.ar).slice(0, 300) } : {}) },
       })),
-      note: { en: String(s.payment.note?.en || '').slice(0, 400), bn: String(s.payment.note?.bn || '').slice(0, 400) },
+      note: { en: String(s.payment.note?.en || '').slice(0, 400), bn: String(s.payment.note?.bn || '').slice(0, 400), ...(s.payment.note?.ar ? { ar: String(s.payment.note.ar).slice(0, 400) } : {}) },
     },
   };
 };

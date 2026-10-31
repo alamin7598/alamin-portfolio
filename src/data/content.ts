@@ -3,7 +3,7 @@ import {
   School, Server, ShieldCheck, Sparkles, Star, Terminal, Zap, type LucideIcon
 } from 'lucide-react';
 
-export type Bi<T = string> = { en: T; bn: T };
+export type Bi<T = string> = { en: T; bn: T; ar?: T };
 
 export const iconMap = {
   book: BookOpen, code: Code2, server: Server, bot: Bot, palette: Palette, school: School, sparkles: Sparkles, rocket: Rocket,

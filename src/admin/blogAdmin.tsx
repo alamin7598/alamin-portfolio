@@ -28,7 +28,7 @@ const toLocal = (iso: string) => { const d = new Date(iso); return new Date(d.ge
 const fromLocal = (v: string) => (v ? new Date(v).toISOString() : new Date().toISOString());
 
 /* ---------- markdown editor with toolbar + preview ---------- */
-const MarkdownEditor = ({ value, onChange, flash, lang }: { value: string; onChange: (v: string) => void; flash: Flash; lang: 'en' | 'bn' }) => {
+const MarkdownEditor = ({ value, onChange, flash, lang }: { value: string; onChange: (v: string) => void; flash: Flash; lang: 'en' | 'bn' | 'ar' }) => {
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState(false);
@@ -86,7 +86,8 @@ const MarkdownEditor = ({ value, onChange, flash, lang }: { value: string; onCha
 /* ---------- post editor ---------- */
 const Editor = ({ initial, categories, onDone, flash }: { initial: Draft; categories: string[]; onDone: (changed: boolean) => void; flash: Flash }) => {
   const [d, setD] = useState<Draft>(initial);
-  const [lang, setLang] = useState<'en' | 'bn'>(initial.body.en || !initial.body.bn ? 'en' : 'bn');
+  // Articles are usually written in Bangla first, so the editor opens on Bangla unless only another language has text
+  const [lang, setLang] = useState<'en' | 'bn' | 'ar'>(initial.body.bn || initial.title.bn || !(initial.body.en || initial.body.ar) ? 'bn' : initial.body.en ? 'en' : 'ar');
   const [saving, setSaving] = useState('');
   const [coverBusy, setCoverBusy] = useState(false);
   const coverRef = useRef<HTMLInputElement>(null);
@@ -120,11 +121,11 @@ const Editor = ({ initial, categories, onDone, flash }: { initial: Draft; catego
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-5">
           <div className="inline-flex rounded-lg border border-slate-700 p-0.5">
-            {(['en', 'bn'] as const).map(l => <button key={l} type="button" onClick={() => setLang(l)} className={`rounded-md px-4 py-1.5 text-xs font-bold ${lang === l ? 'bg-fuchsia-600 text-white' : 'text-slate-300'}`}>{l === 'en' ? 'English' : 'বাংলা'}{(l === 'en' ? d.body.en || d.title.en : d.body.bn || d.title.bn) ? ' •' : ''}</button>)}
+            {(['bn', 'en', 'ar'] as const).map(l => <button key={l} type="button" onClick={() => setLang(l)} className={`rounded-md px-4 py-1.5 text-xs font-bold ${lang === l ? 'bg-fuchsia-600 text-white' : 'text-slate-300'}`}>{l === 'en' ? 'English' : l === 'bn' ? 'বাংলা' : 'العربية'}{(d.body[l] || d.title[l]) ? ' •' : ''}</button>)}
           </div>
-          <Field label="Title"><input className={`${input} !text-lg font-bold`} dir="auto" value={d.title[lang]} onChange={e => setBi('title', e.target.value)} placeholder="A clear, inviting headline" /></Field>
-          <Field label="Summary" hint="Shown on cards and when shared. Left empty, the first lines of the article are used."><textarea className={input} rows={2} dir="auto" value={d.excerpt[lang]} onChange={e => setBi('excerpt', e.target.value)} /></Field>
-          <Field label="Article"><MarkdownEditor value={d.body[lang]} onChange={v => setBi('body', v)} flash={flash} lang={lang} /></Field>
+          <Field label="Title"><input className={`${input} !text-lg font-bold`} dir="auto" value={d.title[lang] || ''} onChange={e => setBi('title', e.target.value)} placeholder="A clear, inviting headline" /></Field>
+          <Field label="Summary" hint="Shown on cards and when shared. Left empty, the first lines of the article are used."><textarea className={input} rows={2} dir="auto" value={d.excerpt[lang] || ''} onChange={e => setBi('excerpt', e.target.value)} /></Field>
+          <Field label="Article"><MarkdownEditor value={d.body[lang] || ''} onChange={v => setBi('body', v)} flash={flash} lang={lang} /></Field>
         </div>
 
         <div className="space-y-5">
@@ -177,7 +178,7 @@ const Automation = ({ info, flash, reload }: { info: { active: boolean; createdA
   const example = `curl -X POST "${endpoint}" \\
   -H "Authorization: Bearer ${key || 'YOUR_KEY'}" \\
   -H "Content-Type: application/json" \\
-  -d '{"title":{"en":"My article"},"body":{"en":"## Hello\\nWritten by my AI agent."},"category":"AI","tags":["ai"],"status":"draft"}'`;
+  -d '{"title":{"bn":"আমার লেখা","en":"My article","ar":"مقالتي"},"body":{"bn":"## সালাম","en":"## Hello","ar":"## السلام عليكم"},"category":"AI","tags":["ai"],"status":"draft"}'`;
   return (
     <Card title={<span className="flex items-center gap-2"><KeyRound size={16} />Automatic posting {info.active ? <Pill tone="green">key active</Pill> : <Pill>off</Pill>}</span>}
       hint="Let an AI agent, ChatGPT action, Make, Zapier or n8n post articles for you. Posts sent without status “published” arrive as drafts so you can review them first.">
@@ -192,7 +193,7 @@ const Automation = ({ info, flash, reload }: { info: { active: boolean; createdA
         </div>
       )}
       <pre className="mt-3 overflow-x-auto rounded-lg bg-black/40 p-3 text-[12px] leading-relaxed text-slate-300">{example}</pre>
-      <p className="mt-2 text-xs text-slate-500">Fields: title, body (Markdown), excerpt — each as {'{en, bn}'}; cover (https image link), category, tags, featured, publishAt (ISO time), status (“draft” or “published”).</p>
+      <p className="mt-2 text-xs text-slate-500">Fields: title, body (Markdown), excerpt — each as {'{bn, en, ar}'} (Bangla first; write all three for every language to read it natively); cover (https image link), category, tags, featured, publishAt (ISO time), status (“draft” or “published”).</p>
     </Card>
   );
 };
