@@ -13,7 +13,7 @@ import { PlatformCards, AutomationsSection } from './components/Platforms';
 import { JourneySection } from './components/Journey';
 import { SkillsMatrix } from './components/SkillsMatrix';
 import { TrainingTimeline } from './components/Training';
-import { TeachingSection, TeachingBadge } from './components/Teaching';
+import { TeachingSection } from './components/Teaching';
 import { ReviewsCarousel } from './components/Reviews';
 import { ContactSection } from './components/ContactSection';
 import { Background3D } from './components/Background3D';
@@ -1059,6 +1059,15 @@ export default function App() {
     { name: 'Contact', href: '#contact' },
   ];
 
+  const prefBtn = 'flex h-8 w-8 items-center justify-center rounded-full text-fuchsia-700 dark:text-fuchsia-200 transition-colors hover:bg-white dark:hover:bg-white/10 hover:text-fuchsia-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400';
+  const prefTools = (
+    <div role="group" aria-label={language === 'bn' ? 'প্রদর্শন সেটিংস' : 'Display settings'} className="flex items-center gap-0.5 rounded-full border border-fuchsia-200 dark:border-white/10 bg-fuchsia-50/80 dark:bg-white/5 p-1 shadow-sm backdrop-blur">
+      <button type="button" onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')} className={prefBtn} title={language === 'en' ? 'বাংলা' : 'English'} aria-label="Toggle language"><Languages size={15} /></button>
+      <button type="button" onClick={() => setFontSizeIndex((prev) => (prev + 1) % 3)} className={prefBtn} title="Text size" aria-label="Change text size"><Type size={15} /></button>
+      <button type="button" onClick={() => setIsDarkMode(!isDarkMode)} className={prefBtn} title={isDarkMode ? 'Light mode' : 'Dark mode'} aria-label="Toggle dark mode">{isDarkMode ? <Sun size={15} /> : <Moon size={15} />}</button>
+    </div>
+  );
+
   const leave = () => { window.location.hash = ''; window.scrollTo(0, 0); };
   if (route === '#admin') return <Suspense fallback={null}><AdminApp exit={leave} /></Suspense>;
   if (route === '#terms' || route === '#privacy') {
@@ -1088,7 +1097,7 @@ export default function App() {
             <div className="flex flex-col leading-none">
               <div className="flex items-center gap-2">
                 <span className="text-lg font-display font-bold tracking-tight text-slate-900 dark:text-white uppercase whitespace-nowrap">{currentLangData.hero.name}</span>
-                <span className="hidden 2xl:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-green-500/10 border border-green-500/20 text-[12.5px] font-bold text-green-600 dark:text-green-400 uppercase tracking-widest">
+                <span className="hidden min-[1900px]:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-green-500/10 border border-green-500/20 text-[12.5px] font-bold text-green-600 dark:text-green-400 uppercase tracking-widest">
                   <span className="relative flex h-1.5 w-1.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
@@ -1111,49 +1120,12 @@ export default function App() {
               </a>
             ))}
             <a href="#appointment" className="ml-2 p-px bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded group transition-all"><div className="px-5 py-2 whitespace-nowrap bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white group-hover:bg-transparent group-hover:text-white rounded text-[12.5px] font-bold tracking-wider transition-all h-full flex items-center justify-center">{currentLangData.nav.letsTalk}</div></a>
-            <button
-              onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')}
-              className="ml-2 w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-fuchsia-500 transition-colors"
-              title="Toggle Language"
-            >
-              <Languages size={16} />
-            </button>
-            <button
-              onClick={() => setFontSizeIndex((prev) => (prev + 1) % 3)}
-              className="ml-2 w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-fuchsia-500 transition-colors"
-              title="Toggle Font Size"
-            >
-              <Type size={16} />
-            </button>
-            <button
-              onClick={() => setIsDarkMode(!isDarkMode)}
-              className="ml-2 w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-fuchsia-500 transition-colors"
-              title="Toggle Dark Mode"
-            >
-              {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
+            <div className="ml-1">{prefTools}</div>
           </div>
 
           {/* Mobile Nav Toggle */}
-          <div className="xl:hidden flex items-center gap-2 sm:gap-4">
-            <button
-              onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')}
-              className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-fuchsia-500 transition-colors"
-            >
-              <Languages size={16} />
-            </button>
-            <button
-              onClick={() => setFontSizeIndex((prev) => (prev + 1) % 3)}
-              className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-fuchsia-500 transition-colors"
-            >
-              <Type size={16} />
-            </button>
-            <button
-              onClick={() => setIsDarkMode(!isDarkMode)}
-              className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-fuchsia-500 transition-colors"
-            >
-              {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
+          <div className="xl:hidden flex items-center gap-3">
+            {prefTools}
             <button 
               className="text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-white"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -1194,21 +1166,21 @@ export default function App() {
       </nav>
 
       {/* Hero Section */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="home" className="relative min-h-[100svh] flex flex-col items-center justify-center pt-[calc(var(--nav-h)_+_1.5rem)] pb-10 gutter-x">
+      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="home" className="relative min-h-[100svh] flex flex-col items-center justify-center pt-[calc(var(--nav-h)_+_0.75rem)] pb-10 gutter-x">
         <div className="absolute inset-0 z-0">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-fuchsia-300/40 via-transparent to-transparent dark:from-fuchsia-500/20"></div>
         </div>
         
         <div className="z-10 container-site flex flex-col items-center">
-          <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 px-5 py-8 sm:px-10 lg:px-14 lg:py-10 rounded-[2rem] lg:rounded-[2.5rem] shadow-2xl relative isolate overflow-hidden"><HeroCardFx />
-            <div className="mb-5 w-full flex justify-center"><GreetingPill lang={language} /></div>
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-6 flex flex-col items-center gap-3"><ArabicSalam lang={language} /><WelcomePill lang={language} /><TeachingBadge lang={language} /></motion.div>
+          <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 px-5 pt-5 pb-8 sm:px-10 lg:px-14 lg:pt-6 lg:pb-10 rounded-[2rem] lg:rounded-[2.5rem] shadow-2xl relative isolate overflow-hidden"><HeroCardFx />
+            <div className="mb-3 w-full flex justify-center"><GreetingPill lang={language} /></div>
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-5 flex flex-col items-center gap-2.5"><ArabicSalam lang={language} /><WelcomePill lang={language} /></motion.div>
 
             <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1, y: [0, -10, 0] }}
             transition={{ opacity: { duration: 0.5 }, scale: { duration: 0.5 }, y: { repeat: Infinity, duration: 4, ease: "easeInOut" } }}
-            className="hero-photo mb-8 relative mx-auto w-36 h-36 sm:w-44 sm:h-44 lg:w-52 lg:h-52"
+            className="hero-photo mb-6 relative mx-auto w-32 h-32 sm:w-40 sm:h-40 lg:w-44 lg:h-44"
           >
             <div className="absolute -inset-5 rounded-full bg-fuchsia-500/30 blur-2xl" />
             <div className="absolute -inset-[5px] rounded-full motion-safe:animate-[spin_8s_linear_infinite]" style={{ background: 'conic-gradient(from 0deg, #d946ef, #6366f1, #22d3ee, #d946ef)' }} />
@@ -1226,7 +1198,7 @@ export default function App() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
-            className="hero-title text-[clamp(2.5rem,1.6rem+3.6vw,4.75rem)] font-display font-bold tracking-tight text-slate-900 dark:text-white mb-6 leading-none"
+            className="hero-title text-[clamp(2.5rem,1.6rem+3.2vw,4.5rem)] font-display font-bold tracking-tight text-slate-900 dark:text-white mb-3 leading-none"
           >
             {currentLangData.hero.greeting} <span className="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-purple-400 to-amber-300">{currentLangData.hero.name}</span>
           </motion.h1>

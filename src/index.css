@@ -52,8 +52,8 @@ html, body { overflow-x: clip; }
 
 /* Short laptop screens (e.g. 1366×768): tighten the tall hero so it fits the first view */
 @media (min-width: 1024px) and (max-height: 860px) {
-  .hero-photo { width: 9.5rem !important; height: 9.5rem !important; margin-bottom: 1.25rem !important; }
-  .hero-title { font-size: 3.75rem !important; margin-bottom: 0.75rem !important; }
+  .hero-photo { width: 8.5rem !important; height: 8.5rem !important; margin-bottom: 1rem !important; }
+  .hero-title { font-size: 3.25rem !important; margin-bottom: 0.5rem !important; }
 }
 
 body {
