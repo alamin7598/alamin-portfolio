@@ -76,6 +76,28 @@ const bget = async <T>(p: string): Promise<Doc<T> | null> => {
   const text = await new Response(r.stream).text();
   return { data: JSON.parse(text) as T, etag: r.blob.etag };
 };
+
+/**
+ * Read a document together with an ETag that `put({ ifMatch })` accepts.
+ * The ETag header of a blob download is not the one conditional writes compare against
+ * (only head()/put() results are documented for ifMatch), so take it from head() before
+ * and after reading the content. If both agree, nobody wrote in between and the content
+ * belongs to that version.
+ */
+const bgetForUpdate = async <T>(p: string): Promise<Doc<T> | null> => {
+  const { head, BlobNotFoundError } = await blob();
+  const version = async () => {
+    try { return (await head(p)).etag; } catch (e) { if (e instanceof BlobNotFoundError) return null; throw e; }
+  };
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const before = await version();
+    if (before === null) return null;
+    const doc = await bget<T>(p);
+    if (!doc) return null;
+    if ((await version()) === before) return { data: doc.data, etag: before };
+  }
+  throw new ConflictError(p);
+};
 const bput = async (p: string, data: unknown, opts: { create?: boolean; ifMatch?: string }) => {
   const { put } = await blob();
   try {
@@ -107,6 +129,8 @@ const blist = async (prefix: string): Promise<string[]> => {
 
 /* ---------- public API ---------- */
 export const getDoc = async <T>(p: string): Promise<Doc<T> | null> => { need(); return localDir() ? serial(() => lget<T>(p)) : bget<T>(p); };
+/** Like getDoc, but the returned etag is safe to pass to putDoc({ ifMatch }). Use it for compare-and-set updates. */
+export const getDocForUpdate = async <T>(p: string): Promise<Doc<T> | null> => { need(); return localDir() ? serial(() => lget<T>(p)) : bgetForUpdate<T>(p); };
 export const putDoc = async (p: string, data: unknown, opts: { ifMatch?: string } = {}) => { need(); return localDir() ? serial(() => lput(p, data, opts)) : bput(p, data, opts); };
 /** Create only if it does not exist yet. Throws ConflictError otherwise. */
 export const createDoc = async (p: string, data: unknown) => { need(); return localDir() ? serial(() => lput(p, data, { create: true })) : bput(p, data, { create: true }); };

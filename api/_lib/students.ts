@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { ConflictError, createDoc, getDoc, putDoc } from './store.js';
+import { ConflictError, createDoc, getDoc, getDocForUpdate, putDoc } from './store.js';
 import { HttpError } from './http.js';
 import type { Booking, Student, StudentStatus } from '../../shared/appointments.js';
 
@@ -15,7 +15,7 @@ export const listStudents = async (): Promise<Student[]> => (await getDoc<Index>
 
 const update = async (fn: (list: Student[]) => Student[]) => {
   for (let attempt = 0; attempt < 8; attempt++) {
-    const cur = await getDoc<Index>(INDEX);
+    const cur = await getDocForUpdate<Index>(INDEX);
     const students = fn(cur?.data.students || []).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     try {
       if (cur) await putDoc(INDEX, { students }, { ifMatch: cur.etag });
