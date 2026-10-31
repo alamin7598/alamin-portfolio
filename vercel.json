@@ -4,9 +4,28 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/blog", "destination": "/api/blog?action=page" },
-    { "source": "/blog/:slug([^/.]+)", "destination": "/api/blog?action=page&slug=:slug" },
-    { "source": "/sitemap.xml", "destination": "/api/blog?action=sitemap" },
-    { "source": "/rss.xml", "destination": "/api/blog?action=rss" }
+    {
+      "source": "/blog",
+      "destination": "/api/blog?action=page"
+    },
+    {
+      "source": "/blog/:slug([^/.]+)",
+      "destination": "/api/blog?action=page&slug=:slug"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/blog?action=sitemap"
+    },
+    {
+      "source": "/rss.xml",
+      "destination": "/api/blog?action=rss"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/blog/",
+      "destination": "/blog",
+      "permanent": true
+    }
   ]
 }
