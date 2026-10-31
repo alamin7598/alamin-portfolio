@@ -6,8 +6,8 @@ import type { Lang, SiteSettings } from '../data/siteData';
 type Section = { h: [string, string]; p: [string[], string[]] };
 export type LegalKind = 'terms' | 'privacy';
 
-const UPDATED = '28 October 2026';
-const UPDATED_BN = '২৮ অক্টোবর ২০২৬';
+const UPDATED = '31 October 2026';
+const UPDATED_BN = '৩১ অক্টোবর ২০২৬';
 
 const TERMS: Section[] = [
   { h: ['About this website', 'এই ওয়েবসাইট সম্পর্কে'], p: [
@@ -56,9 +56,11 @@ const PRIVACY: Section[] = [
   { h: ['What I collect', 'যা সংগ্রহ করি'], p: [
     ['Booking details: when you book a session I store your name, email, optional phone/WhatsApp number, the session type, the chosen time, your timezone and any note you write, together with the meeting link and a private management token.',
      'Messages: if you contact me by email or WhatsApp, I receive what you send and your contact details.',
+     'Reviews: if you send a review through the review link, I store your name, the role and service you choose, your rating, your text and your photo if you add one. Nothing is published until I approve it, and I delete reviews I do not publish. Ask me any time to change or remove a published review.',
      'Nothing else: the public pages have no sign-up, no advertising and no analytics or tracking scripts, and the quick-help chat assistant answers from fixed built-in replies inside your browser — your questions are not sent anywhere.'],
     ['বুকিংয়ের তথ্য: সেশন বুক করলে আপনার নাম, ইমেইল, ঐচ্ছিক ফোন/হোয়াটসঅ্যাপ নম্বর, সেশনের ধরন, নির্বাচিত সময়, টাইমজোন, আপনার লেখা নোট, মিটিং লিংক এবং একটি গোপন ম্যানেজমেন্ট টোকেন সংরক্ষণ করি।',
      'বার্তা: ইমেইল বা হোয়াটসঅ্যাপে যোগাযোগ করলে আপনার পাঠানো বার্তা ও যোগাযোগের তথ্য আমি পাই।',
+     'রিভিউ: রিভিউ লিংক থেকে রিভিউ পাঠালে আপনার নাম, বেছে নেওয়া পরিচয় ও সার্ভিস, রেটিং, লেখা এবং (দিলে) ছবি সংরক্ষণ করি। আমি অনুমোদন না করা পর্যন্ত কিছুই প্রকাশ হয় না, আর যে রিভিউ প্রকাশ করি না তা মুছে ফেলি। প্রকাশিত রিভিউ পরিবর্তন বা মুছে ফেলতে যেকোনো সময় আমাকে বলুন।',
      'এর বাইরে কিছু নয়: পাবলিক পাতায় সাইন-আপ, বিজ্ঞাপন বা অ্যানালিটিক্স/ট্র্যাকিং স্ক্রিপ্ট নেই, এবং দ্রুত-সহায়তা চ্যাট সহকারী আপনার ব্রাউজারের ভেতরের নির্ধারিত উত্তর দেয় — আপনার প্রশ্ন কোথাও পাঠানো হয় না।'] ] },
   { h: ['How I use it', 'কীভাবে ব্যবহার করি'], p: [
     ['I use your details only to run your appointment: to create the meeting, send confirmation emails, let you manage or cancel the booking, and to reply to you. I do not sell your information and do not use it for marketing without asking you.'],

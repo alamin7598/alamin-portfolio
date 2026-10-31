@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { BiField, BiLines } from './ui';
 import { ImageIcon, Save, Upload, X } from 'lucide-react';
 import { categories as defaultCategories, type CategoryId, type Project, type ProjectCategory, type Testimonial } from '../data/siteData';
+import { REVIEW_SERVICES, SERVICE_LABEL } from '../../shared/reviews';
 
 export const input = 'w-full rounded-lg border border-slate-700 bg-[#0d0436] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-fuchsia-500 focus:outline-none';
 export const label = 'block text-[0.72rem] font-bold uppercase tracking-widest text-slate-400 mb-1.5';
@@ -152,7 +153,10 @@ export const ReviewEditor = ({ initial, onSave, onCancel }: { initial: Testimoni
             <BiField label="Review * (English required)" rows={3} value={t.quote} onChange={quote => setT({ ...t, quote })} />
           </div>
           <div><label className={label}>Rating</label><select className={input} value={t.rating} onChange={e => setT({ ...t, rating: Number(e.target.value) })}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} ★</option>)}</select></div>
+          <div><label className={label}>Service</label><select className={input} value={t.service || ''} onChange={e => setT({ ...t, service: e.target.value || undefined })}><option value="">—</option>{REVIEW_SERVICES.map(sv => <option key={sv} value={sv}>{SERVICE_LABEL[sv].en}</option>)}</select></div>
           <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-300"><input type="checkbox" checked={t.visible} onChange={e => setT({ ...t, visible: e.target.checked })} /> Visible on the site</label>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-300"><input type="checkbox" checked={!!t.sample} onChange={e => setT({ ...t, sample: e.target.checked || undefined })} /> Sample (shows a "Sample" tag)</label>
+          {t.photo && <div className="flex items-center gap-3 sm:col-span-2"><img src={t.photo} alt="" className="h-12 w-12 rounded-full object-cover" /><button type="button" className="text-xs text-red-300 hover:underline" onClick={() => setT({ ...t, photo: undefined })}>Remove photo</button></div>}
         </div>
         {err && <p role="alert" className="mt-4 text-xs text-red-400">{err}</p>}
         <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={onCancel} className={btnGhost}>Cancel</button><button type="submit" className={btnPrimary}><Save size={14} /> Save review</button></div>

@@ -13,6 +13,7 @@ import { apiKeyInfo, loadIndex, loadPostForEdit, newApiKey, removePost, revokeAp
 import { isDateStr } from './_lib/schedule.js';
 import type { AppointmentSettings, AppointmentType, Provider } from '../shared/appointments.js';
 import { applySeeds } from '../shared/projectSeeds.js';
+import { approvePending, listPending, rejectPending } from './_lib/reviews.js';
 
 const MIN_PASSWORD = 10;
 const slug = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
@@ -187,6 +188,11 @@ export default handle(async (req: Req, res: Res) => {
     await putDoc(`gallery/${id}.json`, { mime: m[1], b64: m[2] });
     return json(res, 200, { id, url: `/api/gallery?id=${id}` });
   }
+
+  /* ---- reviews sent through the public review link ---- */
+  if (action === 'reviews_pending' && req.method === 'GET') return json(res, 200, { reviews: await listPending() });
+  if (action === 'review_approve' && req.method === 'POST') return json(res, 200, { testimonial: await approvePending(String((await readBody(req))?.id || '')) });
+  if (action === 'review_reject' && req.method === 'POST') { await rejectPending(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
 
   /* ---- students (admissions) ---- */
   if (action === 'students' && req.method === 'GET') return json(res, 200, { students: await listStudents() });

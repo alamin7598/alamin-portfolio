@@ -8,6 +8,7 @@ import { ProjectEditor, ReviewEditor, blankProject, blankReview } from './editor
 import { iconOptions, defaultContent, mergeContent, type SiteContent, type TeachingData } from '../data/content';
 import { defaultSiteData, type Project, type ProjectCategory, type SiteSettings, type Testimonial } from '../data/siteData';
 import type { AppointmentSettings, AppointmentType, Booking, Provider } from '../../shared/appointments';
+import { SERVICE_LABEL, type ReviewService } from '../../shared/reviews';
 
 export type SiteDocT = {
   version: 1;
@@ -310,19 +311,87 @@ export const TypesPage = ({ doc, update }: P) => {
 
 /* ============ Projects ============ */
 /* ============ Reviews ============ */
-export const ReviewsPage = ({ doc, update }: P) => {
+type PendingRow = { id: string; createdAt: string; name: string; roleText: string; service: string; rating: number; text: string; lang: string; photo: string };
+
+export const ReviewsPage = ({ doc, update, flash }: P) => {
   const [edit, setEdit] = useState<Testimonial | null>(null);
   const [isNew, setIsNew] = useState(false);
+  const [pending, setPending] = useState<PendingRow[] | null>(null);
+  const [busy, setBusy] = useState('');
   const list = doc.testimonials;
+  const samples = list.filter(t => t.sample).length;
+  const link = `${window.location.origin}/#review`;
+
+  const loadPending = useCallback(() => {
+    adminApi<{ reviews: PendingRow[] }>('reviews_pending').then(r => setPending(r.reviews)).catch(() => setPending([]));
+  }, []);
+  useEffect(() => { loadPending(); }, [loadPending]);
+
+  const approve = async (r: PendingRow) => {
+    setBusy(r.id);
+    try {
+      const { testimonial } = await adminApi<{ testimonial: Testimonial }>('review_approve', { id: r.id });
+      if (!list.some(x => x.id === testimonial.id)) update({ testimonials: [testimonial, ...list] });
+      setPending(p => (p || []).filter(x => x.id !== r.id));
+      flash('ok', 'Approved — the review is now on the site.');
+    } catch (e: any) { flash('err', e.message); loadPending(); } finally { setBusy(''); }
+  };
+  const reject = async (r: PendingRow) => {
+    if (!confirm(`Delete the review from ${r.name}? This cannot be undone.`)) return;
+    setBusy(r.id);
+    try { await adminApi('review_reject', { id: r.id }); setPending(p => (p || []).filter(x => x.id !== r.id)); flash('ok', 'Review deleted.'); }
+    catch (e: any) { flash('err', e.message); loadPending(); } finally { setBusy(''); }
+  };
+  const copyLink = async () => {
+    try { await navigator.clipboard.writeText(link); flash('ok', 'Review link copied. Send it to a client or student.'); }
+    catch { prompt('Copy this review link:', link); }
+  };
+
   return (
     <>
-      <PageHead title="Reviews" sub="Client & student feedback shown on the site." action={<button className={btnPrimary} onClick={() => { setIsNew(true); setEdit(blankReview()); }}><Plus size={14} />New review</button>} />
+      <PageHead title="Reviews" sub="Send the review link to clients and students. New reviews wait here for your approval." action={
+        <div className="flex flex-wrap gap-2">
+          <button className={btnGhost} onClick={copyLink}><Copy size={14} />Copy review link</button>
+          <button className={btnPrimary} onClick={() => { setIsNew(true); setEdit(blankReview()); }}><Plus size={14} />New review</button>
+        </div>
+      } />
+
+      <Card title={<span className="flex items-center gap-2">Waiting for approval {pending && pending.length > 0 && <Pill>{pending.length}</Pill>}</span>} hint={<span className="break-all">Review link: <a href={link} target="_blank" rel="noreferrer" className="text-fuchsia-300 hover:underline">{link}</a></span>} className="mb-6">
+        {pending === null ? <div className="flex justify-center py-6"><Loader2 className="animate-spin text-fuchsia-400" /></div>
+          : !pending.length ? <Empty>No new reviews right now.</Empty>
+          : (
+            <div className="space-y-3">
+              {pending.map(r => (
+                <div key={r.id} className="rounded-2xl border border-amber-400/30 bg-amber-400/[0.04] p-4">
+                  <div className="flex flex-wrap items-start gap-3">
+                    {r.photo ? <img src={r.photo} alt="" className="h-12 w-12 rounded-full object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-full bg-fuchsia-600 font-bold text-white">{r.name.charAt(0)}</span>}
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-white">{r.name} <span className="text-xs font-normal text-slate-400">{r.roleText}{r.service ? ` · ${SERVICE_LABEL[r.service as ReviewService]?.en || r.service}` : ''}</span></div>
+                      <div className="text-xs text-amber-300">{'★'.repeat(r.rating)}<span className="text-slate-600">{'★'.repeat(5 - r.rating)}</span> <span className="ml-2 text-slate-500">{new Date(r.createdAt).toLocaleString()} · {r.lang.toUpperCase()}</span></div>
+                      <p className="mt-2 whitespace-pre-line text-sm text-slate-300">“{r.text}”</p>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex justify-end gap-2">
+                    <button className={btnGhost} disabled={busy === r.id} onClick={() => reject(r)}><Trash2 size={14} />Reject</button>
+                    <button className={btnPrimary} disabled={busy === r.id} onClick={() => approve(r)}>{busy === r.id ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}Approve</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+      </Card>
+
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-lg font-bold text-white">On the site <span className="text-sm font-normal text-slate-500">({list.filter(t => t.visible).length} shown)</span></h2>
+        {samples > 0 && <button className={btnGhost} onClick={() => confirm(`Remove all ${samples} sample reviews? Your real reviews stay.`) && update({ testimonials: list.filter(t => !t.sample) })}><Trash2 size={14} />Remove {samples} sample reviews</button>}
+      </div>
       <div className="space-y-3">
         {!list.length && <Empty>No reviews yet.</Empty>}
         {list.map(t => (
           <div key={t.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0d0436]/70 p-4">
+            {t.photo && <img src={t.photo} alt="" className="h-9 w-9 rounded-full object-cover" />}
             <div className="min-w-0 flex-1">
-              <div className="font-semibold text-white">{t.name.en} <span className="text-xs font-normal text-slate-500">{t.role.en}</span></div>
+              <div className="font-semibold text-white">{t.name.en} <span className="text-xs font-normal text-slate-500">{t.role.en}</span>{t.sample && <span className="ml-2 rounded-full border border-white/15 px-2 py-0.5 text-[10px] uppercase tracking-wider text-slate-400">Sample</span>}</div>
               <div className="truncate text-xs text-slate-400">“{t.quote.en}”</div>
             </div>
             <span className="text-xs text-amber-300">{'★'.repeat(t.rating)}</span>
@@ -332,7 +401,7 @@ export const ReviewsPage = ({ doc, update }: P) => {
           </div>
         ))}
       </div>
-      {edit && <ReviewEditor initial={edit} onSave={t => { update({ testimonials: isNew ? [...list, t] : list.map(x => (x.id === edit.id ? t : x)) }); setEdit(null); }} onCancel={() => setEdit(null)} />}
+      {edit && <ReviewEditor initial={edit} onSave={t => { update({ testimonials: isNew ? [t, ...list] : list.map(x => (x.id === edit.id ? t : x)) }); setEdit(null); }} onCancel={() => setEdit(null)} />}
     </>
   );
 };
