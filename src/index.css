@@ -28,8 +28,41 @@
 .salam .salam-en, .salam .salam-en * { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif !important; }
 .salam .salam-bn, .salam .salam-bn * { font-family: "Hind Siliguri", ui-sans-serif, system-ui, sans-serif !important; }
 
+/* ---------- Layout system: one fluid scale for phones → 4K ----------
+   Root size grows gently with the viewport (≈15px on phones/14" laptops → ≈18px on 2560px screens),
+   so every rem-based size, gap and container scales together. --fs-scale is the A/A+ toggle. */
+:root {
+  --fs-scale: 1;
+  --gutter: clamp(1rem, 6vw - 1.5rem, 5rem);          /* side padding: 16px → 80px */
+  --section-y: clamp(3.5rem, 2.25rem + 4.5vw, 7.5rem); /* vertical rhythm between sections */
+  --container: 80rem;                                  /* readable max width (~1280–1420px) */
+  --nav-h: 4.5rem;
+}
 html {
   scroll-behavior: smooth;
+  font-size: calc(clamp(15px, 13.4px + 0.17vw, 18px) * var(--fs-scale));
+  scroll-padding-top: calc(var(--nav-h) + 0.75rem);
+  -webkit-text-size-adjust: 100%;
+}
+/* Off-screen slide-in animations must never create a sideways scroll */
+html, body { overflow-x: clip; }
+@utility container-site { width: 100%; max-width: var(--container); margin-inline: auto; }
+@utility section-pad { padding-block: var(--section-y); padding-inline: var(--gutter); }
+@utility gutter-x { padding-inline: var(--gutter); }
+
+/* Short laptop screens (e.g. 1366×768): tighten the tall hero so it fits the first view */
+@media (min-width: 1024px) and (max-height: 860px) {
+  .hero-photo { width: 8.5rem !important; height: 8.5rem !important; margin-bottom: 1rem !important; }
+  .hero-title { font-size: 3.25rem !important; margin-bottom: 0.5rem !important; }
+}
+/* 14" laptops at 125–150% scaling (≈1280–1536 × 600–800 CSS px): keep the whole hero card on the first screen */
+@media (min-width: 1024px) and (max-height: 800px) {
+  .hero-photo { width: 7.25rem !important; height: 7.25rem !important; margin-bottom: 0.75rem !important; }
+  .hero-title { font-size: 2.9rem !important; }
+  .hero-roles { height: 2.5rem !important; }
+  .hero-stats { margin-top: 1.25rem !important; }
+  .hero-stat-sub { display: none; }
+  .hero-card { padding-bottom: 1.5rem !important; }
 }
 
 body {
@@ -135,3 +168,25 @@ body {
 /* Dashboard light mode: the admin UI is authored dark, so invert it (and flip media back). */
 html.admin-light { filter: invert(1) hue-rotate(180deg); }
 html.admin-light img, html.admin-light video { filter: invert(1) hue-rotate(180deg); }
+
+/* ---------- Blog article typography ---------- */
+.prose-blog { font-size: 1.0625rem; line-height: 1.85; color: rgb(51 65 85); }
+.dark .prose-blog, .prose-blog.dark { color: rgb(226 232 240); }
+.prose-blog > * + * { margin-top: 1.15em; }
+.prose-blog h2, .prose-blog h3, .prose-blog h4 { font-family: var(--font-display); font-weight: 700; line-height: 1.3; color: rgb(15 23 42); margin-top: 1.9em; }
+.dark .prose-blog h2, .dark .prose-blog h3, .dark .prose-blog h4, .prose-blog.dark :is(h2,h3,h4,strong) { color: #fff; }
+.prose-blog h2 { font-size: 1.6rem; } .prose-blog h3 { font-size: 1.3rem; } .prose-blog h4 { font-size: 1.1rem; }
+.prose-blog a { color: #c026d3; text-decoration: underline; text-underline-offset: 3px; }
+.dark .prose-blog a { color: #f0abfc; }
+.prose-blog strong { color: rgb(15 23 42); font-weight: 700; } .dark .prose-blog strong { color: #fff; }
+.prose-blog ul, .prose-blog ol { padding-left: 1.4em; } .prose-blog ul { list-style: disc; } .prose-blog ol { list-style: decimal; }
+.prose-blog li + li { margin-top: .4em; } .prose-blog li::marker { color: #d946ef; }
+.prose-blog blockquote { border-left: 4px solid #d946ef; background: rgb(217 70 239 / .07); padding: .9em 1.2em; border-radius: 0 .9rem .9rem 0; font-style: italic; }
+.prose-blog code { font-size: .9em; background: rgb(148 163 184 / .18); padding: .15em .4em; border-radius: .35rem; }
+.prose-blog pre { background: #0f0628; color: #e2e8f0; padding: 1.1em 1.3em; border-radius: 1rem; overflow-x: auto; font-size: .9rem; line-height: 1.6; }
+.prose-blog pre code { background: none; padding: 0; }
+.prose-blog img { border-radius: 1rem; width: 100%; height: auto; }
+.prose-blog figcaption { margin-top: .5em; text-align: center; font-size: .85rem; color: rgb(100 116 139); }
+.prose-blog hr { border: 0; border-top: 1px solid rgb(148 163 184 / .3); margin: 2.2em 0; }
+.prose-blog .embed { position: relative; aspect-ratio: 16 / 9; border-radius: 1rem; overflow: hidden; }
+.prose-blog .embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }

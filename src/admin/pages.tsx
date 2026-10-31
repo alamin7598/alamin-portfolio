@@ -87,7 +87,7 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
 export const AppointmentsPage = ({ flash }: Flash) => {
   const [list, setList] = useState<Booking[] | null>(null);
   const [tz, setTz] = useState('Asia/Dhaka');
-  const [filter, setFilter] = useState<'upcoming' | 'past' | 'cancelled' | 'all'>('upcoming');
+  const [filter, setFilter] = useState<'payments' | 'upcoming' | 'past' | 'cancelled' | 'all'>('upcoming');
   const [open, setOpen] = useState<string | null>(null);
   const load = useCallback(() => {
     adminApi<{ bookings: Booking[] }>('bookings').then(r => setList(r.bookings)).catch(e => flash('err', e.message));
@@ -97,21 +97,27 @@ export const AppointmentsPage = ({ flash }: Flash) => {
   const now = Date.now();
   const rows = useMemo(() => (list || []).filter(b => {
     const over = new Date(b.end).getTime() < now;
-    return filter === 'all' ? true : filter === 'cancelled' ? b.status === 'cancelled' : filter === 'past' ? b.status === 'confirmed' && over : b.status === 'confirmed' && !over;
+    if (filter === 'payments') return b.status === 'pending_payment';
+    return filter === 'all' ? true : filter === 'cancelled' ? b.status === 'cancelled' : filter === 'past' ? b.status === 'confirmed' && over : b.status !== 'cancelled' && !over;
   }).sort((a, b) => (filter === 'upcoming' ? a.start.localeCompare(b.start) : b.start.localeCompare(a.start))), [list, filter, now]);
 
   const cancel = async (b: Booking) => {
     if (!confirm(`Cancel ${b.name}'s appointment? They will be notified if email is set up.`)) return;
     try { await adminApi('booking_update', { id: b.id, action: 'cancel' }); flash('ok', 'Appointment cancelled.'); load(); } catch (e: any) { flash('err', e.message); }
   };
+  const verify = async (b: Booking) => {
+    if (!confirm(`Mark ${b.name}'s payment (${b.payment?.method} ${b.payment?.txId}) as received? The meeting link is then emailed to them.`)) return;
+    try { await adminApi('booking_update', { id: b.id, action: 'verify_payment' }); flash('ok', 'Payment verified — booking confirmed.'); load(); } catch (e: any) { flash('err', e.message); }
+  };
+  const pendingCount = (list || []).filter(b => b.status === 'pending_payment').length;
   const saveNotes = async (b: Booking, adminNotes: string) => { try { await adminApi('booking_update', { id: b.id, action: 'notes', adminNotes }); flash('ok', 'Notes saved.'); load(); } catch (e: any) { flash('err', e.message); } };
 
   return (
     <>
       <PageHead title="Bookings" sub={`Times are shown in your timezone (${tz}).`} />
       <div className="mb-4 flex flex-wrap gap-2">
-        {(['upcoming', 'past', 'cancelled', 'all'] as const).map(f => (
-          <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize ${filter === f ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-white/5 text-slate-400 hover:text-white'}`}>{f}</button>
+        {(['payments', 'upcoming', 'past', 'cancelled', 'all'] as const).map(f => (
+          <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize ${filter === f ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-white/5 text-slate-400 hover:text-white'}`}>{f === 'payments' ? `Awaiting payment${pendingCount ? ` (${pendingCount})` : ''}` : f}</button>
         ))}
       </div>
       {!list ? <Loader2 className="animate-spin text-fuchsia-400" /> : !rows.length ? <Empty>Nothing here.</Empty> : (
@@ -125,7 +131,7 @@ export const AppointmentsPage = ({ flash }: Flash) => {
                 </div>
                 <div className="flex items-center gap-2">
                   <Pill tone="fuchsia">{b.meeting.provider.replace('_', ' ')}</Pill>
-                  <Pill tone={b.status === 'confirmed' ? 'green' : 'red'}>{b.status}</Pill>
+                  <Pill tone={b.status === 'confirmed' ? 'green' : b.status === 'pending_payment' ? 'amber' : 'red'}>{b.status === 'pending_payment' ? (b.payment?.txId ? 'verify payment' : 'awaiting payment') : b.cancelledBy === 'expired' ? 'expired' : b.status}</Pill>
                 </div>
               </button>
               {open === b.id && (
@@ -134,12 +140,21 @@ export const AppointmentsPage = ({ flash }: Flash) => {
                     <div>Phone: {b.phone || '—'}</div>
                     <div>Guest timezone: {b.timezone}</div>
                     <div className="sm:col-span-2">Guest note: {b.notes || '—'}</div>
+                    {b.payment && (
+                      <div className="sm:col-span-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-amber-100">
+                        Fee <b>{b.payment.amount}</b>{b.payment.txId
+                          ? <> · {b.payment.method} · Tx <b className="font-mono">{b.payment.txId}</b>{b.payment.sender ? <> from {b.payment.sender}</> : null} · submitted {fmtDT(b.payment.submittedAt, tz)}</>
+                          : <> · not paid yet · hold ends {fmtDT(b.payment.expiresAt, tz)}</>}
+                        {b.payment.verifiedAt && <> · verified {fmtDT(b.payment.verifiedAt, tz)}</>}
+                      </div>
+                    )}
                     {b.meeting.fallback && <div className="sm:col-span-2 text-amber-300">Preferred service failed ({b.meeting.error || 'unknown'}), so a backup Jitsi link was used.</div>}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <a href={b.meeting.hostUrl || b.meeting.joinUrl} target="_blank" rel="noreferrer" className={btnPrimary}><Video size={14} />Start / join</a>
                     <button className={btnGhost} onClick={() => navigator.clipboard.writeText(b.meeting.joinUrl).then(() => flash('ok', 'Guest link copied'))}><Copy size={14} />Copy guest link</button>
-                    {b.status === 'confirmed' && <button className={`${btnGhost} !border-red-500/40 !text-red-300`} onClick={() => cancel(b)}><CalendarX2 size={14} />Cancel</button>}
+                    {b.status === 'pending_payment' && <button className={btnPrimary} onClick={() => verify(b)}><Check size={14} />Payment received — confirm</button>}
+                    {b.status !== 'cancelled' && <button className={`${btnGhost} !border-red-500/40 !text-red-300`} onClick={() => cancel(b)}><CalendarX2 size={14} />Cancel</button>}
                   </div>
                   <Notes b={b} onSave={saveNotes} />
                 </div>
@@ -180,6 +195,25 @@ export const AvailabilityPage = ({ doc, update }: P) => {
             <Toggle checked={a.requirePhone} onChange={v => set({ requirePhone: v })}>Require phone number</Toggle>
           </div>
           <div className="mt-5"><BiField label="Intro text above the booking form" rows={2} value={a.intro} onChange={intro => set({ intro })} /></div>
+        </Card>
+        <Card title="Payments for paid sessions" hint="Paid sessions are reserved as “awaiting payment”. The guest pays with one of these methods and submits the transaction ID; when you press “Payment received” in Bookings, the meeting link is emailed and shown to them. Methods with an empty account are hidden.">
+          <div className="flex flex-wrap items-end gap-6">
+            <Toggle checked={a.payment.enabled} onChange={v => set({ payment: { ...a.payment, enabled: v } })}>Ask for payment before releasing the meeting link</Toggle>
+            <Field label="Hold unpaid slots for (hours)" className="w-48"><input type="number" min={1} max={168} className={input} value={a.payment.holdHours} onChange={e => set({ payment: { ...a.payment, holdHours: Number(e.target.value) } })} /></Field>
+          </div>
+          <div className="mt-5"><BiField label="Message shown with the payment details" rows={2} value={a.payment.note} onChange={note => set({ payment: { ...a.payment, note } })} /></div>
+          <div className="mt-5">
+            <ListEditor items={a.payment.methods} onChange={methods => set({ payment: { ...a.payment, methods } })} addLabel="Add payment method"
+              blank={() => ({ id: 'm' + Date.now().toString(36), label: '', account: '', instructions: { en: '', bn: '' } })}
+              title={m => `${m.label || 'New method'}${m.account ? ` · ${m.account}` : ' (hidden — no account)'}`}
+              render={(m, setM) => (<>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Name"><input className={input} placeholder="bKash (Send Money)" value={m.label} onChange={e => setM({ ...m, label: e.target.value })} /></Field>
+                  <Field label="Number / account"><input className={input} placeholder="01XXXXXXXXX" value={m.account} onChange={e => setM({ ...m, account: e.target.value })} /></Field>
+                </div>
+                <BiField label="Instructions" rows={2} value={m.instructions} onChange={instructions => setM({ ...m, instructions })} />
+              </>)} />
+          </div>
         </Card>
         <Card title="Weekly hours" hint="Add one or more time windows per day. Leave a day empty to mark it as off.">
           <div className="space-y-4">
@@ -239,7 +273,7 @@ export const TypesPage = ({ doc, update }: P) => {
       <PageHead title="Session types" sub="The kinds of appointments people can book, and which meeting service each one uses." />
       <Card>
         <ListEditor items={a.types} onChange={types => update({ appointments: { ...a, types } })} blank={blank} addLabel="Add session type"
-          title={t => `${t.title.en || 'Untitled'} · ${t.duration} min · ${t.priceText?.en || (t.price ? '৳' + t.price : 'Free')} · ${t.provider.replace('_', ' ')}${t.active ? '' : ' (hidden)'}`}
+          title={t => `${t.title.en || 'Untitled'} · ${t.duration} min · ${t.priceText?.en || (t.price ? '৳' + t.price : 'Free')} · ${t.provider.replace('_', ' ')}${t.trial ? ' · trial' : ''}${t.active ? '' : ' (hidden)'}`}
           render={(t, set) => (
             <>
               <BiField label="Title" value={t.title} onChange={title => set({ ...t, title })} />
@@ -262,6 +296,7 @@ export const TypesPage = ({ doc, update }: P) => {
               <p className="text-xs text-slate-500">{PROVIDERS.find(p => p.id === t.provider)?.note}</p>
               {t.provider === 'static' && <Field label="Fixed meeting link"><input className={input} placeholder="https://…" value={t.staticLink} onChange={e => set({ ...t, staticLink: e.target.value })} /></Field>}
               <Toggle checked={t.active} onChange={v => set({ ...t, active: v })}>Visible for booking</Toggle>
+              <Toggle checked={!!t.trial} onChange={v => set({ ...t, trial: v || undefined })}>Free trial class — also adds the guest to Students</Toggle>
             </>
           )} />
       </Card>

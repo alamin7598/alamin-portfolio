@@ -22,10 +22,11 @@ export const GreetingPill = ({ lang }: { lang: Lang }) => {
   const p = dhakaParts(now, lang);
   return (
     <div className="inline-flex max-w-full flex-nowrap items-center justify-center gap-x-3 whitespace-nowrap rounded-full border border-fuchsia-300/40 dark:border-fuchsia-500/20 bg-white/60 dark:bg-[#1a0640]/70 px-3.5 py-1.5 text-xs shadow-md shadow-fuchsia-900/20 backdrop-blur-md sm:gap-x-4 sm:px-4">
-      <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold tabular-nums text-amber-500 dark:text-amber-300">
-        <Clock size={14} />
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">{p.period}</span>{p.time}
-        <span className="rounded bg-amber-400/20 px-1 text-[11px] font-bold">{p.sec}</span>
+      <span className="inline-flex items-baseline gap-1.5 font-display text-sm font-bold tabular-nums text-amber-500 dark:text-amber-300">
+        <Clock size={14} className="self-center" />
+        {lang === 'bn' && <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{p.period}</span>}
+        <span>{p.time}<span className="text-[11px] opacity-80">:{p.sec}</span></span>
+        {lang !== 'bn' && <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{p.period}</span>}
       </span>
       <span aria-hidden className="h-4 w-px bg-slate-300/60 dark:bg-white/10" />
       <span className="font-semibold text-slate-800 dark:text-white">{p.date}</span>
@@ -38,7 +39,7 @@ export const GreetingPill = ({ lang }: { lang: Lang }) => {
 /** Arabic salam — Arabic line is identical in every language; the line below follows the page language. */
 export const ArabicSalam = ({ lang }: { lang: Lang }) => (
   <div className="salam text-center">
-    <div dir="rtl" lang="ar" className="salam-ar text-3xl leading-[1.7] text-slate-900 dark:text-white sm:text-4xl md:text-6xl" style={{ textShadow: '0 0 30px rgba(217,70,239,0.45)' }}>
+    <div dir="rtl" lang="ar" className="salam-ar text-2xl leading-[1.6] text-slate-900 dark:text-white sm:text-3xl md:text-[2.6rem]" style={{ textShadow: '0 0 30px rgba(217,70,239,0.45)' }}>
       السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ
     </div>
     {lang === 'bn' ? (
@@ -51,11 +52,10 @@ export const ArabicSalam = ({ lang }: { lang: Lang }) => (
 
 /** Welcome pill. */
 export const WelcomePill = ({ lang }: { lang: Lang }) => (
-  <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-center text-sm font-bold">
-    <Sparkles size={15} className="text-amber-500 dark:text-amber-300" />
-    <span className="text-amber-600 dark:text-amber-300">{lang === 'bn' ? 'আল আমিন • ঢাকা' : 'Al Amin • Dhaka'}</span>
-    <span className="text-slate-400">|</span>
-    <span className="text-slate-800 dark:text-white">{lang === 'bn' ? 'আপনাকে স্বাগতম!' : 'Welcome to my portfolio!'}</span>
+  <div className="inline-flex items-center justify-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3.5 py-1.5 text-center text-[13px] sm:text-sm font-bold whitespace-nowrap text-slate-800 dark:text-white">
+    <Sparkles size={15} className="shrink-0 text-amber-500 dark:text-amber-300" />
+    {lang === 'bn' ? <span>আল আমিন <span className="text-amber-600 dark:text-amber-300">পোর্টফোলিও ওয়েবসাইটে</span> স্বাগতম</span>
+      : <span>Welcome to <span className="text-amber-600 dark:text-amber-300">Al Amin Portfolio</span> Website</span>}
   </div>
 );
 
@@ -69,12 +69,12 @@ export const HeroStats = ({ lang, projects, categories }: { lang: Lang; projects
     { icon: <FolderGit2 size={15} />, label: bn ? 'ডিজিটাল কাজ' : 'Digital work', value: bn ? `${projects}টি লাইভ প্রজেক্ট` : `${projects} live projects`, sub: bn ? `${categories}টি ক্যাটাগরিতে, এআই-চালিত ডেভেলপমেন্ট` : `Across ${categories} categories, AI-driven development` },
   ];
   return (
-    <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="hero-stats mt-8 grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((it, i) => (
         <div key={i} className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/60 dark:bg-[#1a0640]/60 px-4 py-3.5 text-left backdrop-blur hover:border-fuchsia-400/60 transition-colors">
           <div className="flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-wider text-fuchsia-600 dark:text-fuchsia-300">{it.icon}{it.label}</div>
           <div className="mt-1.5 text-sm font-bold leading-snug text-slate-900 dark:text-white">{it.value}</div>
-          <div className="mt-1 text-[12.5px] leading-snug text-slate-500 dark:text-slate-300">{it.sub}</div>
+          <div className="hero-stat-sub mt-1 text-[12.5px] leading-snug text-slate-500 dark:text-slate-300">{it.sub}</div>
         </div>
       ))}
     </div>

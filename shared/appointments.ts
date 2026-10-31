@@ -13,12 +13,25 @@ export type AppointmentType = {
   priceText?: Bi; // optional label that replaces the price, e.g. "$50 / month"
   badge?: Bi; // optional small tag, e.g. "Popular"
   group?: Bi; // optional dropdown group title; default groups are Free / Paid
+  /** Free trial class for new students: the guest is also added to the Students list. */
+  trial?: boolean;
   provider: Provider;
   staticLink: string; // used when provider === 'static'
   color: string;
 };
 
 export type TimeWindow = { start: string; end: string }; // 'HH:MM' in owner timezone
+
+/** A way to pay for paid sessions (manual mobile banking / bank transfer). Hidden on the site while `account` is empty. */
+export type PaymentMethod = { id: string; label: string; account: string; instructions: Bi };
+export type PaymentSettings = {
+  /** When on, paid sessions are held as "awaiting payment" and the meeting link is released after you verify it. */
+  enabled: boolean;
+  /** Unpaid holds without a submitted transaction are released after this many hours (or at the session start, if sooner). */
+  holdHours: number;
+  methods: PaymentMethod[];
+  note: Bi;
+};
 
 export type AppointmentSettings = {
   enabled: boolean;
@@ -32,6 +45,7 @@ export type AppointmentSettings = {
   requirePhone: boolean;
   intro: Bi;
   types: AppointmentType[];
+  payment: PaymentSettings;
 };
 
 const bi = (en: string, bn: string): Bi => ({ en, bn });
@@ -58,6 +72,16 @@ export const defaultAppointmentSettings: AppointmentSettings = {
     'Pick a time that suits you. You will get a meeting link right after booking.',
     'আপনার সুবিধামতো সময় বেছে নিন। বুকিংয়ের পরপরই মিটিং লিংক পেয়ে যাবেন।'
   ),
+  payment: {
+    enabled: true,
+    holdHours: 12,
+    methods: [
+      { id: 'bkash', label: 'bKash (Send Money)', account: '', instructions: bi('Send Money to this personal number and use your name as the reference.', 'এই পার্সোনাল নম্বরে সেন্ড মানি করুন, রেফারেন্সে আপনার নাম লিখুন।') },
+      { id: 'nagad', label: 'Nagad (Send Money)', account: '', instructions: bi('Send Money to this personal number.', 'এই পার্সোনাল নম্বরে সেন্ড মানি করুন।') },
+      { id: 'bank', label: 'Bank transfer', account: '', instructions: bi('Transfer to this account and keep the receipt.', 'এই অ্যাকাউন্টে ট্রান্সফার করে রসিদ রাখুন।') },
+    ],
+    note: bi('Your slot is held for you. Pay and submit the transaction ID — the meeting link is sent as soon as the payment is verified.', 'আপনার সময়টি সংরক্ষিত আছে। পেমেন্ট করে ট্রানজেকশন আইডি দিন — পেমেন্ট যাচাই হলেই মিটিং লিংক পাঠানো হবে।'),
+  },
   types: [
     { id: 'quran-consultation', active: true, duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#34d399',
       title: bi('Quran Learning Consultation', 'কুরআন শিক্ষা সংক্রান্ত পরামর্শ'),
@@ -80,22 +104,17 @@ export const defaultAppointmentSettings: AppointmentSettings = {
     { id: 'company-profile', active: true, duration: 30, price: 500, provider: 'jitsi', staticLink: '', color: '#f472b6',
       title: bi('Company Profile & Presentation', 'কোম্পানি প্রোফাইল ও প্রেজেন্টেশন'),
       desc: bi('Plan a professional company profile or presentation deck.', 'প্রফেশনাল কোম্পানি প্রোফাইল বা প্রেজেন্টেশনের পরিকল্পনা।') },
-    { id: 'plan-silver', active: true, duration: 40, price: 0, priceText: bi('$50 / month', '$৫০ / মাস'), group: bi('1-to-1 live plans', '১-টু-১ লাইভ প্ল্যান'), provider: 'jitsi', staticLink: '', color: '#cbd5e1',
-      title: bi('Silver plan', 'সিলভার প্ল্যান'),
-      desc: bi('1 day/week · 4 lessons/month. 40 / 55 min per lesson, live 1-to-1. 30% discount for students living in Bangladesh.', 'সপ্তাহে ১ দিন · মাসে ৪টি লেসন। প্রতি লেসন ৪০ / ৫৫ মিনিট, সরাসরি ১-টু-১। বাংলাদেশে বসবাসকারী শিক্ষার্থীদের জন্য ৩০% বিশেষ ছাড়।') },
-    { id: 'plan-gold', active: true, duration: 40, price: 0, priceText: bi('$75 / month', '$৭৫ / মাস'), badge: bi('Popular', 'জনপ্রিয়'), group: bi('1-to-1 live plans', '১-টু-১ লাইভ প্ল্যান'), provider: 'jitsi', staticLink: '', color: '#fbbf24',
-      title: bi('Gold plan', 'গোল্ড প্ল্যান'),
-      desc: bi('2 days/week · 8 lessons/month. 40 / 55 min per lesson, live 1-to-1. 30% discount for students living in Bangladesh.', 'সপ্তাহে ২ দিন · মাসে ৮টি লেসন। প্রতি লেসন ৪০ / ৫৫ মিনিট, সরাসরি ১-টু-১। বাংলাদেশে বসবাসকারী শিক্ষার্থীদের জন্য ৩০% বিশেষ ছাড়।') },
-    { id: 'plan-diamond', active: true, duration: 40, price: 0, priceText: bi('$100 / month', '$১০০ / মাস'), group: bi('1-to-1 live plans', '১-টু-১ লাইভ প্ল্যান'), provider: 'jitsi', staticLink: '', color: '#22d3ee',
-      title: bi('Diamond plan', 'ডায়মন্ড প্ল্যান'),
-      desc: bi('3 days/week · 12 lessons/month. 40 / 55 min per lesson, live 1-to-1. 30% discount for students living in Bangladesh.', 'সপ্তাহে ৩ দিন · মাসে ১২টি লেসন। প্রতি লেসন ৪০ / ৫৫ মিনিট, সরাসরি ১-টু-১। বাংলাদেশে বসবাসকারী শিক্ষার্থীদের জন্য ৩০% বিশেষ ছাড়।') },
+    { id: 'trial-class', active: true, trial: true, duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#10b981',
+      badge: bi('Start here', 'এখান থেকে শুরু'), group: bi('Quran classes (1-to-1)', 'কুরআন ক্লাস (১-টু-১)'),
+      title: bi('Free trial Quran class', 'ফ্রি ট্রায়াল কুরআন ক্লাস'),
+      desc: bi('A 30-minute 1-to-1 trial: a level check, a short lesson and the plan that fits you. Monthly plans are agreed after the trial.', '৩০ মিনিটের ১-টু-১ ট্রায়াল: লেভেল যাচাই, ছোট একটি ক্লাস এবং আপনার জন্য উপযুক্ত প্ল্যান। মাসিক প্ল্যান ট্রায়ালের পর ঠিক হয়।') },
   ],
 };
 
 export type Booking = {
   id: string;
   token: string;
-  status: 'confirmed' | 'cancelled';
+  status: 'pending_payment' | 'confirmed' | 'cancelled';
   typeId: string;
   typeTitle: Bi;
   start: string; // UTC ISO
@@ -106,6 +125,8 @@ export type Booking = {
   phone: string;
   notes: string;
   adminNotes: string;
+  /** Monthly plan the student is interested in (trial classes). */
+  plan?: string;
   meeting: {
     provider: Provider;
     joinUrl: string;
@@ -114,11 +135,46 @@ export type Booking = {
     fallback: boolean;
     error: string;
   };
+  /** Present on paid sessions. */
+  payment?: {
+    amount: string;
+    method: string;
+    txId: string;
+    sender: string;
+    submittedAt: string;
+    verifiedAt: string;
+    /** Unpaid hold ends at this time unless a transaction is submitted. */
+    expiresAt: string;
+  };
   createdAt: string;
   cancelledAt: string;
-  cancelledBy: '' | 'attendee' | 'admin';
+  cancelledBy: '' | 'attendee' | 'admin' | 'expired';
 };
 
-export type PublicBooking = Pick<Booking, 'id' | 'status' | 'typeId' | 'typeTitle' | 'start' | 'end' | 'timezone' | 'name'> & {
+export const isPaidType = (t: Pick<AppointmentType, 'price' | 'priceText'>) => !!(t.price || t.priceText?.en || t.priceText?.bn);
+
+export type PublicBooking = Pick<Booking, 'id' | 'status' | 'typeId' | 'typeTitle' | 'start' | 'end' | 'timezone' | 'name' | 'cancelledBy'> & {
   meeting: { provider: Provider; joinUrl: string };
+  payment?: Pick<NonNullable<Booking['payment']>, 'amount' | 'method' | 'txId' | 'submittedAt' | 'expiresAt'> & { methods: PaymentMethod[]; note: Bi };
+};
+
+/** Monthly plans used to be bookable appointment types; they now start with the free trial class instead. */
+export const LEGACY_PLAN_TYPE_IDS = ['plan-silver', 'plan-gold', 'plan-diamond'];
+
+/* ---------- students (admissions) ---------- */
+export type StudentStatus = 'new' | 'trial_done' | 'enrolled' | 'dropped';
+export type Student = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  plan: string;
+  status: StudentStatus;
+  source: 'trial' | 'manual';
+  bookingId: string;
+  trialAt: string;
+  startedAt: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
 };

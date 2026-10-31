@@ -34,8 +34,8 @@ export const ReviewsCarousel = ({ lang, items, settings, heading }: { lang: Lang
   const slice = list.slice(page * per, page * per + per);
 
   return (
-    <section id="testimonials" className="px-6 py-24 border-t border-fuchsia-200 dark:border-fuchsia-900/30" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div className="mx-auto max-w-[1520px]">
+    <section id="testimonials" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+      <div className="container-site">
         <div className="flex flex-wrap items-end justify-between gap-4">
           {heading}
           <a href={`https://wa.me/${settings.whatsapp}?text=${msg}`} target="_blank" rel="noreferrer" className="mb-12 inline-flex items-center gap-2 rounded-xl border border-fuchsia-400/40 bg-fuchsia-500/10 px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-300 transition-colors hover:bg-fuchsia-500/20">

@@ -18,8 +18,8 @@ export const ServicesSection = ({ lang, heading }: { lang: Lang; heading: React.
   const services = useServices();
 
   return (
-    <motion.section initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-50px' }} transition={{ duration: 0.6 }} id="services" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="max-w-[1520px] mx-auto">
+    <motion.section initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-50px' }} transition={{ duration: 0.6 }} id="services" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+      <div className="container-site">
         {heading}
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -66,8 +66,8 @@ export const FaqSection = ({ lang, heading }: { lang: Lang; heading: React.React
     </div>
   );
   return (
-    <motion.section initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-50px' }} transition={{ duration: 0.6 }} id="faq" className="py-24 px-6 border-t border-fuchsia-200 dark:border-fuchsia-900/30">
-      <div className="max-w-[1520px] mx-auto">
+    <motion.section initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-50px' }} transition={{ duration: 0.6 }} id="faq" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+      <div className="container-site">
         {heading}
         <div className="grid gap-3 md:grid-cols-2 md:gap-6">{col(faqs.slice(0, half), 0)}{col(faqs.slice(half), half)}</div>
       </div>

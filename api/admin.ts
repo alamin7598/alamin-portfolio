@@ -5,9 +5,11 @@ import {
   assertNotLocked, clearFails, createFirstPassword, endSession, isAdmin, loadAuth, recordFail, requireAdmin,
   safeEqual, setPassword, signToken, startSession, verifyPassword, verifyToken,
 } from './_lib/auth.js';
-import { SITE, cancelBooking, listBookings, loadBookingByToken, normalizeSettings, saveBooking, type SiteDoc } from './_lib/booking.js';
+import { SITE, cancelBooking, listBookings, loadBookingByToken, normalizeSettings, saveBooking, verifyPayment, type SiteDoc } from './_lib/booking.js';
 import { loadIntegrations, maskIntegrations, saveIntegrations } from './_lib/integrations.js';
 import { testGoogle, testZoom } from './_lib/meet.js';
+import { deleteStudent, listStudents, saveStudent } from './_lib/students.js';
+import { apiKeyInfo, loadIndex, loadPost, newApiKey, removePost, revokeApiKey, savePost } from './_lib/blog.js';
 import { isDateStr } from './_lib/schedule.js';
 import type { AppointmentSettings, AppointmentType, Provider } from '../shared/appointments.js';
 
@@ -38,6 +40,7 @@ const sanitizeAppointments = (raw: any): AppointmentSettings => {
       ...(t.badge?.en || t.badge?.bn ? { badge: { en: String(t.badge.en || '').slice(0, 24), bn: String(t.badge.bn || t.badge.en || '').slice(0, 24) } } : {}),
       ...(t.group?.en || t.group?.bn ? { group: { en: String(t.group.en || '').slice(0, 60), bn: String(t.group.bn || t.group.en || '').slice(0, 60) } } : {}),
       staticLink: /^https?:\/\//i.test(t.staticLink || '') ? String(t.staticLink).slice(0, 400) : '',
+      ...(t.trial ? { trial: true } : {}),
       color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#d946ef',
     };
   });
@@ -53,6 +56,17 @@ const sanitizeAppointments = (raw: any): AppointmentSettings => {
     requirePhone: !!s.requirePhone,
     intro: { en: String(s.intro?.en || '').slice(0, 300), bn: String(s.intro?.bn || '').slice(0, 300) },
     types: types.length ? types : normalizeSettings(null).types,
+    payment: {
+      enabled: !!s.payment.enabled,
+      holdHours: clampN(s.payment.holdHours, 1, 168, 12),
+      methods: (s.payment.methods || []).slice(0, 8).map((m, i) => ({
+        id: slug(m?.id) || `method-${i + 1}`,
+        label: String(m?.label || 'Payment').slice(0, 60),
+        account: String(m?.account || '').slice(0, 120),
+        instructions: { en: String(m?.instructions?.en || '').slice(0, 300), bn: String(m?.instructions?.bn || '').slice(0, 300) },
+      })),
+      note: { en: String(s.payment.note?.en || '').slice(0, 400), bn: String(s.payment.note?.bn || '').slice(0, 400) },
+    },
   };
 };
 
@@ -160,6 +174,25 @@ export default handle(async (req: Req, res: Res) => {
     return json(res, 200, { id, url: `/api/gallery?id=${id}` });
   }
 
+  /* ---- students (admissions) ---- */
+  if (action === 'students' && req.method === 'GET') return json(res, 200, { students: await listStudents() });
+  if (action === 'student_save' && req.method === 'POST') return json(res, 200, { student: await saveStudent((await readBody(req))?.student) });
+  if (action === 'student_delete' && req.method === 'POST') { await deleteStudent(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
+
+  /* ---- blog ---- */
+  if (action === 'blog_list' && req.method === 'GET') return json(res, 200, { posts: await loadIndex(), apiKey: await apiKeyInfo() });
+  if (action === 'blog_get' && req.method === 'GET') {
+    const post = await loadPost(String(req.query.id || ''));
+    if (!post) throw new HttpError(404, 'Post not found', 'not_found');
+    return json(res, 200, { post });
+  }
+  if (action === 'blog_save' && req.method === 'POST') return json(res, 200, { post: await savePost((await readBody(req))?.post, 'manual') });
+  if (action === 'blog_delete' && req.method === 'POST') { await removePost(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
+  if (action === 'blog_key' && req.method === 'POST') {
+    if ((await readBody(req))?.revoke) { await revokeApiKey(); return json(res, 200, { key: '' }); }
+    return json(res, 200, { key: await newApiKey() });
+  }
+
   if (action === 'bookings' && req.method === 'GET') return json(res, 200, { bookings: await listBookings() });
 
   if (action === 'booking_update' && req.method === 'POST') {
@@ -168,6 +201,7 @@ export default handle(async (req: Req, res: Res) => {
     const b = all.find(x => x.id === body?.id);
     if (!b) throw new HttpError(404, 'Booking not found', 'not_found');
     if (body.action === 'cancel') return json(res, 200, { booking: await cancelBooking(b, 'admin') });
+    if (body.action === 'verify_payment') return json(res, 200, { booking: await verifyPayment(b, origin(req)) });
     if (body.action === 'notes') { const nb = { ...b, adminNotes: String(body.adminNotes || '').slice(0, 2000) }; await saveBooking(nb); return json(res, 200, { booking: nb }); }
     throw new HttpError(400, 'Unknown action', 'bad_action');
   }
