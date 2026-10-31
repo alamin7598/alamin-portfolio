@@ -49,7 +49,7 @@ const fallbackCover = (seed: string) => {
 const Cover = ({ post, className = '' }: { post: PostSummary; className?: string }) => (
   <div className={`relative overflow-hidden bg-slate-200 dark:bg-white/5 ${className}`}>
     {post.cover
-      ? <img src={post.cover} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+      ? <img src={post.cover} alt={pick(post.title, getLang())} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
       : <div className="absolute inset-0" style={{ background: fallbackCover(post.slug) }}><Newspaper className="absolute bottom-4 right-4 h-10 w-10 text-white/30" /></div>}
   </div>
 );

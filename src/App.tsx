@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import profileImg from './profile.jpg';
-import logoImg from './logo.jpg';
 import { useSiteData } from './data/store';
 import { LANG_LABEL, arabize, fillAr, fontClass, isRtl, nextLang, setLang, type Lang, tl } from './i18n';
 import { ProjectsGallery } from './components/ProjectsSection';
@@ -15,7 +14,8 @@ import { MobileNav, mobileNavPad } from './components/MobileNav';
 import { ProfileCard } from './components/ProfileCard';
 import { PlatformCards, AutomationsSection } from './components/Platforms';
 import { JourneySection } from './components/Journey';
-import { SkillsMatrix } from './components/SkillsMatrix';
+// The skills radar pulls in a large chart library; load it only when the page needs it.
+const SkillsMatrix = React.lazy(() => import('./components/SkillsMatrix').then(m => ({ default: m.SkillsMatrix })));
 import { TrainingTimeline } from './components/Training';
 import { TeachingSection } from './components/Teaching';
 import { ReviewsCarousel } from './components/Reviews';
@@ -1403,9 +1403,9 @@ export default function App() {
       <TrainingTimeline lang={language} list={currentLangData.trainings.list} heading={<SectionHeading subtitle={currentLangData.trainings.subtitle} title={currentLangData.trainings.title} />} />
 
       {/* ===== Skills ===== */}
-      <SkillsMatrix lang={language} radar={radarData} groups={skillBars} core={currentLangData.skills.coreSkills} domainTitle={currentLangData.skills.domain} coreTitle={currentLangData.skills.core} heading={<SectionHeading subtitle={currentLangData.skills.subtitle} title={currentLangData.skills.title} />} />
+      <Suspense fallback={<section id="skills" className="section-pad min-h-[80vh]" />}><SkillsMatrix lang={language} radar={radarData} groups={skillBars} core={currentLangData.skills.coreSkills} domainTitle={currentLangData.skills.domain} coreTitle={currentLangData.skills.core} heading={<SectionHeading subtitle={currentLangData.skills.subtitle} title={currentLangData.skills.title} />} /></Suspense>
       <ToolkitRings lang={language} items={skillBars[1].skills} heading={<SectionHeading subtitle={tl('AI & automation', 'এআই ও অটোমেশন')} title={tl('My AI Toolkit', 'আমার এআই টুলকিট')} />} />
-      <TechOrbit lang={language} logo={logoImg} heading={<SectionHeading subtitle={tl('Technology', 'প্রযুক্তি')} title={tl('Tech Stack & Tools', 'টেক স্ট্যাক ও টুলস')} />} />
+      <TechOrbit lang={language} photo={<CropImg src={brandPhoto(brand)} crop={brand.heroCrop} alt={currentLangData.hero.name} />} heading={<SectionHeading subtitle={tl('Technology', 'প্রযুক্তি')} title={tl('Tech Stack & Tools', 'টেক স্ট্যাক ও টুলস')} />} />
 
       {/* ===== Teaching ===== */}
       <TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Quran & Islamic Studies', 'কুরআন ও ইসলামিক স্টাডিজ')} title={tl('Teaching Experience', 'শিক্ষকতার অভিজ্ঞতা')} />} />
