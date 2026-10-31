@@ -72,7 +72,7 @@ export const defaultSettings: SiteSettings = {
   email: 'alaminbd7598@gmail.com',
   phone: '+880 1850-539299',
   whatsapp: '8801850539299',
-  website: 'http://www.alamin.us',
+  website: 'https://portfolio.alamin.us',
   address: 'H-30, R-16, S-12, Uttara, Dhaka-1230',
   facebook: '',
   linkedin: '',
