@@ -190,7 +190,7 @@ const tData = {
     footer: {
       designed: "DESIGNED WITH PROFESSIONAL INTEGRITY",
       rights: "All rights reserved.",
-      role: "Hafez & Quran Instructor · IT & AI Web Professional"
+      role: "Hafez, Educator & AI Technologist"
     },
     experiences: [
       { 
@@ -380,7 +380,7 @@ const tData = {
     footer: {
       designed: "পেশাদার সততার সাথে ডিজাইন করা হয়েছে",
       rights: "সর্বস্বত্ব সংরক্ষিত।",
-      role: "হাফেজ ও কুরআন শিক্ষক · আইটি ও এআই ওয়েব প্রফেশনাল"
+      role: "হাফেজ, শিক্ষক ও এআই টেকনোলজিস্ট"
     },
     experiences: [
       { 
@@ -1215,8 +1215,25 @@ export default function App() {
           >
             {currentLangData.hero.greeting} <span className="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-purple-400 to-amber-300">{currentLangData.hero.name}</span>
           </motion.h1>
-          
+
+          <motion.p
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+            className="hero-identity text-sm sm:text-base font-semibold sm:uppercase tracking-wide sm:tracking-[0.2em] text-slate-600 dark:text-slate-300"
+          >
+            {tl('Hafez, Educator & AI Technologist', 'হাফেজ, শিক্ষক ও এআই টেকনোলজিস্ট')}
+          </motion.p>
+
           <RoleCarousel roles={siteCtx.content.heroRoles[language]} />
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.6 }}
+            className="hero-tagline -mt-1 mb-2 font-display text-base italic text-slate-500 dark:text-slate-400"
+          >
+            {tl('Building with code, AI and faith.', 'কোড, এআই আর বিশ্বাস নিয়ে গড়ি।')}
+          </motion.p>
           <HeroStats lang={language} projects={site.data.projects.filter(p => p.visible).length} categories={new Set(site.data.projects.filter(p => p.visible).map(p => p.category)).size} />
           </div>
         </div>
@@ -1403,7 +1420,7 @@ export default function App() {
                     <div className="w-14 h-14 rounded-full ring-2 ring-fuchsia-500/50 overflow-hidden shrink-0 bg-fuchsia-900/20"><img src={logoImg} alt="Al Amin logo" className="w-full h-full object-cover" /></div>
                     <div>
                       <div className="font-display text-lg font-bold text-slate-900 dark:text-white">{currentLangData.hero.name}</div>
-                      <div className="text-xs font-semibold text-amber-600 dark:text-amber-300">{(currentLangData.footer as any).role || 'Hafez, Instructor & IT Professional'}</div>
+                      <div className="text-xs font-semibold text-amber-600 dark:text-amber-300">{(currentLangData.footer as any).role || 'Hafez, Educator & AI Technologist'}</div>
                     </div>
                   </div>
                   <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-600 dark:text-slate-300">{tl('Delivering professional excellence across Islamic instruction, IT operations and AI-driven web development.', 'ইসলামী শিক্ষা, আইটি অপারেশনস ও এআই-চালিত ওয়েব ডেভেলপমেন্টে পেশাদারিত্বের সাথে সেবা দিচ্ছি।')}</p>
