@@ -61,7 +61,10 @@ export const ProfileCard = ({ lang, settings, photo, name, social, onResume }: P
             <BadgeCheck size={32} className="shrink-0 text-sky-500" aria-label="verified" />
           </h3>
           <p className="mt-2 text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-purple-400 to-amber-300 md:text-lg">
-            {tl('AI-Driven Full-Stack Web Engineer • Islamic Instructor', 'এআই-চালিত ফুল-স্ট্যাক ওয়েব ইঞ্জিনিয়ার • ইসলামিক প্রশিক্ষক')}
+            {tl('Hafez, Educator & AI Technologist', 'হাফেজ, শিক্ষক ও এআই টেকনোলজিস্ট')}
+          </p>
+          <p className="mt-1 text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 md:text-sm">
+            {tl('Web · AI Automation · IT Operations', 'ওয়েব · এআই অটোমেশন · আইটি অপারেশনস')}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2 md:justify-start">
             {chips.map(c => <span key={c} className="rounded-full border border-slate-200 dark:border-white/15 bg-slate-100 dark:bg-white/5 px-3 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200">{c}</span>)}

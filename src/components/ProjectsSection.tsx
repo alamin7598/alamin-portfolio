@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ExternalLink, FolderGit2, Github, Globe,
-  Code, Layers, Plane, ShoppingBag, Sparkles, Stamp, X, Star
+  Code, Layers, Plane, ShoppingBag, Sparkles, Stamp, X, Star, Link2, Check
 } from 'lucide-react';
 import { categories as baseCategories, type CategoryId, type Lang, type Project, type ProjectCategory } from '../data/siteData';
 import { CategoryIcon } from './categoryIcon';
@@ -193,6 +193,34 @@ const ProjectCard = ({ p, lang, onOpen, t, index }: { p: Project; lang: Lang; on
 };
 
 /* ---------- Detail modal ---------- */
+/** Shareable address of one project: opening it scrolls to Projects and opens that project's details. */
+export const PROJECT_HASH = '#project-';
+const projectUrl = (id: string) => `${window.location.origin}${window.location.pathname}${PROJECT_HASH}${id}`;
+
+const copyText = async (value: string) => {
+  try { await navigator.clipboard.writeText(value); return true; } catch { /* fall back below */ }
+  const ta = document.createElement('textarea');
+  ta.value = value; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove();
+  return ok;
+};
+
+const CopyLinkButton = ({ id, t }: { id: string; t: Record<string, string> }) => {
+  const [done, setDone] = useState(false);
+  useEffect(() => { setDone(false); }, [id]);
+  const onCopy = async () => {
+    if (await copyText(projectUrl(id))) { setDone(true); window.setTimeout(() => setDone(false), 2000); }
+  };
+  return (
+    <button type="button" onClick={onCopy} aria-live="polite" className={`inline-flex items-center gap-2 rounded-xl border px-5 py-3 text-xs font-bold uppercase tracking-widest transition-colors ${done ? 'border-green-500 text-green-600 dark:text-green-400' : 'border-slate-300 dark:border-slate-700 hover:border-fuchsia-500 hover:text-fuchsia-500'}`}>
+      {done ? <Check size={15} /> : <Link2 size={15} />} {done ? t.copied : t.copy}
+    </button>
+  );
+};
+
 const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[]; index: number; lang: Lang; t: Record<string, string>; onClose: () => void; onNav: (i: number) => void }) => {
   const p = list[index];
   const cat = useCat(p.category);
@@ -263,6 +291,7 @@ const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[
             {hasLink(p.github) && (
               <a href={p.github} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 px-5 py-3 text-xs font-bold uppercase tracking-widest hover:border-fuchsia-500 hover:text-fuchsia-500"><Github size={15} /> {t.source}</a>
             )}
+            <CopyLinkButton id={p.id} t={t} />
             <div className="ml-auto flex items-center gap-2">
               <button onClick={() => onNav((index - 1 + list.length) % list.length)} aria-label="Previous" className="w-10 h-10 rounded-full border border-slate-300 dark:border-slate-700 flex items-center justify-center hover:border-fuchsia-500 hover:text-fuchsia-500"><ArrowLeft size={16} /></button>
               <span className="text-xs font-bold text-slate-500 tabular-nums">{index + 1} / {list.length}</span>
@@ -281,10 +310,12 @@ const text = {
   en: {
     all: 'All', live: 'Live Demo', details: 'Details', source: 'Source Code', featured: 'Featured', highlights: 'Key Highlights', stack: 'Tech Stack',
     soon: 'Live link coming soon', projects: 'Live Projects', cats: 'Categories', techs: 'Technologies', empty: 'No projects in this category yet.',
+    copy: 'Copy link', copied: 'Link copied',
   },
   bn: {
     all: 'সবগুলো', live: 'লাইভ ডেমো', details: 'বিস্তারিত', source: 'সোর্স কোড', featured: 'ফিচার্ড', highlights: 'মূল হাইলাইটস', stack: 'টেক স্ট্যাক',
     soon: 'লাইভ লিংক শীঘ্রই আসছে', projects: 'লাইভ প্রজেক্ট', cats: 'ক্যাটাগরি', techs: 'প্রযুক্তি', empty: 'এই ক্যাটাগরিতে এখনো কোনো প্রজেক্ট নেই।',
+    copy: 'লিংক কপি', copied: 'লিংক কপি হয়েছে',
   },
 };
 
@@ -293,6 +324,25 @@ export const ProjectsGallery = ({ projects, lang, categories = baseCategories }:
   const visible = useMemo(() => projects.filter(p => p.visible), [projects]);
   const [filter, setFilter] = useState<CategoryId | 'all'>('all');
   const [openId, setOpenId] = useState<string | null>(null);
+
+  // Deep links: #project-<id> opens that project; opening/closing keeps the address bar shareable.
+  useEffect(() => {
+    const fromHash = () => {
+      const h = decodeURIComponent(window.location.hash);
+      if (!h.startsWith(PROJECT_HASH)) return;
+      const id = h.slice(PROJECT_HASH.length);
+      if (visible.some(p => p.id === id)) { setFilter('all'); setOpenId(id); }
+    };
+    fromHash();
+    window.addEventListener('hashchange', fromHash);
+    return () => window.removeEventListener('hashchange', fromHash);
+  }, [visible]);
+  const firstSync = useRef(true);
+  useEffect(() => {
+    if (firstSync.current) { firstSync.current = false; return; }
+    const want = openId ? PROJECT_HASH + openId : '#projects';
+    if (window.location.hash !== want) window.history.replaceState(null, '', want);
+  }, [openId]);
 
   const shown = filter === 'all' ? visible : visible.filter(p => p.category === filter);
   const usedCats = categories.filter(c => visible.some(p => p.category === c.id));
