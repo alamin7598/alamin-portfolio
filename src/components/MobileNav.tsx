@@ -3,20 +3,23 @@ import { CalendarCheck, FolderGit2, GraduationCap, Home, Layers, MessageCircle, 
 import type { MobileNav as MobileNavCfg, MobileNavKey } from '../data/content';
 import { tl } from '../i18n';
 
-type Item = { icon: LucideIcon; label: () => string; section?: string; href?: (whatsapp: string) => string };
+type Item = { icon: LucideIcon; label: () => string; section?: string; page?: string; href?: (whatsapp: string) => string };
 
-/** Everything the bar can show. `section` = an id on the home page; `href` = a link elsewhere. */
+/**
+ * Everything the bar can show. `page` = a page address; `section` = a part of the page that every
+ * page has (booking, contact) or that lives on the home page (reviews); `href` = an outside link.
+ */
 export const MOBILE_NAV_ITEMS: Record<MobileNavKey, Item> = {
-  home: { icon: Home, label: () => tl('Home', 'হোম'), section: 'home' },
-  classes: { icon: GraduationCap, label: () => tl('Classes', 'ক্লাস'), section: 'teaching' },
-  book: { icon: CalendarCheck, label: () => tl('Book', 'বুক করুন'), section: 'appointment' },
-  blog: { icon: Newspaper, label: () => tl('Blog', 'ব্লগ'), href: () => '/blog' },
-  contact: { icon: Phone, label: () => tl('Contact', 'যোগাযোগ'), section: 'contact' },
-  services: { icon: Layers, label: () => tl('Services', 'সার্ভিস'), section: 'services' },
-  projects: { icon: FolderGit2, label: () => tl('Projects', 'প্রজেক্ট'), section: 'projects' },
-  media: { icon: PlayCircle, label: () => tl('Media', 'মিডিয়া'), section: 'media' },
-  reviews: { icon: Star, label: () => tl('Reviews', 'রিভিউ'), section: 'testimonials' },
-  profile: { icon: UserRound, label: () => tl('About', 'পরিচিতি'), section: 'profile' },
+  home: { icon: Home, label: () => tl('Home', 'হোম', 'الرئيسية'), page: '/' },
+  classes: { icon: GraduationCap, label: () => tl('Classes', 'ক্লাস', 'الدروس'), page: '/teaching' },
+  book: { icon: CalendarCheck, label: () => tl('Book', 'বুক করুন', 'احجز'), section: 'appointment' },
+  blog: { icon: Newspaper, label: () => tl('Blog', 'ব্লগ', 'المدونة'), page: '/blog' },
+  contact: { icon: Phone, label: () => tl('Contact', 'যোগাযোগ', 'تواصل'), section: 'contact' },
+  services: { icon: Layers, label: () => tl('Services', 'সার্ভিস', 'الخدمات'), page: '/services' },
+  projects: { icon: FolderGit2, label: () => tl('Projects', 'প্রজেক্ট', 'المشاريع'), page: '/projects' },
+  media: { icon: PlayCircle, label: () => tl('Media', 'মিডিয়া', 'الوسائط'), page: '/media' },
+  reviews: { icon: Star, label: () => tl('Reviews', 'রিভিউ', 'التقييمات'), section: 'testimonials' },
+  profile: { icon: UserRound, label: () => tl('About', 'পরিচিতি', 'نبذة'), page: '/about' },
   whatsapp: { icon: MessageCircle, label: () => 'WhatsApp', href: w => `https://wa.me/${w.replace(/\D/g, '')}` },
 };
 
@@ -28,7 +31,7 @@ export const MOBILE_NAV_LABELS: Record<MobileNavKey, string> = {
 
 /** Which home-page section is on screen, for the highlighted tab. */
 const useActiveSection = (ids: string[], enabled: boolean) => {
-  const [active, setActive] = useState(ids[0] || '');
+  const [active, setActive] = useState('');
   useEffect(() => {
     if (!enabled) return;
     const on = () => {
@@ -38,13 +41,15 @@ const useActiveSection = (ids: string[], enabled: boolean) => {
       if (window.scrollY + window.innerHeight >= doc.scrollHeight - 4) {
         // At the very bottom, the last section in the list wins
         const last = [...ids].reverse().find(id => document.getElementById(id));
-        if (last) { setActive(last); return; }
+        setActive(last || ''); return;
       }
       for (const id of ids) {
         const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top <= line) cur = id;
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (r.top <= line && r.bottom > line) cur = id;
       }
-      setActive(cur || ids[0] || '');
+      setActive(cur);
     };
     on();
     window.addEventListener('scroll', on, { passive: true });
@@ -55,8 +60,8 @@ const useActiveSection = (ids: string[], enabled: boolean) => {
 };
 
 /**
- * Phone-only bottom navigation. On the home page sections scroll into view;
- * on other pages (blog) the same items link back to the home page.
+ * Phone-only bottom navigation. `onHome` = one of the main site pages (they all end with the
+ * booking and contact sections, so those scroll in place); blog pages link back to the site.
  */
 export const MobileNav = ({ cfg, whatsapp, onHome, activeKey }: { cfg: MobileNavCfg; whatsapp: string; onHome: boolean; activeKey?: MobileNavKey }) => {
   const items = cfg.items.map(k => ({ key: k, ...MOBILE_NAV_ITEMS[k] }));
@@ -65,13 +70,15 @@ export const MobileNav = ({ cfg, whatsapp, onHome, activeKey }: { cfg: MobileNav
   if (!cfg.enabled || items.length < 3) return null;
   const mid = Math.floor(items.length / 2);
 
-  const go = (e: React.MouseEvent<HTMLAnchorElement>, section?: string) => {
+  const here = window.location.pathname.replace(/\/+$/, '') || '/';
+  const go = (e: React.MouseEvent<HTMLAnchorElement>, section?: string, page?: string) => {
+    // Tapping the page you are on goes back to its top
+    if (page && page === here && !activeSection) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (!onHome || !section) return;
     const el = document.getElementById(section);
     if (!el) return;
     e.preventDefault();
-    if (section === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
-    else el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     history.replaceState(null, '', `#${section}`);
   };
 
@@ -81,13 +88,13 @@ export const MobileNav = ({ cfg, whatsapp, onHome, activeKey }: { cfg: MobileNav
       <ul className="mx-auto grid h-16 max-w-md" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((it, i) => {
           const Icon = it.icon;
-          const href = it.href ? it.href(whatsapp) : onHome ? `#${it.section}` : `/#${it.section}`;
+          const href = it.href ? it.href(whatsapp) : it.page ? it.page : onHome ? `#${it.section}` : `/#${it.section}`;
           const external = /^https?:/.test(href);
-          const isActive = activeKey ? activeKey === it.key : onHome && !!it.section && activeSection === it.section;
+          const isActive = activeKey ? activeKey === it.key : activeSection ? it.section === activeSection : it.page === here;
           const label = it.label();
           if (i === mid) return (
             <li key={it.key} className="relative flex justify-center">
-              <a href={href} onClick={e => go(e, it.section)} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              <a href={href} onClick={e => go(e, it.section, it.page)} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                 className="absolute -top-5 flex flex-col items-center gap-1" aria-label={label}>
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-lg shadow-fuchsia-600/40 ring-4 ring-white transition active:scale-95 dark:ring-[#07011a]">
                   <Icon size={24} strokeWidth={2.2} />
@@ -98,7 +105,7 @@ export const MobileNav = ({ cfg, whatsapp, onHome, activeKey }: { cfg: MobileNav
           );
           return (
             <li key={it.key} className="flex">
-              <a href={href} onClick={e => go(e, it.section)} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              <a href={href} onClick={e => go(e, it.section, it.page)} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                 aria-current={isActive ? 'page' : undefined}
                 className={`relative flex flex-1 flex-col items-center justify-center gap-1 text-[10.5px] font-bold leading-none transition active:scale-95 ${isActive ? 'text-fuchsia-600 dark:text-fuchsia-300' : 'text-slate-500 dark:text-slate-400'}`}>
                 {isActive && <span className="absolute top-0 h-[3px] w-8 rounded-b-full bg-gradient-to-r from-purple-600 to-fuchsia-500" />}

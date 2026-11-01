@@ -642,6 +642,20 @@ const TeachingTeaser = ({ lang }: { lang: Lang }) => {
               <a href={PAGE_PATH.teaching} className="inline-flex items-center gap-2 rounded-full border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 hover:border-fuchsia-400 dark:border-white/15 dark:text-slate-200">{tl('Courses & plans', 'কোর্স ও প্ল্যান দেখুন', 'الدورات والخطط')}<ChevronRight size={16} /></a>
             </div>
           </div>
+          {courses.length === 0 && (
+            <ul className="grid gap-3">
+              {[
+                [tl('Recitation with Tajweed', 'তাজবীদসহ তিলাওয়াত', 'التلاوة بالتجويد'), tl('Correct letters, rules and a beautiful, natural voice.', 'সঠিক উচ্চারণ, নিয়ম আর সুন্দর স্বাভাবিক কণ্ঠ।', 'نطق صحيح وأحكام وصوت جميل طبيعي.')],
+                [tl('Hifz guidance', 'হিফজ নির্দেশনা', 'توجيه الحفظ'), tl('A steady plan for memorising and revising.', 'মুখস্থ আর ঝালাইয়ের জন্য নিয়মিত পরিকল্পনা।', 'خطة ثابتة للحفظ والمراجعة.')],
+                [tl('Islamic basics for all ages', 'সব বয়সীদের জন্য ইসলামী মৌলিক শিক্ষা', 'أساسيات الإسلام لجميع الأعمار'), tl('Salah, duas and good character — for children and adults.', 'নামাজ, দোয়া ও উত্তম চরিত্র — শিশু ও বড়দের জন্য।', 'الصلاة والأدعية وحسن الخلق — للأطفال والكبار.')],
+              ].map(([h, d]) => (
+                <li key={h} className="flex gap-3 rounded-2xl border border-white/60 bg-white/80 p-4 shadow-sm dark:border-white/10 dark:bg-white/5">
+                  <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-emerald-500" />
+                  <span><span className="block font-bold text-slate-900 dark:text-white">{h}</span><span className="text-[13px] text-slate-600 dark:text-slate-300">{d}</span></span>
+                </li>
+              ))}
+            </ul>
+          )}
           {courses.length > 0 && (
             <ul className="grid gap-3">
               {courses.map(c => (
@@ -1075,8 +1089,16 @@ export default function App() {
       e.preventDefault();
       window.location.href = to;
     };
+    // A changed #section that is not on this page (typed, or an old link) also moves to its page
+    const onHash = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      if (!id || document.getElementById(id) || HOME_ALSO.includes(id)) return;
+      const to = hrefForSection(id);
+      if (to && to.split('#')[0] !== (window.location.pathname.replace(/\/+$/, '') || '/')) window.location.replace(to);
+    };
     document.addEventListener('click', onClick);
-    return () => document.removeEventListener('click', onClick);
+    window.addEventListener('hashchange', onHash);
+    return () => { document.removeEventListener('click', onClick); window.removeEventListener('hashchange', onHash); };
   }, []);
   useEffect(() => {
     if (page === 'home') return;

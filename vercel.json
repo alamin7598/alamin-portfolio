@@ -5,6 +5,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/:p(about|teaching|services|projects|media)",
+      "destination": "/api/blog?action=site&p=:p"
+    },
+    {
       "source": "/blog",
       "destination": "/api/blog?action=page"
     },
@@ -25,6 +29,11 @@
     {
       "source": "/blog/",
       "destination": "/blog",
+      "permanent": true
+    },
+    {
+      "source": "/:p(about|teaching|services|projects|media)/",
+      "destination": "/:p",
       "permanent": true
     }
   ]
