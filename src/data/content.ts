@@ -14,7 +14,43 @@ export type IconKey = keyof typeof iconMap;
 export const iconOptions = (Object.keys(iconMap) as IconKey[]).map(k => ({ value: k, label: k }));
 export const getIcon = (k: string): LucideIcon => (iconMap as Record<string, LucideIcon>)[k] || Sparkles;
 
-export type ServiceItem = { id: string; icon: IconKey; accent: string; title: Bi; desc: Bi; points: Bi<string[]> };
+export type ServiceItem = {
+  id: string; icon: IconKey; accent: string; title: Bi; desc: Bi; points: Bi<string[]>;
+  /** Booking type opened by "Book a session" ('' = the booking list). */
+  bookType?: string;
+  /** Where "See details" goes (a page, /services#…, or https link). */
+  link?: string;
+  /** Blog category whose latest posts are shown under the card. */
+  blogCategory?: string;
+  /** Shown as a choice in "What are you looking for?". */
+  finder?: { show: boolean; emoji: string; label: Bi };
+};
+
+/** Sensible actions for the built-in services, used until they are set in the dashboard. */
+const SERVICE_EXTRAS: Record<string, Required<Pick<ServiceItem, 'bookType' | 'link' | 'blogCategory' | 'finder'>>> = {
+  quran: { bookType: 'quran-consultation', link: '/teaching', blogCategory: 'Quran & Tajweed', finder: { show: true, emoji: '📖', label: { en: 'I want to learn Quran', bn: 'কুরআন শিখতে চাই', ar: 'أريد تعلّم القرآن' } } },
+  web: { bookType: 'web-consultation', link: '/projects', blogCategory: 'Web Development', finder: { show: true, emoji: '🌐', label: { en: 'I need a website', bn: 'ওয়েবসাইট দরকার', ar: 'أحتاج موقعًا' } } },
+  ai: { bookType: 'ai-automation', link: '/services#automations', blogCategory: 'AI', finder: { show: true, emoji: '🤖', label: { en: 'AI & automation', bn: 'এআই / অটোমেশন', ar: 'ذكاء اصطناعي وأتمتة' } } },
+  it: { bookType: 'domain-hosting', link: '/services', blogCategory: 'Operations', finder: { show: true, emoji: '🏢', label: { en: 'Office & IT help', bn: 'অফিস ও আইটি সাহায্য', ar: 'مساعدة مكتبية وتقنية' } } },
+  design: { bookType: 'company-profile', link: '/projects', blogCategory: 'Graphic Design', finder: { show: false, emoji: '🎨', label: { en: 'Design & social media', bn: 'ডিজাইন ও সোশ্যাল মিডিয়া', ar: 'تصميم ووسائل تواصل' } } },
+  edu: { bookType: 'islamic-education', link: '/services', blogCategory: 'Islamic Teaching', finder: { show: false, emoji: '🏫', label: { en: 'Run an institution', bn: 'প্রতিষ্ঠান পরিচালনা', ar: 'إدارة مؤسسة' } } },
+};
+/** A service with its actions filled in (saved values first, then the built-in ones). */
+export const withServiceExtras = (s: ServiceItem) => {
+  const d = SERVICE_EXTRAS[s.id];
+  return {
+    ...s,
+    bookType: s.bookType ?? d?.bookType ?? '',
+    link: s.link ?? d?.link ?? '/services',
+    blogCategory: s.blogCategory ?? d?.blogCategory ?? '',
+    finder: s.finder ?? d?.finder ?? { show: false, emoji: '✨', label: s.title },
+  };
+};
+
+/** "At a glance" on the home page. */
+export type GlanceStat = { id: string; value: string; label: Bi };
+export type GlanceFact = { id: string; emoji: string; text: Bi };
+export type Glance = { heading: Bi; intro: Bi; stats: GlanceStat[]; facts: GlanceFact[] };
 export type FaqItem = { id: string; q: Bi; a: Bi };
 export type PlatformItem = { id: string; icon: IconKey; href: string; title: Bi; desc: Bi };
 export type AutomationItem = { id: string; title: Bi; desc: Bi };
@@ -65,9 +101,10 @@ export type Branding = {
 export const MOBILE_NAV_KEYS = ['home', 'classes', 'book', 'blog', 'contact', 'services', 'projects', 'media', 'reviews', 'profile', 'whatsapp'] as const;
 export type MobileNavKey = typeof MOBILE_NAV_KEYS[number];
 /** Bottom bar on phones. The middle item is drawn as a raised, highlighted button. */
-export type MobileNav = { enabled: boolean; items: MobileNavKey[] };
+export type MobileNav = { enabled: boolean; items: MobileNavKey[]; /** Floating "Book" button on larger screens. */ desktopButton?: boolean };
 
 export type SiteContent = {
+  glance: Glance;
   branding: Branding;
   mobileNav: MobileNav;
   media: { heading: Bi; text: Bi; categories: MediaCategory[]; items: MediaItem[]; photoHeading: Bi; photoCategories: MediaCategory[]; photos: PhotoItem[] };
@@ -89,7 +126,27 @@ export const defaultBranding: Branding = {
   heroCrop: { zoom: 100, x: 50, y: 18 },
   ring: true, status: true, showName: true,
 };
-export const defaultMobileNav: MobileNav = { enabled: true, items: ['home', 'classes', 'book', 'blog', 'contact'] };
+export const defaultMobileNav: MobileNav = { enabled: true, items: ['home', 'classes', 'book', 'blog', 'contact'], desktopButton: true };
+
+export const defaultGlance: Glance = {
+  heading: { en: 'Al Amin — Hafez, educator and AI technologist', bn: 'আল আমিন — হাফেজ, শিক্ষক ও এআই টেকনোলজিস্ট', ar: 'الأمين — حافظ ومعلّم وتقني ذكاء اصطناعي' },
+  intro: {
+    en: 'I completed my Hifz in 2011 and a Master’s in Al-Quran & Islamic Studies. Since 2019 I have taught Quran online, while running admin and IT for organisations and building websites and automation with AI.',
+    bn: '২০১১ সালে হিফজ সম্পন্ন করে আল-কুরআন ও ইসলামিক স্টাডিজে মাস্টার্স করেছি। ২০১৯ থেকে অনলাইনে কুরআন শেখাই, পাশাপাশি প্রতিষ্ঠানের অ্যাডমিন ও আইটি পরিচালনা করি, আর এআই দিয়ে ওয়েবসাইট ও অটোমেশন তৈরি করি।',
+    ar: 'أتممت حفظ القرآن عام 2011 ونلت الماجستير في القرآن والدراسات الإسلامية. منذ 2019 أدرّس القرآن عبر الإنترنت، إلى جانب إدارة الشؤون الإدارية والتقنية للمؤسسات وبناء المواقع والأتمتة بالذكاء الاصطناعي.',
+  },
+  stats: [
+    { id: 'g1', value: '8+', label: { en: 'Years teaching', bn: 'বছর শিক্ষকতা', ar: 'سنوات تدريس' } },
+    { id: 'g2', value: '1100+', label: { en: 'Online lessons', bn: 'অনলাইন ক্লাস', ar: 'درس عبر الإنترنت' } },
+    { id: 'g3', value: '{projects}', label: { en: 'Live projects', bn: 'লাইভ প্রজেক্ট', ar: 'مشروع حيّ' } },
+    { id: 'g4', value: '{services}', label: { en: 'Kinds of service', bn: 'ধরনের সার্ভিস', ar: 'أنواع الخدمات' } },
+  ],
+  facts: [
+    { id: 'f1', emoji: '🎓', text: { en: 'Master’s, Al-Quran & Islamic Studies · 2024', bn: 'মাস্টার্স, আল-কুরআন ও ইসলামিক স্টাডিজ · ২০২৪', ar: 'ماجستير في القرآن والدراسات الإسلامية · 2024' } },
+    { id: 'f2', emoji: '📖', text: { en: 'Hafez of the Quran · 2011', bn: 'হাফেজে কুরআন · ২০১১', ar: 'حافظ للقرآن الكريم · 2011' } },
+    { id: 'f3', emoji: '💼', text: { en: 'Manager — Admin & IT operations', bn: 'ম্যানেজার — অ্যাডমিন ও আইটি অপারেশনস', ar: 'مدير — الشؤون الإدارية والتقنية' } },
+  ],
+};
 
 const clampN = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 const cropOf = (c: any, d: Crop): Crop => ({ zoom: clampN(c?.zoom, 100, 300, d.zoom), x: clampN(c?.x, 0, 100, d.x), y: clampN(c?.y, 0, 100, d.y) });
@@ -106,10 +163,11 @@ export const mergeBranding = (b?: Partial<Branding> | null): Branding => {
 };
 const mergeMobileNav = (n?: Partial<MobileNav> | null): MobileNav => {
   const items = (Array.isArray(n?.items) ? n!.items : defaultMobileNav.items).filter((k): k is MobileNavKey => (MOBILE_NAV_KEYS as readonly string[]).includes(k)).slice(0, 5);
-  return { enabled: typeof n?.enabled === 'boolean' ? n.enabled : defaultMobileNav.enabled, items: items.length >= 3 ? items : defaultMobileNav.items };
+  return { enabled: typeof n?.enabled === 'boolean' ? n.enabled : defaultMobileNav.enabled, items: items.length >= 3 ? items : defaultMobileNav.items, desktopButton: n?.desktopButton !== false };
 };
 
 export const defaultContent: SiteContent = {
+  glance: defaultGlance,
   branding: defaultBranding,
   mobileNav: defaultMobileNav,
   media: {
@@ -239,6 +297,7 @@ export const defaultContent: SiteContent = {
 
 /** Merge saved content over defaults, section by section (a missing section falls back to the default). */
 export const mergeContent = (saved?: Partial<SiteContent> | null): SiteContent => ({
+  glance: saved?.glance?.intro ? { ...defaultGlance, ...saved.glance } : defaultGlance,
   branding: mergeBranding(saved?.branding),
   mobileNav: mergeMobileNav(saved?.mobileNav),
   media: (() => {
