@@ -1,21 +1,28 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import {
-  BookOpen, Code2, Server, Bot, Palette, School, MessageCircle, Mail, Send, CheckCircle2, ArrowRight
-} from 'lucide-react';
+import { BookOpen, CalendarCheck, MessageCircle, CheckCircle2, ArrowRight } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
 import { useSite } from '../data/siteContext';
-import { getIcon } from '../data/content';
+import { getIcon, withServiceExtras, type Bi } from '../data/content';
+import { pickL, tl } from '../i18n';
+import { pick } from '../../shared/blog';
+import { useBlogPosts } from './Blog';
+import { priceTag } from './Appointment';
+import { bookService, waLink } from './HomeExtras';
 
 /** Services come from the dashboard-editable site content. */
 export const useServices = () => {
   const { content } = useSite();
-  return content.services.map(s => { const I = getIcon(s.icon); return { ...s, icon: <I size={26} /> }; });
+  return content.services.map(s => { const x = withServiceExtras(s); const I = getIcon(s.icon); return { ...x, icon: <I size={26} /> }; });
 };
 
-type Bi = { en: string; bn: string; ar?: string };
-export const ServicesSection = ({ lang, heading }: { lang: Lang; heading: React.ReactNode }) => {
+const SERVICE_MSG: Bi = { en: 'Assalamu alaikum, I am interested in: ', bn: 'আসসালামু আলাইকুম, আমি এই সার্ভিসটি নিয়ে জানতে চাই: ', ar: 'السلام عليكم، أنا مهتم بخدمة: ' };
+
+export const ServicesSection = ({ lang, heading, whatsapp = '' }: { lang: Lang; heading: React.ReactNode; whatsapp?: string }) => {
   const services = useServices();
+  const { appointments } = useSite();
+  const posts = useBlogPosts();
+  const bn = lang === 'bn';
 
   return (
     <motion.section initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-50px' }} transition={{ duration: 0.6 }} id="services" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
@@ -23,19 +30,51 @@ export const ServicesSection = ({ lang, heading }: { lang: Lang; heading: React.
         {heading}
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {services.map((s, i) => (
+          {services.map((s, i) => {
+            const type = appointments.types.find(t => t.active && t.id === s.bookType);
+            const related = (posts ?? []).filter(p => s.blogCategory && p.category === s.blogCategory).slice(0, 2);
+            const title = pickL(s.title, lang);
+            return (
             <motion.div key={s.id} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: (i % 3) * 0.08 }}
-              className="group relative overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12042b]/80 p-7 shadow-sm hover:border-fuchsia-400 dark:hover:border-fuchsia-500/60 hover:shadow-xl hover:shadow-fuchsia-900/20 transition-all hover:-translate-y-1">
-              <div className={`mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-lg group-hover:scale-110 group-hover:-rotate-3 transition-transform`}>{s.icon}</div>
-              <h4 className="font-display text-lg font-bold text-slate-900 dark:text-white">{s.title[lang]}</h4>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{s.desc[lang]}</p>
+              className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12042b]/80 p-7 shadow-sm hover:border-fuchsia-400 dark:hover:border-fuchsia-500/60 hover:shadow-xl hover:shadow-fuchsia-900/20 transition-all">
+              <div className="mb-5 flex items-start justify-between gap-3">
+                <div className={`flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br ${s.accent} text-white shadow-lg group-hover:scale-110 group-hover:-rotate-3 transition-transform`}>{s.icon}</div>
+                {type && <span className="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">{priceTag(type, bn)}</span>}
+              </div>
+              <h4 className="font-display text-lg font-bold text-slate-900 dark:text-white">{title}</h4>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{pickL(s.desc, lang)}</p>
               <ul className="mt-4 space-y-1.5">
-                {s.points[lang].map(p => (
+                {(s.points[lang] ?? s.points.en).map(p => (
                   <li key={p} className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300"><CheckCircle2 size={14} className="text-fuchsia-500 shrink-0" />{p}</li>
                 ))}
               </ul>
+
+              {related.length > 0 && (
+                <div className="mt-5 border-t border-slate-100 pt-4 dark:border-white/10">
+                  <div className="mb-2 text-[11.5px] font-bold uppercase tracking-widest text-slate-400">{tl('Read more', 'আরও পড়ুন', 'اقرأ المزيد')}</div>
+                  <ul className="space-y-1.5">
+                    {related.map(p => (
+                      <li key={p.slug}><a href={`/blog/${p.slug}`} className="flex items-start gap-2 text-[13px] font-semibold leading-snug text-slate-700 hover:text-fuchsia-600 dark:text-slate-200 dark:hover:text-fuchsia-300">
+                        <BookOpen size={14} className="mt-0.5 shrink-0 text-fuchsia-500" /><span className="line-clamp-2">{pick(p.title, lang)}</span></a></li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="mt-auto pt-6">
+                <div className="flex flex-wrap gap-2">
+                  {type && <button type="button" onClick={() => bookService(type.id)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2.5 text-[13px] font-bold text-white shadow-md shadow-fuchsia-900/20 transition hover:brightness-110">
+                    <CalendarCheck size={15} />{tl('Book a session', 'সেশন বুক করুন', 'احجز جلسة')}</button>}
+                  {whatsapp && <a href={waLink(whatsapp, pickL(SERVICE_MSG, lang) + title)} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-500/40 px-4 py-2.5 text-[13px] font-bold text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-500/10">
+                    <MessageCircle size={15} />WhatsApp</a>}
+                </div>
+                {s.link && <a href={s.link} className="mt-3 inline-flex items-center gap-1 text-[13px] font-bold text-fuchsia-600 hover:underline dark:text-fuchsia-300">
+                  {tl('See details', 'বিস্তারিত দেখুন', 'عرض التفاصيل')}<ArrowRight size={14} className="rtl:rotate-180" /></a>}
+              </div>
             </motion.div>
-          ))}
+          );})}
         </div>
       </div>
     </motion.section>

@@ -96,7 +96,7 @@ const Wrap = ({ bare, children }: { bare?: boolean; children: React.ReactNode })
 
 
 /* ---------- payment step (paid sessions) ---------- */
-const priceTag = (t: AppointmentType, bn: boolean) => (t.priceText?.[tl('en', 'bn')] ? t.priceText[tl('en', 'bn')] : t.price ? `৳${num(t.price, bn)}` : (tl('Free', 'ফ্রি')));
+export const priceTag = (t: AppointmentType, bn: boolean) => (t.priceText?.[tl('en', 'bn')] ? t.priceText[tl('en', 'bn')] : t.price ? `৳${num(t.price, bn)}` : (tl('Free', 'ফ্রি')));
 
 /** Brand colour for a payment method, guessed from its label (bKash, Nagad, Rocket, Upay, bank). */
 const brandOf = (label: string) =>

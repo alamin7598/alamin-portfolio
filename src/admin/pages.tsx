@@ -5,7 +5,7 @@ import {
 import { adminApi } from './api';
 import { BiField, BiLines, Card, Empty, Field, ListEditor, PageHead, Pill, Stat, Toggle, btnGhost, btnPrimary, input, label } from './ui';
 import { ProjectEditor, ReviewEditor, blankProject, blankReview } from './editors';
-import { iconOptions, defaultContent, mergeContent, type SiteContent, type TeachingData } from '../data/content';
+import { iconOptions, defaultContent, defaultGlance, mergeContent, withServiceExtras, type Glance, type SiteContent, type TeachingData } from '../data/content';
 import { defaultSiteData, type Project, type ProjectCategory, type SiteSettings, type Testimonial } from '../data/siteData';
 import type { AppointmentSettings, AppointmentType, Booking, Provider } from '../../shared/appointments';
 import { SERVICE_LABEL, type ReviewService } from '../../shared/reviews';
@@ -424,6 +424,27 @@ export const ServicesPage = ({ doc, update }: P) => (
           <BiField label="Title" value={s.title} onChange={title => set({ ...s, title })} />
           <BiField label="Description" rows={3} value={s.desc} onChange={desc => set({ ...s, desc })} />
           <BiLines label="Bullet points" value={s.points} onChange={points => set({ ...s, points })} />
+          {(() => { const x = withServiceExtras(s); return (
+          <div className="space-y-4 rounded-xl border border-white/10 bg-white/[0.02] p-4">
+            <div className="text-xs font-bold uppercase tracking-widest text-fuchsia-300">Buttons on the card</div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="“Book a session” opens" hint="Price on the card comes from this booking type. None = no Book button.">
+                <select className={input} value={x.bookType} onChange={e => set({ ...s, bookType: e.target.value })}>
+                  <option value="">— no Book button —</option>
+                  {doc.appointments.types.map(t => <option key={t.id} value={t.id}>{t.title.en}{t.active ? '' : ' (inactive)'}</option>)}
+                </select></Field>
+              <Field label="“See details” link" hint="e.g. /teaching, /projects, /services#automations. Empty = hidden.">
+                <input className={input} value={x.link} onChange={e => set({ ...s, link: e.target.value })} placeholder="/services" /></Field>
+              <Field label="Related blog category" hint="2 latest posts from this category show on the card.">
+                <input className={input} list="blog-cats" value={x.blogCategory} onChange={e => set({ ...s, blogCategory: e.target.value })} placeholder="Web Development" /></Field>
+            </div>
+            <div className="text-xs font-bold uppercase tracking-widest text-fuchsia-300">“What are you looking for?” chip (home page)</div>
+            <Toggle checked={x.finder.show} onChange={show => set({ ...s, finder: { ...x.finder, show } })}>Show this service as a chip and in the 3-question finder</Toggle>
+            {x.finder.show && <div className="grid gap-4 sm:grid-cols-[6rem_1fr]">
+              <Field label="Emoji"><input className={input} value={x.finder.emoji} onChange={e => set({ ...s, finder: { ...x.finder, emoji: e.target.value } })} /></Field>
+              <BiField label="Chip text" value={x.finder.label} onChange={label => set({ ...s, finder: { ...x.finder, label } })} />
+            </div>}
+          </div>); })()}
           <div className="grid gap-4 sm:grid-cols-2">
             <IconSelect value={s.icon} onChange={icon => set({ ...s, icon })} />
             <Field label="Colour"><select className={input} value={s.accent} onChange={e => set({ ...s, accent: e.target.value })}>
@@ -431,6 +452,7 @@ export const ServicesPage = ({ doc, update }: P) => (
             </select></Field>
           </div>
         </>)} />
+      <datalist id="blog-cats">{['Quran & Tajweed', 'Quran Recitation', 'Islamic Teaching', 'Web Development', 'AI', 'Operations', 'IT Support', 'Graphic Design', 'Digital Marketing'].map(c => <option key={c} value={c} />)}</datalist>
     </Card>
   </>
 );
@@ -560,6 +582,40 @@ export const JourneyPage = ({ doc, update }: P) => {
   );
 };
 
+/** The “At a glance” block on the home page. {projects} and {services} fill in live counts. */
+const GlanceEditor = ({ doc, update }: Pick<P, 'doc' | 'update'>) => {
+  const g = doc.content.glance;
+  const set = (patch: Partial<Glance>) => setContent(doc, update, { glance: { ...g, ...patch } });
+  return (
+    <Card title="Home: “At a glance”" action={<ResetBtn onClick={() => setContent(doc, update, { glance: defaultGlance })} />}>
+      <div className="space-y-4">
+        <BiField label="Heading" value={g.heading} onChange={heading => set({ heading })} />
+        <BiField label="Short introduction" rows={3} value={g.intro} onChange={intro => set({ intro })} />
+        <div>
+          <label className={label}>Numbers <span className="normal-case tracking-normal text-slate-500">— write {'{projects}'} or {'{services}'} to show the live count</span></label>
+          <ListEditor items={g.stats} onChange={stats => set({ stats })} addLabel="Add number"
+            blank={() => ({ id: 'g' + Date.now().toString(36), value: '', label: { en: '', bn: '' } })}
+            title={x => `${x.value} ${x.label.en}`.trim() || 'New number'}
+            render={(x, setX) => (<div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
+              <Field label="Value"><input className={input} value={x.value} onChange={e => setX({ ...x, value: e.target.value })} placeholder="8+" /></Field>
+              <BiField label="Label" value={x.label} onChange={l => setX({ ...x, label: l })} />
+            </div>)} />
+        </div>
+        <div>
+          <label className={label}>Quick facts</label>
+          <ListEditor items={g.facts} onChange={facts => set({ facts })} addLabel="Add fact"
+            blank={() => ({ id: 'f' + Date.now().toString(36), emoji: '⭐', text: { en: '', bn: '' } })}
+            title={x => `${x.emoji} ${x.text.en}`.trim() || 'New fact'}
+            render={(x, setX) => (<div className="grid gap-4 sm:grid-cols-[6rem_1fr]">
+              <Field label="Emoji"><input className={input} value={x.emoji} onChange={e => setX({ ...x, emoji: e.target.value })} /></Field>
+              <BiField label="Text" value={x.text} onChange={text => setX({ ...x, text })} />
+            </div>)} />
+        </div>
+      </div>
+    </Card>
+  );
+};
+
 export const HeroContactPage = ({ doc, update }: P) => {
   const s = doc.settings;
   const f = (k: keyof SiteSettings, l: string, ph = '') => <Field label={l}><input className={input} placeholder={ph} value={s[k]} onChange={e => update({ settings: { ...s, [k]: e.target.value } })} /></Field>;
@@ -568,6 +624,7 @@ export const HeroContactPage = ({ doc, update }: P) => {
       <PageHead title="Hero & contact" sub="Rotating job titles in the hero, plus your contact details and social links." />
       <div className="space-y-6">
         <Card title="Hero rotating titles"><BiLines label="Titles" value={doc.content.heroRoles} onChange={heroRoles => setContent(doc, update, { heroRoles })} /></Card>
+        <GlanceEditor doc={doc} update={update} />
         <Card title="Contact details"><div className="grid gap-4 sm:grid-cols-2">
           {f('email', 'Email')}{f('phone', 'Phone')}{f('whatsapp', 'WhatsApp number', '8801XXXXXXXXX (digits only)')}{f('address', 'Address')}{f('website', 'Website')}
         </div></Card>
