@@ -319,7 +319,8 @@ const text = {
   },
 };
 
-export const ProjectsGallery = ({ projects, lang, categories = baseCategories }: { projects: Project[]; lang: Lang; categories?: ProjectCategory[] }) => {
+/** `limit` = a short preview (featured first, no stats or filters), used on the home page. */
+export const ProjectsGallery = ({ projects, lang, categories = baseCategories, limit }: { projects: Project[]; lang: Lang; categories?: ProjectCategory[]; limit?: number }) => {
   const t = lang === 'ar' ? arabize(text.en) : text[lang];
   const visible = useMemo(() => projects.filter(p => p.visible), [projects]);
   const [filter, setFilter] = useState<CategoryId | 'all'>('all');
@@ -346,7 +347,7 @@ export const ProjectsGallery = ({ projects, lang, categories = baseCategories }:
     if (window.location.hash !== want) window.history.replaceState(null, '', want);
   }, [openId]);
 
-  const shown = filter === 'all' ? visible : visible.filter(p => p.category === filter);
+  const shown = limit ? [...visible].sort((a, b) => Number(!!b.featured) - Number(!!a.featured)).slice(0, limit) : filter === 'all' ? visible : visible.filter(p => p.category === filter);
   const usedCats = categories.filter(c => visible.some(p => p.category === c.id));
   const techCount = new Set(visible.flatMap(p => p.tech)).size;
   const openIndex = openId ? shown.findIndex(p => p.id === openId) : -1;
@@ -359,7 +360,7 @@ export const ProjectsGallery = ({ projects, lang, categories = baseCategories }:
 
   return (
     <CatsCtx.Provider value={categories}>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
+      {!limit && <><div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
         {stats.map((s, i) => (
           <motion.div key={i} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }} className="bg-white dark:bg-[#090226] border border-slate-200 dark:border-slate-800 p-5 rounded-2xl flex items-center gap-4">
             <div className="w-12 h-12 rounded-full bg-fuchsia-900/20 border border-fuchsia-200 dark:border-fuchsia-900/30 flex items-center justify-center shrink-0">{s.icon}</div>
@@ -388,7 +389,7 @@ export const ProjectsGallery = ({ projects, lang, categories = baseCategories }:
             <span className={`rounded-full px-1.5 text-[13px] ${filter === tab.id ? 'bg-white/25' : 'bg-slate-100 dark:bg-slate-800'}`}>{tab.count}</span>
           </button>
         ))}
-      </div>
+      </div></>}
 
       <div key={filter} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6">
         {shown.map((p, i) => <ProjectCard key={p.id} p={p} lang={lang} t={t} index={i} onOpen={() => setOpenId(p.id)} />)}

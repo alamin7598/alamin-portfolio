@@ -2,7 +2,7 @@ import { handle, json, origin, readBody, HttpError, type Req, type Res } from '.
 import { isConfigured } from './_lib/store.js';
 import { checkApiKey, loadIndex, loadPost, savePost } from './_lib/blog.js';
 import { isLive } from '../shared/blog.js';
-import { archivePage, articlePage, loadShell, notFoundPage, rss, sitemap } from './_lib/seo.js';
+import { SITE_PAGES, archivePage, articlePage, loadShell, notFoundPage, rss, sitemap, sitePage } from './_lib/seo.js';
 
 /**
  * Public blog:
@@ -25,6 +25,13 @@ const send = (res: Res, status: number, type: string, body: string, cache = 'pub
 export default handle(async (req: Req, res: Res) => {
   const action = String(req.query.action || '');
   const site = origin(req);
+
+  // Main-site detail pages (/about, /teaching …): the app's HTML with that page's own head.
+  if (action === 'site' && req.method === 'GET') {
+    const key = String(req.query.p || '');
+    if (!SITE_PAGES[key]) throw new HttpError(404, 'Not found', 'not_found');
+    return send(res, 200, 'text/html; charset=utf-8', sitePage(await loadShell(site), site, key));
+  }
 
   if ((action === 'page' || action === 'sitemap' || action === 'rss') && req.method === 'GET') {
     const now = Date.now();

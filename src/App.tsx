@@ -1,14 +1,15 @@
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import profileImg from './profile.jpg';
 import { useSiteData } from './data/store';
-import { LANG_LABEL, arabize, fillAr, fontClass, isRtl, nextLang, setLang, type Lang, tl } from './i18n';
+import { LANG_LABEL, arabize, fillAr, fontClass, isRtl, nextLang, pickL, setLang, type Lang, tl } from './i18n';
 import { ProjectsGallery } from './components/ProjectsSection';
 const AdminApp = lazy(() => import('./admin/AdminApp').then(m => ({ default: m.AdminApp })));
-import { AppointmentSection, BookingPage } from './components/Appointment';
+import { AppointmentSection, BookingPage, startBooking } from './components/Appointment';
+import { PAGE_PATH, hrefForSection, pageFromPath, type PageKey } from './data/pages';
 import { MediaSection } from './components/MediaSection';
 import { LegalPage } from './components/LegalPage';
 import { BlogSection, BlogPage } from './components/Blog';
-import { SiteContext } from './data/siteContext';
+import { SiteContext, useSite } from './data/siteContext';
 import { BrandMark, CropImg, brandPhoto } from './components/Brand';
 import { MobileNav, mobileNavPad } from './components/MobileNav';
 import { ProfileCard } from './components/ProfileCard';
@@ -29,7 +30,7 @@ import type { SiteSettings } from './data/siteData';
 import { motion, useScroll, useSpring, animate, useInView, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   Menu, X, Download, Phone, Mail, MapPin, Globe, Calendar, CalendarCheck, Heart, Share2,
-  Briefcase, GraduationCap, Award, CheckCircle2, ChevronRight,
+  Briefcase, GraduationCap, Award, CheckCircle2, ChevronRight, BookOpen,
   Code, Database, Zap, MonitorPlay, Sparkles,
   Moon, Sun, Quote, ExternalLink, Github, Printer, Filter, Languages, Linkedin, Facebook, Twitter, Instagram, Youtube, MessageCircle, ArrowUp, Star, Clock, FolderGit2, Type, ShieldCheck, MessagesSquare, ClipboardList, Rocket, LifeBuoy
 } from 'lucide-react';
@@ -597,6 +598,80 @@ const eduIcons: [typeof Briefcase, string, string][] = [
 ];
 
 // --- Sub-components ---
+const PAGE_TEXT: Record<Exclude<PageKey, 'home'>, () => { title: string; sub: string }> = {
+  about: () => ({ title: tl('About me', 'আমার পরিচিতি', 'نبذة عني'), sub: tl('Hafez, educator and AI technologist — my story, education, experience, skills and tools.', 'হাফেজ, শিক্ষক ও এআই টেকনোলজিস্ট — আমার গল্প, শিক্ষা, অভিজ্ঞতা, দক্ষতা ও টুলস।', 'حافظ ومعلّم وتقني ذكاء اصطناعي — قصتي وتعليمي وخبرتي ومهاراتي وأدواتي.') }),
+  teaching: () => ({ title: tl('Quran & Islamic teaching', 'কুরআন ও ইসলামী শিক্ষা', 'تعليم القرآن والعلوم الإسلامية'), sub: tl('Online Quran, Tajweed and Islamic studies classes — courses, monthly plans and a free trial class.', 'অনলাইনে কুরআন, তাজবীদ ও ইসলামী শিক্ষার ক্লাস — কোর্স, মাসিক প্ল্যান ও ফ্রি ট্রায়াল ক্লাস।', 'دروس القرآن والتجويد والعلوم الإسلامية عبر الإنترنت — دورات وخطط شهرية ودرس تجريبي مجاني.') }),
+  services: () => ({ title: tl('Services', 'সার্ভিস', 'الخدمات'), sub: tl('AI-driven websites, AI agents and automation, IT and admin operations — and the platforms I work with.', 'এআই-চালিত ওয়েবসাইট, এআই এজেন্ট ও অটোমেশন, আইটি ও অ্যাডমিন অপারেশনস — আর যেসব প্ল্যাটফর্মে কাজ করি।', 'مواقع مدعومة بالذكاء الاصطناعي، ووكلاء ذكاء اصطناعي وأتمتة، وعمليات تقنية وإدارية — والمنصات التي أعمل عليها.') }),
+  projects: () => ({ title: tl('Projects', 'প্রজেক্ট', 'المشاريع'), sub: tl('Live websites and tools I have built, with what each one does.', 'আমার তৈরি লাইভ ওয়েবসাইট ও টুলস, প্রতিটি কী কাজ করে তা সহ।', 'مواقع وأدوات حيّة بنيتها، مع ما يقدّمه كل منها.') }),
+  media: () => ({ title: tl('Videos & photos', 'ভিডিও ও ছবি', 'فيديوهات وصور'), sub: tl('Quran recitations, Salah teaching, class recordings and moments.', 'কুরআন তিলাওয়াত, নামাজ শিক্ষা, ক্লাসের রেকর্ডিং ও বিভিন্ন মুহূর্ত।', 'تلاوات قرآنية وتعليم الصلاة وتسجيلات الدروس ولحظات مختارة.') }),
+};
+
+/** Title block for the detail pages (the home page has the hero instead). */
+const PageIntro = ({ page }: { page: Exclude<PageKey, 'home'> }) => {
+  const { title, sub } = PAGE_TEXT[page]();
+  return (
+    <section className="relative gutter-x pt-[calc(var(--nav-h)_+_2.5rem)] pb-4">
+      <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-fuchsia-300/30 via-transparent to-transparent dark:from-fuchsia-600/20" />
+      <div className="container-site">
+        <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 dark:text-slate-400">
+          <a href="/" className="hover:text-fuchsia-500">{tl('Home', 'হোম', 'الرئيسية')}</a><ChevronRight size={13} /><span className="text-slate-700 dark:text-slate-200">{title}</span>
+        </nav>
+        <h1 className="font-display text-[clamp(2rem,1.5rem+2.4vw,3.25rem)] font-bold leading-tight text-slate-900 dark:text-white">{title}</h1>
+        <p className="mt-3 max-w-3xl text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">{sub}</p>
+      </div>
+    </section>
+  );
+};
+
+const pickLines = (b: { en: string[]; bn: string[]; ar?: string[] }, l: Lang) => (l === 'ar' ? (b.ar?.length ? b.ar : b.en) : b[l]?.length ? b[l] : b.en);
+
+/** Home page: a short invitation to the teaching page. */
+const TeachingTeaser = ({ lang }: { lang: Lang }) => {
+  const t = useSite().content.teaching;
+  const courses = t.courses.filter(c => c.visible).slice(0, 3);
+  return (
+    <section id="teaching-teaser" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+      <div className="container-site">
+        <div className="relative grid items-center gap-8 overflow-hidden rounded-[2rem] border border-emerald-300/40 bg-gradient-to-br from-emerald-50 via-white to-fuchsia-50 p-6 shadow-xl dark:border-emerald-500/20 dark:from-[#04261f] dark:via-[#0b0222] dark:to-[#1a0640] sm:p-10 lg:grid-cols-[1.25fr_1fr]">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-3 py-1 text-[12px] font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-300"><BookOpen size={14} />{tl('Quran & Islamic studies', 'কুরআন ও ইসলামিক স্টাডিজ', 'القرآن والدراسات الإسلامية')}</span>
+            <h2 className="mt-4 font-display text-[clamp(1.6rem,1.2rem+1.6vw,2.4rem)] font-bold leading-tight text-slate-900 dark:text-white">{tl('Learn Quran & Tajweed online, one step at a time', 'অনলাইনে কুরআন ও তাজবীদ শিখুন, ধাপে ধাপে', 'تعلّم القرآن والتجويد عبر الإنترنت خطوة بخطوة')}</h2>
+            <p className="mt-3 max-w-xl text-slate-600 dark:text-slate-300">{tl('Live classes with a Hafez for children and adults — recitation with Tajweed, Hifz guidance and Islamic basics. Start with a free trial class.', 'একজন হাফেজের সাথে শিশু ও বড়দের লাইভ ক্লাস — তাজবীদসহ তিলাওয়াত, হিফজ নির্দেশনা ও ইসলামের মৌলিক শিক্ষা। শুরু করুন একটি ফ্রি ট্রায়াল ক্লাস দিয়ে।', 'دروس مباشرة مع حافظ للأطفال والكبار — تلاوة بالتجويد وتوجيه للحفظ وأساسيات الإسلام. ابدأ بدرس تجريبي مجاني.')}</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button type="button" onClick={() => { startBooking(''); document.getElementById('appointment')?.scrollIntoView({ behavior: 'smooth' }); }} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-900/20 hover:brightness-110"><CalendarCheck size={16} />{tl('Book a free trial class', 'ফ্রি ট্রায়াল ক্লাস বুক করুন', 'احجز درسًا تجريبيًا مجانيًا')}</button>
+              <a href={PAGE_PATH.teaching} className="inline-flex items-center gap-2 rounded-full border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 hover:border-fuchsia-400 dark:border-white/15 dark:text-slate-200">{tl('Courses & plans', 'কোর্স ও প্ল্যান দেখুন', 'الدورات والخطط')}<ChevronRight size={16} /></a>
+            </div>
+          </div>
+          {courses.length === 0 && (
+            <ul className="grid gap-3">
+              {[
+                [tl('Recitation with Tajweed', 'তাজবীদসহ তিলাওয়াত', 'التلاوة بالتجويد'), tl('Correct letters, rules and a beautiful, natural voice.', 'সঠিক উচ্চারণ, নিয়ম আর সুন্দর স্বাভাবিক কণ্ঠ।', 'نطق صحيح وأحكام وصوت جميل طبيعي.')],
+                [tl('Hifz guidance', 'হিফজ নির্দেশনা', 'توجيه الحفظ'), tl('A steady plan for memorising and revising.', 'মুখস্থ আর ঝালাইয়ের জন্য নিয়মিত পরিকল্পনা।', 'خطة ثابتة للحفظ والمراجعة.')],
+                [tl('Islamic basics for all ages', 'সব বয়সীদের জন্য ইসলামী মৌলিক শিক্ষা', 'أساسيات الإسلام لجميع الأعمار'), tl('Salah, duas and good character — for children and adults.', 'নামাজ, দোয়া ও উত্তম চরিত্র — শিশু ও বড়দের জন্য।', 'الصلاة والأدعية وحسن الخلق — للأطفال والكبار.')],
+              ].map(([h, d]) => (
+                <li key={h} className="flex gap-3 rounded-2xl border border-white/60 bg-white/80 p-4 shadow-sm dark:border-white/10 dark:bg-white/5">
+                  <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-emerald-500" />
+                  <span><span className="block font-bold text-slate-900 dark:text-white">{h}</span><span className="text-[13px] text-slate-600 dark:text-slate-300">{d}</span></span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {courses.length > 0 && (
+            <ul className="grid gap-3">
+              {courses.map(c => (
+                <li key={c.id} className="rounded-2xl border border-white/60 bg-white/80 p-4 shadow-sm dark:border-white/10 dark:bg-white/5">
+                  <div className="flex items-center justify-between gap-2"><span className="font-bold text-slate-900 dark:text-white">{c.name}</span><span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[12px] font-bold text-emerald-700 dark:text-emerald-300">{pickL(c.level, lang)}</span></div>
+                  <p className="mt-1 line-clamp-2 text-[13px] text-slate-600 dark:text-slate-300">{(pickLines(c.points, lang)).join(' · ')}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+};
+
 const SectionHeading = ({ title, subtitle }: { title: string, subtitle: string }) => (
   <motion.div 
     initial={{ opacity: 0, y: 30 }}
@@ -945,6 +1020,16 @@ const blogPath = () => {
   return p === '/blog' ? '#blog/all' : p.startsWith('/blog/') ? `#blog/${p.slice(6)}` : '';
 };
 const currentRoute = () => blogPath() || window.location.hash;
+/** Old one-page links (/#teaching, /#project-x …) move to the page that now holds that section. */
+const HOME_ALSO = ['services', 'projects'];
+const movePageHash = () => {
+  if ((pageFromPath() ?? 'home') !== 'home') return;
+  const id = decodeURIComponent(window.location.hash.slice(1));
+  if (!id || HOME_ALSO.includes(id)) return;
+  const to = hrefForSection(id);
+  if (to && !to.startsWith('/#')) window.location.replace(to);
+};
+
 /** Old shared links (#blog/<slug>) move to the new address. */
 const moveOldBlogLink = () => {
   const h = window.location.hash;
@@ -955,7 +1040,7 @@ const moveOldBlogLink = () => {
 
 export default function App() {
   const rawSite = useSiteData();
-  const [route, setRoute] = useState(() => { moveOldBlogLink(); return currentRoute(); });
+  const [route, setRoute] = useState(() => { moveOldBlogLink(); movePageHash(); return currentRoute(); });
   useEffect(() => {
     const onNav = () => setRoute(currentRoute());
     window.addEventListener('hashchange', onNav);
@@ -990,6 +1075,37 @@ export default function App() {
   // Arabic: every { en, bn } value also gets its Arabic (stored, else the built-in dictionary, else English)
   const site = useMemo(() => (language === 'ar' ? { ...rawSite, data: fillAr(rawSite.data), ctx: fillAr(rawSite.ctx) } : rawSite), [rawSite, language]);
   const siteCtx = site.ctx;
+  const page: PageKey = pageFromPath() ?? 'home';
+  // A #section link whose section lives on another page goes to that page.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as HTMLElement | null)?.closest?.('a[href^="#"]') as HTMLAnchorElement | null;
+      if (!a) return;
+      const id = decodeURIComponent(a.getAttribute('href')!.slice(1));
+      if (!id || document.getElementById(id)) return;
+      const to = hrefForSection(id);
+      if (!to || to.split('#')[0] === (window.location.pathname.replace(/\/+$/, '') || '/')) return;
+      e.preventDefault();
+      window.location.href = to;
+    };
+    // A changed #section that is not on this page (typed, or an old link) also moves to its page
+    const onHash = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      if (!id || document.getElementById(id) || HOME_ALSO.includes(id)) return;
+      const to = hrefForSection(id);
+      if (to && to.split('#')[0] !== (window.location.pathname.replace(/\/+$/, '') || '/')) window.location.replace(to);
+    };
+    document.addEventListener('click', onClick);
+    window.addEventListener('hashchange', onHash);
+    return () => { document.removeEventListener('click', onClick); window.removeEventListener('hashchange', onHash); };
+  }, []);
+  useEffect(() => {
+    if (page === 'home') return;
+    const prev = document.title;
+    document.title = `${PAGE_TEXT[page]().title} | Al Amin`;
+    return () => { document.title = prev; };
+  }, [page, language]);
   const brand = siteCtx.content.branding;
   const navOn = siteCtx.content.mobileNav.enabled;
   const [fontSizeIndex, setFontSizeIndex] = useState(1); // 0 = Small, 1 = Normal, 2 = Large
@@ -1073,14 +1189,13 @@ export default function App() {
   const content = {
     en: {
         nav: [
-            { name: 'Home', href: '#home' },
-            { name: 'Profile', href: '#profile' },
-            { name: 'Skills', href: '#skills' },
-            { name: 'Teaching', href: '#teaching' },
-            { name: 'Services', href: '#services' },
-            { name: 'Projects', href: '#projects' },
-            { name: 'Media', href: '#media' },
-            { name: 'Blog', href: '#blog' },
+            { name: 'Home', href: '/' },
+            { name: 'About', href: '/about' },
+            { name: 'Teaching', href: '/teaching' },
+            { name: 'Services', href: '/services' },
+            { name: 'Projects', href: '/projects' },
+            { name: 'Media', href: '/media' },
+            { name: 'Blog', href: '/blog' },
             { name: 'Contact', href: '#contact' }
         ],
         hero: {
@@ -1110,14 +1225,13 @@ export default function App() {
       subtitle: "ইসলামিক নির্দেশনা, আইটি ম্যানেজমেন্ট এবং ডিজিটাল ইঞ্জিনিয়ারিংয়ে পেশাদারিত্ব প্রদান করছি।"
     },
     nav: [
-            { name: 'হোম', href: '#home' },
-            { name: 'প্রোফাইল', href: '#profile' },
-            { name: 'দক্ষতা', href: '#skills' },
-            { name: 'শিক্ষকতা', href: '#teaching' },
-            { name: 'সার্ভিস', href: '#services' },
-            { name: 'প্রজেক্ট', href: '#projects' },
-            { name: 'মিডিয়া', href: '#media' },
-            { name: 'ব্লগ', href: '#blog' },
+            { name: 'হোম', href: '/' },
+            { name: 'পরিচিতি', href: '/about' },
+            { name: 'শিক্ষকতা', href: '/teaching' },
+            { name: 'সার্ভিস', href: '/services' },
+            { name: 'প্রজেক্ট', href: '/projects' },
+            { name: 'মিডিয়া', href: '/media' },
+            { name: 'ব্লগ', href: '/blog' },
             { name: 'যোগাযোগ', href: '#contact' }
         ],
         
@@ -1252,6 +1366,7 @@ export default function App() {
         )}
       </nav>
 
+      {page === 'home' ? (<>
       {/* Hero Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="home" className="relative min-h-[100svh] flex flex-col items-center justify-center pt-[calc(var(--nav-h)_+_0.75rem)] pb-10 gutter-x">
         <div className="absolute inset-0 z-0">
@@ -1302,7 +1417,9 @@ export default function App() {
       </motion.section>
 
       <BioStatement lang={language} stats={{ years: 6, projects: site.data.projects.filter(p => p.visible).length, categories: new Set(site.data.projects.filter(p => p.visible).map(p => p.category)).size, techs: new Set(site.data.projects.filter(p => p.visible).flatMap(p => p.tech)).size }} />
+      </>) : <PageIntro page={page} />}
 
+      {page === 'about' && (<>
       {/* Profile & Highlights Section */}
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="profile" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
         <div className="container-site">
@@ -1406,24 +1523,28 @@ export default function App() {
       <Suspense fallback={<section id="skills" className="section-pad min-h-[80vh]" />}><SkillsMatrix lang={language} radar={radarData} groups={skillBars} core={currentLangData.skills.coreSkills} domainTitle={currentLangData.skills.domain} coreTitle={currentLangData.skills.core} heading={<SectionHeading subtitle={currentLangData.skills.subtitle} title={currentLangData.skills.title} />} /></Suspense>
       <ToolkitRings lang={language} items={skillBars[1].skills} heading={<SectionHeading subtitle={tl('AI & automation', 'এআই ও অটোমেশন')} title={tl('My AI Toolkit', 'আমার এআই টুলকিট')} />} />
       <TechOrbit lang={language} photo={<CropImg src={brandPhoto(brand)} crop={brand.heroCrop} alt={currentLangData.hero.name} />} heading={<SectionHeading subtitle={tl('Technology', 'প্রযুক্তি')} title={tl('Tech Stack & Tools', 'টেক স্ট্যাক ও টুলস')} />} />
+      </>)}
 
       {/* ===== Teaching ===== */}
-      <TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Quran & Islamic Studies', 'কুরআন ও ইসলামিক স্টাডিজ')} title={tl('Teaching Experience', 'শিক্ষকতার অভিজ্ঞতা')} />} />
+      {page === 'home' && <TeachingTeaser lang={language} />}
+      {page === 'teaching' && <TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Quran & Islamic Studies', 'কুরআন ও ইসলামিক স্টাডিজ')} title={tl('Teaching Experience', 'শিক্ষকতার অভিজ্ঞতা')} />} />}
 
       {/* ===== Services ===== */}
-      <ServicesSection lang={language} heading={<SectionHeading subtitle={tl('What I do', 'আমি যা করি')} title={tl('Services & Expertise', 'আমার সার্ভিসসমূহ')} />} />
-      <PlatformCards lang={language} heading={<SectionHeading subtitle={tl('Where I work', 'আমার কাজের ক্ষেত্র')} title={tl('Platforms & Workflows', 'প্ল্যাটফর্ম ও ওয়ার্কফ্লো')} />} />
-      <AutomationsSection lang={language} />
+      {(page === 'home' || page === 'services') && <ServicesSection lang={language} heading={<SectionHeading subtitle={tl('What I do', 'আমি যা করি')} title={tl('Services & Expertise', 'আমার সার্ভিসসমূহ')} />} />}
+      {page === 'services' && <PlatformCards lang={language} heading={<SectionHeading subtitle={tl('Where I work', 'আমার কাজের ক্ষেত্র')} title={tl('Platforms & Workflows', 'প্ল্যাটফর্ম ও ওয়ার্কফ্লো')} />} />}
+      {page === 'services' && <AutomationsSection lang={language} />}
 
       {/* ===== Projects ===== */}
+      {(page === 'home' || page === 'projects') && (
       <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="projects" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
         <div className="container-site">
           <SectionHeading subtitle={currentLangData.projects.subtitle} title={currentLangData.projects.title} />
 
-          <ProjectsGallery projects={site.data.projects} categories={site.data.categories} lang={language} />
+          <ProjectsGallery projects={site.data.projects} categories={site.data.categories} lang={language} limit={page === 'home' ? 3 : undefined} />
+          {page === 'home' && <div className="mt-8 text-center"><a href={PAGE_PATH.projects} className="inline-flex items-center gap-2 rounded-full border border-fuchsia-300 px-6 py-3 text-sm font-bold text-fuchsia-700 transition hover:bg-fuchsia-50 dark:border-fuchsia-500/40 dark:text-fuchsia-200 dark:hover:bg-fuchsia-500/10">{tl('See all projects', 'সব প্রজেক্ট দেখুন', 'عرض كل المشاريع')}<ChevronRight size={16} /></a></div>}
 
           {/* How I Work: one process for every service */}
-          <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.5 }} className="mt-16">
+          {page === 'projects' && <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.5 }} className="mt-16">
             <div className="mb-8 text-center">
               <h3 className="font-display text-xl font-bold uppercase tracking-widest text-slate-900 dark:text-white">{currentLangData.projects.howTitle}</h3>
               <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{currentLangData.projects.howSub}</p>
@@ -1449,19 +1570,20 @@ export default function App() {
                 );
               })}
             </ol>
-          </motion.div>
+          </motion.div>}
 
         </div>
       </motion.section>
+      )}
       {/* ===== Media (photos & videos) ===== */}
-      <MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} />
+      {page === 'media' && <MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} />}
 
       {/* ===== Blog ===== */}
-      <BlogSection lang={language} heading={<SectionHeading subtitle={tl('Blog', 'ব্লগ')} title={tl('Articles & Insights', 'লেখা ও ভাবনা')} />} />
+      {page === 'home' && <BlogSection lang={language} heading={<SectionHeading subtitle={tl('Blog', 'ব্লগ')} title={tl('Articles & Insights', 'লেখা ও ভাবনা')} />} />}
 
       {/* ===== Social proof & answers ===== */}
-      <ReviewsCarousel lang={language} items={site.data.testimonials} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />
-      <FaqSection lang={language} heading={<SectionHeading subtitle={tl('Good to know', 'জানতে চান?')} title={tl('Frequently Asked Questions', 'সচরাচর জিজ্ঞাসিত প্রশ্ন')} />} />
+      {(page === 'home' || page === 'teaching' || page === 'projects') && <ReviewsCarousel lang={language} items={site.data.testimonials} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />}
+      {page === 'home' && <FaqSection lang={language} heading={<SectionHeading subtitle={tl('Good to know', 'জানতে চান?')} title={tl('Frequently Asked Questions', 'সচরাচর জিজ্ঞাসিত প্রশ্ন')} />} />}
 
       {/* ===== Contact & booking ===== */}
       <ContactSection booking={<AppointmentSection bare lang={language} settings={site.data.settings} />} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />
@@ -1477,7 +1599,7 @@ export default function App() {
             const lnk = 'hover:text-fuchsia-500 transition-colors';
             // Footer columns follow the same order as the main menu, then the extra reading/proof pages.
             const groups: { title: string; links: { label: string; href: string }[] }[] = [
-              { title: tl('Explore', 'এক্সপ্লোর'), links: t.nav.filter(l => !['#media', '#blog', '#contact'].includes(l.href)).map(l => ({ label: l.name, href: l.href })) },
+              { title: tl('Explore', 'এক্সপ্লোর'), links: t.nav.filter(l => !['/media', '/blog', '#contact'].includes(l.href)).map(l => ({ label: l.name, href: l.href })) },
               { title: tl('Resources', 'রিসোর্স'), links: [
                 { label: tl('Media (photos & videos)', 'মিডিয়া (ছবি ও ভিডিও)'), href: '#media' }, { label: tl('Blog', 'ব্লগ'), href: '#blog' },
                 { label: tl('Experience & education', 'অভিজ্ঞতা ও শিক্ষা'), href: '#resume' }, { label: tl('Testimonials', 'মতামত'), href: '#testimonials' },
