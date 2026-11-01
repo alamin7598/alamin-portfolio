@@ -33,7 +33,12 @@ export type Project = {
   /** Optional screenshot URL or data URI. Empty = generated 3D mockup. */
   image: string;
   accent: [string, string];
+  /** Optional case story. Shown only when filled in the dashboard — never made up. */
+  story?: { problem: Bi; solution: Bi; result: Bi };
 };
+
+/** True when the project has at least one part of its story written. */
+export const hasStory = (p: Project) => !!p.story && [p.story.problem, p.story.solution, p.story.result].some(b => b?.en?.trim() || b?.bn?.trim());
 
 export type SiteSettings = {
   email: string;

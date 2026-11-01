@@ -53,6 +53,8 @@ export const ProjectEditor = ({ initial, categories = defaultCategories, onSave,
   const fileRef = useRef<HTMLInputElement>(null);
 
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP(prev => ({ ...prev, [k]: v }));
+  const emptyBi = { en: '', bn: '' };
+  const story = { problem: p.story?.problem ?? emptyBi, solution: p.story?.solution ?? emptyBi, result: p.story?.result ?? emptyBi };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,6 +72,8 @@ export const ProjectEditor = ({ initial, categories = defaultCategories, onSave,
       desc: tri(p.desc),
       tech: techText.split(',').map(x => x.trim()).filter(Boolean),
       highlights: { en: clean(h.en), bn: clean(h.bn).length ? clean(h.bn) : clean(h.en), ...(clean(h.ar).length ? { ar: clean(h.ar) } : {}) },
+      story: [story.problem, story.solution, story.result].some(b => b.en.trim() || b.bn.trim())
+        ? { problem: tri({ ...story.problem, en: story.problem.en || story.problem.bn }), solution: tri({ ...story.solution, en: story.solution.en || story.solution.bn }), result: tri({ ...story.result, en: story.result.en || story.result.bn }) } : undefined,
     });
   };
 
@@ -92,6 +96,15 @@ export const ProjectEditor = ({ initial, categories = defaultCategories, onSave,
             <BiField label="Tagline" value={p.tagline} onChange={tagline => set('tagline', tagline)} />
             <BiField label="Description" rows={4} value={p.desc} onChange={desc => set('desc', desc)} />
             <BiLines label="Highlights" value={p.highlights} onChange={highlights => set('highlights', highlights)} />
+            <div className="space-y-4 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.03] p-4">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-widest text-emerald-300">Case story (optional)</div>
+                <p className="mt-1 text-xs text-slate-400">Write only what really happened. Filled parts appear in the project window with a “Case story” badge; leave all three empty to hide it.</p>
+              </div>
+              <BiField label="1 · The problem (what the client needed)" rows={2} value={story.problem} onChange={problem => set('story', { ...story, problem })} />
+              <BiField label="2 · What I did (the solution)" rows={2} value={story.solution} onChange={solution => set('story', { ...story, solution })} />
+              <BiField label="3 · The result (real numbers or feedback)" rows={2} value={story.result} onChange={result => set('story', { ...story, result })} />
+            </div>
           </div>
           <div>
             <label className={label}>Category</label>

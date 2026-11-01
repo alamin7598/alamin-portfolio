@@ -23,9 +23,10 @@ import { ReviewsCarousel } from './components/Reviews';
 import { ReviewFormPage } from './components/ReviewForm';
 import { ContactSection } from './components/ContactSection';
 import { Background3D } from './components/Background3D';
-import { BioStatement, ToolkitRings, TechOrbit, Icon3D } from './components/Showcase';
+import { ToolkitRings, TechOrbit, Icon3D } from './components/Showcase';
 import { GreetingPill, ArabicSalam, WelcomePill, HeroStats, HeroCardFx } from './components/HeroExtras';
 import { ServicesSection, FaqSection } from './components/Services';
+import { AtAGlance, ServiceFinder, FloatingBook, FreeGuide } from './components/HomeExtras';
 import type { SiteSettings } from './data/siteData';
 import { motion, useScroll, useSpring, animate, useInView, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
@@ -1416,7 +1417,8 @@ export default function App() {
         </div>
       </motion.section>
 
-      <BioStatement lang={language} stats={{ years: 6, projects: site.data.projects.filter(p => p.visible).length, categories: new Set(site.data.projects.filter(p => p.visible).map(p => p.category)).size, techs: new Set(site.data.projects.filter(p => p.visible).flatMap(p => p.tech)).size }} />
+      <ServiceFinder lang={language} whatsapp={site.data.settings.whatsapp} />
+      <AtAGlance lang={language} projects={site.data.projects.filter(p => p.visible).length} onResume={handleResume} />
       </>) : <PageIntro page={page} />}
 
       {page === 'about' && (<>
@@ -1525,14 +1527,14 @@ export default function App() {
       <TechOrbit lang={language} photo={<CropImg src={brandPhoto(brand)} crop={brand.heroCrop} alt={currentLangData.hero.name} />} heading={<SectionHeading subtitle={tl('Technology', 'প্রযুক্তি')} title={tl('Tech Stack & Tools', 'টেক স্ট্যাক ও টুলস')} />} />
       </>)}
 
+      {/* ===== Services ===== */}
+      {(page === 'home' || page === 'services') && <ServicesSection lang={language} whatsapp={site.data.settings.whatsapp} heading={<SectionHeading subtitle={tl('What I do', 'আমি যা করি')} title={tl('Services & Expertise', 'আমার সার্ভিসসমূহ')} />} />}
+      {page === 'services' && <PlatformCards lang={language} heading={<SectionHeading subtitle={tl('Where I work', 'আমার কাজের ক্ষেত্র')} title={tl('Platforms & Workflows', 'প্ল্যাটফর্ম ও ওয়ার্কফ্লো')} />} />}
+      {page === 'services' && <AutomationsSection lang={language} />}
+
       {/* ===== Teaching ===== */}
       {page === 'home' && <TeachingTeaser lang={language} />}
       {page === 'teaching' && <TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Quran & Islamic Studies', 'কুরআন ও ইসলামিক স্টাডিজ')} title={tl('Teaching Experience', 'শিক্ষকতার অভিজ্ঞতা')} />} />}
-
-      {/* ===== Services ===== */}
-      {(page === 'home' || page === 'services') && <ServicesSection lang={language} heading={<SectionHeading subtitle={tl('What I do', 'আমি যা করি')} title={tl('Services & Expertise', 'আমার সার্ভিসসমূহ')} />} />}
-      {page === 'services' && <PlatformCards lang={language} heading={<SectionHeading subtitle={tl('Where I work', 'আমার কাজের ক্ষেত্র')} title={tl('Platforms & Workflows', 'প্ল্যাটফর্ম ও ওয়ার্কফ্লো')} />} />}
-      {page === 'services' && <AutomationsSection lang={language} />}
 
       {/* ===== Projects ===== */}
       {(page === 'home' || page === 'projects') && (
@@ -1578,12 +1580,13 @@ export default function App() {
       {/* ===== Media (photos & videos) ===== */}
       {page === 'media' && <MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} />}
 
+      {/* ===== Social proof & answers ===== */}
+      {(page === 'home' || page === 'teaching' || page === 'projects') && <ReviewsCarousel lang={language} items={site.data.testimonials} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />}
       {/* ===== Blog ===== */}
       {page === 'home' && <BlogSection lang={language} heading={<SectionHeading subtitle={tl('Blog', 'ব্লগ')} title={tl('Articles & Insights', 'লেখা ও ভাবনা')} />} />}
 
-      {/* ===== Social proof & answers ===== */}
-      {(page === 'home' || page === 'teaching' || page === 'projects') && <ReviewsCarousel lang={language} items={site.data.testimonials} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />}
       {page === 'home' && <FaqSection lang={language} heading={<SectionHeading subtitle={tl('Good to know', 'জানতে চান?')} title={tl('Frequently Asked Questions', 'সচরাচর জিজ্ঞাসিত প্রশ্ন')} />} />}
+      {page === 'home' && <FreeGuide lang={language} />}
 
       {/* ===== Contact & booking ===== */}
       <ContactSection booking={<AppointmentSection bare lang={language} settings={site.data.settings} />} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />
@@ -1687,6 +1690,7 @@ export default function App() {
           )}
         </AnimatePresence>
       </div>
+      <FloatingBook enabled={siteCtx.content.mobileNav.desktopButton !== false} />
       <MobileNav cfg={siteCtx.content.mobileNav} whatsapp={site.data.settings.whatsapp} onHome />
     </div>
     </SiteContext.Provider>

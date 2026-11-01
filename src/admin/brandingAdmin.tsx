@@ -178,6 +178,10 @@ export const BrandingPage = ({ doc, update, flash }: P) => {
             <button type="button" className={btnGhost} onClick={() => setNav(defaultMobileNav)}><RotateCcw size={14} />Restore default buttons</button>
           </div>
         </Card>
+
+        <Card title="Computer: floating “Book” button" hint="A small button at the bottom-left on laptops and desktops. It appears after the visitor scrolls past the top of the page and hides when the booking form is on screen.">
+          <Toggle checked={nav.desktopButton !== false} onChange={desktopButton => setNav({ desktopButton })}>Show the floating “Book a session” button on computers</Toggle>
+        </Card>
       </div>
     </>
   );

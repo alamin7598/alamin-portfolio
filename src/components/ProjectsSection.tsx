@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { arabize, fontClass } from '../i18n';
+import { arabize, fontClass, pickL, tl } from '../i18n';
+import { bookService } from './HomeExtras';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ExternalLink, FolderGit2, Github, Globe,
   Code, Layers, Plane, ShoppingBag, Sparkles, Stamp, X, Star, Link2, Check
 } from 'lucide-react';
-import { categories as baseCategories, type CategoryId, type Lang, type Project, type ProjectCategory } from '../data/siteData';
+import { categories as baseCategories, hasStory, type CategoryId, type Lang, type Project, type ProjectCategory } from '../data/siteData';
 import { CategoryIcon } from './categoryIcon';
 
 /** Categories come from the dashboard (with the built-in list as the fallback). */
@@ -159,6 +160,11 @@ const ProjectCard = ({ p, lang, onOpen, t, index }: { p: Project; lang: Lang; on
               </span>
             )}
           </button>
+          {hasStory(p) && (
+            <span className="absolute left-3 top-[11.25rem] z-10 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-0.5 text-[12px] font-bold text-white shadow">
+              {tl('Case story', 'কেস স্টোরি', 'قصة المشروع')}
+            </span>
+          )}
 
           <div className="flex flex-col flex-1 p-5">
             <h4 className="font-display text-lg font-bold text-slate-900 dark:text-white leading-snug">{p.title[lang]}</h4>
@@ -262,6 +268,24 @@ const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[
           <p className="mt-1 text-sm font-semibold text-fuchsia-600 dark:text-fuchsia-400">{p.tagline[lang]}</p>
           <p className="mt-4 text-sm sm:text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">{p.desc[lang]}</p>
 
+          {hasStory(p) && p.story && (
+            <div className="mt-6 grid gap-3 sm:grid-cols-3">
+              {([
+                ['problem', tl('The problem', 'সমস্যা', 'المشكلة'), 'border-rose-400/40 bg-rose-500/5', 'text-rose-600 dark:text-rose-300', '1'],
+                ['solution', tl('What I did', 'সমাধান', 'الحل'), 'border-sky-400/40 bg-sky-500/5', 'text-sky-600 dark:text-sky-300', '2'],
+                ['result', tl('The result', 'ফলাফল', 'النتيجة'), 'border-emerald-400/40 bg-emerald-500/5', 'text-emerald-600 dark:text-emerald-300', '3'],
+              ] as const).map(([k, title, box, head, n]) => {
+                const v = pickL(p.story![k], lang);
+                return v?.trim() ? (
+                  <div key={k} className={`rounded-2xl border p-4 ${box}`}>
+                    <div className={`mb-1.5 flex items-center gap-2 text-[12.5px] font-bold uppercase tracking-widest ${head}`}><span className="flex h-5 w-5 items-center justify-center rounded-full bg-current/10 text-[11px]">{n}</span>{title}</div>
+                    <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">{v}</p>
+                  </div>
+                ) : null;
+              })}
+            </div>
+          )}
+
           <div className="mt-6 grid sm:grid-cols-2 gap-6">
             <div>
               <h5 className="text-[12.5px] font-bold uppercase tracking-widest text-slate-500 mb-3">{t.highlights}</h5>
@@ -291,6 +315,9 @@ const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[
             {hasLink(p.github) && (
               <a href={p.github} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 px-5 py-3 text-xs font-bold uppercase tracking-widest hover:border-fuchsia-500 hover:text-fuchsia-500"><Github size={15} /> {t.source}</a>
             )}
+            <button type="button" onClick={() => { onClose(); setTimeout(() => bookService('web-consultation'), 50); }}
+              className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-400/60 px-5 py-3 text-xs font-bold uppercase tracking-widest text-fuchsia-600 hover:bg-fuchsia-500/10 dark:text-fuchsia-300">
+              <Sparkles size={15} /> {tl('I want one like this', 'এমন একটা চাই', 'أريد مثله')}</button>
             <CopyLinkButton id={p.id} t={t} />
             <div className="ml-auto flex items-center gap-2">
               <button onClick={() => onNav((index - 1 + list.length) % list.length)} aria-label="Previous" className="w-10 h-10 rounded-full border border-slate-300 dark:border-slate-700 flex items-center justify-center hover:border-fuchsia-500 hover:text-fuchsia-500"><ArrowLeft size={16} /></button>

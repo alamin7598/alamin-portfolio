@@ -30,9 +30,12 @@ const getJson = async <T,>(url: string): Promise<T> => {
   return j as T;
 };
 
+// One request per page load, shared by every list on the page (blog section, related posts on service cards)
+let listOnce: Promise<PostSummary[]> | null = null;
+const loadList = () => (listOnce ??= getJson<{ posts: PostSummary[] }>('/api/blog?action=list').then(r => r.posts).catch(() => { listOnce = null; return []; }));
 export const useBlogPosts = () => {
   const [posts, setPosts] = useState<PostSummary[] | null>(null);
-  useEffect(() => { getJson<{ posts: PostSummary[] }>('/api/blog?action=list').then(r => setPosts(r.posts)).catch(() => setPosts([])); }, []);
+  useEffect(() => { let on = true; loadList().then(p => { if (on) setPosts(p); }); return () => { on = false; }; }, []);
   return posts;
 };
 
