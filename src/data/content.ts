@@ -51,6 +51,9 @@ export const withServiceExtras = (s: ServiceItem) => {
 export type GlanceStat = { id: string; value: string; label: Bi };
 export type GlanceFact = { id: string; emoji: string; text: Bi };
 export type Glance = { heading: Bi; intro: Bi; stats: GlanceStat[]; facts: GlanceFact[] };
+
+/** A free guide (PDF) offered in exchange for name, email and WhatsApp. Hidden until enabled. */
+export type LeadMagnet = { enabled: boolean; title: Bi; desc: Bi; points: Bi<string[]>; button: Bi; fileUrl: string; cover: string };
 export type FaqItem = { id: string; q: Bi; a: Bi };
 export type PlatformItem = { id: string; icon: IconKey; href: string; title: Bi; desc: Bi };
 export type AutomationItem = { id: string; title: Bi; desc: Bi };
@@ -105,6 +108,7 @@ export type MobileNav = { enabled: boolean; items: MobileNavKey[]; /** Floating 
 
 export type SiteContent = {
   glance: Glance;
+  leadMagnet: LeadMagnet;
   branding: Branding;
   mobileNav: MobileNav;
   media: { heading: Bi; text: Bi; categories: MediaCategory[]; items: MediaItem[]; photoHeading: Bi; photoCategories: MediaCategory[]; photos: PhotoItem[] };
@@ -148,6 +152,16 @@ export const defaultGlance: Glance = {
   ],
 };
 
+export const defaultLeadMagnet: LeadMagnet = {
+  enabled: false,
+  title: { en: 'Free guide: learn Quran recitation the right way', bn: 'ফ্রি গাইড: সঠিকভাবে কুরআন তিলাওয়াত শেখার পথ', ar: 'دليل مجاني: تعلّم تلاوة القرآن بالطريقة الصحيحة' },
+  desc: { en: 'A short PDF with a step-by-step plan. Enter your details and the download opens right away.', bn: 'ধাপে ধাপে পরিকল্পনাসহ একটি ছোট PDF। আপনার তথ্য দিন, সাথে সাথে ডাউনলোড খুলে যাবে।', ar: 'ملف PDF قصير بخطة خطوة بخطوة. أدخل بياناتك ويبدأ التنزيل فورًا.' },
+  points: { en: [], bn: [], ar: [] },
+  button: { en: 'Get the free guide', bn: 'ফ্রি গাইডটি নিন', ar: 'احصل على الدليل المجاني' },
+  fileUrl: '',
+  cover: '',
+};
+
 const clampN = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 const cropOf = (c: any, d: Crop): Crop => ({ zoom: clampN(c?.zoom, 100, 300, d.zoom), x: clampN(c?.x, 0, 100, d.x), y: clampN(c?.y, 0, 100, d.y) });
 export const mergeBranding = (b?: Partial<Branding> | null): Branding => {
@@ -168,6 +182,7 @@ const mergeMobileNav = (n?: Partial<MobileNav> | null): MobileNav => {
 
 export const defaultContent: SiteContent = {
   glance: defaultGlance,
+  leadMagnet: defaultLeadMagnet,
   branding: defaultBranding,
   mobileNav: defaultMobileNav,
   media: {
@@ -298,6 +313,7 @@ export const defaultContent: SiteContent = {
 /** Merge saved content over defaults, section by section (a missing section falls back to the default). */
 export const mergeContent = (saved?: Partial<SiteContent> | null): SiteContent => ({
   glance: saved?.glance?.intro ? { ...defaultGlance, ...saved.glance } : defaultGlance,
+  leadMagnet: { ...defaultLeadMagnet, ...(saved?.leadMagnet || {}), enabled: saved?.leadMagnet?.enabled === true },
   branding: mergeBranding(saved?.branding),
   mobileNav: mergeMobileNav(saved?.mobileNav),
   media: (() => {

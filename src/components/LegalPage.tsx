@@ -6,8 +6,8 @@ import type { Lang, SiteSettings } from '../data/siteData';
 type Section = { h: [string, string]; p: [string[], string[]] };
 export type LegalKind = 'terms' | 'privacy';
 
-const UPDATED = '31 October 2026';
-const UPDATED_BN = '৩১ অক্টোবর ২০২৬';
+const UPDATED = '1 November 2026';
+const UPDATED_BN = '১ নভেম্বর ২০২৬';
 
 const TERMS: Section[] = [
   { h: ['About this website', 'এই ওয়েবসাইট সম্পর্কে'], p: [
@@ -57,23 +57,27 @@ const PRIVACY: Section[] = [
     ['Booking details: when you book a session I store your name, email, optional phone/WhatsApp number, the session type, the chosen time, your timezone and any note you write, together with the meeting link and a private management token.',
      'Messages: if you contact me by email or WhatsApp, I receive what you send and your contact details.',
      'Reviews: if you send a review through the review link, I store your name, the role and service you choose, your rating, your text and your photo if you add one. Nothing is published until I approve it, and I delete reviews I do not publish. Ask me any time to change or remove a published review.',
-     'Nothing else: the public pages have no sign-up, no advertising and no analytics or tracking scripts, and the quick-help chat assistant answers from fixed built-in replies inside your browser — your questions are not sent anywhere.'],
+     'Free guide: if you request a free guide (PDF), I store your name, email address and WhatsApp number, the guide you asked for and the date. With your consent I may contact you about that guide and related lessons; ask me any time to stop and to delete these details.',
+     'Visit statistics: I use Vercel Web Analytics to count page views. It does not use cookies, does not identify you and does not follow you across other websites; it only gives me totals such as the number of visits, pages viewed, country and device type.',
+     'Nothing else: the public pages have no advertising or tracking cookies, and the quick-help chat assistant answers from fixed built-in replies inside your browser — your questions are not sent anywhere.'],
     ['বুকিংয়ের তথ্য: সেশন বুক করলে আপনার নাম, ইমেইল, ঐচ্ছিক ফোন/হোয়াটসঅ্যাপ নম্বর, সেশনের ধরন, নির্বাচিত সময়, টাইমজোন, আপনার লেখা নোট, মিটিং লিংক এবং একটি গোপন ম্যানেজমেন্ট টোকেন সংরক্ষণ করি।',
      'বার্তা: ইমেইল বা হোয়াটসঅ্যাপে যোগাযোগ করলে আপনার পাঠানো বার্তা ও যোগাযোগের তথ্য আমি পাই।',
      'রিভিউ: রিভিউ লিংক থেকে রিভিউ পাঠালে আপনার নাম, বেছে নেওয়া পরিচয় ও সার্ভিস, রেটিং, লেখা এবং (দিলে) ছবি সংরক্ষণ করি। আমি অনুমোদন না করা পর্যন্ত কিছুই প্রকাশ হয় না, আর যে রিভিউ প্রকাশ করি না তা মুছে ফেলি। প্রকাশিত রিভিউ পরিবর্তন বা মুছে ফেলতে যেকোনো সময় আমাকে বলুন।',
-     'এর বাইরে কিছু নয়: পাবলিক পাতায় সাইন-আপ, বিজ্ঞাপন বা অ্যানালিটিক্স/ট্র্যাকিং স্ক্রিপ্ট নেই, এবং দ্রুত-সহায়তা চ্যাট সহকারী আপনার ব্রাউজারের ভেতরের নির্ধারিত উত্তর দেয় — আপনার প্রশ্ন কোথাও পাঠানো হয় না।'] ] },
+     'ফ্রি গাইড: ফ্রি গাইড (PDF) চাইলে আপনার নাম, ইমেইল ঠিকানা, হোয়াটসঅ্যাপ নম্বর, কোন গাইড চেয়েছেন এবং তারিখ সংরক্ষণ করি। আপনার সম্মতিতে ওই গাইড ও সংশ্লিষ্ট ক্লাস নিয়ে আপনার সাথে যোগাযোগ করতে পারি; যেকোনো সময় বন্ধ করতে ও এই তথ্য মুছে ফেলতে বলতে পারেন।',
+     'ভিজিটের পরিসংখ্যান: পেজ ভিউ গোনার জন্য Vercel Web Analytics ব্যবহার করি। এটি কুকি ব্যবহার করে না, আপনাকে শনাক্ত করে না এবং অন্য ওয়েবসাইটে আপনাকে অনুসরণ করে না; শুধু মোট সংখ্যা দেখায়, যেমন ভিজিট, দেখা পাতা, দেশ ও ডিভাইসের ধরন।',
+     'এর বাইরে কিছু নয়: পাবলিক পাতায় বিজ্ঞাপন বা ট্র্যাকিং কুকি নেই, এবং দ্রুত-সহায়তা চ্যাট সহকারী আপনার ব্রাউজারের ভেতরের নির্ধারিত উত্তর দেয় — আপনার প্রশ্ন কোথাও পাঠানো হয় না।'] ] },
   { h: ['How I use it', 'কীভাবে ব্যবহার করি'], p: [
-    ['I use your details only to run your appointment: to create the meeting, send confirmation emails, let you manage or cancel the booking, and to reply to you. I do not sell your information and do not use it for marketing without asking you.'],
-    ['আপনার তথ্য শুধু অ্যাপয়েন্টমেন্ট পরিচালনায় ব্যবহার করি: মিটিং তৈরি, নিশ্চিতকরণ ইমেইল পাঠানো, বুকিং পরিবর্তন/বাতিলের সুযোগ দেওয়া এবং আপনাকে উত্তর দেওয়া। আপনার তথ্য বিক্রি করি না এবং জিজ্ঞাসা ছাড়া মার্কেটিংয়ে ব্যবহার করি না।'] ] },
+    ['I use your details only to run your appointment: to create the meeting, send confirmation emails, let you manage or cancel the booking, and to reply to you; and, if you requested a free guide and agreed, to follow up about it. I do not sell your information and do not use it for marketing without asking you.'],
+    ['আপনার তথ্য শুধু অ্যাপয়েন্টমেন্ট পরিচালনায় ব্যবহার করি: মিটিং তৈরি, নিশ্চিতকরণ ইমেইল পাঠানো, বুকিং পরিবর্তন/বাতিলের সুযোগ দেওয়া এবং আপনাকে উত্তর দেওয়া; আর ফ্রি গাইড চেয়ে সম্মতি দিলে সে বিষয়ে ফলো-আপ করা। আপনার তথ্য বিক্রি করি না এবং জিজ্ঞাসা ছাড়া মার্কেটিংয়ে ব্যবহার করি না।'] ] },
   { h: ['Services that process data for me', 'যেসব সেবা আমার হয়ে তথ্য প্রক্রিয়া করে'], p: [
     ['To run the site I rely on trusted providers, which may process data only as needed for their service:',
-     '• Vercel — hosting and private storage (Vercel Blob) for site content and bookings.',
+     '• Vercel — hosting, private storage (Vercel Blob) for site content, bookings and guide requests, and cookie-free visit statistics (Web Analytics).',
      '• Jitsi, Google Meet / Google Calendar or Zoom — to create and host your meeting.',
      '• Resend (or a similar email provider) — to send confirmation emails.',
      '• YouTube (privacy-enhanced embeds) and Google Fonts — to show videos and fonts; these providers may receive your IP address when the content loads.',
      '• WhatsApp — only if you choose to message me there.'],
     ['সাইট চালাতে আমি বিশ্বস্ত সেবাদাতার ওপর নির্ভর করি; তারা শুধু নিজ সেবার প্রয়োজনে তথ্য প্রক্রিয়া করতে পারে:',
-     '• Vercel — হোস্টিং এবং সাইট কনটেন্ট ও বুকিংয়ের প্রাইভেট স্টোরেজ (Vercel Blob)।',
+     '• Vercel — হোস্টিং, সাইট কনটেন্ট, বুকিং ও গাইড অনুরোধের প্রাইভেট স্টোরেজ (Vercel Blob) এবং কুকি-ছাড়া ভিজিট পরিসংখ্যান (Web Analytics)।',
      '• জিৎসি, গুগল মিট / গুগল ক্যালেন্ডার বা জুম — আপনার মিটিং তৈরি ও পরিচালনা।',
      '• Resend (বা অনুরূপ ইমেইল সেবা) — নিশ্চিতকরণ ইমেইল পাঠানো।',
      '• ইউটিউব (প্রাইভেসি-বর্ধিত এমবেড) ও গুগল ফন্টস — ভিডিও ও ফন্ট দেখানো; কনটেন্ট লোডের সময় এরা আপনার আইপি ঠিকানা পেতে পারে।',

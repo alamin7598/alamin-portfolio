@@ -17,5 +17,7 @@ export default handle(async (req: Req, res: Res) => {
   const { rev: _rev, savedAt: _savedAt, seeds: _seeds, ...site } = applySeeds({ ...doc.data });
   const a = normalizeSettings(site.appointments);
   site.appointments = { ...a, types: a.types.map(t => ({ ...t, staticLink: '' })) };
+  // Shown only once it has a file; the file itself is only handed out after the visitor fills in the form (api/leads.ts)
+  if (site.content?.leadMagnet) site.content = { ...site.content, leadMagnet: { ...site.content.leadMagnet, enabled: site.content.leadMagnet.enabled === true && !!String(site.content.leadMagnet.fileUrl || '').trim(), fileUrl: '' } };
   return json(res, 200, { configured: true, site }, CACHE);
 });

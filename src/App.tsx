@@ -26,7 +26,7 @@ import { Background3D } from './components/Background3D';
 import { ToolkitRings, TechOrbit, Icon3D } from './components/Showcase';
 import { GreetingPill, ArabicSalam, WelcomePill, HeroStats, HeroCardFx } from './components/HeroExtras';
 import { ServicesSection, FaqSection } from './components/Services';
-import { AtAGlance, ServiceFinder, FloatingBook } from './components/HomeExtras';
+import { AtAGlance, ServiceFinder, FloatingBook, FreeGuide } from './components/HomeExtras';
 import type { SiteSettings } from './data/siteData';
 import { motion, useScroll, useSpring, animate, useInView, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
@@ -1586,6 +1586,7 @@ export default function App() {
       {page === 'home' && <BlogSection lang={language} heading={<SectionHeading subtitle={tl('Blog', 'ব্লগ')} title={tl('Articles & Insights', 'লেখা ও ভাবনা')} />} />}
 
       {page === 'home' && <FaqSection lang={language} heading={<SectionHeading subtitle={tl('Good to know', 'জানতে চান?')} title={tl('Frequently Asked Questions', 'সচরাচর জিজ্ঞাসিত প্রশ্ন')} />} />}
+      {page === 'home' && <FreeGuide lang={language} />}
 
       {/* ===== Contact & booking ===== */}
       <ContactSection booking={<AppointmentSection bare lang={language} settings={site.data.settings} />} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />

@@ -1,3 +1,4 @@
+import { deleteLead, listLeads } from './_lib/leads.js';
 import { handle, json, readBody, origin, HttpError, type Req, type Res } from './_lib/http.js';
 import { isConfigured, getDoc, getDocForUpdate, putDoc, createDoc, ConflictError } from './_lib/store.js';
 import { randomBytes } from 'node:crypto';
@@ -195,6 +196,9 @@ export default handle(async (req: Req, res: Res) => {
   if (action === 'review_reject' && req.method === 'POST') { await rejectPending(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
 
   /* ---- students (admissions) ---- */
+  if (action === 'leads' && req.method === 'GET') return json(res, 200, { leads: await listLeads() });
+  if (action === 'lead_delete' && req.method === 'POST') { await deleteLead(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
+
   if (action === 'students' && req.method === 'GET') return json(res, 200, { students: await listStudents() });
   if (action === 'student_save' && req.method === 'POST') return json(res, 200, { student: await saveStudent((await readBody(req))?.student) });
   if (action === 'student_delete' && req.method === 'POST') { await deleteStudent(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }

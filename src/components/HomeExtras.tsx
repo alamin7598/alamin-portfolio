@@ -203,3 +203,72 @@ export const FloatingBook = ({ enabled }: { enabled: boolean }) => {
 };
 
 export type { ServiceItem };
+
+/* ---------- Free guide (name + email + WhatsApp → download) ---------- */
+export const FreeGuide = ({ lang }: { lang: Lang }) => {
+  const g = useSite().content.leadMagnet;
+  const [f, setF] = useState({ name: '', email: '', whatsapp: '', website: '', consent: false });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [file, setFile] = useState('');
+  if (!g.enabled) return null;
+  const points = g.points[lang] ?? g.points.en;
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!f.consent) { setErr(tl('Please tick the box to continue.', 'চালিয়ে যেতে বক্সে টিক দিন।', 'يرجى وضع علامة في المربع للمتابعة.')); return; }
+    setBusy(true); setErr('');
+    try {
+      const r = await fetch('/api/leads?action=submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, lang }) });
+      const j = await r.json().catch(() => ({}));
+      const byCode: Record<string, string> = {
+        bad_name: tl('Please enter your name.', 'আপনার নাম লিখুন।', 'يرجى إدخال اسمك.'),
+        bad_email: tl('Please enter a valid email address.', 'সঠিক ইমেইল ঠিকানা লিখুন।', 'يرجى إدخال بريد إلكتروني صحيح.'),
+        bad_whatsapp: tl('Please enter your WhatsApp number.', 'আপনার হোয়াটসঅ্যাপ নম্বর লিখুন।', 'يرجى إدخال رقم واتساب.'),
+        rate_limited: tl('Too many tries. Please try again later.', 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।', 'محاولات كثيرة. حاول لاحقًا.'),
+      };
+      if (!r.ok) throw new Error(byCode[j.code] || tl('Something went wrong. Please try again.', 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'حدث خطأ. حاول مرة أخرى.'));
+      setFile(j.fileUrl);
+      window.open(j.fileUrl, '_blank', 'noopener');
+    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const field = 'w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-fuchsia-500 dark:border-white/15 dark:bg-white/5 dark:text-white';
+  return (
+    <section id="free-guide" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+      <div className="container-site">
+        <div className="grid gap-8 overflow-hidden rounded-[2rem] border border-fuchsia-300/40 bg-gradient-to-br from-purple-600/10 via-fuchsia-500/5 to-amber-400/10 p-6 sm:p-10 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
+          <div className="flex gap-6">
+            {g.cover && <img src={g.cover} alt="" loading="lazy" className="hidden h-48 w-36 shrink-0 rounded-xl object-cover shadow-2xl shadow-fuchsia-900/30 sm:block" />}
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-3 py-1 text-[12.5px] font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-300"><Download size={13} />{tl('Free PDF', 'ফ্রি PDF', 'PDF مجاني')}</span>
+              <h2 className="mt-3 font-display text-[clamp(1.5rem,1.1rem+1.4vw,2.2rem)] font-bold leading-tight text-slate-900 dark:text-white">{pickL(g.title, lang)}</h2>
+              <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-slate-300">{pickL(g.desc, lang)}</p>
+              {points.length > 0 && <ul className="mt-4 space-y-2">{points.map(p => <li key={p} className="flex items-start gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200"><Sparkles size={15} className="mt-0.5 shrink-0 text-fuchsia-500" />{p}</li>)}</ul>}
+            </div>
+          </div>
+          {file ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-emerald-400/40 bg-white/70 p-8 text-center dark:bg-white/5">
+              <div className="text-4xl">🎉</div>
+              <p className="mt-3 text-lg font-bold text-slate-900 dark:text-white">{tl('Thank you! Your guide is ready.', 'ধন্যবাদ! আপনার গাইড প্রস্তুত।', 'شكرًا لك! دليلك جاهز.')}</p>
+              <a href={file} target="_blank" rel="noopener" className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-6 py-3 text-sm font-bold text-white shadow-lg"><Download size={16} />{tl('Download the PDF', 'PDF ডাউনলোড করুন', 'تنزيل ملف PDF')}</a>
+            </div>
+          ) : (
+            <form onSubmit={submit} className="space-y-3 rounded-2xl border border-slate-200 bg-white/80 p-5 shadow-xl dark:border-white/10 dark:bg-[#12042b]/80 sm:p-6">
+              <input className={field} required autoComplete="name" placeholder={tl('Your name', 'আপনার নাম', 'اسمك')} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
+              <input className={field} required type="email" autoComplete="email" placeholder={tl('Email address', 'ইমেইল ঠিকানা', 'البريد الإلكتروني')} value={f.email} onChange={e => setF({ ...f, email: e.target.value })} />
+              <input className={field} required type="tel" autoComplete="tel" placeholder={tl('WhatsApp number', 'হোয়াটসঅ্যাপ নম্বর', 'رقم واتساب')} value={f.whatsapp} onChange={e => setF({ ...f, whatsapp: e.target.value })} />
+              <input tabIndex={-1} aria-hidden="true" autoComplete="off" className="hidden" value={f.website} onChange={e => setF({ ...f, website: e.target.value })} />
+              <label className="flex items-start gap-2.5 text-[13px] leading-snug text-slate-600 dark:text-slate-300">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-fuchsia-600" checked={f.consent} onChange={e => setF({ ...f, consent: e.target.checked })} />
+                <span>{tl('I agree that Al Amin may contact me by email or WhatsApp about this guide and related lessons. ', 'আমি সম্মতি দিচ্ছি যে এই গাইড ও সংশ্লিষ্ট ক্লাস নিয়ে আল আমিন আমাকে ইমেইল বা হোয়াটসঅ্যাপে যোগাযোগ করতে পারেন। ', 'أوافق على أن يتواصل معي الأمين عبر البريد أو واتساب بخصوص هذا الدليل والدروس ذات الصلة. ')}
+                  <a href="/#privacy" className="font-semibold text-fuchsia-600 underline dark:text-fuchsia-300">{tl('Privacy Policy', 'প্রাইভেসি পলিসি', 'سياسة الخصوصية')}</a></span>
+              </label>
+              {err && <p className="text-sm font-semibold text-rose-600 dark:text-rose-400">{err}</p>}
+              <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/25 hover:brightness-110 disabled:opacity-60">
+                <Download size={16} />{busy ? tl('Please wait…', 'অপেক্ষা করুন…', 'يرجى الانتظار…') : pickL(g.button, lang)}</button>
+            </form>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+};
