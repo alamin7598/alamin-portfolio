@@ -60,7 +60,7 @@ export const addLead = async (l: { name: string; email: string; whatsapp: string
     if (i?.resend?.from) void sendMail(i, i.resend.from.replace(/^.*<|>.*$/g, ''), `New guide download: ${l.name}`,
       `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px"><h2>New free-guide download</h2>
 <p><b>${esc(l.name)}</b> &lt;${esc(l.email)}&gt; · WhatsApp ${esc(l.whatsapp)}</p><p>Guide: ${esc(guide)}</p>
-<p><a href="${origin}/admin">Open the dashboard</a></p></div>`);
+<p><a href="${origin}/#admin">Open the dashboard</a></p></div>`);
   }
 };
 
