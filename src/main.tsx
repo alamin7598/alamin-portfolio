@@ -8,6 +8,6 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
     {/* Visitor counts (Vercel → Analytics). The private dashboard is never counted. */}
-    <Analytics beforeSend={e => (new URL(e.url).pathname.startsWith('/admin') ? null : e)} />
+    <Analytics beforeSend={e => (window.location.hash.startsWith('#admin') || new URL(e.url).hash.startsWith('#admin') ? null : e)} />
   </StrictMode>,
 );
