@@ -781,6 +781,8 @@ export const BackupPage = ({ doc, update, flash }: P) => {
 /* Full backup: every stored document, fetched and restored in small batches (see api/_lib/backup.ts). */
 type FullBackup = { format: 'portfolio-full-backup'; version: 1; createdAt: string; docs: Record<string, unknown> };
 const AUTH_DOC = 'private/auth.json';
+/** Largest single restore request the server accepts (RESTORE_MAX_BYTES in api/admin.ts). */
+const RESTORE_MAX_BYTES = 4_000_000;
 const heavy = (p: string) => p.startsWith('gallery/') || p.startsWith('reviews/');
 
 const FullBackupCard = ({ flash }: Flash) => {
@@ -826,13 +828,18 @@ const FullBackupCard = ({ flash }: Flash) => {
       const summary = `${count('bookings/')} bookings, ${count('blog/posts/')} blog posts, ${count('gallery/')} photos, ${paths.length} items in total, from ${new Date(j.createdAt).toLocaleString()}`;
       const typed = window.prompt(`Restore ${summary}?\n\nItems with the same name are replaced by the copy in the file. Your password becomes the one you had when this backup was made.\n\nType RESTORE to continue.`);
       if (typed?.trim().toUpperCase() !== 'RESTORE') return;
-      setBusy('Restoring…');
-      // Batches under ~800 KB; the login goes last, on its own.
+      // Batches of up to ~800 KB as sent (UTF-8 bytes: a Bangla or Arabic letter is 2-3 bytes); the login goes
+      // last, on its own. Every size is checked before anything is written, so a restore never stops half-way.
       const order = paths.filter(p => p !== AUTH_DOC).concat(paths.includes(AUTH_DOC) ? [AUTH_DOC] : []);
+      const utf8 = new TextEncoder();
+      const bytesOf = (p: string) => utf8.encode(JSON.stringify({ [p]: j.docs[p] })).length;
+      const tooBig = order.find(p => bytesOf(p) > RESTORE_MAX_BYTES - 1_000);
+      if (tooBig) throw new Error(`"${tooBig}" is larger than one upload can carry (${Math.round(RESTORE_MAX_BYTES / 1e6)} MB). Nothing was restored.`);
+      setBusy('Restoring…');
       const batches: Record<string, unknown>[] = [];
       let cur: Record<string, unknown> = {}; let size = 0;
       for (const p of order) {
-        const n = JSON.stringify(j.docs[p]).length;
+        const n = bytesOf(p);
         if (Object.keys(cur).length && (size + n > 800_000 || Object.keys(cur).length >= 20 || p === AUTH_DOC)) { batches.push(cur); cur = {}; size = 0; }
         cur[p] = j.docs[p]; size += n;
       }

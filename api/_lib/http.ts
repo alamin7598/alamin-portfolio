@@ -11,7 +11,8 @@ export const json = (res: Res, status: number, body: unknown, headers: Record<st
   res.send(JSON.stringify(body));
 };
 
-export const readBody = async (req: Req): Promise<any> => {
+/** Parsed JSON body. `maxBytes` caps a streamed body (Vercel parses bodies itself, up to 4.5 MB). */
+export const readBody = async (req: Req, maxBytes = 1_500_000): Promise<any> => {
   if (req.body && typeof req.body === 'object') return req.body;
   if (typeof req.body === 'string' && req.body) {
     try { return JSON.parse(req.body); } catch { return {}; }
@@ -21,7 +22,7 @@ export const readBody = async (req: Req): Promise<any> => {
   for await (const c of req as any) {
     const b = Buffer.isBuffer(c) ? c : Buffer.from(c);
     size += b.length;
-    if (size > 1_500_000) throw new HttpError(413, 'Payload too large');
+    if (size > maxBytes) throw new HttpError(413, 'Payload too large');
     chunks.push(b);
   }
   const raw = Buffer.concat(chunks).toString('utf8');

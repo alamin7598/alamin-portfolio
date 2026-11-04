@@ -47,7 +47,10 @@ const compile = (src) => {
   while ((m = token.exec(src))) { out += lit(src.slice(last, m.index)) + `(?<${m[1]}>${m[2] || '[^/]+'})`; last = token.lastIndex; }
   return new RegExp('^' + out + lit(src.slice(last)) + '$');
 };
-const fill = (dest, groups) => dest.replace(/:([a-zA-Z_]\w*)/g, (_, n) => encodeURIComponent(groups?.[n] ?? ''));
+// URL paths stay percent-encoded (a Bangla slug arrives as %E0%A6…): decode the captured value once
+// before encoding it into the destination, or it would be encoded twice and never match.
+const decode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+const fill = (dest, groups) => dest.replace(/:([a-zA-Z_]\w*)/g, (_, n) => encodeURIComponent(decode(groups?.[n] ?? '')));
 const rewrites = (vercel.rewrites || []).map((r) => ({ re: compile(r.source), dest: r.destination }));
 const redirects = (vercel.redirects || []).map((r) => ({ re: compile(r.source), dest: r.destination, code: r.permanent ? 308 : 307 }));
 
