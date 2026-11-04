@@ -6,5 +6,6 @@ import { spawnSync } from 'node:child_process';
 
 if (process.env.VERCEL || process.env.SKIP_INSTALL_BUILD === '1') process.exit(0);
 
-const r = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], { stdio: 'inherit' });
+// Through a shell: on Windows npm is npm.cmd, which Node only starts via a shell. Fixed command, no input.
+const r = spawnSync('npm run build', { stdio: 'inherit', shell: true });
 process.exit(r.status ?? 1);

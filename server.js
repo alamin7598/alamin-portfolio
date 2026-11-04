@@ -11,7 +11,8 @@ const built = existsSync(path.join(root, 'dist', 'index.html')) && existsSync(pa
 
 if (!built) {
   console.log('No build found: running "npm run build" first…');
-  const r = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], { cwd: root, stdio: 'inherit' });
+  // Through a shell: on Windows npm is npm.cmd, which Node only starts via a shell. Fixed command, no input.
+  const r = spawnSync('npm run build', { cwd: root, stdio: 'inherit', shell: true });
   if (r.status !== 0) {
     console.error('Build failed; the site cannot start.');
     process.exit(r.status || 1);
