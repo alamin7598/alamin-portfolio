@@ -171,4 +171,10 @@ const server = http.createServer(async (req, res) => {
 });
 
 const port = Number(process.env.PORT || 3000);
-server.listen(port, () => console.log(`Portfolio running on port ${port}; data in ${process.env.LOCAL_STORE_DIR}`));
+const storage = () => {
+  const d = String(process.env.DB_DRIVER || '').toLowerCase();
+  if (['mysql', 'mariadb', 'postgres', 'postgresql', 'supabase'].includes(d)) return `${d} database (DATABASE_URL${process.env.DATABASE_URL ? '' : ' MISSING'})`;
+  if (d === 'blob') return 'Vercel Blob';
+  return process.env.LOCAL_STORE_DIR;
+};
+server.listen(port, () => console.log(`Portfolio running on port ${port}; data in ${storage()}`));

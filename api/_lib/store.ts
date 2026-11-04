@@ -1,12 +1,16 @@
 /**
- * Tiny JSON document store.
- *  - Vercel: private Vercel Blob store (needs BLOB_READ_WRITE_TOKEN, created by connecting a Blob store to the project).
- *  - Own server (Hostinger Node.js, see server/index.mjs) and local dev: a folder on disk when LOCAL_STORE_DIR is set.
- *    Run a single Node process: the file backend serialises writes inside one process only.
+ * Tiny JSON document store with one interface and four backends, chosen by DB_DRIVER:
+ *  - file      a folder on disk (LOCAL_STORE_DIR). Own server (Hostinger) and local dev. Run a single Node process.
+ *  - blob      private Vercel Blob store (BLOB_READ_WRITE_TOKEN).
+ *  - mysql     Hostinger MySQL / any MySQL or MariaDB (DATABASE_URL), see sql.ts.
+ *  - postgres  Supabase / Neon / any Postgres (DATABASE_URL); "supabase" is accepted as an alias.
+ * Without DB_DRIVER the old rule applies: LOCAL_STORE_DIR → file, else BLOB_READ_WRITE_TOKEN → blob.
+ * Moving between backends: Dashboard → Backup → Download full backup, change DB_DRIVER, Restore full backup.
  */
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
+import { sqlStore, type SqlKind } from './sql.js';
 
 export type Doc<T> = { data: T; etag: string };
 
@@ -14,7 +18,17 @@ export class ConflictError extends Error {}
 export class NotConfiguredError extends Error {}
 
 const localDir = () => process.env.LOCAL_STORE_DIR || '';
-export const isConfigured = () => !!(localDir() || process.env.BLOB_READ_WRITE_TOKEN);
+export type Driver = 'file' | 'blob' | 'mysql' | 'postgres';
+/** The backend in use, or '' when none is set up. */
+export const driver = (): Driver | '' => {
+  const d = String(process.env.DB_DRIVER || '').trim().toLowerCase();
+  if (d === 'mysql' || d === 'mariadb') return process.env.DATABASE_URL ? 'mysql' : '';
+  if (d === 'postgres' || d === 'postgresql' || d === 'supabase') return process.env.DATABASE_URL ? 'postgres' : '';
+  if (d === 'file') return localDir() ? 'file' : '';
+  if (d === 'blob') return process.env.BLOB_READ_WRITE_TOKEN ? 'blob' : '';
+  return localDir() ? 'file' : process.env.BLOB_READ_WRITE_TOKEN ? 'blob' : '';
+};
+export const isConfigured = () => !!driver();
 const need = () => { if (!isConfigured()) throw new NotConfiguredError('Storage is not connected'); };
 
 const etagOf = (s: string) => createHash('sha1').update(s).digest('hex');
@@ -187,8 +201,38 @@ const MEMO_MAX = 400;
 const writes = new Map<string, number>();
 const forget = (p: string) => { memo.delete(p); writes.set(p, (writes.get(p) || 0) + 1); };
 
+/* ---------- SQL backends (mysql / postgres) ---------- */
+const sql = () => sqlStore(driver() as SqlKind);
+const sget = async <T>(p: string): Promise<Doc<T> | null> => {
+  const row = await (await sql()).get(p);
+  return row ? { data: JSON.parse(row.data) as T, etag: row.etag } : null;
+};
+const sput = async (p: string, data: unknown, opts: { create?: boolean; ifMatch?: string }) => {
+  const db = await sql();
+  const raw = JSON.stringify(data);
+  const etag = etagOf(raw);
+  if (opts.create) { if (!(await db.insert(p, raw, etag))) throw new ConflictError(p); return; }
+  if (opts.ifMatch) { if (!(await db.update(p, raw, etag, opts.ifMatch))) throw new ConflictError(p); return; }
+  await db.upsert(p, raw, etag);
+};
+
+/** Each backend behind one shape; file writes are serialised inside the process. */
+const backend = () => {
+  const d = driver();
+  if (d === 'file') return {
+    get: <T>(p: string) => serial(() => lget<T>(p)), getForUpdate: <T>(p: string) => serial(() => lget<T>(p)),
+    put: (p: string, data: unknown, o: { create?: boolean; ifMatch?: string }) => serial(() => lput(p, data, o)),
+    del: (p: string) => serial(() => ldel(p)), list: (prefix: string) => serial(() => llist(prefix)),
+  };
+  if (d === 'mysql' || d === 'postgres') return {
+    get: sget, getForUpdate: sget, put: sput,
+    del: async (p: string) => { await (await sql()).remove(p); }, list: async (prefix: string) => (await sql()).list(prefix),
+  };
+  return { get: bget, getForUpdate: bgetForUpdate, put: bput, del: bdel, list: blist };
+};
+
 /* ---------- public API ---------- */
-export const getDoc = async <T>(p: string): Promise<Doc<T> | null> => { need(); return localDir() ? serial(() => lget<T>(p)) : bget<T>(p); };
+export const getDoc = async <T>(p: string): Promise<Doc<T> | null> => { need(); return backend().get<T>(p); };
 /** getDoc through the short cache. Returns a copy, so callers may change it freely. */
 export const getDocCached = async <T>(p: string, ttlMs = 15_000): Promise<Doc<T> | null> => {
   need();
@@ -204,18 +248,18 @@ export const getDocCached = async <T>(p: string, ttlMs = 15_000): Promise<Doc<T>
   return doc ? structuredClone(doc) : null;
 };
 /** Like getDoc, but the returned etag is safe to pass to putDoc({ ifMatch }). Use it for compare-and-set updates. */
-export const getDocForUpdate = async <T>(p: string): Promise<Doc<T> | null> => { need(); return localDir() ? serial(() => lget<T>(p)) : bgetForUpdate<T>(p); };
+export const getDocForUpdate = async <T>(p: string): Promise<Doc<T> | null> => { need(); return backend().getForUpdate<T>(p); };
 export const putDoc = async (p: string, data: unknown, opts: { ifMatch?: string } = {}) => {
   need(); forget(p);
-  try { return await (localDir() ? serial(() => lput(p, data, opts)) : bput(p, data, opts)); } finally { forget(p); }
+  try { return await backend().put(p, data, opts); } finally { forget(p); }
 };
 /** Create only if it does not exist yet. Throws ConflictError otherwise. */
 export const createDoc = async (p: string, data: unknown) => {
   need(); forget(p);
-  try { return await (localDir() ? serial(() => lput(p, data, { create: true })) : bput(p, data, { create: true })); } finally { forget(p); }
+  try { return await backend().put(p, data, { create: true }); } finally { forget(p); }
 };
 export const deleteDoc = async (p: string) => {
   need(); forget(p);
-  try { return await (localDir() ? serial(() => ldel(p)) : bdel(p)); } finally { forget(p); }
+  try { return await backend().del(p); } finally { forget(p); }
 };
-export const listDocs = async (prefix: string) => { need(); return localDir() ? serial(() => llist(prefix)) : blist(prefix); };
+export const listDocs = async (prefix: string) => { need(); return backend().list(prefix); };
