@@ -260,7 +260,7 @@ export const FreeGuide = ({ lang }: { lang: Lang }) => {
               <label className="flex items-start gap-2.5 text-[13px] leading-snug text-slate-600 dark:text-slate-300">
                 <input type="checkbox" className="mt-0.5 h-4 w-4 accent-fuchsia-600" checked={f.consent} onChange={e => setF({ ...f, consent: e.target.checked })} />
                 <span>{tl('I agree that Al Amin may contact me by email or WhatsApp about this guide and related lessons. ', 'আমি সম্মতি দিচ্ছি যে এই গাইড ও সংশ্লিষ্ট ক্লাস নিয়ে আল আমিন আমাকে ইমেইল বা হোয়াটসঅ্যাপে যোগাযোগ করতে পারেন। ', 'أوافق على أن يتواصل معي الأمين عبر البريد أو واتساب بخصوص هذا الدليل والدروس ذات الصلة. ')}
-                  <a href="/#privacy" className="font-semibold text-fuchsia-600 underline dark:text-fuchsia-300">{tl('Privacy Policy', 'প্রাইভেসি পলিসি', 'سياسة الخصوصية')}</a></span>
+                  <a href="/privacy" className="font-semibold text-fuchsia-600 underline dark:text-fuchsia-300">{tl('Privacy Policy', 'প্রাইভেসি পলিসি', 'سياسة الخصوصية')}</a></span>
               </label>
               {err && <p className="text-sm font-semibold text-rose-600 dark:text-rose-400">{err}</p>}
               <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/25 hover:brightness-110 disabled:opacity-60">

@@ -1,6 +1,6 @@
-import { SAMPLE_REVIEWS } from '../../shared/reviews';
+import { SAMPLE_REVIEWS } from '../../shared/reviews.js';
 export type { Lang } from '../i18n';
-import { SEED_PROJECTS } from '../../shared/projectSeeds';
+import { SEED_PROJECTS } from '../../shared/projectSeeds.js';
 export type Bi<T = string> = { en: T; bn: T; ar?: T };
 
 /** Project category id. The built-in ones are below; the owner can add more from the dashboard. */

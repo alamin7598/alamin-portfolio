@@ -3,6 +3,10 @@ import {createRoot} from 'react-dom/client';
 import { Analytics } from '@vercel/analytics/react';
 import App from './App.tsx';
 import './index.css';
+import { registerWebMcp } from './agent/webmcp';
+
+// Read-only tools for in-browser AI agents (no effect without navigator.modelContext)
+registerWebMcp();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

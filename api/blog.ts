@@ -1,8 +1,9 @@
 import { handle, json, origin, readBody, HttpError, type Req, type Res } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
-import { checkApiKey, loadPublicIndex, loadPublicPost, savePost } from './_lib/blog.js';
+import { checkApiKey, loadPublicIndex, loadPublicPost, loadPublicPost as loadPost, savePost } from './_lib/blog.js';
 import { isLive } from '../shared/blog.js';
-import { SITE_PAGES, archivePage, articlePage, loadShell, notFoundPage, rss, sitemap, sitePage } from './_lib/seo.js';
+import { SITE_PAGES, archivePage, articlePage, homePage, loadShell, notFoundPage, rss, sitemap, sitePage } from './_lib/seo.js';
+import { MD_PAGES, blogIndexMarkdown, llmsTxt, loadAgentData, loadLivePosts, pageMarkdown, postMarkdown, toMarkdown, type MdPage } from './_lib/agent.js';
 
 /**
  * Public blog:
@@ -24,16 +25,49 @@ const send = (res: Res, status: number, type: string, body: string, cache = 'pub
 
 export default handle(async (req: Req, res: Res) => {
   const action = String(req.query.action || '');
+  // Read-only actions answer HEAD like GET (uptime checks, link validators); the body is dropped for HEAD.
+  const read = req.method === 'GET' || req.method === 'HEAD';
   const site = origin(req);
 
-  // Main-site detail pages (/about, /teaching …): the app's HTML with that page's own head.
-  if (action === 'site' && req.method === 'GET') {
+  // Pages that also have a Markdown version: browsers must never get one from a shared cache for the other.
+  const NEGOTIATED = 'public, max-age=0, must-revalidate';
+
+  // Home and detail pages (/, /about, /contact, /privacy …): the app's HTML with the page's own head, h1 and content.
+  if (action === 'site' && read) {
     const key = String(req.query.p || '');
-    if (!SITE_PAGES[key]) throw new HttpError(404, 'Not found', 'not_found');
-    return send(res, 200, 'text/html; charset=utf-8', sitePage(await loadShell(site), site, key));
+    if (key !== 'home' && !SITE_PAGES[key]) throw new HttpError(404, 'Not found', 'not_found');
+    res.setHeader('Vary', 'Accept');
+    const [html, data] = await Promise.all([loadShell(site), loadAgentData()]);
+    if (key === 'home') return send(res, 200, 'text/html; charset=utf-8', homePage(html, site, data, await loadLivePosts()), NEGOTIATED);
+    return send(res, 200, 'text/html; charset=utf-8', sitePage(html, site, key, data), NEGOTIATED);
   }
 
-  if ((action === 'page' || action === 'sitemap' || action === 'rss') && req.method === 'GET') {
+  // Markdown for agents: "Accept: text/markdown" on a page (neg=1, never cached by shared caches) or /<page>.md
+  if (action === 'md' && read) {
+    const key = String(req.query.p || '');
+    const cache = req.query.neg ? 'private, no-store' : 'public, max-age=0, s-maxage=300';
+    res.setHeader('Vary', 'Accept');
+    const md = 'text/markdown; charset=utf-8';
+    if (key === 'blog' || key === 'post') {
+      const posts = await loadLivePosts();
+      if (key === 'blog') return send(res, 200, md, blogIndexMarkdown(site, posts), cache);
+      const hit = posts.find(p => p.slug === String(req.query.slug || '').toLowerCase());
+      const post = hit ? await loadPost(hit.id).catch(() => null) : null;
+      if (!post || !isLive(post)) return send(res, 404, md, toMarkdown(site, '/blog', 'Article not found', `See all articles: ${site}/blog.md`), 'no-store');
+      return send(res, 200, md, postMarkdown(site, post), cache);
+    }
+    if (!(MD_PAGES as readonly string[]).includes(key)) throw new HttpError(404, 'Not found', 'not_found');
+    const data = await loadAgentData();
+    const page = pageMarkdown(site, key as MdPage, data, key === 'home' ? await loadLivePosts() : []);
+    return send(res, 200, md, toMarkdown(site, key === 'home' ? '/' : `/${key}`, page.title, page.body), cache);
+  }
+
+  if (action === 'llms' && read) {
+    const [data, posts] = await Promise.all([loadAgentData(), loadLivePosts()]);
+    return send(res, 200, 'text/plain; charset=utf-8', llmsTxt(site, data, posts), 'public, max-age=0, s-maxage=300');
+  }
+
+  if ((action === 'page' || action === 'sitemap' || action === 'rss') && read) {
     const now = Date.now();
     const posts = isConfigured() ? (await loadPublicIndex()).filter(p => isLive(p, now)) : [];
     if (action === 'sitemap') return send(res, 200, 'application/xml; charset=utf-8', sitemap(site, posts));
@@ -47,17 +81,17 @@ export default handle(async (req: Req, res: Res) => {
     return send(res, 200, 'text/html; charset=utf-8', articlePage(html, site, post));
   }
   if (!isConfigured()) {
-    if (req.method === 'GET') return json(res, 200, { posts: [] }, { 'Cache-Control': 'public, s-maxage=30' });
+    if (read) return json(res, 200, { posts: [] }, { 'Cache-Control': 'public, s-maxage=30' });
     throw new HttpError(503, 'Storage is not connected', 'not_configured');
   }
 
-  if (action === 'list' && req.method === 'GET') {
+  if (action === 'list' && read) {
     const now = Date.now();
     const posts = (await loadPublicIndex()).filter(p => isLive(p, now));
     return json(res, 200, { posts }, { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' });
   }
 
-  if (action === 'post' && req.method === 'GET') {
+  if (action === 'post' && read) {
     const slug = String(req.query.slug || '');
     const hit = (await loadPublicIndex()).find(p => p.slug === slug);
     const post = hit && isLive(hit) ? await loadPublicPost(hit.id) : null;

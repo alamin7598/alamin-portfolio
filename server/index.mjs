@@ -51,8 +51,16 @@ const compile = (src) => {
 // before encoding it into the destination, or it would be encoded twice and never match.
 const decode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 const fill = (dest, groups) => dest.replace(/:([a-zA-Z_]\w*)/g, (_, n) => encodeURIComponent(decode(groups?.[n] ?? '')));
-const rewrites = (vercel.rewrites || []).map((r) => ({ re: compile(r.source), dest: r.destination }));
+/** Vercel "has" conditions (only header ones are used here): the value is a regular expression. */
+const hasOk = (req, has) => (has || []).every((h) => {
+  if (h.type !== 'header') return false;
+  const v = req.headers[String(h.key).toLowerCase()];
+  if (v === undefined) return false;
+  return h.value === undefined || new RegExp(`^${h.value}$`, 'i').test(String(v));
+});
+const rewrites = (vercel.rewrites || []).map((r) => ({ re: compile(r.source), dest: r.destination, has: r.has }));
 const redirects = (vercel.redirects || []).map((r) => ({ re: compile(r.source), dest: r.destination, code: r.permanent ? 308 : 307 }));
+const headerRules = (vercel.headers || []).map((r) => ({ re: compile(r.source), headers: r.headers }));
 
 /* ---------- API handlers ---------- */
 const handlers = new Map();
@@ -120,11 +128,17 @@ const server = http.createServer(async (req, res) => {
       if (m) { res.statusCode = r.code; res.setHeader('Location', fill(r.dest, m.groups) + url.search); res.end(); return; }
     }
 
+    // Response headers from vercel.json (Link, Vary …), matched on the address the visitor asked for
+    for (const r of headerRules) {
+      const m = r.re.exec(pathname);
+      if (m) for (const h of r.headers) res.setHeader(h.key, fill(h.value, m.groups).replace(/%2F/gi, '/'));
+    }
+
     // Rewrites: the destination's query plus the visitor's own (like Vercel)
     let query = Object.fromEntries(url.searchParams.entries());
     for (const r of rewrites) {
       const m = r.re.exec(pathname);
-      if (!m) continue;
+      if (!m || !hasOk(req, r.has)) continue;
       const dest = new URL(fill(r.dest, m.groups), 'http://localhost');
       pathname = dest.pathname;
       query = { ...query, ...Object.fromEntries(dest.searchParams.entries()) };
