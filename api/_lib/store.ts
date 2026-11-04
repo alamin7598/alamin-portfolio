@@ -92,11 +92,21 @@ const blob = async () => import('@vercel/blob');
  */
 const auth = () => (process.env.BLOB_READ_WRITE_TOKEN ? { token: process.env.BLOB_READ_WRITE_TOKEN } : {});
 
-/** get() only reports "403 Forbidden"; head() names the reason (suspended store, OIDC, access…). Log it. */
+/**
+ * get() only reports "403 Forbidden". Log what the store itself says: head() names a suspended store or an
+ * access problem; if head() works, download the blob again with and without the uncached flag and log the
+ * status and error text (never the content of a successful download).
+ */
 const explain = async (p: string, e: unknown) => {
   try {
     const { head } = await blob();
-    await head(p, auth());
+    const meta = await head(p, auth());
+    const token = process.env.BLOB_READ_WRITE_TOKEN;
+    for (const [label, url] of [['uncached', `${meta.url}?cache=0`], ['cached', meta.url]] as const) {
+      const r = await fetch(url, token ? { headers: { authorization: `Bearer ${token}` } } : {});
+      const why = r.ok ? '' : (await r.text()).replace(/\s+/g, ' ').slice(0, 300);
+      console.error(`Blob download of ${p} (${label}): ${r.status} ${r.headers.get('x-vercel-error') || ''} ${why}`);
+    }
   } catch (h: any) {
     console.error(`Blob read of ${p} failed: ${h?.name || 'Error'}: ${h?.message || h}`);
   }
