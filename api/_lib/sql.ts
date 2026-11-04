@@ -31,16 +31,24 @@ const url = () => {
   return u;
 };
 
+/**
+ * Setup failed (no rights to create the table, wrong database …): close this pool before the error goes up.
+ * The next request retries with a new pool, so an unclosed one would leave its connections open each time.
+ */
+const closeOnFailure = async <T>(pool: { end(): Promise<unknown> }, setup: () => Promise<T>) => {
+  try { return await setup(); } catch (e) { await pool.end().catch(() => {}); throw e; }
+};
+
 /* ---------------- MySQL / MariaDB ---------------- */
 const mysqlStore = async (): Promise<SqlStore> => {
   const mysql = await import('mysql2/promise');
   const pool = mysql.createPool({ uri: url(), connectionLimit: 4, charset: 'utf8mb4', supportBigNumbers: true });
-  await pool.query(`CREATE TABLE IF NOT EXISTS documents (
+  await closeOnFailure(pool, () => pool.query(`CREATE TABLE IF NOT EXISTS documents (
     path VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
     data LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     etag CHAR(40) CHARACTER SET ascii NOT NULL,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-  ) ENGINE=InnoDB`);
+  ) ENGINE=InnoDB`));
   const q = async (sql: string, params: unknown[]) => (await pool.query(sql, params))[0] as any;
   return {
     async get(p) { const rows = await q('SELECT data, etag FROM documents WHERE path = ?', [p]); return rows[0] || null; },
@@ -67,14 +75,14 @@ const postgresStore = async (): Promise<SqlStore> => {
   const local = /@(localhost|127\.0\.0\.1)(:|\/)/.test(u);
   // Hosted Postgres needs TLS; Supabase's pooler certificate chain is not in Node's store, so verify-full is not used.
   const pool = new pg.Pool({ connectionString: u, max: 3, ssl: local || /sslmode=disable/.test(u) ? false : { rejectUnauthorized: false } });
-  await pool.query(`CREATE SCHEMA IF NOT EXISTS portfolio;
+  await closeOnFailure(pool, () => pool.query(`CREATE SCHEMA IF NOT EXISTS portfolio;
     CREATE TABLE IF NOT EXISTS portfolio.documents (
       path TEXT PRIMARY KEY,
       data TEXT NOT NULL,
       etag TEXT NOT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
-    ALTER TABLE portfolio.documents ENABLE ROW LEVEL SECURITY;`);
+    ALTER TABLE portfolio.documents ENABLE ROW LEVEL SECURITY;`));
   const q = async (sql: string, params: unknown[]) => pool.query(sql, params);
   return {
     async get(p) { const r = await q('SELECT data, etag FROM portfolio.documents WHERE path = $1', [p]); return r.rows[0] || null; },
