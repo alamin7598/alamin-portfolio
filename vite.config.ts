@@ -11,6 +11,20 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          // Libraries change rarely: separate files stay cached in the browser when only site code changes.
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) return undefined;
+            if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+            if (/node_modules\/(motion|motion-dom|motion-utils|framer-motion)\//.test(id)) return 'motion';
+            if (id.includes('node_modules/lucide-react/')) return 'icons';
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       proxy: { '/api': 'http://localhost:3001' },
       // HMR can be disabled with DISABLE_HMR=true.

@@ -14,13 +14,19 @@ const jsonLd = (o: unknown) => JSON.stringify(o).replace(/</g, '\\u003c');
 const abs = (origin: string, u: string) => (!u ? '' : /^https?:\/\//i.test(u) ? u : origin + (u.startsWith('/') ? u : '/' + u));
 const en = (b: { en: string; bn: string }) => pick(b, 'en');
 
-/** The built index.html, fetched once per instance from this same deployment. */
+/**
+ * The built index.html, loaded once per instance: from disk on our own Node server (STATIC_DIR is set by
+ * server/index.mjs), otherwise fetched from this same deployment.
+ */
 let shell: Promise<string> | null = null;
 export const loadShell = (origin: string) => {
-  shell ??= fetch(`${origin}/index.html`, { headers: { 'x-blog-shell': '1' } }).then(r => {
-    if (!r.ok) throw new Error(`index.html ${r.status}`);
-    return r.text();
-  }).catch(e => { shell = null; throw e; });
+  const dir = process.env.STATIC_DIR;
+  shell ??= (dir
+    ? import('node:fs/promises').then(fs => fs.readFile(`${dir}/index.html`, 'utf8'))
+    : fetch(`${origin}/index.html`, { headers: { 'x-blog-shell': '1' } }).then(r => {
+      if (!r.ok) throw new Error(`index.html ${r.status}`);
+      return r.text();
+    })).catch(e => { shell = null; throw e; });
   return shell;
 };
 

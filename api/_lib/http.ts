@@ -11,7 +11,8 @@ export const json = (res: Res, status: number, body: unknown, headers: Record<st
   res.send(JSON.stringify(body));
 };
 
-export const readBody = async (req: Req): Promise<any> => {
+/** Parsed JSON body. `maxBytes` caps a streamed body (Vercel parses bodies itself, up to 4.5 MB). */
+export const readBody = async (req: Req, maxBytes = 1_500_000): Promise<any> => {
   if (req.body && typeof req.body === 'object') return req.body;
   if (typeof req.body === 'string' && req.body) {
     try { return JSON.parse(req.body); } catch { return {}; }
@@ -21,7 +22,7 @@ export const readBody = async (req: Req): Promise<any> => {
   for await (const c of req as any) {
     const b = Buffer.isBuffer(c) ? c : Buffer.from(c);
     size += b.length;
-    if (size > 1_500_000) throw new HttpError(413, 'Payload too large');
+    if (size > maxBytes) throw new HttpError(413, 'Payload too large');
     chunks.push(b);
   }
   const raw = Buffer.concat(chunks).toString('utf8');
@@ -43,7 +44,9 @@ export const getCookie = (req: Req, name: string): string => {
   const header = req.headers.cookie || '';
   for (const part of header.split(';')) {
     const [k, ...v] = part.trim().split('=');
-    if (k === name) return decodeURIComponent(v.join('='));
+    if (k !== name) continue;
+    // A malformed value (a stray "%") must read as "no cookie", not crash the request.
+    try { return decodeURIComponent(v.join('=')); } catch { return ''; }
   }
   return '';
 };
@@ -53,7 +56,14 @@ export const clientIp = (req: Req): string => {
   return fwd || (req.socket && req.socket.remoteAddress) || 'unknown';
 };
 
+/**
+ * The site's public address, used in emails, the Google sign-in redirect and SEO pages.
+ * SITE_URL (e.g. https://portfolio.alamin.us) wins when set: outside Vercel the Host header comes
+ * from the visitor and could otherwise put someone else's domain into links we send out.
+ */
 export const origin = (req: Req): string => {
+  const fixed = String(process.env.SITE_URL || '').trim().replace(/\/+$/, '');
+  if (/^https?:\/\/[^/\s]+$/i.test(fixed)) return fixed;
   const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0];
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
   return `${proto}://${host}`;

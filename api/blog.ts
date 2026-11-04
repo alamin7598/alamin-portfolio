@@ -1,6 +1,6 @@
 import { handle, json, origin, readBody, HttpError, type Req, type Res } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
-import { checkApiKey, loadIndex, loadPost, savePost } from './_lib/blog.js';
+import { checkApiKey, loadPublicIndex, loadPublicPost, savePost } from './_lib/blog.js';
 import { isLive } from '../shared/blog.js';
 import { SITE_PAGES, archivePage, articlePage, loadShell, notFoundPage, rss, sitemap, sitePage } from './_lib/seo.js';
 
@@ -35,14 +35,14 @@ export default handle(async (req: Req, res: Res) => {
 
   if ((action === 'page' || action === 'sitemap' || action === 'rss') && req.method === 'GET') {
     const now = Date.now();
-    const posts = isConfigured() ? (await loadIndex()).filter(p => isLive(p, now)) : [];
+    const posts = isConfigured() ? (await loadPublicIndex()).filter(p => isLive(p, now)) : [];
     if (action === 'sitemap') return send(res, 200, 'application/xml; charset=utf-8', sitemap(site, posts));
     if (action === 'rss') return send(res, 200, 'application/rss+xml; charset=utf-8', rss(site, posts));
     const html = await loadShell(site);
     const slug = String(req.query.slug || '').toLowerCase();
     if (!slug || slug === 'all') return send(res, 200, 'text/html; charset=utf-8', archivePage(html, site, posts, String(req.query.category || '')));
     const hit = posts.find(p => p.slug === slug);
-    const post = hit ? await loadPost(hit.id) : null;
+    const post = hit ? await loadPublicPost(hit.id) : null;
     if (!post || !isLive(post, now)) return send(res, 404, 'text/html; charset=utf-8', notFoundPage(html, site), 'public, s-maxage=60');
     return send(res, 200, 'text/html; charset=utf-8', articlePage(html, site, post));
   }
@@ -53,14 +53,14 @@ export default handle(async (req: Req, res: Res) => {
 
   if (action === 'list' && req.method === 'GET') {
     const now = Date.now();
-    const posts = (await loadIndex()).filter(p => isLive(p, now));
+    const posts = (await loadPublicIndex()).filter(p => isLive(p, now));
     return json(res, 200, { posts }, { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' });
   }
 
   if (action === 'post' && req.method === 'GET') {
     const slug = String(req.query.slug || '');
-    const hit = (await loadIndex()).find(p => p.slug === slug);
-    const post = hit && isLive(hit) ? await loadPost(hit.id) : null;
+    const hit = (await loadPublicIndex()).find(p => p.slug === slug);
+    const post = hit && isLive(hit) ? await loadPublicPost(hit.id) : null;
     if (!post || !isLive(post)) throw new HttpError(404, 'Post not found', 'not_found');
     return json(res, 200, { post }, { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' });
   }

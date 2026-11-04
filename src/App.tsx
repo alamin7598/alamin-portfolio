@@ -7,7 +7,8 @@ const AdminApp = lazy(() => import('./admin/AdminApp').then(m => ({ default: m.A
 import { AppointmentSection, BookingPage, startBooking } from './components/Appointment';
 import { PAGE_PATH, hrefForSection, pageFromPath, type PageKey } from './data/pages';
 import { MediaSection } from './components/MediaSection';
-import { LegalPage } from './components/LegalPage';
+// Whole-screen routes opened from a link: loaded only when visited
+const LegalPage = lazy(() => import('./components/LegalPage').then(m => ({ default: m.LegalPage })));
 import { BlogSection, BlogPage } from './components/Blog';
 import { SiteContext, useSite } from './data/siteContext';
 import { BrandMark, CropImg, brandPhoto } from './components/Brand';
@@ -20,7 +21,7 @@ const SkillsMatrix = React.lazy(() => import('./components/SkillsMatrix').then(m
 import { TrainingTimeline } from './components/Training';
 import { TeachingSection } from './components/Teaching';
 import { ReviewsCarousel } from './components/Reviews';
-import { ReviewFormPage } from './components/ReviewForm';
+const ReviewFormPage = lazy(() => import('./components/ReviewForm').then(m => ({ default: m.ReviewFormPage })));
 import { ContactSection } from './components/ContactSection';
 import { Background3D } from './components/Background3D';
 import { ToolkitRings, TechOrbit, Icon3D } from './components/Showcase';
@@ -1276,7 +1277,7 @@ export default function App() {
   if (route === '#admin') return <Suspense fallback={null}><AdminApp exit={leave} /></Suspense>;
   if (route === '#terms' || route === '#privacy') {
     const kind = route === '#terms' ? 'terms' : 'privacy';
-    return <LegalPage kind={kind} lang={language} settings={site.data.settings} exit={leave} other={() => { window.location.hash = kind === 'terms' ? '#privacy' : '#terms'; }} />;
+    return <Suspense fallback={null}><LegalPage kind={kind} lang={language} settings={site.data.settings} exit={leave} other={() => { window.location.hash = kind === 'terms' ? '#privacy' : '#terms'; }} /></Suspense>;
   }
   if (route.startsWith('#blog/')) {
     const toBlog = () => { window.location.href = '/#blog'; };
@@ -1284,7 +1285,7 @@ export default function App() {
   }
   if (route === '#review') {
     const toReviews = () => { window.location.hash = '#testimonials'; setTimeout(() => document.getElementById('testimonials')?.scrollIntoView(), 80); };
-    return <ReviewFormPage lang={language} exit={toReviews} tools={prefTools} />;
+    return <Suspense fallback={null}><ReviewFormPage lang={language} exit={toReviews} tools={prefTools} /></Suspense>;
   }
   if (route.startsWith('#booking/')) return <BookingPage token={route.slice(9)} lang={language} exit={leave} settings={site.data.settings} />;
 

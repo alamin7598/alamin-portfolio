@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { ConflictError, createDoc, deleteDoc, getDoc, getDocForUpdate, listDocs, putDoc } from './store.js';
+import { ConflictError, createDoc, deleteDoc, getDoc, getDocCached, getDocForUpdate, listDocs, putDoc } from './store.js';
 import { HttpError } from './http.js';
 import { loadIntegrations } from './integrations.js';
 import { createMeeting, deleteMeeting } from './meet.js';
@@ -18,7 +18,8 @@ export type SiteDoc = {
 };
 export const SITE = 'config/site.json';
 
-export const loadSiteDoc = () => getDoc<SiteDoc>(SITE);
+/** Public reads of the site document (a few seconds' cache; the dashboard reads it fresh). */
+export const loadSiteDoc = () => getDocCached<SiteDoc>(SITE, 10_000);
 
 /** Monthly plans are no longer booked directly: swap them for the free trial class (once, when they are still saved). */
 const migrateTypes = (types: AppointmentSettings['types']) => {
@@ -60,7 +61,8 @@ const live = (r: Range) => !r.exp || r.exp > Date.now();
 const loadRanges = async (fromMs: number, toMs: number): Promise<Range[]> => {
   const days: string[] = [];
   for (let t = fromMs - 86400_000; t <= toMs + 86400_000; t += 86400_000) days.push(utcDay(t));
-  const docs = await Promise.all([...new Set(days)].map(d => getDoc<LockDoc>(lockPath(d))));
+  // Calendar views only (cached briefly); reserve() re-checks against the live documents before writing.
+  const docs = await Promise.all([...new Set(days)].map(d => getDocCached<LockDoc>(lockPath(d), 10_000)));
   return docs.flatMap(d => d?.data.ranges || []).filter(live);
 };
 
