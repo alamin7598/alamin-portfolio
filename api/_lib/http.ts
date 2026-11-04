@@ -1,7 +1,20 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 
-export type Req = VercelRequest;
-export type Res = VercelResponse;
+/**
+ * The parts of Vercel's Node request/response helpers the handlers use. Vercel provides them on its
+ * platform; server/index.mjs adds the same ones on our own Node server. Declared here instead of
+ * importing @vercel/node, whose dependency tree pulled outdated packages (undici 5, busboy) into installs.
+ */
+export type Req = IncomingMessage & {
+  query: Record<string, string | string[] | undefined>;
+  body?: unknown;
+};
+export type Res = ServerResponse & {
+  status(code: number): Res;
+  send(body: unknown): Res;
+  json(body: unknown): Res;
+  redirect(statusOrUrl: number | string, url?: string): Res;
+};
 
 export const json = (res: Res, status: number, body: unknown, headers: Record<string, string> = {}) => {
   res.status(status);

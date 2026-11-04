@@ -19,4 +19,9 @@ if (!built) {
   }
 }
 
-await import('./server/index.mjs');
+// No top-level await: hosts that run Node behind LiteSpeed (Hostinger) load the entry file with require(),
+// which cannot load a module that uses top-level await (ERR_REQUIRE_ASYNC_MODULE) and the site answers 503.
+import('./server/index.mjs').catch((e) => {
+  console.error('Server failed to start:', e?.stack || e);
+  process.exit(1);
+});
