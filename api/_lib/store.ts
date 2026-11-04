@@ -85,9 +85,28 @@ const llist = async (prefix: string): Promise<string[]> => {
 /* ---------- blob backend ---------- */
 const blob = async () => import('@vercel/blob');
 
+/**
+ * Always authenticate with the store's read-write token when it is set. Without it, @vercel/blob 2.x
+ * prefers the deployment's OIDC token whenever BLOB_STORE_ID is also set (Vercel adds it when a store
+ * is connected), and that path was refused with 403 on every read from 1 November 2026.
+ */
+const auth = () => (process.env.BLOB_READ_WRITE_TOKEN ? { token: process.env.BLOB_READ_WRITE_TOKEN } : {});
+
+/** get() only reports "403 Forbidden"; head() names the reason (suspended store, OIDC, access…). Log it. */
+const explain = async (p: string, e: unknown) => {
+  try {
+    const { head } = await blob();
+    await head(p, auth());
+  } catch (h: any) {
+    console.error(`Blob read of ${p} failed: ${h?.name || 'Error'}: ${h?.message || h}`);
+  }
+  return e;
+};
+
 const bget = async <T>(p: string): Promise<Doc<T> | null> => {
   const { get } = await blob();
-  const r = await get(p, { access: 'private', useCache: false });
+  let r: Awaited<ReturnType<typeof get>>;
+  try { r = await get(p, { access: 'private', useCache: false, ...auth() }); } catch (e) { throw await explain(p, e); }
   if (!r || r.statusCode !== 200 || !r.stream) return null;
   const text = await new Response(r.stream).text();
   return { data: JSON.parse(text) as T, etag: r.blob.etag };
@@ -103,7 +122,7 @@ const bget = async <T>(p: string): Promise<Doc<T> | null> => {
 const bgetForUpdate = async <T>(p: string): Promise<Doc<T> | null> => {
   const { head, BlobNotFoundError } = await blob();
   const version = async () => {
-    try { return (await head(p)).etag; } catch (e) { if (e instanceof BlobNotFoundError) return null; throw e; }
+    try { return (await head(p, auth())).etag; } catch (e) { if (e instanceof BlobNotFoundError) return null; throw e; }
   };
   for (let attempt = 0; attempt < 5; attempt++) {
     const before = await version();
@@ -123,6 +142,7 @@ const bput = async (p: string, data: unknown, opts: { create?: boolean; ifMatch?
       addRandomSuffix: false,
       allowOverwrite: !opts.create,
       ...(opts.ifMatch ? { ifMatch: opts.ifMatch } : {}),
+      ...auth(),
     } as any);
   } catch (e: any) {
     const n = String(e?.name || '') + String(e?.message || '');
@@ -130,13 +150,13 @@ const bput = async (p: string, data: unknown, opts: { create?: boolean; ifMatch?
     throw e;
   }
 };
-const bdel = async (p: string) => { const { del } = await blob(); try { await del(p); } catch { /* already gone */ } };
+const bdel = async (p: string) => { const { del } = await blob(); try { await del(p, auth()); } catch { /* already gone */ } };
 const blist = async (prefix: string): Promise<string[]> => {
   const { list } = await blob();
   const out: string[] = [];
   let cursor: string | undefined;
   do {
-    const r: any = await list({ prefix, cursor, limit: 1000 });
+    const r: any = await list({ prefix, cursor, limit: 1000, ...auth() });
     for (const b of r.blobs) out.push(b.pathname);
     cursor = r.hasMore ? r.cursor : undefined;
   } while (cursor);
