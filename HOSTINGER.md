@@ -12,16 +12,22 @@
 
 ## ধাপ ১: GitHub থেকে Node.js অ্যাপ বানান
 
-hPanel-এ Node.js অ্যাপ যোগ করার অংশে যান (Websites → Add website → Node.js app; মেনুর নাম একটু আলাদা হতে পারে)।
-GitHub অ্যাকাউন্ট যুক্ত করে `alaminbd7598/Portfolio` রিপো আর `main` ব্রাঞ্চ বেছে নিন, তারপর এই সেটিংস দিন:
+hPanel-এ Node.js অ্যাপ যোগ করার অংশে যান (Websites → Add website → Node.js app)।
+GitHub অ্যাকাউন্ট যুক্ত করে `alaminbd7598/Portfolio` রিপো বেছে নিন, তারপর **Build configuration**-এ এই সেটিংস দিন:
 
 | সেটিং | মান |
 |---|---|
-| Node.js version | 22 (অথবা 20) |
-| Install command | `npm install` (ডিফল্ট) |
-| Build command | `npm run build` |
-| Start command | `npm start` (entry file: `server/index.mjs`) |
-| Auto-deploy / redeploy on push | চালু করুন, যাতে `main`-এ নতুন কোড এলেই সাইট আপডেট হয় |
+| Framework preset | **Express** (Vite নয়: Vite দিলে শুধু static ফাইল চলবে, অ্যাডমিন আর বুকিং বন্ধ থাকবে) |
+| Branch | `main` |
+| Node version | 24.x বা 22.x (দুটোতেই পরীক্ষা করা) |
+| Root directory | `./` |
+| Package manager | `npm` |
+| Entry file | `server.js` |
+
+Express preset-এ আলাদা Build command-এর ঘর নেই, দরকারও নেই।
+- `npm install`-এর পর সাইট নিজে থেকেই বিল্ড হয় (`scripts/postinstall.mjs`)।
+- তারপর `server.js` সার্ভার চালু করে। বিল্ড না পেলে চালুর আগে নিজেই বিল্ড করে নেয়।
+- প্রতিটা নতুন ডিপ্লয়ে আবার বিল্ড হয়, তাই পুরোনো ফাইল থেকে যায় না।
 
 ## ধাপ ২: Environment variables দিন
 
@@ -79,7 +85,6 @@ Vercel Blob স্টোরটা ফ্রি প্ল্যানের স�
 - নিজের কম্পিউটারে একই সার্ভার চালিয়ে দেখতে চাইলে:
 
 ```bash
-npm install
-npm run build
+npm install            # বিল্ডও করে দেয়
 SITE_URL=http://localhost:3000 LOCAL_STORE_DIR=./.local-store ADMIN_SETUP_KEY=test INSECURE_COOKIES=1 npm start
 ```

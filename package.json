@@ -3,19 +3,20 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "main": "server/index.mjs",
+  "main": "server.js",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build && node server/build.mjs",
+    "postinstall": "node scripts/postinstall.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "build:server": "node server/build.mjs",
     "build:hostinger": "npm run build",
-    "start": "node server/index.mjs"
+    "start": "node server.js"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.14",
