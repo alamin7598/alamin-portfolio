@@ -15,6 +15,7 @@ import { isDateStr } from './_lib/schedule.js';
 import type { AppointmentSettings, AppointmentType, Provider } from '../shared/appointments.js';
 import { applySeeds } from '../shared/projectSeeds.js';
 import { approvePending, listPending, rejectPending } from './_lib/reviews.js';
+import { backupList, backupRead, backupWrite } from './_lib/backup.js';
 
 const MIN_PASSWORD = 10;
 const slug = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
@@ -216,6 +217,11 @@ export default handle(async (req: Req, res: Res) => {
     if ((await readBody(req))?.revoke) { await revokeApiKey(); return json(res, 200, { key: '' }); }
     return json(res, 200, { key: await newApiKey() });
   }
+
+  /* ---- full backup / restore (the dashboard reads and writes it in small batches) ---- */
+  if (action === 'backup_list' && req.method === 'GET') return json(res, 200, await backupList());
+  if (action === 'backup_read' && req.method === 'POST') return json(res, 200, await backupRead((await readBody(req))?.paths));
+  if (action === 'backup_write' && req.method === 'POST') return json(res, 200, await backupWrite((await readBody(req))?.docs));
 
   if (action === 'bookings' && req.method === 'GET') return json(res, 200, { bookings: await listBookings() });
 

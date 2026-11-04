@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { ConflictError, createDoc, deleteDoc, getDoc, getDocForUpdate, putDoc } from './store.js';
+import { ConflictError, createDoc, deleteDoc, getDoc, getDocCached, getDocForUpdate, putDoc } from './store.js';
 import { HttpError } from './http.js';
 import { safeEqual } from './auth.js';
 import { readingMinutes, type BlogPost, type PostSummary } from '../../shared/blog.js';
@@ -52,6 +52,13 @@ export const loadIndex = async (): Promise<PostSummary[]> => ((await getDoc<Inde
 export const loadPost = async (id: string) => {
   if (!/^p_[a-z0-9]{8,20}$/.test(id)) return null;
   const post = (await getDoc<BlogPost>(postPath(id)))?.data;
+  return post ? withAr(post) : null;
+};
+/** Visitor-facing reads (blog pages, sitemap, RSS) share a short cache; the dashboard uses the fresh ones above. */
+export const loadPublicIndex = async (): Promise<PostSummary[]> => ((await getDocCached<Index>(INDEX, 15_000))?.data.posts || []).map(withAr);
+export const loadPublicPost = async (id: string) => {
+  if (!/^p_[a-z0-9]{8,20}$/.test(id)) return null;
+  const post = (await getDocCached<BlogPost>(postPath(id), 15_000))?.data;
   return post ? withAr(post) : null;
 };
 

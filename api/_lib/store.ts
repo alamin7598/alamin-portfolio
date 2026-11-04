@@ -1,11 +1,12 @@
 /**
  * Tiny JSON document store.
- *  - Production: private Vercel Blob store (needs BLOB_READ_WRITE_TOKEN, created by connecting a Blob store to the project).
- *  - Tests / local dev: a folder on disk when LOCAL_STORE_DIR is set.
+ *  - Vercel: private Vercel Blob store (needs BLOB_READ_WRITE_TOKEN, created by connecting a Blob store to the project).
+ *  - Own server (Hostinger Node.js, see server/index.mjs) and local dev: a folder on disk when LOCAL_STORE_DIR is set.
+ *    Run a single Node process: the file backend serialises writes inside one process only.
  */
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 export type Doc<T> = { data: T; etag: string };
 
@@ -33,19 +34,34 @@ const lget = async <T>(p: string): Promise<Doc<T> | null> => {
     throw e;
   }
 };
+/**
+ * Write to a temporary file, flush it to disk, then rename over the target. A rename is atomic, so a crash
+ * or a full disk mid-write leaves the previous version intact instead of a half-written (unreadable) file.
+ */
+const atomicWrite = async (file: string, raw: string) => {
+  const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+  try {
+    const fh = await fs.open(tmp, 'wx');
+    try { await fh.writeFile(raw); await fh.sync(); } finally { await fh.close(); }
+    await fs.rename(tmp, file);
+  } catch (e) {
+    await fs.unlink(tmp).catch(() => {});
+    throw e;
+  }
+};
+const exists = (file: string) => fs.access(file).then(() => true, () => false);
+
 const lput = async (p: string, data: unknown, opts: { create?: boolean; ifMatch?: string }) => {
   const file = lpath(p);
   await fs.mkdir(path.dirname(file), { recursive: true });
   const raw = JSON.stringify(data);
-  if (opts.create) {
-    try { await fs.writeFile(file, raw, { flag: 'wx' }); } catch (e: any) { if (e.code === 'EEXIST') throw new ConflictError(p); throw e; }
-    return;
-  }
+  // Writes are serialised (see `serial`), so check-then-write cannot race inside this process.
+  if (opts.create && (await exists(file))) throw new ConflictError(p);
   if (opts.ifMatch) {
     const cur = await lget(p);
     if (!cur || cur.etag !== opts.ifMatch) throw new ConflictError(p);
   }
-  await fs.writeFile(file, raw);
+  await atomicWrite(file, raw);
 };
 const ldel = async (p: string) => { try { await fs.unlink(lpath(p)); } catch (e: any) { if (e.code !== 'ENOENT') throw e; } };
 const llist = async (prefix: string): Promise<string[]> => {
@@ -55,7 +71,7 @@ const llist = async (prefix: string): Promise<string[]> => {
     const walk = async (d: string, rel: string) => {
       for (const ent of await fs.readdir(d, { withFileTypes: true })) {
         if (ent.isDirectory()) await walk(path.join(d, ent.name), rel + ent.name + '/');
-        else out.push(prefix.replace(/\/?$/, '/') + rel + ent.name);
+        else if (!ent.name.endsWith('.tmp')) out.push(prefix.replace(/\/?$/, '/') + rel + ent.name);
       }
     };
     await walk(dir, '');
@@ -127,12 +143,49 @@ const blist = async (prefix: string): Promise<string[]> => {
   return out;
 };
 
+/* ---------- short read cache for public pages ---------- */
+/**
+ * Every visitor request used to read the same documents again (the site, the blog list, a month of
+ * calendar days), and each read counts against the Blob plan's operation and transfer limits.
+ * Public reads go through this cache for a few seconds instead. Writes from this instance clear
+ * their entry at once; other instances see a change after the TTL at the latest.
+ * Never use it for anything a compare-and-set update depends on (use getDocForUpdate).
+ */
+const memo = new Map<string, { at: number; doc: Doc<unknown> | null }>();
+const MEMO_MAX = 400;
+/** Bumped by every write, so a read that overlapped a write is never cached. */
+const writes = new Map<string, number>();
+const forget = (p: string) => { memo.delete(p); writes.set(p, (writes.get(p) || 0) + 1); };
+
 /* ---------- public API ---------- */
 export const getDoc = async <T>(p: string): Promise<Doc<T> | null> => { need(); return localDir() ? serial(() => lget<T>(p)) : bget<T>(p); };
+/** getDoc through the short cache. Returns a copy, so callers may change it freely. */
+export const getDocCached = async <T>(p: string, ttlMs = 15_000): Promise<Doc<T> | null> => {
+  need();
+  const hit = memo.get(p);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.doc ? structuredClone(hit.doc as Doc<T>) : null;
+  const before = writes.get(p) || 0;
+  const doc = await getDoc<T>(p);
+  if ((writes.get(p) || 0) === before) {
+    memo.delete(p);
+    memo.set(p, { at: Date.now(), doc });
+    if (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value as string);
+  }
+  return doc ? structuredClone(doc) : null;
+};
 /** Like getDoc, but the returned etag is safe to pass to putDoc({ ifMatch }). Use it for compare-and-set updates. */
 export const getDocForUpdate = async <T>(p: string): Promise<Doc<T> | null> => { need(); return localDir() ? serial(() => lget<T>(p)) : bgetForUpdate<T>(p); };
-export const putDoc = async (p: string, data: unknown, opts: { ifMatch?: string } = {}) => { need(); return localDir() ? serial(() => lput(p, data, opts)) : bput(p, data, opts); };
+export const putDoc = async (p: string, data: unknown, opts: { ifMatch?: string } = {}) => {
+  need(); forget(p);
+  try { return await (localDir() ? serial(() => lput(p, data, opts)) : bput(p, data, opts)); } finally { forget(p); }
+};
 /** Create only if it does not exist yet. Throws ConflictError otherwise. */
-export const createDoc = async (p: string, data: unknown) => { need(); return localDir() ? serial(() => lput(p, data, { create: true })) : bput(p, data, { create: true }); };
-export const deleteDoc = async (p: string) => { need(); return localDir() ? serial(() => ldel(p)) : bdel(p); };
+export const createDoc = async (p: string, data: unknown) => {
+  need(); forget(p);
+  try { return await (localDir() ? serial(() => lput(p, data, { create: true })) : bput(p, data, { create: true })); } finally { forget(p); }
+};
+export const deleteDoc = async (p: string) => {
+  need(); forget(p);
+  try { return await (localDir() ? serial(() => ldel(p)) : bdel(p)); } finally { forget(p); }
+};
 export const listDocs = async (prefix: string) => { need(); return localDir() ? serial(() => llist(prefix)) : blist(prefix); };
