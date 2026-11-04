@@ -3,14 +3,18 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "main": "server/index.mjs",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build",
+    "build": "vite build && node server/build.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "build:server": "node server/build.mjs",
-    "build:hostinger": "vite build && node server/build.mjs",
+    "build:hostinger": "npm run build",
     "start": "node server/index.mjs"
   },
   "dependencies": {
@@ -37,8 +41,5 @@
   },
   "overrides": {
     "zod": "^4.6.7"
-  },
-  "engines": {
-    "node": ">=20"
   }
 }

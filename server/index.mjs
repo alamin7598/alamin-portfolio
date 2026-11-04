@@ -4,7 +4,7 @@
 //   - applies the rewrites and redirects from vercel.json (/about, /blog/<slug>, /sitemap.xml …)
 //   - runs the /api handlers (compiled by server/build.mjs) with data saved as files in LOCAL_STORE_DIR
 //
-// Build: npm run build:hostinger     Start: npm start
+// Build: npm run build     Start: npm start
 // Environment (see HOSTINGER.md):
 //   SITE_URL          https://portfolio.alamin.us   (required: used in emails, Google sign-in and SEO pages)
 //   LOCAL_STORE_DIR   folder for the data, OUTSIDE the app folder so a redeploy never deletes it
@@ -24,7 +24,7 @@ const distDir = path.join(root, 'dist');
 const apiDir = path.join(root, 'server', 'build', 'api');
 
 if (!existsSync(path.join(distDir, 'index.html')) || !existsSync(apiDir)) {
-  console.error('Build missing. Run "npm run build:hostinger" first.');
+  console.error('Build missing. Run "npm run build" first.');
   process.exit(1);
 }
 
