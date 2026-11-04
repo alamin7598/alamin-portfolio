@@ -12,7 +12,7 @@ npm run build    # production build -> dist/
 Import the repo in Vercel — `vercel.json` already sets the Vite build (`npm run build`, output `dist`).
 
 ## Deploy on Hostinger (Node.js app)
-`npm run build` then `npm start` (`server/index.mjs`): serves the site, the `vercel.json` rewrites and the `/api` handlers, with data stored as files in `LOCAL_STORE_DIR`. Step-by-step guide (Bangla): [HOSTINGER.md](HOSTINGER.md).
+`npm install` (builds via postinstall) then `npm start` (`server.js` → `server/index.mjs`): serves the site, the `vercel.json` rewrites and the `/api` handlers, with data stored as files in `LOCAL_STORE_DIR`. Step-by-step guide (Bangla): [HOSTINGER.md](HOSTINGER.md).
 
 ## Backups
 Dashboard → **Backup → Download full backup** saves every stored item (content, blog, bookings, students, leads, reviews, photos, login) to one file; **Restore full backup** loads it back, on the same host or a new one.
