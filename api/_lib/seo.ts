@@ -1,5 +1,6 @@
 import { renderMarkdown } from '../../shared/markdown.js';
 import { pick, type BlogPost, type PostSummary } from '../../shared/blog.js';
+import { homeJsonLd, pageMarkdown, type AgentData, type MdPage } from './agent.js';
 
 /**
  * Server-rendered blog pages for search engines and link previews.
@@ -30,7 +31,7 @@ export const loadShell = (origin: string) => {
   return shell;
 };
 
-type Head = { title: string; description: string; url: string; image: string; type: 'website' | 'article'; extra?: string; noindex?: boolean };
+type Head = { title: string; description: string; url: string; image: string; type: 'website' | 'article'; extra?: string; noindex?: boolean; replaceLd?: boolean };
 
 const withHead = (html: string, h: Head) => {
   // Drop the home page's own tags that this page replaces
@@ -39,6 +40,8 @@ const withHead = (html: string, h: Head) => {
     .replace(/<meta\s+name="description"[^>]*>/gi, '')
     .replace(/<link\s+rel="canonical"[^>]*>/gi, '')
     .replace(/<meta\s+(property="og:[^"]+"|name="twitter:[^"]+")[^>]*>/gi, '');
+  // The home page brings its own, complete structured data in place of the shell's short one.
+  if (h.replaceLd) out = out.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi, '');
   const tags = [
     `<title>${esc(h.title)}</title>`,
     `<meta name="description" content="${esc(h.description)}" />`,
@@ -136,19 +139,62 @@ export const SITE_PAGES: Record<string, { name: string; title: string; descripti
   teaching: { name: 'Teaching', title: 'Online Quran & Tajweed classes with a Hafez | Al Amin', description: 'Live online Quran, Tajweed and Islamic studies classes for children and adults — courses, monthly plans and a free trial class.' },
   services: { name: 'Services', title: 'Services: AI websites, AI agents, automation and IT operations | Al Amin', description: 'AI-driven business websites, Custom GPTs and AI agents, automation, IT and admin operations — and the platforms Al Amin works with.' },
   projects: { name: 'Projects', title: 'Projects: live websites and tools | Al Amin', description: 'Live websites and tools built by Al Amin for travel, immigration, consular, real estate and AI content businesses.' },
+  contact: { name: 'Contact', title: 'Contact Al Amin — email, phone, WhatsApp and booking', description: 'How to reach Al Amin in Dhaka, Bangladesh: email, phone, WhatsApp, address and online appointment booking.' },
+  privacy: { name: 'Privacy policy', title: 'Privacy policy | Al Amin', description: 'What personal information this website collects (bookings, messages, reviews, free-guide requests), why, and your choices.' },
+  terms: { name: 'Terms & conditions', title: 'Terms & conditions | Al Amin', description: 'Terms for using this website and booking sessions with Al Amin: appointments, fees, online meetings and content.' },
   media: { name: 'Videos & photos', title: 'Quran recitations, Salah teaching and class videos | Al Amin', description: 'Quran recitations, step-by-step Salah teaching, class recordings and photos from Al Amin.' },
 };
 
-export const sitePage = (html: string, origin: string, key: string) => {
+const NAV: [string, string][] = [
+  ['Home', '/'], ['About', '/about'], ['Teaching', '/teaching'], ['Services', '/services'], ['Projects', '/projects'],
+  ['Videos & photos', '/media'], ['Blog', '/blog'], ['Contact', '/contact'], ['Privacy policy', '/privacy'], ['Terms & conditions', '/terms'],
+];
+const navHtml = `<nav aria-label="Site"><ul style="display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;padding:0">${NAV.map(([t, u]) => `<li><a href="${u}" style="color:#f0abfc">${esc(t)}</a></li>`).join('')}</ul></nav>`;
+
+/** Contact details as plain links (mailto:, tel:, WhatsApp) so agents can read them without running JavaScript. */
+const contactHtml = (d: AgentData) => {
+  const s = d.settings;
+  const wa = s.whatsapp.replace(/\D/g, '');
+  const tel = s.phone.replace(/[^\d+]/g, '');
+  const items = [
+    s.email && `<li>Email: <a href="mailto:${esc(s.email)}" style="color:#f0abfc">${esc(s.email)}</a></li>`,
+    tel && `<li>Phone: <a href="tel:${esc(tel)}" style="color:#f0abfc">${esc(s.phone)}</a></li>`,
+    wa && `<li>WhatsApp: <a href="https://wa.me/${wa}" style="color:#f0abfc">${esc(s.phone || wa)}</a></li>`,
+    s.address && `<li>Address: ${esc(s.address)}, Bangladesh</li>`,
+    ...d.sameAs.map(u => `<li><a href="${esc(u)}" rel="me" style="color:#f0abfc">${esc(u.replace(/^https:\/\/(www\.)?/, ''))}</a></li>`),
+  ].filter(Boolean).join('');
+  return `<footer><h2>Contact</h2><ul>${items}</ul></footer>`;
+};
+
+/** Markdown sections start at ##; shift them so they render as h2/h3 under the page's single h1. */
+const bodyHtml = (md: string) => renderMarkdown(md.replace(/^(#{2,4}) /gm, (_, h: string) => `${h.slice(1)} `));
+
+/** Detail pages of the main site (/about, /teaching, /contact, /privacy …): their own head, h1 and readable content. */
+export const sitePage = (html: string, origin: string, key: string, d: AgentData) => {
   const m = SITE_PAGES[key];
   const url = `${origin}/${key}`;
+  const page = pageMarkdown(origin, key as MdPage, d);
   const ld = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'WebPage', name: m.title, url, description: m.description, isPartOf: { '@id': `${origin}/#website` }, about: { '@id': `${origin}/#person` } },
     crumbs(origin, [{ name: 'Home', url: origin }, { name: m.name, url }]),
   ] };
   return withBody(
-    withHead(html, { title: m.title, description: m.description, url, image: `${origin}/og-image.jpg`, type: 'website', extra: `<script type="application/ld+json">${jsonLd(ld)}</script>` }),
-    `<nav><a href="/" style="color:#f0abfc">Home</a> › ${esc(m.name)}</nav><h1>${esc(m.title)}</h1><p>${esc(m.description)}</p>`,
+    withHead(html, { title: m.title, description: m.description, url, image: `${origin}/og-image.jpg`, type: 'website', extra: `<link rel="alternate" type="text/markdown" href="${esc(url)}.md" />\n    <script type="application/ld+json">${jsonLd(ld)}</script>` }),
+    `${navHtml}<main><h1>${esc(page.title)}</h1>${bodyHtml(page.body)}</main>${key === 'contact' ? '' : contactHtml(d)}`,
+  );
+};
+
+/** The home page for crawlers and agents: one h1, links to every page, contact details and full structured data. */
+export const homePage = (html: string, origin: string, d: AgentData, posts: PostSummary[]) => {
+  const page = pageMarkdown(origin, 'home', d, posts);
+  const title = 'Al Amin | Hafez, Educator & AI Technologist';
+  const description = 'Al Amin — Hafez, educator and AI technologist in Dhaka, Bangladesh. AI-driven web development, AI automation and IT operations, plus Quran & Tajweed teaching. Explore live projects and get in touch.';
+  return withBody(
+    withHead(html, {
+      title, description, url: `${origin}/`, image: `${origin}/og-image.jpg`, type: 'website', replaceLd: true,
+      extra: `<link rel="alternate" type="text/markdown" href="${esc(origin)}/index.md" />\n    <script type="application/ld+json">${jsonLd(homeJsonLd(origin, d))}</script>`,
+    }),
+    `${navHtml}<main><h1>${esc(page.title)}</h1>${bodyHtml(page.body)}</main>${contactHtml(d)}`,
   );
 };
 
@@ -163,7 +209,7 @@ export const sitemap = (origin: string, posts: PostSummary[]) => {
   const urls: { loc: string; lastmod: string; pri: string; img?: string; title?: string }[] = [
     { loc: `${origin}/`, lastmod: newest, pri: '1.0' },
     { loc: `${origin}/blog`, lastmod: newest, pri: '0.9' },
-    ...Object.keys(SITE_PAGES).map(k => ({ loc: `${origin}/${k}`, lastmod: newest, pri: k === 'teaching' || k === 'services' ? '0.9' : '0.8' })),
+    ...Object.keys(SITE_PAGES).map(k => ({ loc: `${origin}/${k}`, lastmod: newest, pri: k === 'teaching' || k === 'services' ? '0.9' : k === 'privacy' || k === 'terms' ? '0.3' : '0.8' })),
     ...posts.map(p => ({ loc: `${origin}/blog/${p.slug}`, lastmod: p.updatedAt || p.publishAt, pri: p.featured ? '0.8' : '0.7', img: abs(origin, p.cover), title: en(p.title) })),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>

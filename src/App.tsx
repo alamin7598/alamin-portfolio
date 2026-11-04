@@ -1021,7 +1021,12 @@ const blogPath = () => {
   const p = window.location.pathname.replace(/\/+$/, '');
   return p === '/blog' ? '#blog/all' : p.startsWith('/blog/') ? `#blog/${p.slice(6)}` : '';
 };
-const currentRoute = () => blogPath() || window.location.hash;
+/** /terms and /privacy are real addresses (server-rendered for search engines and agents); #terms still works. */
+const legalPath = () => {
+  const p = window.location.pathname.replace(/\/+$/, '');
+  return p === '/terms' ? '#terms' : p === '/privacy' ? '#privacy' : '';
+};
+const currentRoute = () => blogPath() || window.location.hash || legalPath();
 /** Old one-page links (/#teaching, /#project-x …) move to the page that now holds that section. */
 const HOME_ALSO = ['services', 'projects'];
 const movePageHash = () => {
@@ -1033,6 +1038,11 @@ const movePageHash = () => {
 };
 
 /** Old shared links (#blog/<slug>) move to the new address. */
+/** /contact is the home page's contact section. */
+const moveContactPath = () => {
+  if (window.location.pathname.replace(/\/+$/, '') === '/contact') window.history.replaceState(null, '', '/#contact');
+};
+
 const moveOldBlogLink = () => {
   const h = window.location.hash;
   if (!h.startsWith('#blog/')) return;
@@ -1042,7 +1052,7 @@ const moveOldBlogLink = () => {
 
 export default function App() {
   const rawSite = useSiteData();
-  const [route, setRoute] = useState(() => { moveOldBlogLink(); movePageHash(); return currentRoute(); });
+  const [route, setRoute] = useState(() => { moveContactPath(); moveOldBlogLink(); movePageHash(); return currentRoute(); });
   useEffect(() => {
     const onNav = () => setRoute(currentRoute());
     window.addEventListener('hashchange', onNav);
@@ -1273,11 +1283,11 @@ export default function App() {
   const prefTools = toolsPill(false);
   const headerTools = toolsPill(true);
 
-  const leave = () => { window.location.hash = ''; window.scrollTo(0, 0); };
+  const leave = () => { if (legalPath()) { window.location.href = '/'; return; } window.location.hash = ''; window.scrollTo(0, 0); };
   if (route === '#admin') return <Suspense fallback={null}><AdminApp exit={leave} /></Suspense>;
   if (route === '#terms' || route === '#privacy') {
     const kind = route === '#terms' ? 'terms' : 'privacy';
-    return <Suspense fallback={null}><LegalPage kind={kind} lang={language} settings={site.data.settings} exit={leave} other={() => { window.location.hash = kind === 'terms' ? '#privacy' : '#terms'; }} /></Suspense>;
+    return <Suspense fallback={null}><LegalPage kind={kind} lang={language} settings={site.data.settings} exit={leave} other={() => { window.location.href = kind === 'terms' ? '/privacy' : '/terms'; }} /></Suspense>;
   }
   if (route.startsWith('#blog/')) {
     const toBlog = () => { window.location.href = '/#blog'; };
@@ -1647,9 +1657,9 @@ export default function App() {
             <div className="flex flex-col items-center gap-2 text-center lg:items-start lg:text-left">
               <div className="text-[12.5px] font-bold uppercase tracking-wider text-slate-500">© {new Date().getFullYear()} AL AMIN • {currentLangData.footer.designed}</div>
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] font-semibold text-slate-600 dark:text-slate-300 lg:justify-start">
-                <a href="#terms" className="hover:text-fuchsia-500 transition-colors">{tl('Terms & Conditions', 'শর্তাবলি')}</a>
+                <a href="/terms" className="hover:text-fuchsia-500 transition-colors">{tl('Terms & Conditions', 'শর্তাবলি')}</a>
                 <span aria-hidden className="text-slate-400">•</span>
-                <a href="#privacy" className="hover:text-fuchsia-500 transition-colors">{tl('Privacy Policy', 'গোপনীয়তা নীতি')}</a>
+                <a href="/privacy" className="hover:text-fuchsia-500 transition-colors">{tl('Privacy Policy', 'গোপনীয়তা নীতি')}</a>
               </div>
             </div>
           </div>

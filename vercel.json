@@ -5,7 +5,47 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/:p(about|teaching|services|projects|media)",
+      "source": "/",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=md&p=home&neg=1"
+    },
+    {
+      "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=md&p=:p&neg=1"
+    },
+    {
+      "source": "/blog",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=md&p=blog&neg=1"
+    },
+    {
+      "source": "/blog/:slug([^/.]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=md&p=post&slug=:slug&neg=1"
+    },
+    {
+      "source": "/index.md",
+      "destination": "/api/blog?action=md&p=home"
+    },
+    {
+      "source": "/blog.md",
+      "destination": "/api/blog?action=md&p=blog"
+    },
+    {
+      "source": "/blog/:slug([^/.]+).md",
+      "destination": "/api/blog?action=md&p=post&slug=:slug"
+    },
+    {
+      "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms).md",
+      "destination": "/api/blog?action=md&p=:p"
+    },
+    {
+      "source": "/",
+      "destination": "/api/blog?action=site&p=home"
+    },
+    {
+      "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms)",
       "destination": "/api/blog?action=site&p=:p"
     },
     {
@@ -23,6 +63,41 @@
     {
       "source": "/rss.xml",
       "destination": "/api/blog?action=rss"
+    },
+    {
+      "source": "/llms.txt",
+      "destination": "/api/blog?action=llms"
+    },
+    {
+      "source": "/mcp",
+      "destination": "/api/mcp"
+    },
+    {
+      "source": "/.well-known/mcp/server-card.json",
+      "destination": "/api/mcp?action=card"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/",
+      "headers": [
+        { "key": "Link", "value": "</index.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\", </.well-known/mcp/server-card.json>; rel=\"service-desc\"; type=\"application/json\", </sitemap.xml>; rel=\"sitemap\"; type=\"application/xml\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms)",
+      "headers": [
+        { "key": "Link", "value": "</:p.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/blog/:slug([^/.]+)",
+      "headers": [
+        { "key": "Link", "value": "</blog/:slug.md>; rel=\"alternate\"; type=\"text/markdown\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
     }
   ],
   "redirects": [
@@ -32,7 +107,7 @@
       "permanent": true
     },
     {
-      "source": "/:p(about|teaching|services|projects|media)/",
+      "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms)/",
       "destination": "/:p",
       "permanent": true
     }

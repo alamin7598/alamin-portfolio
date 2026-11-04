@@ -1,0 +1,102 @@
+import { clientIp, handle, HttpError, origin, readBody, type Req, type Res } from './_lib/http.js';
+import { AGENT_TOOLS } from '../shared/agentTools.js';
+import { MCP_PROTOCOL_VERSIONS, MCP_SERVER, runTool, serverCard, ToolInputError } from './_lib/agent.js';
+
+/**
+ * Read-only MCP server (Streamable HTTP, stateless, JSON responses) at /mcp, and its server card at
+ * /.well-known/mcp/server-card.json (both rewritten here by vercel.json). No sign-in and no session:
+ * every tool only reads public information (shared/agentTools.ts).
+ */
+const CORS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Accept, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID',
+  'Access-Control-Expose-Headers': 'Mcp-Session-Id, Mcp-Protocol-Version',
+  'Access-Control-Max-Age': '86400',
+};
+
+// small in-memory throttle (per warm instance)
+const hits = new Map<string, number[]>();
+const throttle = (ip: string, max = 240, windowMs = 10 * 60_000) => {
+  const now = Date.now();
+  const arr = (hits.get(ip) || []).filter(t => now - t < windowMs);
+  if (arr.length >= max) throw new HttpError(429, 'Too many requests. Please slow down.', 'rate_limited');
+  arr.push(now); hits.set(ip, arr);
+  if (hits.size > 5000) hits.clear();
+};
+
+type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: any };
+const ok = (id: Rpc['id'], result: unknown) => ({ jsonrpc: '2.0', id, result });
+const fail = (id: Rpc['id'], code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
+
+const answer = async (site: string, m: Rpc) => {
+  if (!m || typeof m !== 'object' || m.jsonrpc !== '2.0' || typeof m.method !== 'string') return fail(m?.id, -32600, 'Invalid request');
+  const isNotification = m.id === undefined;
+  switch (m.method) {
+    case 'initialize': {
+      const asked = String(m.params?.protocolVersion || '');
+      return ok(m.id, {
+        protocolVersion: MCP_PROTOCOL_VERSIONS.includes(asked) ? asked : MCP_PROTOCOL_VERSIONS[0],
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: MCP_SERVER,
+        instructions: 'Read-only information about Al Amin (Dhaka, Bangladesh): profile and contact, services, online Quran courses, FAQs, blog articles and free appointment times. Booking is done by the visitor on the website.',
+      });
+    }
+    case 'ping': return ok(m.id, {});
+    case 'tools/list':
+      return ok(m.id, { tools: AGENT_TOOLS.map(t => ({ ...t, annotations: { title: t.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } })) });
+    case 'tools/call': {
+      const name = String(m.params?.name || '');
+      const args = m.params?.arguments && typeof m.params.arguments === 'object' ? m.params.arguments : {};
+      try {
+        const data = await runTool(site, name, args);
+        const text = typeof (data as any)?.markdown === 'string' ? (data as any).markdown : JSON.stringify(data, null, 2);
+        return ok(m.id, { content: [{ type: 'text', text }], structuredContent: Array.isArray(data) ? { items: data } : data, isError: false });
+      } catch (e: any) {
+        if (e instanceof ToolInputError) return ok(m.id, { content: [{ type: 'text', text: e.message }], isError: true });
+        console.error('mcp tool failed', name, e?.message || e);
+        return ok(m.id, { content: [{ type: 'text', text: 'This information is temporarily unavailable. Please try again later or visit the website.' }], isError: true });
+      }
+    }
+    default:
+      if (isNotification) return null; // notifications/initialized, notifications/cancelled …
+      return fail(m.id, -32601, `Method not found: ${m.method}`);
+  }
+};
+
+export default handle(async (req: Req, res: Res) => {
+  for (const [k, v] of Object.entries(CORS)) res.setHeader(k, v);
+  const site = origin(req);
+
+  if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
+
+  if (req.method === 'GET' && String(req.query.action || '') === 'card') {
+    res.status(200);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(JSON.stringify(serverCard(site), null, 2));
+    return;
+  }
+
+  // No server-sent event stream: this server only answers requests (allowed by the Streamable HTTP transport).
+  if (req.method !== 'POST') {
+    res.status(405);
+    res.setHeader('Allow', 'POST, OPTIONS');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.send(JSON.stringify(fail(null, -32000, 'Use POST with a JSON-RPC message. Server card: /.well-known/mcp/server-card.json')));
+    return;
+  }
+
+  throttle(clientIp(req));
+  let body: any;
+  try { body = await readBody(req, 100_000); } catch { body = undefined; }
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  if (body === undefined || body === null || (typeof body !== 'object')) { res.status(400).send(JSON.stringify(fail(null, -32700, 'Parse error'))); return; }
+
+  const batch = Array.isArray(body);
+  const msgs: Rpc[] = batch ? body.slice(0, 20) : [body];
+  const out = (await Promise.all(msgs.map(m => answer(site, m)))).filter(Boolean);
+  if (!out.length) { res.status(202).send(''); return; } // only notifications
+  res.status(200).send(JSON.stringify(batch ? out : out[0]));
+});
