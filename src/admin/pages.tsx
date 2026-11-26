@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  CalendarCheck, CalendarX2, Check, Copy, Download, Eye, EyeOff, FolderGit2, Loader2, MessageSquareQuote, Pencil, Plus, Star, Trash2, Unplug, Upload, Video, Plus as PlusIcon, FileText, FilePlus2, Receipt, Users, GraduationCap, Newspaper,
+  CalendarCheck, CalendarX2, Check, Copy, Download, Eye, EyeOff, FolderGit2, Loader2, MessageSquareQuote, Pencil, Plus, Star, Trash2, Unplug, Upload, Video, Plus as PlusIcon, FileText, FilePlus2, Receipt, Users, GraduationCap, Newspaper, Wallet,
 } from 'lucide-react';
 import { adminApi } from './api';
 import { BiField, BiLines, Card, Empty, Field, ListEditor, PageHead, Pill, Stat, Toggle, btnGhost, btnPrimary, input, label } from './ui';
@@ -11,7 +11,7 @@ import type { AppointmentSettings, AppointmentType, Booking, Provider } from '..
 import { SERVICE_LABEL, type ReviewService } from '../../shared/reviews';
 import { isGaId } from '../../shared/legal';
 import { currencyOf, money } from '../../shared/billing';
-import { billingApi, type Summary as BillingSummary } from './billing/shared';
+import { billingApi, isOverdue, type Summary as BillingSummary } from './billing/shared';
 import { openBilling } from './billing/BillingPage';
 
 export type SiteDocT = {
@@ -39,51 +39,57 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const fmtDT = (iso: string, tz: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: tz }).format(new Date(iso));
 
 /* ============ Overview ============ */
-/** The everyday jobs, one tap each (big buttons that work well on a phone), with the money at a glance. */
-const QuickActions = ({ go }: { go: (id: string) => void }) => {
-  const [docs, setDocs] = useState<BillingSummary[] | null>(null);
-  useEffect(() => { billingApi<{ docs: BillingSummary[] }>('list').then(r => setDocs(r.docs)).catch(() => setDocs([])); }, []);
-  const to = (intent: Parameters<typeof openBilling>[0]) => { openBilling(intent); go('billing'); };
-  const open = (docs || []).filter(d => d.kind === 'invoice' && (d.status === 'issued' || d.status === 'partially_paid'));
-  const waiting = (docs || []).filter(d => d.kind === 'quotation' && d.status === 'sent');
-  const accepted = (docs || []).filter(d => d.kind === 'quotation' && d.status === 'accepted');
-  const bdt = (list: BillingSummary[], f: (d: BillingSummary) => number) => {
-    const by: Record<string, number> = {};
-    list.forEach(d => { by[d.currency] = (by[d.currency] || 0) + f(d); });
-    return Object.entries(by).map(([c, v]) => money(v, currencyOf(c))).join(' · ') || '0';
-  };
-  const actions: [string, string, React.ReactNode, () => void, string][] = [
-    ['New quotation', 'Client → price → send', <FileText size={20} />, () => to('new-quotation'), 'from-purple-600 to-fuchsia-600'],
-    ['New invoice', 'Bill and get paid', <FilePlus2 size={20} />, () => to('new-invoice'), 'from-fuchsia-600 to-pink-600'],
-    ['Receipts', 'Payments received', <Receipt size={20} />, () => to('receipts'), 'from-emerald-600 to-teal-600'],
-    ['Clients', 'Your client list', <Users size={20} />, () => to('clients'), 'from-sky-600 to-indigo-600'],
-    ['Students', 'Classes & fees', <GraduationCap size={20} />, () => go('students'), 'from-amber-500 to-orange-600'],
-    ['Blog post', 'Write or publish', <Newspaper size={20} />, () => go('blog'), 'from-violet-600 to-purple-700'],
+const greet = () => {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Dhaka' }).format(new Date()));
+  return h < 5 ? 'Assalamu alaikum' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+};
+
+/** The first thing on the dashboard: greeting, today's summary and the everyday jobs as big buttons. */
+const OverviewHero = ({ go, docs, upcoming }: { go: (id: string) => void; docs: BillingSummary[] | null; upcoming: number }) => {
+  const to = (intent: Parameters<typeof openBilling>[0], page: string) => { openBilling(intent); go(page); };
+  const accepted = (docs || []).filter(d => d.kind === 'quotation' && d.status === 'accepted').length;
+  const unpaid = (docs || []).filter(d => d.kind === 'invoice' && (d.status === 'issued' || d.status === 'partially_paid')).length;
+  const date = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Dhaka' }).format(new Date());
+  const summary = [`${upcoming} upcoming booking${upcoming === 1 ? '' : 's'}`, `${unpaid} unpaid invoice${unpaid === 1 ? '' : 's'}`, ...(accepted ? [`${accepted} quotation${accepted === 1 ? '' : 's'} accepted`] : [])].join(' · ');
+  const chips: [string, React.ReactNode, () => void][] = [
+    ['New quotation', <FileText size={17} />, () => to('new-quotation', 'quotations')],
+    ['New invoice', <FilePlus2 size={17} />, () => to('new-invoice', 'invoices')],
+    ['Receipts', <Receipt size={17} />, () => go('receipts')],
+    ['Clients', <Users size={17} />, () => go('clients')],
+    ['Students', <GraduationCap size={17} />, () => go('students')],
+    ['Blog post', <Newspaper size={17} />, () => go('blog')],
   ];
   return (
-    <div className="mb-6 space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {actions.map(([l, sub, icon, on, grad]) => (
-          <button key={l} onClick={on} className="group rounded-2xl border border-white/10 bg-[#0f0630] p-4 text-left transition hover:border-fuchsia-500/40 hover:bg-[#150840]">
-            <span className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${grad} text-white shadow-lg`}>{icon}</span>
-            <div className="font-display text-sm font-bold text-white">{l}</div>
-            <div className="text-xs text-slate-400">{sub}</div>
-          </button>
-        ))}
-      </div>
-      {docs && docs.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <button onClick={() => to('invoices')} className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#1a0b45] to-[#0f0630] p-4 text-left"><div className="text-xs uppercase tracking-widest text-slate-400">Outstanding</div><div className="mt-1 font-display text-xl font-bold text-white">{bdt(open, d => d.total - d.paid)}</div><div className="text-xs text-slate-400">{open.length} unpaid invoice{open.length === 1 ? '' : 's'}</div></button>
-          <button onClick={() => to('quotations')} className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#1a0b45] to-[#0f0630] p-4 text-left"><div className="text-xs uppercase tracking-widest text-slate-400">Quotations waiting</div><div className="mt-1 font-display text-xl font-bold text-white">{waiting.length}</div><div className="text-xs text-slate-400">{bdt(waiting, d => d.total)}</div></button>
-          <button onClick={() => to('quotations')} className={`rounded-2xl border p-4 text-left ${accepted.length ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-white/10 bg-[#0f0630]'}`}><div className="text-xs uppercase tracking-widest text-slate-400">Accepted · make invoice</div><div className="mt-1 font-display text-xl font-bold text-white">{accepted.length}</div><div className="text-xs text-slate-400">{accepted.length ? bdt(accepted, d => d.total) : 'nothing to invoice'}</div></button>
+    <section className="admin-hero relative mb-4 overflow-hidden rounded-[1.5rem] p-5 text-white sm:p-7">
+      <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+      <div className="relative">
+        <div className="text-xs font-semibold text-white/70 sm:text-sm">{date}</div>
+        <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{greet()}, Al Amin</h2>
+        <p className="mt-1 text-sm text-white/75 sm:text-[0.95rem]">{docs ? summary : 'Loading today…'}</p>
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {chips.map(([l, icon, on]) => (
+            <button key={l} onClick={on} className="flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-left text-sm font-semibold backdrop-blur-md transition hover:bg-white/20">
+              <span className="text-[#fde68a]">{icon}</span>{l}
+            </button>
+          ))}
         </div>
-      )}
-    </div>
+      </div>
+    </section>
   );
 };
 
 export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
   const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [bill, setBill] = useState<BillingSummary[] | null>(null);
+  useEffect(() => { billingApi<{ docs: BillingSummary[] }>('list').then(r => setBill(r.docs)).catch(() => setBill([])); }, []);
+  const openInv = (bill || []).filter(d => d.kind === 'invoice' && (d.status === 'issued' || d.status === 'partially_paid'));
+  const overdueInv = openInv.filter(d => isOverdue(d));
+  const acceptedQ = (bill || []).filter(d => d.kind === 'quotation' && d.status === 'accepted');
+  const sumBy = (list: BillingSummary[], f: (d: BillingSummary) => number) => {
+    const by: Record<string, number> = {};
+    list.forEach(d => { by[d.currency] = (by[d.currency] || 0) + f(d); });
+    return Object.entries(by).map(([c, v]) => money(v, currencyOf(c))).join(' · ') || money(0, currencyOf('BDT'));
+  };
   const [integ, setInteg] = useState<any>(null);
   useEffect(() => {
     adminApi<{ bookings: Booking[] }>('bookings').then(r => setBookings(r.bookings)).catch(() => setBookings([]));
@@ -95,6 +101,8 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
   const upcoming = (bookings || []).filter(b => b.status === 'confirmed' && new Date(b.end).getTime() > now).sort((a, b) => a.start.localeCompare(b.start));
   const tz = doc.appointments.timezone;
   const checks = [
+    ...(acceptedQ.length ? [{ ok: false, text: `${acceptedQ.length} accepted quotation${acceptedQ.length === 1 ? '' : 's'}: make the invoice`, to: 'quotations' }] : []),
+    ...(overdueInv.length ? [{ ok: false, text: `${overdueInv.length} invoice${overdueInv.length === 1 ? '' : 's'} overdue`, to: 'invoices' }] : []),
     { ok: doc.appointments.enabled, text: doc.appointments.enabled ? 'Online booking is open' : 'Online booking is closed', to: 'availability' },
     { ok: !!integ?.google?.connected, text: integ?.google?.connected ? `Google Meet connected (${integ.google.email || 'account'})` : 'Google Meet not connected — bookings use Jitsi links', to: 'integrations' },
     { ok: !!integ?.zoom?.hasSecret, text: integ?.zoom?.hasSecret ? 'Zoom credentials saved' : 'Zoom not connected (optional)', to: 'integrations' },
@@ -103,39 +111,50 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
   ];
   return (
     <>
-      <PageHead title="Welcome back" sub="Everything on your website is managed from here. Changes save automatically a moment after you make them." />
+      <OverviewHero go={go} docs={bill} upcoming={upcoming.length} />
       {backupLate && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
           <span>⚠️ {backup.meta ? `Your last full backup was ${backup.days} days ago.` : 'You have not downloaded a full backup yet.'} Download one every week so nothing is ever lost.</span>
           <button className={btnPrimary} onClick={() => go('backup')}><Download size={14} />Back up now</button>
         </div>
       )}
-      <QuickActions go={go} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat icon={<CalendarCheck size={16} />} label="Upcoming" value={bookings ? upcoming.length : '…'} sub="confirmed appointments" />
-        <Stat icon={<CalendarX2 size={16} />} label="All bookings" value={bookings ? bookings.length : '…'} sub="including past & cancelled" />
-        <Stat icon={<FolderGit2 size={16} />} label="Projects" value={doc.projects.filter(p => p.visible).length} sub={`${doc.projects.length} total`} />
-        <Stat icon={<MessageSquareQuote size={16} />} label="Reviews" value={doc.testimonials.filter(t => t.visible).length} sub={`${doc.testimonials.length} total`} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat icon={<Wallet size={17} />} accent="fuchsia" label="Outstanding" value={bill ? sumBy(openInv, d => d.total - d.paid) : '…'} sub={`${openInv.length} unpaid invoice${openInv.length === 1 ? '' : 's'}`} onClick={() => go('invoices')} alert={overdueInv.length > 0} />
+        <Stat icon={<FileText size={17} />} accent="green" label="Accepted quotations" value={bill ? acceptedQ.length : '…'} sub={acceptedQ.length ? 'ready to invoice' : 'nothing waiting'} onClick={() => go('quotations')} />
+        <Stat icon={<CalendarCheck size={17} />} accent="sky" label="Upcoming bookings" value={bookings ? upcoming.length : '…'} sub={bookings ? `${bookings.length} in total` : ''} onClick={() => go('appointments')} />
+        <Stat icon={<MessageSquareQuote size={17} />} accent="amber" label="Reviews" value={doc.testimonials.filter(t => t.visible).length} sub={`${doc.projects.filter(p => p.visible).length} projects live`} onClick={() => go('reviews')} />
       </div>
-      <div className="mt-6 grid gap-6 lg:grid-cols-5">
-        <Card className="lg:col-span-3" title="Next appointments" action={<button className={btnGhost} onClick={() => go('appointments')}>View all</button>}>
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <Card title="Latest documents" action={<button className="text-sm font-semibold text-fuchsia-600 hover:underline" onClick={() => go('quotations')}>See all</button>}>
+          {!bill ? <Loader2 className="animate-spin text-fuchsia-400" /> : bill.length ? (
+            <ul className="-my-1 divide-y divide-a-line">
+              {bill.slice(0, 5).map(d => (
+                <li key={d.id}><button className="flex w-full items-center justify-between gap-3 py-2.5 text-left" onClick={() => go(d.kind === 'quotation' ? 'quotations' : 'invoices')}>
+                  <div className="min-w-0"><div className="truncate text-[0.92rem] font-semibold text-a-ink">{d.clientName}</div><div className="truncate text-xs text-a-muted">{d.number || 'Draft'} · {d.title || (d.kind === 'quotation' ? 'Quotation' : 'Invoice')}</div></div>
+                  <div className="shrink-0 text-right text-sm font-bold tabular-nums text-a-ink">{money(d.total, currencyOf(d.currency))}</div>
+                </button></li>
+              ))}
+            </ul>
+          ) : <Empty>No quotations or invoices yet.</Empty>}
+        </Card>
+        <Card title="Next appointments" action={<button className="text-sm font-semibold text-fuchsia-600 hover:underline" onClick={() => go('appointments')}>See all</button>}>
           {!bookings ? <Loader2 className="animate-spin text-fuchsia-400" /> : upcoming.length ? (
-            <ul className="divide-y divide-white/10">
+            <ul className="divide-y divide-a-line">
               {upcoming.slice(0, 5).map(b => (
                 <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                  <div><div className="font-semibold text-white">{b.name}</div><div className="text-xs text-slate-400">{b.typeTitle.en} · {fmtDT(b.start, tz)}</div></div>
+                  <div><div className="font-semibold text-a-ink">{b.name}</div><div className="text-xs text-a-muted">{b.typeTitle.en} · {fmtDT(b.start, tz)}</div></div>
                   <a href={b.meeting.hostUrl || b.meeting.joinUrl} target="_blank" rel="noreferrer" className={btnGhost}><Video size={14} />Join</a>
                 </li>
               ))}
             </ul>
           ) : <Empty>No upcoming appointments yet.</Empty>}
         </Card>
-        <Card className="lg:col-span-2" title="Setup checklist">
+        <Card title="Needs attention">
           <ul className="space-y-3">
             {checks.map(c => (
               <li key={c.text} className="flex items-start gap-3 text-sm">
                 <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${c.ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>{c.ok ? <Check size={12} /> : '!'}</span>
-                <button className="text-left text-slate-300 hover:text-white" onClick={() => go(c.to)}>{c.text}</button>
+                <button className="text-left text-a-ink-2 hover:text-a-ink" onClick={() => go(c.to)}>{c.text}</button>
               </li>
             ))}
           </ul>
@@ -179,17 +198,17 @@ export const AppointmentsPage = ({ flash }: Flash) => {
       <PageHead title="Bookings" sub={`Times are shown in your timezone (${tz}).`} />
       <div className="mb-4 flex flex-wrap gap-2">
         {(['payments', 'upcoming', 'past', 'cancelled', 'all'] as const).map(f => (
-          <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize ${filter === f ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-white/5 text-slate-400 hover:text-white'}`}>{f === 'payments' ? `Awaiting payment${pendingCount ? ` (${pendingCount})` : ''}` : f}</button>
+          <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize ${filter === f ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-a-soft text-a-muted hover:text-a-ink'}`}>{f === 'payments' ? `Awaiting payment${pendingCount ? ` (${pendingCount})` : ''}` : f}</button>
         ))}
       </div>
       {!list ? <Loader2 className="animate-spin text-fuchsia-400" /> : !rows.length ? <Empty>Nothing here.</Empty> : (
         <div className="space-y-3">
           {rows.map(b => (
-            <div key={b.id} className="rounded-2xl border border-white/10 bg-[#0d0436]/70">
+            <div key={b.id} className="rounded-2xl border border-a-line bg-a-surface">
               <button className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left" onClick={() => setOpen(open === b.id ? null : b.id)}>
                 <div>
-                  <div className="font-semibold text-white">{b.name} <span className="ml-1 text-xs font-normal text-slate-500">{b.email}</span></div>
-                  <div className="mt-0.5 text-xs text-slate-400">{b.typeTitle.en} · {fmtDT(b.start, tz)}</div>
+                  <div className="font-semibold text-a-ink">{b.name} <span className="ml-1 text-xs font-normal text-a-faint">{b.email}</span></div>
+                  <div className="mt-0.5 text-xs text-a-muted">{b.typeTitle.en} · {fmtDT(b.start, tz)}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <Pill tone="fuchsia">{b.meeting.provider.replace('_', ' ')}</Pill>
@@ -197,8 +216,8 @@ export const AppointmentsPage = ({ flash }: Flash) => {
                 </div>
               </button>
               {open === b.id && (
-                <div className="space-y-3 border-t border-white/10 p-4 text-sm">
-                  <div className="grid gap-2 sm:grid-cols-2 text-slate-300">
+                <div className="space-y-3 border-t border-a-line p-4 text-sm">
+                  <div className="grid gap-2 sm:grid-cols-2 text-a-ink-2">
                     <div>Phone: {b.phone || '—'}</div>
                     <div>Guest timezone: {b.timezone}</div>
                     <div className="sm:col-span-2">Guest note: {b.notes || '—'}</div>
@@ -284,13 +303,13 @@ export const AvailabilityPage = ({ doc, update }: P) => {
               const setWins = (w: typeof wins) => set({ weekly: { ...a.weekly, [String(i)]: w } });
               return (
                 <div key={d} className="grid items-start gap-2 sm:grid-cols-[120px_1fr]">
-                  <div className="pt-2 text-sm font-semibold text-slate-200">{d}</div>
+                  <div className="pt-2 text-sm font-semibold text-a-ink-2">{d}</div>
                   <div className="space-y-2">
-                    {wins.length === 0 && <div className="pt-2 text-xs text-slate-500">Off</div>}
+                    {wins.length === 0 && <div className="pt-2 text-xs text-a-faint">Off</div>}
                     {wins.map((w, k) => (
                       <div key={k} className="flex flex-wrap items-center gap-2">
                         <input type="time" className={`${input} !w-32`} value={w.start} onChange={e => setWins(wins.map((x, j) => (j === k ? { ...x, start: e.target.value } : x)))} />
-                        <span className="text-slate-500">to</span>
+                        <span className="text-a-faint">to</span>
                         <input type="time" className={`${input} !w-32`} value={w.end} onChange={e => setWins(wins.map((x, j) => (j === k ? { ...x, end: e.target.value } : x)))} />
                         <button className="rounded p-2 text-red-400 hover:bg-red-500/10" aria-label="Remove window" onClick={() => setWins(wins.filter((_, j) => j !== k))}><Trash2 size={14} /></button>
                       </div>
@@ -317,8 +336,8 @@ export const AvailabilityPage = ({ doc, update }: P) => {
             <button className={btnGhost} disabled={!blk} onClick={() => { set({ blockedDates: [...new Set([...a.blockedDates, blk])].sort() }); setBlk(''); }}><Plus size={14} />Block date</button>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            {a.blockedDates.length === 0 && <span className="text-xs text-slate-500">No blocked dates.</span>}
-            {a.blockedDates.map(d => <button key={d} onClick={() => set({ blockedDates: a.blockedDates.filter(x => x !== d) })} className="rounded-full bg-white/10 px-3 py-1 text-xs text-slate-200 hover:bg-red-500/20">{d} ✕</button>)}
+            {a.blockedDates.length === 0 && <span className="text-xs text-a-faint">No blocked dates.</span>}
+            {a.blockedDates.map(d => <button key={d} onClick={() => set({ blockedDates: a.blockedDates.filter(x => x !== d) })} className="rounded-full bg-a-hover px-3 py-1 text-xs text-a-ink-2 hover:bg-red-500/20">{d} ✕</button>)}
           </div>
         </Card>
       </div>
@@ -348,14 +367,14 @@ export const TypesPage = ({ doc, update }: P) => {
                     {PROVIDERS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
                   </select>
                 </Field>
-                <Field label="Colour"><input type="color" className="h-10 w-full rounded-lg border border-slate-700 bg-transparent" value={t.color} onChange={e => set({ ...t, color: e.target.value })} /></Field>
+                <Field label="Colour"><input type="color" className="h-10 w-full rounded-lg border border-a-input-line bg-transparent" value={t.color} onChange={e => set({ ...t, color: e.target.value })} /></Field>
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
                 <BiField label="Group in dropdown (optional)" value={t.group || { en: '', bn: '' }} onChange={group => set({ ...t, group })} />
                 <BiField label="Price label (optional)" value={t.priceText || { en: '', bn: '' }} onChange={priceText => set({ ...t, priceText })} />
                 <BiField label="Badge (optional)" value={t.badge || { en: '', bn: '' }} onChange={badge => set({ ...t, badge })} />
               </div>
-              <p className="text-xs text-slate-500">{PROVIDERS.find(p => p.id === t.provider)?.note}</p>
+              <p className="text-xs text-a-faint">{PROVIDERS.find(p => p.id === t.provider)?.note}</p>
               {t.provider === 'static' && <Field label="Fixed meeting link"><input className={input} placeholder="https://…" value={t.staticLink} onChange={e => set({ ...t, staticLink: e.target.value })} /></Field>}
               <Toggle checked={t.active} onChange={v => set({ ...t, active: v })}>Visible for booking</Toggle>
               <Toggle checked={!!t.trial} onChange={v => set({ ...t, trial: v || undefined })}>Free trial class — also adds the guest to Students</Toggle>
@@ -423,9 +442,9 @@ export const ReviewsPage = ({ doc, update, flash }: P) => {
                   <div className="flex flex-wrap items-start gap-3">
                     {r.photo ? <img src={r.photo} alt="" className="h-12 w-12 rounded-full object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-full bg-fuchsia-600 font-bold text-white">{r.name.charAt(0)}</span>}
                     <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-white">{r.name} <span className="text-xs font-normal text-slate-400">{r.roleText}{r.service ? ` · ${SERVICE_LABEL[r.service as ReviewService]?.en || r.service}` : ''}</span></div>
-                      <div className="text-xs text-amber-300">{'★'.repeat(r.rating)}<span className="text-slate-600">{'★'.repeat(5 - r.rating)}</span> <span className="ml-2 text-slate-500">{new Date(r.createdAt).toLocaleString()} · {r.lang.toUpperCase()}</span></div>
-                      <p className="mt-2 whitespace-pre-line text-sm text-slate-300">“{r.text}”</p>
+                      <div className="font-semibold text-a-ink">{r.name} <span className="text-xs font-normal text-a-muted">{r.roleText}{r.service ? ` · ${SERVICE_LABEL[r.service as ReviewService]?.en || r.service}` : ''}</span></div>
+                      <div className="text-xs text-amber-300">{'★'.repeat(r.rating)}<span className="text-a-faint">{'★'.repeat(5 - r.rating)}</span> <span className="ml-2 text-a-faint">{new Date(r.createdAt).toLocaleString()} · {r.lang.toUpperCase()}</span></div>
+                      <p className="mt-2 whitespace-pre-line text-sm text-a-ink-2">“{r.text}”</p>
                     </div>
                   </div>
                   <div className="mt-3 flex justify-end gap-2">
@@ -439,21 +458,21 @@ export const ReviewsPage = ({ doc, update, flash }: P) => {
       </Card>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-bold text-white">On the site <span className="text-sm font-normal text-slate-500">({list.filter(t => t.visible).length} shown)</span></h2>
+        <h2 className="font-display text-lg font-bold text-a-ink">On the site <span className="text-sm font-normal text-a-faint">({list.filter(t => t.visible).length} shown)</span></h2>
         {samples > 0 && <button className={btnGhost} onClick={() => confirm(`Remove all ${samples} sample reviews? Your real reviews stay.`) && update({ testimonials: list.filter(t => !t.sample) })}><Trash2 size={14} />Remove {samples} sample reviews</button>}
       </div>
       <div className="space-y-3">
         {!list.length && <Empty>No reviews yet.</Empty>}
         {list.map(t => (
-          <div key={t.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0d0436]/70 p-4">
+          <div key={t.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-a-line bg-a-surface p-4">
             {t.photo && <img src={t.photo} alt="" className="h-9 w-9 rounded-full object-cover" />}
             <div className="min-w-0 flex-1">
-              <div className="font-semibold text-white">{t.name.en} <span className="text-xs font-normal text-slate-500">{t.role.en}</span>{t.sample && <span className="ml-2 rounded-full border border-white/15 px-2 py-0.5 text-[10px] uppercase tracking-wider text-slate-400">Sample</span>}</div>
-              <div className="truncate text-xs text-slate-400">“{t.quote.en}”</div>
+              <div className="font-semibold text-a-ink">{t.name.en} <span className="text-xs font-normal text-a-faint">{t.role.en}</span>{t.sample && <span className="ml-2 rounded-full border border-a-line px-2 py-0.5 text-[10px] uppercase tracking-wider text-a-muted">Sample</span>}</div>
+              <div className="truncate text-xs text-a-muted">“{t.quote.en}”</div>
             </div>
             <span className="text-xs text-amber-300">{'★'.repeat(t.rating)}</span>
-            <button className="rounded p-2 text-slate-400 hover:bg-white/10" aria-label="Toggle" onClick={() => update({ testimonials: list.map(x => (x.id === t.id ? { ...x, visible: !x.visible } : x)) })}>{t.visible ? <Eye size={16} /> : <EyeOff size={16} className="text-amber-300" />}</button>
-            <button className="rounded p-2 text-slate-300 hover:bg-white/10" aria-label="Edit" onClick={() => { setIsNew(false); setEdit(t); }}><Pencil size={16} /></button>
+            <button className="rounded p-2 text-a-muted hover:bg-a-hover" aria-label="Toggle" onClick={() => update({ testimonials: list.map(x => (x.id === t.id ? { ...x, visible: !x.visible } : x)) })}>{t.visible ? <Eye size={16} /> : <EyeOff size={16} className="text-amber-300" />}</button>
+            <button className="rounded p-2 text-a-ink-2 hover:bg-a-hover" aria-label="Edit" onClick={() => { setIsNew(false); setEdit(t); }}><Pencil size={16} /></button>
             <button className="rounded p-2 text-red-400 hover:bg-red-500/10" aria-label="Delete" onClick={() => confirm('Delete this review?') && update({ testimonials: list.filter(x => x.id !== t.id) })}><Trash2 size={16} /></button>
           </div>
         ))}
@@ -489,16 +508,16 @@ const SuggestedServices = ({ doc, update }: Pick<P, "doc" | "update">) => {
   };
   return (
     <Card className="mb-5" title="Suggested from the latest version" hint="Nothing changes until you tap a button, then Save.">
-      <ul className="divide-y divide-white/10">
+      <ul className="divide-y divide-a-line">
         {missing.map(d => (
           <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-            <div><b className="text-white">{d.title.en}</b> <span className="text-slate-400">· new service</span><div className="text-xs text-slate-400">{d.points.en.join(' · ')}</div></div>
+            <div><b className="text-a-ink">{d.title.en}</b> <span className="text-a-muted">· new service</span><div className="text-xs text-a-muted">{d.points.en.join(' · ')}</div></div>
             <button className={btnPrimary} onClick={() => add(d)}>Add</button>
           </li>
         ))}
         {changed.map(d => (
           <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-            <div><b className="text-white">{d.title.en}</b> <span className="text-slate-400">· updated description and points</span><div className="text-xs text-slate-400">{d.points.en.join(' · ')}</div></div>
+            <div><b className="text-a-ink">{d.title.en}</b> <span className="text-a-muted">· updated description and points</span><div className="text-xs text-a-muted">{d.points.en.join(' · ')}</div></div>
             <button className={btnGhost} onClick={() => confirm(`Replace the description and bullet points of “${d.title.en}” with the new text? Title, buttons and colour stay as they are.`) && setContent(doc, update, { services: saved.map(s => (s.id === d.id ? { ...s, desc: d.desc, points: d.points } : s)) })}>Use new text</button>
           </li>
         ))}
@@ -520,7 +539,7 @@ export const ServicesPage = ({ doc, update }: P) => (
           <BiField label="Description" rows={3} value={s.desc} onChange={desc => set({ ...s, desc })} />
           <BiLines label="Bullet points" value={s.points} onChange={points => set({ ...s, points })} />
           {(() => { const x = withServiceExtras(s); return (
-          <div className="space-y-4 rounded-xl border border-white/10 bg-white/[0.02] p-4">
+          <div className="space-y-4 rounded-xl border border-a-line bg-a-soft p-4">
             <div className="text-xs font-bold uppercase tracking-widest text-fuchsia-300">Buttons on the card</div>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="“Book a session” opens" hint="Price on the card comes from this booking type. None = no Book button.">
@@ -563,7 +582,7 @@ export const TeachingPage = ({ doc, update }: P) => {
       <PageHead title="Teaching" sub="The “Teaching Experience” section: your Quran courses and 1-to-1 session plans." action={<ResetBtn onClick={() => setContent(doc, update, { teaching: defaultContent.teaching })} />} />
       <Card title="Settings">
         <div className="space-y-4">
-          <Toggle checked={st.open} onChange={open => setSt({ open })}>Accepting new students <span className="text-slate-500">(off = “enrolment paused” notice and “Request a slot” buttons)</span></Toggle>
+          <Toggle checked={st.open} onChange={open => setSt({ open })}>Accepting new students <span className="text-a-faint">(off = “enrolment paused” notice and “Request a slot” buttons)</span></Toggle>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="TeacherOn (or booking) profile link" className="sm:col-span-2"><input className={input} value={st.profileUrl} onChange={e => setSt({ profileUrl: e.target.value })} placeholder="https://…" /></Field>
             <Field label="Currency symbol"><input className={input} value={st.currency} onChange={e => setSt({ currency: e.target.value })} placeholder="$" /></Field>
@@ -571,7 +590,7 @@ export const TeachingPage = ({ doc, update }: P) => {
           <BiField label="Line under the courses heading" value={st.courseNote} onChange={courseNote => setSt({ courseNote })} />
           <BiField label="Line under the plans heading" value={st.planSubNote} onChange={planSubNote => setSt({ planSubNote })} />
           <BiField label="Note under the plans (e.g. discount)" value={st.planNote} onChange={planNote => setSt({ planNote })} />
-          <p className="text-xs text-slate-500">Leave a line empty to hide it.</p>
+          <p className="text-xs text-a-faint">Leave a line empty to hide it.</p>
         </div>
       </Card>
       <Card className="mt-6" title="Courses" hint="Group courses such as Quran Revolution.">
@@ -655,7 +674,7 @@ export const JourneyPage = ({ doc, update }: P) => {
       <PageHead title="Current focus" sub="Your learning / bootcamp progress section." action={<ResetBtn onClick={() => setContent(doc, update, { journey: defaultContent.journey })} />} />
       <div className="space-y-6">
         <Card title="Overall progress">
-          <div className="flex items-center gap-4"><input type="range" min={0} max={100} value={j.progress} onChange={e => setJ({ progress: Number(e.target.value) })} className="flex-1 accent-fuchsia-500" /><span className="w-14 text-right font-display text-2xl font-bold text-white">{j.progress}%</span></div>
+          <div className="flex items-center gap-4"><input type="range" min={0} max={100} value={j.progress} onChange={e => setJ({ progress: Number(e.target.value) })} className="flex-1 accent-fuchsia-500" /><span className="w-14 text-right font-display text-2xl font-bold text-a-ink">{j.progress}%</span></div>
         </Card>
         <Card title="Skill bars">
           <ListEditor items={j.skills} onChange={skills => setJ({ skills })} addLabel="Add skill" blank={() => ({ id: 'j' + Date.now().toString(36), icon: 'code' as const, color: '#a78bfa', pct: 50, name: { en: '', bn: '' }, stack: { en: '', bn: '' } })} title={s => `${s.name.en || 'New skill'} · ${s.pct}%`}
@@ -664,7 +683,7 @@ export const JourneyPage = ({ doc, update }: P) => {
               <BiField label="Stack / note" value={s.stack} onChange={stack => set({ ...s, stack })} />
               <div className="grid gap-4 sm:grid-cols-3"><IconSelect value={s.icon} onChange={icon => set({ ...s, icon })} />
                 <Field label={`Progress ${s.pct}%`}><input type="range" min={0} max={100} className="w-full accent-fuchsia-500" value={s.pct} onChange={e => set({ ...s, pct: Number(e.target.value) })} /></Field>
-                <Field label="Colour"><input type="color" className="h-10 w-full rounded-lg border border-slate-700 bg-transparent" value={s.color} onChange={e => set({ ...s, color: e.target.value })} /></Field></div>
+                <Field label="Colour"><input type="color" className="h-10 w-full rounded-lg border border-a-input-line bg-transparent" value={s.color} onChange={e => set({ ...s, color: e.target.value })} /></Field></div>
             </>)} />
         </Card>
         <Card title="Roadmap phases">
@@ -687,7 +706,7 @@ const GlanceEditor = ({ doc, update }: Pick<P, 'doc' | 'update'>) => {
         <BiField label="Heading" value={g.heading} onChange={heading => set({ heading })} />
         <BiField label="Short introduction" rows={3} value={g.intro} onChange={intro => set({ intro })} />
         <div>
-          <label className={label}>Numbers <span className="normal-case tracking-normal text-slate-500">— write {'{projects}'} or {'{services}'} to show the live count</span></label>
+          <label className={label}>Numbers <span className="normal-case tracking-normal text-a-faint">— write {'{projects}'} or {'{services}'} to show the live count</span></label>
           <ListEditor items={g.stats} onChange={stats => set({ stats })} addLabel="Add number"
             blank={() => ({ id: 'g' + Date.now().toString(36), value: '', label: { en: '', bn: '' } })}
             title={x => `${x.value} ${x.label.en}`.trim() || 'New number'}
@@ -732,7 +751,7 @@ export const HeroContactPage = ({ doc, update }: P) => {
               <input className={input} placeholder="G-XXXXXXXXXX" value={s.gaId || ''} onChange={e => update({ settings: { ...s, gaId: e.target.value.trim().toUpperCase() } })} />
             </Field>
             <div className="self-end pb-2 text-sm">
-              {!s.gaId ? <span className="text-slate-400">Off</span>
+              {!s.gaId ? <span className="text-a-muted">Off</span>
                 : isGaId(s.gaId) ? <span className="text-emerald-300">✓ On after you save</span>
                 : <span className="text-amber-300">This does not look like a GA4 ID (it starts with G-).</span>}
             </div>
@@ -778,11 +797,11 @@ export const IntegrationsPage = ({ flash }: Flash) => {
       <div className="space-y-6">
         <Card title={<span className="flex items-center gap-2">Google Meet {data.google.connected ? <Pill tone="green">connected</Pill> : <Pill tone="amber">not connected</Pill>}</span>}
           hint="Every booking creates a Google Calendar event with a Meet link and emails the guest an invitation.">
-          <ol className="mb-4 list-decimal space-y-1 pl-5 text-xs text-slate-400">
+          <ol className="mb-4 list-decimal space-y-1 pl-5 text-xs text-a-muted">
             <li>Google Cloud Console → create a project → enable <b>Google Calendar API</b>.</li>
             <li>OAuth consent screen → External → add yourself as a test user (or publish).</li>
             <li>Credentials → <b>OAuth client ID</b> (Web application). Add this redirect URI:
-              <button onClick={() => copy(redirectUri)} className="ml-1 break-all rounded bg-white/10 px-1.5 py-0.5 text-left text-fuchsia-200">{redirectUri}</button></li>
+              <button onClick={() => copy(redirectUri)} className="ml-1 break-all rounded bg-a-hover px-1.5 py-0.5 text-left text-fuchsia-200">{redirectUri}</button></li>
             <li>Paste the Client ID and secret below, Save, then press <b>Connect Google account</b>.</li>
           </ol>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -795,13 +814,13 @@ export const IntegrationsPage = ({ flash }: Flash) => {
             {data.google.connected && <button className={btnGhost} onClick={() => test('google')} disabled={busy === 'tgoogle'}>Test</button>}
             {data.google.connected && <button className={`${btnGhost} !text-red-300`} onClick={async () => { await adminApi('google_disconnect', {}); load(); }}><Unplug size={14} />Disconnect</button>}
           </div>
-          {data.google.connected && <p className="mt-3 text-xs text-slate-400">Connected as {data.google.email || 'your account'}.</p>}
+          {data.google.connected && <p className="mt-3 text-xs text-a-muted">Connected as {data.google.email || 'your account'}.</p>}
         </Card>
 
         <Card title={<span className="flex items-center gap-2">Zoom {data.zoom.hasSecret ? <Pill tone="green">saved</Pill> : <Pill>optional</Pill>}</span>} hint="Creates a Zoom meeting for each booking that uses the Zoom service.">
-          <ol className="mb-4 list-decimal space-y-1 pl-5 text-xs text-slate-400">
+          <ol className="mb-4 list-decimal space-y-1 pl-5 text-xs text-a-muted">
             <li>Zoom App Marketplace → Develop → <b>Build App</b> → <b>Server-to-Server OAuth</b>.</li>
-            <li>Add scopes <code className="rounded bg-white/10 px-1">meeting:write:meeting:admin</code> (or <code className="rounded bg-white/10 px-1">meeting:write:admin</code>) and activate the app.</li>
+            <li>Add scopes <code className="rounded bg-a-hover px-1">meeting:write:meeting:admin</code> (or <code className="rounded bg-a-hover px-1">meeting:write:admin</code>) and activate the app.</li>
             <li>Copy Account ID, Client ID and Client secret here.</li>
           </ol>
           <div className="grid gap-4 sm:grid-cols-3">
@@ -983,7 +1002,7 @@ const FullBackupCard = ({ flash }: Flash) => {
       <div className="flex flex-wrap items-center gap-3">
         <button className={btnPrimary} onClick={download} disabled={!!busy}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}Download full backup</button>
         <label className={`${btnGhost} cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}><Upload size={14} />Restore full backup<input type="file" accept="application/json" hidden onChange={e => { restore(e.target.files?.[0]); e.target.value = ''; }} /></label>
-        {busy && <span className="text-xs text-slate-400">{busy}</span>}
+        {busy && <span className="text-xs text-a-muted">{busy}</span>}
       </div>
       {age.meta !== undefined && (
         <p className={`mt-4 text-sm ${age.days === null || age.days > BACKUP_EVERY_DAYS ? 'text-amber-300' : 'text-emerald-300'}`}>

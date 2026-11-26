@@ -42,8 +42,8 @@ export const ClientForm = ({ initial, flash, onSaved, onCancel }: { initial?: Pa
   );
 };
 
-export const ClientsTab = ({ clients, docs, flash, onClients }: { clients: Client[]; docs: Summary[]; flash: Flash; onClients: (c: Client[]) => void }) => {
-  const [edit, setEdit] = useState<Partial<Client> | null>(null);
+export const ClientsTab = ({ clients, docs, flash, onClients, startNew }: { clients: Client[]; docs: Summary[]; flash: Flash; onClients: (c: Client[]) => void; startNew?: boolean }) => {
+  const [edit, setEdit] = useState<Partial<Client> | null>(startNew ? { alt: 'bn', country: 'Bangladesh', currency: 'BDT' } : null);
   const del = async (c: Client) => {
     if (!confirm(`Delete ${c.name}?`)) return;
     try { await billingApi('client_delete', { id: c.id }); onClients(clients.filter(x => x.id !== c.id)); flash('ok', 'Deleted.'); } catch (e: any) { flash('err', e.message); }
@@ -56,17 +56,17 @@ export const ClientsTab = ({ clients, docs, flash, onClients }: { clients: Clien
         {!clients.length ? <Empty>No clients yet.</Empty> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="text-xs uppercase tracking-wider text-slate-500"><tr><th className="py-2 pr-3">Client</th><th className="py-2 pr-3">Contact</th><th className="py-2 pr-3">Country · currency</th><th className="py-2 pr-3">Documents</th><th /></tr></thead>
-              <tbody className="divide-y divide-white/5">
+              <thead className="text-xs uppercase tracking-wider text-a-faint"><tr><th className="py-2 pr-3">Client</th><th className="py-2 pr-3">Contact</th><th className="py-2 pr-3">Country · currency</th><th className="py-2 pr-3">Documents</th><th /></tr></thead>
+              <tbody className="divide-y divide-a-line">
                 {clients.map(c => (
                   <tr key={c.id}>
-                    <td className="py-2.5 pr-3"><b className="text-white">{c.company || c.name}</b>{c.company && <div className="text-xs text-slate-400">{c.name}</div>}</td>
-                    <td className="py-2.5 pr-3 text-slate-300">{c.phone}<div className="text-xs text-slate-400">{c.email}</div></td>
-                    <td className="py-2.5 pr-3 text-slate-300">{c.country || '—'} · {c.currency || 'BDT'}</td>
-                    <td className="py-2.5 pr-3 text-slate-300">{docs.filter(d => d.clientId === c.id).length}</td>
+                    <td className="py-2.5 pr-3"><b className="text-a-ink">{c.company || c.name}</b>{c.company && <div className="text-xs text-a-muted">{c.name}</div>}</td>
+                    <td className="py-2.5 pr-3 text-a-ink-2">{c.phone}<div className="text-xs text-a-muted">{c.email}</div></td>
+                    <td className="py-2.5 pr-3 text-a-ink-2">{c.country || '—'} · {c.currency || 'BDT'}</td>
+                    <td className="py-2.5 pr-3 text-a-ink-2">{docs.filter(d => d.clientId === c.id).length}</td>
                     <td className="py-2.5 text-right whitespace-nowrap">
-                      <button className="rounded p-1.5 text-slate-400 hover:bg-white/10" onClick={() => setEdit(c)} aria-label="Edit"><Pencil size={15} /></button>
-                      <button className="rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-red-300" onClick={() => del(c)} aria-label="Delete"><Trash2 size={15} /></button>
+                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover" onClick={() => setEdit(c)} aria-label="Edit"><Pencil size={15} /></button>
+                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-red-300" onClick={() => del(c)} aria-label="Delete"><Trash2 size={15} /></button>
                     </td>
                   </tr>
                 ))}

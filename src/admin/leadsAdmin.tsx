@@ -82,25 +82,25 @@ export const LeadsPage = ({ doc, update, flash }: P) => {
             : !leads.length ? <Empty>No downloads yet. They will appear here as soon as someone requests the guide.</Empty>
             : (<>
               <div className="relative mb-4 max-w-sm">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-a-faint" />
                 <input className={`${input} pl-9`} placeholder="Search name, email or number" value={q} onChange={e => setQ(e.target.value)} />
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead className="text-xs uppercase tracking-wider text-slate-500"><tr><th className="py-2 pr-3">Name</th><th className="py-2 pr-3">Contact</th><th className="py-2 pr-3">Guide</th><th className="py-2 pr-3">Date</th><th /></tr></thead>
-                  <tbody className="divide-y divide-white/5">
+                  <thead className="text-xs uppercase tracking-wider text-a-faint"><tr><th className="py-2 pr-3">Name</th><th className="py-2 pr-3">Contact</th><th className="py-2 pr-3">Guide</th><th className="py-2 pr-3">Date</th><th /></tr></thead>
+                  <tbody className="divide-y divide-a-line">
                     {shown.map(l => (
                       <tr key={l.id}>
-                        <td className="py-2.5 pr-3 font-semibold text-white">{l.name}{l.count > 1 && <span className="ml-2 text-xs text-slate-500">×{l.count}</span>}</td>
+                        <td className="py-2.5 pr-3 font-semibold text-a-ink">{l.name}{l.count > 1 && <span className="ml-2 text-xs text-a-faint">×{l.count}</span>}</td>
                         <td className="py-2.5 pr-3">
                           <div className="flex flex-col gap-1">
-                            <a href={`mailto:${l.email}`} className="inline-flex items-center gap-1.5 text-slate-300 hover:text-fuchsia-300"><Mail size={13} />{l.email}</a>
+                            <a href={`mailto:${l.email}`} className="inline-flex items-center gap-1.5 text-a-ink-2 hover:text-fuchsia-300"><Mail size={13} />{l.email}</a>
                             <a href={`https://wa.me/${l.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-emerald-300 hover:underline"><MessageCircle size={13} />{l.whatsapp}</a>
                           </div>
                         </td>
-                        <td className="py-2.5 pr-3 text-slate-400">{l.guide}</td>
-                        <td className="py-2.5 pr-3 whitespace-nowrap text-slate-400">{fmt(l.createdAt)}</td>
-                        <td className="py-2.5 text-right"><button type="button" aria-label="Delete" onClick={() => del(l)} className="rounded p-1.5 text-slate-500 hover:bg-white/10 hover:text-red-300"><Trash2 size={15} /></button></td>
+                        <td className="py-2.5 pr-3 text-a-muted">{l.guide}</td>
+                        <td className="py-2.5 pr-3 whitespace-nowrap text-a-muted">{fmt(l.createdAt)}</td>
+                        <td className="py-2.5 text-right"><button type="button" aria-label="Delete" onClick={() => del(l)} className="rounded p-1.5 text-a-faint hover:bg-a-hover hover:text-red-300"><Trash2 size={15} /></button></td>
                       </tr>
                     ))}
                   </tbody>

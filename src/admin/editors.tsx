@@ -4,11 +4,12 @@ import { ImageIcon, Save, Upload, X } from 'lucide-react';
 import { categories as defaultCategories, type CategoryId, type Project, type ProjectCategory, type Testimonial } from '../data/siteData';
 import { REVIEW_SERVICES, SERVICE_LABEL } from '../../shared/reviews';
 
-export const input = 'w-full rounded-lg border border-slate-700 bg-[#0d0436] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-fuchsia-500 focus:outline-none';
-export const label = 'block text-[0.72rem] font-bold uppercase tracking-widest text-slate-400 mb-1.5';
-export const btn = 'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition-colors';
-export const btnPrimary = `${btn} bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white hover:opacity-90`;
-export const btnGhost = `${btn} border border-slate-700 text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-400`;
+/* Dashboard form & button styles: 44px fields, labels above, pill buttons (one look everywhere). */
+export const input = 'w-full min-h-11 rounded-lg border border-a-input-line bg-a-input px-3.5 py-2 text-[0.95rem] text-a-ink shadow-[0_1px_2px_rgb(27_11_58/0.04)] placeholder-a-faint transition focus:border-fuchsia-500 focus:outline-none focus:ring-3 focus:ring-fuchsia-500/20 disabled:opacity-60';
+export const label = 'mb-1.5 block text-sm font-semibold text-a-ink-2';
+export const btn = 'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50';
+export const btnPrimary = `${btn} bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-[0_10px_30px_-12px_rgb(192_38_211/0.55)] hover:brightness-110`;
+export const btnGhost = `${btn} border border-a-input-line bg-a-input text-a-ink-2 hover:border-fuchsia-400 hover:text-fuchsia-600`;
 
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
 
@@ -84,10 +85,10 @@ export const ProjectEditor = ({ initial, categories = defaultCategories, onSave,
 
   return (
     <div className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
-      <form onSubmit={submit} className="w-full max-w-3xl rounded-2xl border border-fuchsia-900/40 bg-[#090226] p-6 sm:p-8 shadow-2xl">
+      <form onSubmit={submit} className="w-full max-w-3xl rounded-2xl border border-fuchsia-900/40 bg-a-surface p-6 sm:p-8 shadow-2xl">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="font-display text-xl font-bold text-white">{initial.title.en ? 'Edit project' : 'New project'}</h2>
-          <button type="button" onClick={onCancel} aria-label="Close" className="text-slate-400 hover:text-white"><X size={20} /></button>
+          <h2 className="font-display text-xl font-bold text-a-ink">{initial.title.en ? 'Edit project' : 'New project'}</h2>
+          <button type="button" onClick={onCancel} aria-label="Close" className="text-a-muted hover:text-a-ink"><X size={20} /></button>
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4">
@@ -99,7 +100,7 @@ export const ProjectEditor = ({ initial, categories = defaultCategories, onSave,
             <div className="space-y-4 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.03] p-4">
               <div>
                 <div className="text-xs font-bold uppercase tracking-widest text-emerald-300">Case story (optional)</div>
-                <p className="mt-1 text-xs text-slate-400">Write only what really happened. Filled parts appear in the project window with a “Case story” badge; leave all three empty to hide it.</p>
+                <p className="mt-1 text-xs text-a-muted">Write only what really happened. Filled parts appear in the project window with a “Case story” badge; leave all three empty to hide it.</p>
               </div>
               <BiField label="1 · The problem (what the client needed)" rows={2} value={story.problem} onChange={problem => set('story', { ...story, problem })} />
               <BiField label="2 · What I did (the solution)" rows={2} value={story.solution} onChange={solution => set('story', { ...story, solution })} />
@@ -125,12 +126,12 @@ export const ProjectEditor = ({ initial, categories = defaultCategories, onSave,
               <button type="button" className={btnGhost} disabled={!p.live} onClick={() => set('image', `https://s0.wp.com/mshots/v1/${encodeURIComponent(p.live)}?w=1200&h=750`)} title="Uses a public screenshot service"><ImageIcon size={14} /> Live screenshot</button>
               {p.image && <button type="button" className={btnGhost} onClick={() => set('image', '')}><X size={14} /> Clear</button>}
             </div>
-            {p.image && <img src={p.image} alt="cover preview" className="mt-3 h-32 rounded-lg border border-slate-700 object-cover object-top" onError={e => ((e.target as HTMLImageElement).style.display = 'none')} />}
+            {p.image && <img src={p.image} alt="cover preview" className="mt-3 h-32 rounded-lg border border-a-input-line object-cover object-top" onError={e => ((e.target as HTMLImageElement).style.display = 'none')} />}
           </div>
           <div><label className={label}>Accent colour 1</label><input type="color" value={p.accent[0]} onChange={e => set('accent', [e.target.value, p.accent[1]])} className="h-10 w-full rounded-lg bg-transparent" /></div>
           <div><label className={label}>Accent colour 2</label><input type="color" value={p.accent[1]} onChange={e => set('accent', [p.accent[0], e.target.value])} className="h-10 w-full rounded-lg bg-transparent" /></div>
-          <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={p.visible} onChange={e => set('visible', e.target.checked)} /> Visible on the site</label>
-          <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={p.featured} onChange={e => set('featured', e.target.checked)} /> Mark as featured</label>
+          <label className="flex items-center gap-2 text-sm text-a-ink-2"><input type="checkbox" checked={p.visible} onChange={e => set('visible', e.target.checked)} /> Visible on the site</label>
+          <label className="flex items-center gap-2 text-sm text-a-ink-2"><input type="checkbox" checked={p.featured} onChange={e => set('featured', e.target.checked)} /> Mark as featured</label>
         </div>
 
         {err && <p role="alert" className="mt-4 text-xs text-red-400">{err}</p>}
@@ -157,8 +158,8 @@ export const ReviewEditor = ({ initial, onSave, onCancel }: { initial: Testimoni
   };
   return (
     <div className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
-      <form onSubmit={submit} className="w-full max-w-2xl rounded-2xl border border-fuchsia-900/40 bg-[#090226] p-6 sm:p-8 shadow-2xl">
-        <div className="mb-6 flex items-center justify-between"><h2 className="font-display text-xl font-bold text-white">{initial.name.en ? 'Edit review' : 'New review'}</h2><button type="button" onClick={onCancel} aria-label="Close" className="text-slate-400 hover:text-white"><X size={20} /></button></div>
+      <form onSubmit={submit} className="w-full max-w-2xl rounded-2xl border border-fuchsia-900/40 bg-a-surface p-6 sm:p-8 shadow-2xl">
+        <div className="mb-6 flex items-center justify-between"><h2 className="font-display text-xl font-bold text-a-ink">{initial.name.en ? 'Edit review' : 'New review'}</h2><button type="button" onClick={onCancel} aria-label="Close" className="text-a-muted hover:text-a-ink"><X size={20} /></button></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2 space-y-4">
             <BiField label="Name * (English required)" value={t.name} onChange={name => setT({ ...t, name })} />
@@ -167,8 +168,8 @@ export const ReviewEditor = ({ initial, onSave, onCancel }: { initial: Testimoni
           </div>
           <div><label className={label}>Rating</label><select className={input} value={t.rating} onChange={e => setT({ ...t, rating: Number(e.target.value) })}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} ★</option>)}</select></div>
           <div><label className={label}>Service</label><select className={input} value={t.service || ''} onChange={e => setT({ ...t, service: e.target.value || undefined })}><option value="">—</option>{REVIEW_SERVICES.map(sv => <option key={sv} value={sv}>{SERVICE_LABEL[sv].en}</option>)}</select></div>
-          <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-300"><input type="checkbox" checked={t.visible} onChange={e => setT({ ...t, visible: e.target.checked })} /> Visible on the site</label>
-          <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-300"><input type="checkbox" checked={!!t.sample} onChange={e => setT({ ...t, sample: e.target.checked || undefined })} /> Sample (shows a "Sample" tag)</label>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-a-ink-2"><input type="checkbox" checked={t.visible} onChange={e => setT({ ...t, visible: e.target.checked })} /> Visible on the site</label>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-a-ink-2"><input type="checkbox" checked={!!t.sample} onChange={e => setT({ ...t, sample: e.target.checked || undefined })} /> Sample (shows a "Sample" tag)</label>
           {t.photo && <div className="flex items-center gap-3 sm:col-span-2"><img src={t.photo} alt="" className="h-12 w-12 rounded-full object-cover" /><button type="button" className="text-xs text-red-300 hover:underline" onClick={() => setT({ ...t, photo: undefined })}>Remove photo</button></div>}
         </div>
         {err && <p role="alert" className="mt-4 text-xs text-red-400">{err}</p>}
