@@ -13,6 +13,7 @@ import { isGaId } from '../../shared/legal';
 import { currencyOf, money } from '../../shared/billing';
 import { billingApi, isOverdue, type Summary as BillingSummary } from './billing/shared';
 import { openBilling } from './billing/BillingPage';
+import { useT, type T } from './i18n';
 
 export type SiteDocT = {
   version: 1;
@@ -29,43 +30,51 @@ export type SiteDocT = {
 type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT>) => void; flash: (k: 'ok' | 'err', t: string) => void };
 type Flash = { flash: P['flash'] };
 
-const PROVIDERS: { id: Provider; label: string; note: string }[] = [
-  { id: 'jitsi', label: 'Jitsi video call (works now)', note: 'Instant, no account needed.' },
-  { id: 'google_meet', label: 'Google Meet', note: 'Needs Google connected in "Meet / Zoom / Email".' },
-  { id: 'zoom', label: 'Zoom', note: 'Needs Zoom credentials in "Meet / Zoom / Email".' },
-  { id: 'static', label: 'My own fixed link', note: 'Same link for everyone (e.g. a personal Zoom room).' },
+const providers = (t: T): { id: Provider; label: string; note: string }[] => [
+  { id: 'jitsi', label: t('Jitsi video call (works now)'), note: t('Instant, no account needed.') },
+  { id: 'google_meet', label: 'Google Meet', note: t('Needs Google connected in "Meet / Zoom / Email".') },
+  { id: 'zoom', label: 'Zoom', note: t('Needs Zoom credentials in "Meet / Zoom / Email".') },
+  { id: 'static', label: t('My own fixed link'), note: t('Same link for everyone (e.g. a personal Zoom room).') },
 ];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const fmtDT = (iso: string, tz: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: tz }).format(new Date(iso));
+/** Puts JSX into a translated sentence: rich(t('Press {btn} now.'), { btn: <b>…</b> }) keeps each language's word order. */
+const rich = (s: string, parts: Record<string, React.ReactNode>) =>
+  s.split(/(\{\w+\})/).map((p, i) => { const m = /^\{(\w+)\}$/.exec(p); return m && m[1] in parts ? <React.Fragment key={i}>{parts[m[1]]}</React.Fragment> : p; });
 
 /* ============ Overview ============ */
-const greet = () => {
+const greet = (t: T) => {
   const h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Dhaka' }).format(new Date()));
-  return h < 5 ? 'Assalamu alaikum' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  return h < 5 ? t('Assalamu alaikum') : h < 12 ? t('Good morning') : h < 17 ? t('Good afternoon') : t('Good evening');
 };
 
 /** The first thing on the dashboard: greeting, today's summary and the everyday jobs as big buttons. */
 const OverviewHero = ({ go, docs, upcoming }: { go: (id: string) => void; docs: BillingSummary[] | null; upcoming: number }) => {
+  const t = useT();
   const to = (intent: Parameters<typeof openBilling>[0], page: string) => { openBilling(intent); go(page); };
   const accepted = (docs || []).filter(d => d.kind === 'quotation' && d.status === 'accepted').length;
   const unpaid = (docs || []).filter(d => d.kind === 'invoice' && (d.status === 'issued' || d.status === 'partially_paid')).length;
   const date = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Dhaka' }).format(new Date());
-  const summary = [`${upcoming} upcoming booking${upcoming === 1 ? '' : 's'}`, `${unpaid} unpaid invoice${unpaid === 1 ? '' : 's'}`, ...(accepted ? [`${accepted} quotation${accepted === 1 ? '' : 's'} accepted`] : [])].join(' · ');
+  const summary = [
+    upcoming === 1 ? t('{n} upcoming booking', { n: upcoming }) : t('{n} upcoming bookings', { n: upcoming }),
+    unpaid === 1 ? t('{n} unpaid invoice', { n: unpaid }) : t('{n} unpaid invoices', { n: unpaid }),
+    ...(accepted ? [accepted === 1 ? t('{n} quotation accepted', { n: accepted }) : t('{n} quotations accepted', { n: accepted })] : []),
+  ].join(' · ');
   const chips: [string, React.ReactNode, () => void][] = [
-    ['New quotation', <FileText size={17} />, () => to('new-quotation', 'quotations')],
-    ['New invoice', <FilePlus2 size={17} />, () => to('new-invoice', 'invoices')],
-    ['Receipts', <Receipt size={17} />, () => go('receipts')],
-    ['Clients', <Users size={17} />, () => go('clients')],
-    ['Students', <GraduationCap size={17} />, () => go('students')],
-    ['Blog post', <Newspaper size={17} />, () => go('blog')],
+    [t('New quotation'), <FileText size={17} />, () => to('new-quotation', 'quotations')],
+    [t('New invoice'), <FilePlus2 size={17} />, () => to('new-invoice', 'invoices')],
+    [t('Receipts'), <Receipt size={17} />, () => go('receipts')],
+    [t('Clients'), <Users size={17} />, () => go('clients')],
+    [t('Students'), <GraduationCap size={17} />, () => go('students')],
+    [t('Blog post'), <Newspaper size={17} />, () => go('blog')],
   ];
   return (
     <section className="admin-hero relative mb-4 overflow-hidden rounded-[1.5rem] p-5 text-white sm:p-7">
       <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
       <div className="relative">
         <div className="text-xs font-semibold text-white/70 sm:text-sm">{date}</div>
-        <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{greet()}, Al Amin</h2>
-        <p className="mt-1 text-sm text-white/75 sm:text-[0.95rem]">{docs ? summary : 'Loading today…'}</p>
+        <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{greet(t)}, Al Amin</h2>
+        <p className="mt-1 text-sm text-white/75 sm:text-[0.95rem]">{docs ? summary : t('Loading today…')}</p>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {chips.map(([l, icon, on]) => (
             <button key={l} onClick={on} className="flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-left text-sm font-semibold backdrop-blur-md transition hover:bg-white/20">
@@ -79,6 +88,7 @@ const OverviewHero = ({ go, docs, upcoming }: { go: (id: string) => void; docs: 
 };
 
 export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
+  const t = useT();
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [bill, setBill] = useState<BillingSummary[] | null>(null);
   useEffect(() => { billingApi<{ docs: BillingSummary[] }>('list').then(r => setBill(r.docs)).catch(() => setBill([])); }, []);
@@ -100,56 +110,57 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
   const now = Date.now();
   const upcoming = (bookings || []).filter(b => b.status === 'confirmed' && new Date(b.end).getTime() > now).sort((a, b) => a.start.localeCompare(b.start));
   const tz = doc.appointments.timezone;
+  const liveProjects = doc.projects.filter(p => p.visible).length;
   const checks = [
-    ...(acceptedQ.length ? [{ ok: false, text: `${acceptedQ.length} accepted quotation${acceptedQ.length === 1 ? '' : 's'}: make the invoice`, to: 'quotations' }] : []),
-    ...(overdueInv.length ? [{ ok: false, text: `${overdueInv.length} invoice${overdueInv.length === 1 ? '' : 's'} overdue`, to: 'invoices' }] : []),
-    { ok: doc.appointments.enabled, text: doc.appointments.enabled ? 'Online booking is open' : 'Online booking is closed', to: 'availability' },
-    { ok: !!integ?.google?.connected, text: integ?.google?.connected ? `Google Meet connected (${integ.google.email || 'account'})` : 'Google Meet not connected — bookings use Jitsi links', to: 'integrations' },
-    { ok: !!integ?.zoom?.hasSecret, text: integ?.zoom?.hasSecret ? 'Zoom credentials saved' : 'Zoom not connected (optional)', to: 'integrations' },
-    { ok: !!integ?.resend?.hasKey, text: integ?.resend?.hasKey ? 'Confirmation emails on' : 'Email notifications off — guests see the link on screen only', to: 'integrations' },
-    ...(backup.meta === undefined ? [] : [{ ok: !backupLate, text: backup.meta ? `Last full backup ${backup.days === 0 ? 'today' : `${backup.days} day${backup.days === 1 ? '' : 's'} ago`}` : 'No full backup downloaded yet', to: 'backup' }]),
+    ...(acceptedQ.length ? [{ ok: false, text: acceptedQ.length === 1 ? t('{n} accepted quotation: make the invoice', { n: acceptedQ.length }) : t('{n} accepted quotations: make the invoice', { n: acceptedQ.length }), to: 'quotations' }] : []),
+    ...(overdueInv.length ? [{ ok: false, text: overdueInv.length === 1 ? t('{n} invoice overdue', { n: overdueInv.length }) : t('{n} invoices overdue', { n: overdueInv.length }), to: 'invoices' }] : []),
+    { ok: doc.appointments.enabled, text: doc.appointments.enabled ? t('Online booking is open') : t('Online booking is closed'), to: 'availability' },
+    { ok: !!integ?.google?.connected, text: integ?.google?.connected ? t('Google Meet connected ({email})', { email: integ.google.email || t('account') }) : t('Google Meet not connected — bookings use Jitsi links'), to: 'integrations' },
+    { ok: !!integ?.zoom?.hasSecret, text: integ?.zoom?.hasSecret ? t('Zoom credentials saved') : t('Zoom not connected (optional)'), to: 'integrations' },
+    { ok: !!integ?.resend?.hasKey, text: integ?.resend?.hasKey ? t('Confirmation emails on') : t('Email notifications off — guests see the link on screen only'), to: 'integrations' },
+    ...(backup.meta === undefined ? [] : [{ ok: !backupLate, text: backup.meta ? (backup.days === 0 ? t('Last full backup today') : backup.days === 1 ? t('Last full backup {n} day ago', { n: 1 }) : t('Last full backup {n} days ago', { n: backup.days ?? 0 })) : t('No full backup downloaded yet'), to: 'backup' }]),
   ];
   return (
     <>
       <OverviewHero go={go} docs={bill} upcoming={upcoming.length} />
       {backupLate && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-          <span>⚠️ {backup.meta ? `Your last full backup was ${backup.days} days ago.` : 'You have not downloaded a full backup yet.'} Download one every week so nothing is ever lost.</span>
-          <button className={btnPrimary} onClick={() => go('backup')}><Download size={14} />Back up now</button>
+          <span>⚠️ {backup.meta ? t('Your last full backup was {n} days ago.', { n: backup.days ?? 0 }) : t('You have not downloaded a full backup yet.')} {t('Download one every week so nothing is ever lost.')}</span>
+          <button className={btnPrimary} onClick={() => go('backup')}><Download size={14} />{t('Back up now')}</button>
         </div>
       )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={<Wallet size={17} />} accent="fuchsia" label="Outstanding" value={bill ? sumBy(openInv, d => d.total - d.paid) : '…'} sub={`${openInv.length} unpaid invoice${openInv.length === 1 ? '' : 's'}`} onClick={() => go('invoices')} alert={overdueInv.length > 0} />
-        <Stat icon={<FileText size={17} />} accent="green" label="Accepted quotations" value={bill ? acceptedQ.length : '…'} sub={acceptedQ.length ? 'ready to invoice' : 'nothing waiting'} onClick={() => go('quotations')} />
-        <Stat icon={<CalendarCheck size={17} />} accent="sky" label="Upcoming bookings" value={bookings ? upcoming.length : '…'} sub={bookings ? `${bookings.length} in total` : ''} onClick={() => go('appointments')} />
-        <Stat icon={<MessageSquareQuote size={17} />} accent="amber" label="Reviews" value={doc.testimonials.filter(t => t.visible).length} sub={`${doc.projects.filter(p => p.visible).length} projects live`} onClick={() => go('reviews')} />
+        <Stat icon={<Wallet size={17} />} accent="fuchsia" label={t('Outstanding')} value={bill ? sumBy(openInv, d => d.total - d.paid) : '…'} sub={openInv.length === 1 ? t('{n} unpaid invoice', { n: 1 }) : t('{n} unpaid invoices', { n: openInv.length })} onClick={() => go('invoices')} alert={overdueInv.length > 0} />
+        <Stat icon={<FileText size={17} />} accent="green" label={t('Accepted quotations')} value={bill ? acceptedQ.length : '…'} sub={acceptedQ.length ? t('ready to invoice') : t('nothing waiting')} onClick={() => go('quotations')} />
+        <Stat icon={<CalendarCheck size={17} />} accent="sky" label={t('Upcoming bookings')} value={bookings ? upcoming.length : '…'} sub={bookings ? t('{n} in total', { n: bookings.length }) : ''} onClick={() => go('appointments')} />
+        <Stat icon={<MessageSquareQuote size={17} />} accent="amber" label={t('Reviews')} value={doc.testimonials.filter(x => x.visible).length} sub={liveProjects === 1 ? t('{n} project live', { n: 1 }) : t('{n} projects live', { n: liveProjects })} onClick={() => go('reviews')} />
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <Card title="Latest documents" action={<button className="text-sm font-semibold text-fuchsia-600 hover:underline" onClick={() => go('quotations')}>See all</button>}>
+        <Card title={t('Latest documents')} action={<button className="text-sm font-semibold text-fuchsia-600 hover:underline" onClick={() => go('quotations')}>{t('See all')}</button>}>
           {!bill ? <Loader2 className="animate-spin text-fuchsia-400" /> : bill.length ? (
             <ul className="-my-1 divide-y divide-a-line">
               {bill.slice(0, 5).map(d => (
                 <li key={d.id}><button className="flex w-full items-center justify-between gap-3 py-2.5 text-left" onClick={() => go(d.kind === 'quotation' ? 'quotations' : 'invoices')}>
-                  <div className="min-w-0"><div className="truncate text-[0.92rem] font-semibold text-a-ink">{d.clientName}</div><div className="truncate text-xs text-a-muted">{d.number || 'Draft'} · {d.title || (d.kind === 'quotation' ? 'Quotation' : 'Invoice')}</div></div>
+                  <div className="min-w-0"><div className="truncate text-[0.92rem] font-semibold text-a-ink">{d.clientName}</div><div className="truncate text-xs text-a-muted">{d.number || t('Draft')} · {d.title || (d.kind === 'quotation' ? t('Quotation') : t('Invoice'))}</div></div>
                   <div className="shrink-0 text-right text-sm font-bold tabular-nums text-a-ink">{money(d.total, currencyOf(d.currency))}</div>
                 </button></li>
               ))}
             </ul>
-          ) : <Empty>No quotations or invoices yet.</Empty>}
+          ) : <Empty>{t('No quotations or invoices yet.')}</Empty>}
         </Card>
-        <Card title="Next appointments" action={<button className="text-sm font-semibold text-fuchsia-600 hover:underline" onClick={() => go('appointments')}>See all</button>}>
+        <Card title={t('Next appointments')} action={<button className="text-sm font-semibold text-fuchsia-600 hover:underline" onClick={() => go('appointments')}>{t('See all')}</button>}>
           {!bookings ? <Loader2 className="animate-spin text-fuchsia-400" /> : upcoming.length ? (
             <ul className="divide-y divide-a-line">
               {upcoming.slice(0, 5).map(b => (
                 <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                   <div><div className="font-semibold text-a-ink">{b.name}</div><div className="text-xs text-a-muted">{b.typeTitle.en} · {fmtDT(b.start, tz)}</div></div>
-                  <a href={b.meeting.hostUrl || b.meeting.joinUrl} target="_blank" rel="noreferrer" className={btnGhost}><Video size={14} />Join</a>
+                  <a href={b.meeting.hostUrl || b.meeting.joinUrl} target="_blank" rel="noreferrer" className={btnGhost}><Video size={14} />{t('Join')}</a>
                 </li>
               ))}
             </ul>
-          ) : <Empty>No upcoming appointments yet.</Empty>}
+          ) : <Empty>{t('No upcoming appointments yet.')}</Empty>}
         </Card>
-        <Card title="Needs attention">
+        <Card title={t('Needs attention')}>
           <ul className="space-y-3">
             {checks.map(c => (
               <li key={c.text} className="flex items-start gap-3 text-sm">
@@ -166,6 +177,7 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
 
 /* ============ Bookings ============ */
 export const AppointmentsPage = ({ flash }: Flash) => {
+  const t = useT();
   const [list, setList] = useState<Booking[] | null>(null);
   const [tz, setTz] = useState('Asia/Dhaka');
   const [filter, setFilter] = useState<'payments' | 'upcoming' | 'past' | 'cancelled' | 'all'>('upcoming');
@@ -183,25 +195,28 @@ export const AppointmentsPage = ({ flash }: Flash) => {
   }).sort((a, b) => (filter === 'upcoming' ? a.start.localeCompare(b.start) : b.start.localeCompare(a.start))), [list, filter, now]);
 
   const cancel = async (b: Booking) => {
-    if (!confirm(`Cancel ${b.name}'s appointment? They will be notified if email is set up.`)) return;
-    try { await adminApi('booking_update', { id: b.id, action: 'cancel' }); flash('ok', 'Appointment cancelled.'); load(); } catch (e: any) { flash('err', e.message); }
+    if (!confirm(t("Cancel {name}'s appointment? They will be notified if email is set up.", { name: b.name }))) return;
+    try { await adminApi('booking_update', { id: b.id, action: 'cancel' }); flash('ok', t('Appointment cancelled.')); load(); } catch (e: any) { flash('err', e.message); }
   };
   const verify = async (b: Booking) => {
-    if (!confirm(`Mark ${b.name}'s payment (${b.payment?.method} ${b.payment?.txId}) as received? The meeting link is then emailed to them.`)) return;
-    try { await adminApi('booking_update', { id: b.id, action: 'verify_payment' }); flash('ok', 'Payment verified — booking confirmed.'); load(); } catch (e: any) { flash('err', e.message); }
+    if (!confirm(t("Mark {name}'s payment ({method} {tx}) as received? The meeting link is then emailed to them.", { name: b.name, method: b.payment?.method ?? '', tx: b.payment?.txId ?? '' }))) return;
+    try { await adminApi('booking_update', { id: b.id, action: 'verify_payment' }); flash('ok', t('Payment verified — booking confirmed.')); load(); } catch (e: any) { flash('err', e.message); }
   };
   const pendingCount = (list || []).filter(b => b.status === 'pending_payment').length;
-  const saveNotes = async (b: Booking, adminNotes: string) => { try { await adminApi('booking_update', { id: b.id, action: 'notes', adminNotes }); flash('ok', 'Notes saved.'); load(); } catch (e: any) { flash('err', e.message); } };
+  const saveNotes = async (b: Booking, adminNotes: string) => { try { await adminApi('booking_update', { id: b.id, action: 'notes', adminNotes }); flash('ok', t('Notes saved.')); load(); } catch (e: any) { flash('err', e.message); } };
+  const filterLabel = { payments: t('Awaiting payment') + (pendingCount ? ` (${pendingCount})` : ''), upcoming: t('Upcoming'), past: t('Past'), cancelled: t('Cancelled'), all: t('All') };
+  const statusLabel = (b: Booking) => b.status === 'pending_payment' ? (b.payment?.txId ? t('verify payment') : t('awaiting payment'))
+    : b.cancelledBy === 'expired' ? t('expired') : b.status === 'confirmed' ? t('confirmed') : b.status === 'cancelled' ? t('cancelled') : b.status;
 
   return (
     <>
-      <PageHead title="Bookings" sub={`Times are shown in your timezone (${tz}).`} />
+      <PageHead title={t('Bookings')} sub={t('Times are shown in your timezone ({tz}).', { tz })} />
       <div className="mb-4 flex flex-wrap gap-2">
         {(['payments', 'upcoming', 'past', 'cancelled', 'all'] as const).map(f => (
-          <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize ${filter === f ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-a-soft text-a-muted hover:text-a-ink'}`}>{f === 'payments' ? `Awaiting payment${pendingCount ? ` (${pendingCount})` : ''}` : f}</button>
+          <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize ${filter === f ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-a-soft text-a-muted hover:text-a-ink'}`}>{filterLabel[f]}</button>
         ))}
       </div>
-      {!list ? <Loader2 className="animate-spin text-fuchsia-400" /> : !rows.length ? <Empty>Nothing here.</Empty> : (
+      {!list ? <Loader2 className="animate-spin text-fuchsia-400" /> : !rows.length ? <Empty>{t('Nothing here.')}</Empty> : (
         <div className="space-y-3">
           {rows.map(b => (
             <div key={b.id} className="rounded-2xl border border-a-line bg-a-surface">
@@ -212,30 +227,30 @@ export const AppointmentsPage = ({ flash }: Flash) => {
                 </div>
                 <div className="flex items-center gap-2">
                   <Pill tone="fuchsia">{b.meeting.provider.replace('_', ' ')}</Pill>
-                  <Pill tone={b.status === 'confirmed' ? 'green' : b.status === 'pending_payment' ? 'amber' : 'red'}>{b.status === 'pending_payment' ? (b.payment?.txId ? 'verify payment' : 'awaiting payment') : b.cancelledBy === 'expired' ? 'expired' : b.status}</Pill>
+                  <Pill tone={b.status === 'confirmed' ? 'green' : b.status === 'pending_payment' ? 'amber' : 'red'}>{statusLabel(b)}</Pill>
                 </div>
               </button>
               {open === b.id && (
                 <div className="space-y-3 border-t border-a-line p-4 text-sm">
                   <div className="grid gap-2 sm:grid-cols-2 text-a-ink-2">
-                    <div>Phone: {b.phone || '—'}</div>
-                    <div>Guest timezone: {b.timezone}</div>
-                    <div className="sm:col-span-2">Guest note: {b.notes || '—'}</div>
+                    <div>{t('Phone')}: {b.phone || '—'}</div>
+                    <div>{t('Guest timezone')}: {b.timezone}</div>
+                    <div className="sm:col-span-2">{t('Guest note')}: {b.notes || '—'}</div>
                     {b.payment && (
                       <div className="sm:col-span-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-amber-100">
-                        Fee <b>{b.payment.amount}</b>{b.payment.txId
-                          ? <> · {b.payment.method} · Tx <b className="font-mono">{b.payment.txId}</b>{b.payment.sender ? <> from {b.payment.sender}</> : null} · submitted {fmtDT(b.payment.submittedAt, tz)}</>
-                          : <> · not paid yet · hold ends {fmtDT(b.payment.expiresAt, tz)}</>}
-                        {b.payment.verifiedAt && <> · verified {fmtDT(b.payment.verifiedAt, tz)}</>}
+                        {t('Fee')} <b>{b.payment.amount}</b>{b.payment.txId
+                          ? <> · {b.payment.method} · {t('Tx')} <b className="font-mono">{b.payment.txId}</b>{b.payment.sender ? <> {t('from {sender}', { sender: b.payment.sender })}</> : null} · {t('submitted {date}', { date: fmtDT(b.payment.submittedAt, tz) })}</>
+                          : <> · {t('not paid yet')} · {t('hold ends {date}', { date: fmtDT(b.payment.expiresAt, tz) })}</>}
+                        {b.payment.verifiedAt && <> · {t('verified {date}', { date: fmtDT(b.payment.verifiedAt, tz) })}</>}
                       </div>
                     )}
-                    {b.meeting.fallback && <div className="sm:col-span-2 text-amber-300">Preferred service failed ({b.meeting.error || 'unknown'}), so a backup Jitsi link was used.</div>}
+                    {b.meeting.fallback && <div className="sm:col-span-2 text-amber-300">{t('Preferred service failed ({error}), so a backup Jitsi link was used.', { error: b.meeting.error || t('unknown') })}</div>}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <a href={b.meeting.hostUrl || b.meeting.joinUrl} target="_blank" rel="noreferrer" className={btnPrimary}><Video size={14} />Start / join</a>
-                    <button className={btnGhost} onClick={() => navigator.clipboard.writeText(b.meeting.joinUrl).then(() => flash('ok', 'Guest link copied'))}><Copy size={14} />Copy guest link</button>
-                    {b.status === 'pending_payment' && <button className={btnPrimary} onClick={() => verify(b)}><Check size={14} />Payment received — confirm</button>}
-                    {b.status !== 'cancelled' && <button className={`${btnGhost} !border-red-500/40 !text-red-300`} onClick={() => cancel(b)}><CalendarX2 size={14} />Cancel</button>}
+                    <a href={b.meeting.hostUrl || b.meeting.joinUrl} target="_blank" rel="noreferrer" className={btnPrimary}><Video size={14} />{t('Start / join')}</a>
+                    <button className={btnGhost} onClick={() => navigator.clipboard.writeText(b.meeting.joinUrl).then(() => flash('ok', t('Guest link copied')))}><Copy size={14} />{t('Copy guest link')}</button>
+                    {b.status === 'pending_payment' && <button className={btnPrimary} onClick={() => verify(b)}><Check size={14} />{t('Payment received — confirm')}</button>}
+                    {b.status !== 'cancelled' && <button className={`${btnGhost} !border-red-500/40 !text-red-300`} onClick={() => cancel(b)}><CalendarX2 size={14} />{t('Cancel')}</button>}
                   </div>
                   <Notes b={b} onSave={saveNotes} />
                 </div>
@@ -248,18 +263,21 @@ export const AppointmentsPage = ({ flash }: Flash) => {
   );
 };
 const Notes = ({ b, onSave }: { b: Booking; onSave: (b: Booking, n: string) => void }) => {
+  const t = useT();
   const [v, setV] = useState(b.adminNotes || '');
   return (
     <div>
-      <label className={label}>Private notes (only you see this)</label>
+      <label className={label}>{t('Private notes (only you see this)')}</label>
       <textarea rows={2} className={input} value={v} onChange={e => setV(e.target.value)} />
-      <button className={`${btnGhost} mt-2`} onClick={() => onSave(b, v)}>Save note</button>
+      <button className={`${btnGhost} mt-2`} onClick={() => onSave(b, v)}>{t('Save note')}</button>
     </div>
   );
 };
 
 /* ============ Availability ============ */
 export const AvailabilityPage = ({ doc, update }: P) => {
+  const t = useT();
+  const dayNames = [t('Sunday'), t('Monday'), t('Tuesday'), t('Wednesday'), t('Thursday'), t('Friday'), t('Saturday')];
   const a = doc.appointments;
   const set = (patch: Partial<AppointmentSettings>) => update({ appointments: { ...a, ...patch } });
   const num = (k: keyof AppointmentSettings, label_: string, hint?: string) => (
@@ -268,75 +286,75 @@ export const AvailabilityPage = ({ doc, update }: P) => {
   const [blk, setBlk] = useState('');
   return (
     <>
-      <PageHead title="Availability" sub="When people can book. Times are in your own timezone; guests see them converted to theirs." />
+      <PageHead title={t('Availability')} sub={t('When people can book. Times are in your own timezone; guests see them converted to theirs.')} />
       <div className="space-y-6">
-        <Card title="Booking status">
+        <Card title={t('Booking status')}>
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <Toggle checked={a.enabled} onChange={v => set({ enabled: v })}>Accept online bookings</Toggle>
-            <Toggle checked={a.requirePhone} onChange={v => set({ requirePhone: v })}>Require phone number</Toggle>
+            <Toggle checked={a.enabled} onChange={v => set({ enabled: v })}>{t('Accept online bookings')}</Toggle>
+            <Toggle checked={a.requirePhone} onChange={v => set({ requirePhone: v })}>{t('Require phone number')}</Toggle>
           </div>
-          <div className="mt-5"><BiField label="Intro text above the booking form" rows={2} value={a.intro} onChange={intro => set({ intro })} /></div>
+          <div className="mt-5"><BiField label={t('Intro text above the booking form')} rows={2} value={a.intro} onChange={intro => set({ intro })} /></div>
         </Card>
-        <Card title="Payments for paid sessions" hint="Paid sessions are reserved as “awaiting payment”. The guest pays with one of these methods and submits the transaction ID; when you press “Payment received” in Bookings, the meeting link is emailed and shown to them. Methods with an empty account are hidden.">
+        <Card title={t('Payments for paid sessions')} hint={t('Paid sessions are reserved as “awaiting payment”. The guest pays with one of these methods and submits the transaction ID; when you press “Payment received” in Bookings, the meeting link is emailed and shown to them. Methods with an empty account are hidden.')}>
           <div className="flex flex-wrap items-end gap-6">
-            <Toggle checked={a.payment.enabled} onChange={v => set({ payment: { ...a.payment, enabled: v } })}>Ask for payment before releasing the meeting link</Toggle>
-            <Field label="Hold unpaid slots for (hours)" className="w-48"><input type="number" min={1} max={168} className={input} value={a.payment.holdHours} onChange={e => set({ payment: { ...a.payment, holdHours: Number(e.target.value) } })} /></Field>
+            <Toggle checked={a.payment.enabled} onChange={v => set({ payment: { ...a.payment, enabled: v } })}>{t('Ask for payment before releasing the meeting link')}</Toggle>
+            <Field label={t('Hold unpaid slots for (hours)')} className="w-48"><input type="number" min={1} max={168} className={input} value={a.payment.holdHours} onChange={e => set({ payment: { ...a.payment, holdHours: Number(e.target.value) } })} /></Field>
           </div>
-          <div className="mt-5"><BiField label="Message shown with the payment details" rows={2} value={a.payment.note} onChange={note => set({ payment: { ...a.payment, note } })} /></div>
+          <div className="mt-5"><BiField label={t('Message shown with the payment details')} rows={2} value={a.payment.note} onChange={note => set({ payment: { ...a.payment, note } })} /></div>
           <div className="mt-5">
-            <ListEditor items={a.payment.methods} onChange={methods => set({ payment: { ...a.payment, methods } })} addLabel="Add payment method"
+            <ListEditor items={a.payment.methods} onChange={methods => set({ payment: { ...a.payment, methods } })} addLabel={t('Add payment method')}
               blank={() => ({ id: 'm' + Date.now().toString(36), label: '', account: '', instructions: { en: '', bn: '' } })}
-              title={m => `${m.label || 'New method'}${m.account ? ` · ${m.account}` : ' (hidden — no account)'}`}
+              title={m => `${m.label || t('New method')}${m.account ? ` · ${m.account}` : ` (${t('hidden — no account')})`}`}
               render={(m, setM) => (<>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Name"><input className={input} placeholder="bKash (Send Money)" value={m.label} onChange={e => setM({ ...m, label: e.target.value })} /></Field>
-                  <Field label="Number / account"><input className={input} placeholder="01XXXXXXXXX" value={m.account} onChange={e => setM({ ...m, account: e.target.value })} /></Field>
+                  <Field label={t('Name')}><input className={input} placeholder="bKash (Send Money)" value={m.label} onChange={e => setM({ ...m, label: e.target.value })} /></Field>
+                  <Field label={t('Number / account')}><input className={input} placeholder="01XXXXXXXXX" value={m.account} onChange={e => setM({ ...m, account: e.target.value })} /></Field>
                 </div>
-                <BiField label="Instructions" rows={2} value={m.instructions} onChange={instructions => setM({ ...m, instructions })} />
+                <BiField label={t('Instructions')} rows={2} value={m.instructions} onChange={instructions => setM({ ...m, instructions })} />
               </>)} />
           </div>
         </Card>
-        <Card title="Weekly hours" hint="Add one or more time windows per day. Leave a day empty to mark it as off.">
+        <Card title={t('Weekly hours')} hint={t('Add one or more time windows per day. Leave a day empty to mark it as off.')}>
           <div className="space-y-4">
             {DAYS.map((d, i) => {
               const wins = a.weekly[String(i)] || [];
               const setWins = (w: typeof wins) => set({ weekly: { ...a.weekly, [String(i)]: w } });
               return (
                 <div key={d} className="grid items-start gap-2 sm:grid-cols-[120px_1fr]">
-                  <div className="pt-2 text-sm font-semibold text-a-ink-2">{d}</div>
+                  <div className="pt-2 text-sm font-semibold text-a-ink-2">{dayNames[i]}</div>
                   <div className="space-y-2">
-                    {wins.length === 0 && <div className="pt-2 text-xs text-a-faint">Off</div>}
+                    {wins.length === 0 && <div className="pt-2 text-xs text-a-faint">{t('Off')}</div>}
                     {wins.map((w, k) => (
                       <div key={k} className="flex flex-wrap items-center gap-2">
                         <input type="time" className={`${input} !w-32`} value={w.start} onChange={e => setWins(wins.map((x, j) => (j === k ? { ...x, start: e.target.value } : x)))} />
-                        <span className="text-a-faint">to</span>
+                        <span className="text-a-faint">{t('to')}</span>
                         <input type="time" className={`${input} !w-32`} value={w.end} onChange={e => setWins(wins.map((x, j) => (j === k ? { ...x, end: e.target.value } : x)))} />
-                        <button className="rounded p-2 text-red-400 hover:bg-red-500/10" aria-label="Remove window" onClick={() => setWins(wins.filter((_, j) => j !== k))}><Trash2 size={14} /></button>
+                        <button className="rounded p-2 text-red-400 hover:bg-red-500/10" aria-label={t('Remove window')} onClick={() => setWins(wins.filter((_, j) => j !== k))}><Trash2 size={14} /></button>
                       </div>
                     ))}
-                    <button className="text-xs font-bold text-fuchsia-300 hover:underline" onClick={() => setWins([...wins, { start: '10:00', end: '13:00' }])}>+ Add hours</button>
+                    <button className="text-xs font-bold text-fuchsia-300 hover:underline" onClick={() => setWins([...wins, { start: '10:00', end: '13:00' }])}>{t('+ Add hours')}</button>
                   </div>
                 </div>
               );
             })}
           </div>
         </Card>
-        <Card title="Rules">
+        <Card title={t('Rules')}>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Your timezone" hint="IANA name, e.g. Asia/Dhaka"><input className={input} value={a.timezone} onChange={e => set({ timezone: e.target.value })} /></Field>
-            {num('minNoticeHours', 'Minimum notice (hours)')}
-            {num('maxDaysAhead', 'Bookable up to (days ahead)')}
-            {num('bufferMinutes', 'Break after each meeting (min)')}
-            {num('slotStepMinutes', 'Start-time interval (min)', 'e.g. 30 = 10:00, 10:30, 11:00')}
+            <Field label={t('Your timezone')} hint={t('IANA name, e.g. Asia/Dhaka')}><input className={input} value={a.timezone} onChange={e => set({ timezone: e.target.value })} /></Field>
+            {num('minNoticeHours', t('Minimum notice (hours)'))}
+            {num('maxDaysAhead', t('Bookable up to (days ahead)'))}
+            {num('bufferMinutes', t('Break after each meeting (min)'))}
+            {num('slotStepMinutes', t('Start-time interval (min)'), t('e.g. 30 = 10:00, 10:30, 11:00'))}
           </div>
         </Card>
-        <Card title="Days off" hint="Block specific dates (holidays, travel).">
+        <Card title={t('Days off')} hint={t('Block specific dates (holidays, travel).')}>
           <div className="flex flex-wrap items-center gap-2">
             <input type="date" className={`${input} !w-48`} value={blk} onChange={e => setBlk(e.target.value)} />
-            <button className={btnGhost} disabled={!blk} onClick={() => { set({ blockedDates: [...new Set([...a.blockedDates, blk])].sort() }); setBlk(''); }}><Plus size={14} />Block date</button>
+            <button className={btnGhost} disabled={!blk} onClick={() => { set({ blockedDates: [...new Set([...a.blockedDates, blk])].sort() }); setBlk(''); }}><Plus size={14} />{t('Block date')}</button>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            {a.blockedDates.length === 0 && <span className="text-xs text-a-faint">No blocked dates.</span>}
+            {a.blockedDates.length === 0 && <span className="text-xs text-a-faint">{t('No blocked dates.')}</span>}
             {a.blockedDates.map(d => <button key={d} onClick={() => set({ blockedDates: a.blockedDates.filter(x => x !== d) })} className="rounded-full bg-a-hover px-3 py-1 text-xs text-a-ink-2 hover:bg-red-500/20">{d} ✕</button>)}
           </div>
         </Card>
@@ -347,37 +365,39 @@ export const AvailabilityPage = ({ doc, update }: P) => {
 
 /* ============ Session types ============ */
 export const TypesPage = ({ doc, update }: P) => {
+  const t = useT();
+  const PROVIDERS = providers(t);
   const a = doc.appointments;
   const blank = (): AppointmentType => ({ id: 'session-' + Date.now().toString(36), active: true, title: { en: 'New session', bn: 'নতুন সেশন' }, desc: { en: '', bn: '' }, duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#d946ef' });
   return (
     <>
-      <PageHead title="Session types" sub="The kinds of appointments people can book, and which meeting service each one uses." />
+      <PageHead title={t('Session types')} sub={t('The kinds of appointments people can book, and which meeting service each one uses.')} />
       <Card>
-        <ListEditor items={a.types} onChange={types => update({ appointments: { ...a, types } })} blank={blank} addLabel="Add session type"
-          title={t => `${t.title.en || 'Untitled'} · ${t.duration} min · ${t.priceText?.en || (t.price ? '৳' + t.price : 'Free')} · ${t.provider.replace('_', ' ')}${t.trial ? ' · trial' : ''}${t.active ? '' : ' (hidden)'}`}
-          render={(t, set) => (
+        <ListEditor items={a.types} onChange={types => update({ appointments: { ...a, types } })} blank={blank} addLabel={t('Add session type')}
+          title={ty => `${ty.title.en || t('Untitled')} · ${t('{n} min', { n: ty.duration })} · ${ty.priceText?.en || (ty.price ? '৳' + ty.price : t('Free'))} · ${ty.provider.replace('_', ' ')}${ty.trial ? ` · ${t('trial')}` : ''}${ty.active ? '' : ` (${t('hidden')})`}`}
+          render={(ty, set) => (
             <>
-              <BiField label="Title" value={t.title} onChange={title => set({ ...t, title })} />
-              <BiField label="Description" rows={2} value={t.desc} onChange={desc => set({ ...t, desc })} />
+              <BiField label={t('Title')} value={ty.title} onChange={title => set({ ...ty, title })} />
+              <BiField label={t('Description')} rows={2} value={ty.desc} onChange={desc => set({ ...ty, desc })} />
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="Duration (minutes)"><input type="number" min={5} className={input} value={t.duration} onChange={e => set({ ...t, duration: Number(e.target.value) })} /></Field>
-                <Field label="Fee (৳ BDT)" hint="0 = free"><input type="number" min={0} className={input} value={t.price ?? 0} onChange={e => set({ ...t, price: Number(e.target.value) })} /></Field>
-                <Field label="Meeting service">
-                  <select className={input} value={t.provider} onChange={e => set({ ...t, provider: e.target.value as Provider })}>
+                <Field label={t('Duration (minutes)')}><input type="number" min={5} className={input} value={ty.duration} onChange={e => set({ ...ty, duration: Number(e.target.value) })} /></Field>
+                <Field label={t('Fee (৳ BDT)')} hint={t('0 = free')}><input type="number" min={0} className={input} value={ty.price ?? 0} onChange={e => set({ ...ty, price: Number(e.target.value) })} /></Field>
+                <Field label={t('Meeting service')}>
+                  <select className={input} value={ty.provider} onChange={e => set({ ...ty, provider: e.target.value as Provider })}>
                     {PROVIDERS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
                   </select>
                 </Field>
-                <Field label="Colour"><input type="color" className="h-10 w-full rounded-lg border border-a-input-line bg-transparent" value={t.color} onChange={e => set({ ...t, color: e.target.value })} /></Field>
+                <Field label={t('Colour')}><input type="color" className="h-10 w-full rounded-lg border border-a-input-line bg-transparent" value={ty.color} onChange={e => set({ ...ty, color: e.target.value })} /></Field>
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
-                <BiField label="Group in dropdown (optional)" value={t.group || { en: '', bn: '' }} onChange={group => set({ ...t, group })} />
-                <BiField label="Price label (optional)" value={t.priceText || { en: '', bn: '' }} onChange={priceText => set({ ...t, priceText })} />
-                <BiField label="Badge (optional)" value={t.badge || { en: '', bn: '' }} onChange={badge => set({ ...t, badge })} />
+                <BiField label={t('Group in dropdown (optional)')} value={ty.group || { en: '', bn: '' }} onChange={group => set({ ...ty, group })} />
+                <BiField label={t('Price label (optional)')} value={ty.priceText || { en: '', bn: '' }} onChange={priceText => set({ ...ty, priceText })} />
+                <BiField label={t('Badge (optional)')} value={ty.badge || { en: '', bn: '' }} onChange={badge => set({ ...ty, badge })} />
               </div>
-              <p className="text-xs text-a-faint">{PROVIDERS.find(p => p.id === t.provider)?.note}</p>
-              {t.provider === 'static' && <Field label="Fixed meeting link"><input className={input} placeholder="https://…" value={t.staticLink} onChange={e => set({ ...t, staticLink: e.target.value })} /></Field>}
-              <Toggle checked={t.active} onChange={v => set({ ...t, active: v })}>Visible for booking</Toggle>
-              <Toggle checked={!!t.trial} onChange={v => set({ ...t, trial: v || undefined })}>Free trial class — also adds the guest to Students</Toggle>
+              <p className="text-xs text-a-faint">{PROVIDERS.find(p => p.id === ty.provider)?.note}</p>
+              {ty.provider === 'static' && <Field label={t('Fixed meeting link')}><input className={input} placeholder="https://…" value={ty.staticLink} onChange={e => set({ ...ty, staticLink: e.target.value })} /></Field>}
+              <Toggle checked={ty.active} onChange={v => set({ ...ty, active: v })}>{t('Visible for booking')}</Toggle>
+              <Toggle checked={!!ty.trial} onChange={v => set({ ...ty, trial: v || undefined })}>{t('Free trial class — also adds the guest to Students')}</Toggle>
             </>
           )} />
       </Card>
@@ -390,12 +410,13 @@ export const TypesPage = ({ doc, update }: P) => {
 type PendingRow = { id: string; createdAt: string; name: string; roleText: string; service: string; rating: number; text: string; lang: string; photo: string };
 
 export const ReviewsPage = ({ doc, update, flash }: P) => {
+  const t = useT();
   const [edit, setEdit] = useState<Testimonial | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [pending, setPending] = useState<PendingRow[] | null>(null);
   const [busy, setBusy] = useState('');
   const list = doc.testimonials;
-  const samples = list.filter(t => t.sample).length;
+  const samples = list.filter(x => x.sample).length;
   const link = `${window.location.origin}/#review`;
 
   const loadPending = useCallback(() => {
@@ -409,32 +430,32 @@ export const ReviewsPage = ({ doc, update, flash }: P) => {
       const { testimonial } = await adminApi<{ testimonial: Testimonial }>('review_approve', { id: r.id });
       if (!list.some(x => x.id === testimonial.id)) update({ testimonials: [testimonial, ...list] });
       setPending(p => (p || []).filter(x => x.id !== r.id));
-      flash('ok', 'Approved — the review is now on the site.');
+      flash('ok', t('Approved — the review is now on the site.'));
     } catch (e: any) { flash('err', e.message); loadPending(); } finally { setBusy(''); }
   };
   const reject = async (r: PendingRow) => {
-    if (!confirm(`Delete the review from ${r.name}? This cannot be undone.`)) return;
+    if (!confirm(t('Delete the review from {name}? This cannot be undone.', { name: r.name }))) return;
     setBusy(r.id);
-    try { await adminApi('review_reject', { id: r.id }); setPending(p => (p || []).filter(x => x.id !== r.id)); flash('ok', 'Review deleted.'); }
+    try { await adminApi('review_reject', { id: r.id }); setPending(p => (p || []).filter(x => x.id !== r.id)); flash('ok', t('Review deleted.')); }
     catch (e: any) { flash('err', e.message); loadPending(); } finally { setBusy(''); }
   };
   const copyLink = async () => {
-    try { await navigator.clipboard.writeText(link); flash('ok', 'Review link copied. Send it to a client or student.'); }
-    catch { prompt('Copy this review link:', link); }
+    try { await navigator.clipboard.writeText(link); flash('ok', t('Review link copied. Send it to a client or student.')); }
+    catch { prompt(t('Copy this review link:'), link); }
   };
 
   return (
     <>
-      <PageHead title="Reviews" sub="Send the review link to clients and students. New reviews wait here for your approval." action={
+      <PageHead title={t('Reviews')} sub={t('Send the review link to clients and students. New reviews wait here for your approval.')} action={
         <div className="flex flex-wrap gap-2">
-          <button className={btnGhost} onClick={copyLink}><Copy size={14} />Copy review link</button>
-          <button className={btnPrimary} onClick={() => { setIsNew(true); setEdit(blankReview()); }}><Plus size={14} />New review</button>
+          <button className={btnGhost} onClick={copyLink}><Copy size={14} />{t('Copy review link')}</button>
+          <button className={btnPrimary} onClick={() => { setIsNew(true); setEdit(blankReview()); }}><Plus size={14} />{t('New review')}</button>
         </div>
       } />
 
-      <Card title={<span className="flex items-center gap-2">Waiting for approval {pending && pending.length > 0 && <Pill>{pending.length}</Pill>}</span>} hint={<span className="break-all">Review link: <a href={link} target="_blank" rel="noreferrer" className="text-fuchsia-300 hover:underline">{link}</a></span>} className="mb-6">
+      <Card title={<span className="flex items-center gap-2">{t('Waiting for approval')} {pending && pending.length > 0 && <Pill>{pending.length}</Pill>}</span>} hint={<span className="break-all">{t('Review link:')} <a href={link} target="_blank" rel="noreferrer" className="text-fuchsia-300 hover:underline">{link}</a></span>} className="mb-6">
         {pending === null ? <div className="flex justify-center py-6"><Loader2 className="animate-spin text-fuchsia-400" /></div>
-          : !pending.length ? <Empty>No new reviews right now.</Empty>
+          : !pending.length ? <Empty>{t('No new reviews right now.')}</Empty>
           : (
             <div className="space-y-3">
               {pending.map(r => (
@@ -442,14 +463,14 @@ export const ReviewsPage = ({ doc, update, flash }: P) => {
                   <div className="flex flex-wrap items-start gap-3">
                     {r.photo ? <img src={r.photo} alt="" className="h-12 w-12 rounded-full object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-full bg-fuchsia-600 font-bold text-white">{r.name.charAt(0)}</span>}
                     <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-a-ink">{r.name} <span className="text-xs font-normal text-a-muted">{r.roleText}{r.service ? ` · ${SERVICE_LABEL[r.service as ReviewService]?.en || r.service}` : ''}</span></div>
+                      <div className="font-semibold text-a-ink">{r.name} <span className="text-xs font-normal text-a-muted">{r.roleText}{r.service ? ` · ${SERVICE_LABEL[r.service as ReviewService]?.[t.lang] || r.service}` : ''}</span></div>
                       <div className="text-xs text-amber-300">{'★'.repeat(r.rating)}<span className="text-a-faint">{'★'.repeat(5 - r.rating)}</span> <span className="ml-2 text-a-faint">{new Date(r.createdAt).toLocaleString()} · {r.lang.toUpperCase()}</span></div>
                       <p className="mt-2 whitespace-pre-line text-sm text-a-ink-2">“{r.text}”</p>
                     </div>
                   </div>
                   <div className="mt-3 flex justify-end gap-2">
-                    <button className={btnGhost} disabled={busy === r.id} onClick={() => reject(r)}><Trash2 size={14} />Reject</button>
-                    <button className={btnPrimary} disabled={busy === r.id} onClick={() => approve(r)}>{busy === r.id ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}Approve</button>
+                    <button className={btnGhost} disabled={busy === r.id} onClick={() => reject(r)}><Trash2 size={14} />{t('Reject')}</button>
+                    <button className={btnPrimary} disabled={busy === r.id} onClick={() => approve(r)}>{busy === r.id ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}{t('Approve')}</button>
                   </div>
                 </div>
               ))}
@@ -458,42 +479,47 @@ export const ReviewsPage = ({ doc, update, flash }: P) => {
       </Card>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-bold text-a-ink">On the site <span className="text-sm font-normal text-a-faint">({list.filter(t => t.visible).length} shown)</span></h2>
-        {samples > 0 && <button className={btnGhost} onClick={() => confirm(`Remove all ${samples} sample reviews? Your real reviews stay.`) && update({ testimonials: list.filter(t => !t.sample) })}><Trash2 size={14} />Remove {samples} sample reviews</button>}
+        <h2 className="font-display text-lg font-bold text-a-ink">{t('On the site')} <span className="text-sm font-normal text-a-faint">({t('{n} shown', { n: list.filter(x => x.visible).length })})</span></h2>
+        {samples > 0 && <button className={btnGhost} onClick={() => confirm(t('Remove all {n} sample reviews? Your real reviews stay.', { n: samples })) && update({ testimonials: list.filter(x => !x.sample) })}><Trash2 size={14} />{t('Remove {n} sample reviews', { n: samples })}</button>}
       </div>
       <div className="space-y-3">
-        {!list.length && <Empty>No reviews yet.</Empty>}
-        {list.map(t => (
-          <div key={t.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-a-line bg-a-surface p-4">
-            {t.photo && <img src={t.photo} alt="" className="h-9 w-9 rounded-full object-cover" />}
+        {!list.length && <Empty>{t('No reviews yet.')}</Empty>}
+        {list.map(rv => (
+          <div key={rv.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-a-line bg-a-surface p-4">
+            {rv.photo && <img src={rv.photo} alt="" className="h-9 w-9 rounded-full object-cover" />}
             <div className="min-w-0 flex-1">
-              <div className="font-semibold text-a-ink">{t.name.en} <span className="text-xs font-normal text-a-faint">{t.role.en}</span>{t.sample && <span className="ml-2 rounded-full border border-a-line px-2 py-0.5 text-[10px] uppercase tracking-wider text-a-muted">Sample</span>}</div>
-              <div className="truncate text-xs text-a-muted">“{t.quote.en}”</div>
+              <div className="font-semibold text-a-ink">{rv.name.en} <span className="text-xs font-normal text-a-faint">{rv.role.en}</span>{rv.sample && <span className="ml-2 rounded-full border border-a-line px-2 py-0.5 text-[10px] uppercase tracking-wider text-a-muted">{t('Sample')}</span>}</div>
+              <div className="truncate text-xs text-a-muted">“{rv.quote.en}”</div>
             </div>
-            <span className="text-xs text-amber-300">{'★'.repeat(t.rating)}</span>
-            <button className="rounded p-2 text-a-muted hover:bg-a-hover" aria-label="Toggle" onClick={() => update({ testimonials: list.map(x => (x.id === t.id ? { ...x, visible: !x.visible } : x)) })}>{t.visible ? <Eye size={16} /> : <EyeOff size={16} className="text-amber-300" />}</button>
-            <button className="rounded p-2 text-a-ink-2 hover:bg-a-hover" aria-label="Edit" onClick={() => { setIsNew(false); setEdit(t); }}><Pencil size={16} /></button>
-            <button className="rounded p-2 text-red-400 hover:bg-red-500/10" aria-label="Delete" onClick={() => confirm('Delete this review?') && update({ testimonials: list.filter(x => x.id !== t.id) })}><Trash2 size={16} /></button>
+            <span className="text-xs text-amber-300">{'★'.repeat(rv.rating)}</span>
+            <button className="rounded p-2 text-a-muted hover:bg-a-hover" aria-label={t('Show or hide')} onClick={() => update({ testimonials: list.map(x => (x.id === rv.id ? { ...x, visible: !x.visible } : x)) })}>{rv.visible ? <Eye size={16} /> : <EyeOff size={16} className="text-amber-300" />}</button>
+            <button className="rounded p-2 text-a-ink-2 hover:bg-a-hover" aria-label={t('Edit')} onClick={() => { setIsNew(false); setEdit(rv); }}><Pencil size={16} /></button>
+            <button className="rounded p-2 text-red-400 hover:bg-red-500/10" aria-label={t('Delete')} onClick={() => confirm(t('Delete this review?')) && update({ testimonials: list.filter(x => x.id !== rv.id) })}><Trash2 size={16} /></button>
           </div>
         ))}
       </div>
-      {edit && <ReviewEditor initial={edit} onSave={t => { update({ testimonials: isNew ? [t, ...list] : list.map(x => (x.id === edit.id ? t : x)) }); setEdit(null); }} onCancel={() => setEdit(null)} />}
+      {edit && <ReviewEditor initial={edit} onSave={rv => { update({ testimonials: isNew ? [rv, ...list] : list.map(x => (x.id === edit.id ? rv : x)) }); setEdit(null); }} onCancel={() => setEdit(null)} />}
     </>
   );
 };
 
 /* ============ Content editors ============ */
-const IconSelect = ({ value, onChange }: { value: string; onChange: (v: any) => void }) => (
-  <Field label="Icon"><select className={input} value={value} onChange={e => onChange(e.target.value)}>{iconOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>
-);
+const IconSelect = ({ value, onChange }: { value: string; onChange: (v: any) => void }) => {
+  const t = useT();
+  return <Field label={t('Icon')}><select className={input} value={value} onChange={e => onChange(e.target.value)}>{iconOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>;
+};
 const setContent = (doc: SiteDocT, update: P['update'], patch: Partial<SiteContent>) => update({ content: { ...doc.content, ...patch } });
-const ResetBtn = ({ onClick }: { onClick: () => void }) => <button className={btnGhost} onClick={() => confirm('Restore the original text for this section?') && onClick()}>Restore defaults</button>;
+const ResetBtn = ({ onClick }: { onClick: () => void }) => {
+  const t = useT();
+  return <button className={btnGhost} onClick={() => confirm(t('Restore the original text for this section?')) && onClick()}>{t('Restore defaults')}</button>;
+};
 
 /**
  * New or updated built-in services (e.g. a service added in a later version) that the saved list does not
  * have yet. Nothing changes until the owner taps Add / Update, so their own edits are never overwritten.
  */
 const SuggestedServices = ({ doc, update }: Pick<P, "doc" | "update">) => {
+  const t = useT();
   const saved = doc.content.services;
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const missing = defaultContent.services.filter(d => !saved.some(s => s.id === d.id));
@@ -507,18 +533,18 @@ const SuggestedServices = ({ doc, update }: Pick<P, "doc" | "update">) => {
     setContent(doc, update, { services: [...saved.slice(0, i), d, ...saved.slice(i)] });
   };
   return (
-    <Card className="mb-5" title="Suggested from the latest version" hint="Nothing changes until you tap a button, then Save.">
+    <Card className="mb-5" title={t('Suggested from the latest version')} hint={t('Nothing changes until you tap a button, then Save.')}>
       <ul className="divide-y divide-a-line">
         {missing.map(d => (
           <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-            <div><b className="text-a-ink">{d.title.en}</b> <span className="text-a-muted">· new service</span><div className="text-xs text-a-muted">{d.points.en.join(' · ')}</div></div>
-            <button className={btnPrimary} onClick={() => add(d)}>Add</button>
+            <div><b className="text-a-ink">{d.title.en}</b> <span className="text-a-muted">· {t('new service')}</span><div className="text-xs text-a-muted">{d.points.en.join(' · ')}</div></div>
+            <button className={btnPrimary} onClick={() => add(d)}>{t('Add')}</button>
           </li>
         ))}
         {changed.map(d => (
           <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-            <div><b className="text-a-ink">{d.title.en}</b> <span className="text-a-muted">· updated description and points</span><div className="text-xs text-a-muted">{d.points.en.join(' · ')}</div></div>
-            <button className={btnGhost} onClick={() => confirm(`Replace the description and bullet points of “${d.title.en}” with the new text? Title, buttons and colour stay as they are.`) && setContent(doc, update, { services: saved.map(s => (s.id === d.id ? { ...s, desc: d.desc, points: d.points } : s)) })}>Use new text</button>
+            <div><b className="text-a-ink">{d.title.en}</b> <span className="text-a-muted">· {t('updated description and points')}</span><div className="text-xs text-a-muted">{d.points.en.join(' · ')}</div></div>
+            <button className={btnGhost} onClick={() => confirm(t('Replace the description and bullet points of “{title}” with the new text? Title, buttons and colour stay as they are.', { title: d.title.en })) && setContent(doc, update, { services: saved.map(s => (s.id === d.id ? { ...s, desc: d.desc, points: d.points } : s)) })}>{t('Use new text')}</button>
           </li>
         ))}
       </ul>
@@ -526,42 +552,44 @@ const SuggestedServices = ({ doc, update }: Pick<P, "doc" | "update">) => {
   );
 };
 
-export const ServicesPage = ({ doc, update }: P) => (
+export const ServicesPage = ({ doc, update }: P) => {
+  const t = useT();
+  return (
   <>
-    <PageHead title="Services" sub="Cards in the Services section (also used by the quick-enquiry builder)." action={<ResetBtn onClick={() => setContent(doc, update, { services: defaultContent.services })} />} />
+    <PageHead title={t('Services')} sub={t('Cards in the Services section (also used by the quick-enquiry builder).')} action={<ResetBtn onClick={() => setContent(doc, update, { services: defaultContent.services })} />} />
     <SuggestedServices doc={doc} update={update} />
     <Card>
-      <ListEditor items={doc.content.services} onChange={services => setContent(doc, update, { services })} addLabel="Add service"
+      <ListEditor items={doc.content.services} onChange={services => setContent(doc, update, { services })} addLabel={t('Add service')}
         blank={() => ({ id: 's' + Date.now().toString(36), icon: 'sparkles' as const, accent: 'from-fuchsia-500 to-purple-600', title: { en: '', bn: '' }, desc: { en: '', bn: '' }, points: { en: [], bn: [] } })}
-        title={s => s.title.en || 'New service'}
+        title={s => s.title.en || t('New service')}
         render={(s, set) => (<>
-          <BiField label="Title" value={s.title} onChange={title => set({ ...s, title })} />
-          <BiField label="Description" rows={3} value={s.desc} onChange={desc => set({ ...s, desc })} />
-          <BiLines label="Bullet points" value={s.points} onChange={points => set({ ...s, points })} />
+          <BiField label={t('Title')} value={s.title} onChange={title => set({ ...s, title })} />
+          <BiField label={t('Description')} rows={3} value={s.desc} onChange={desc => set({ ...s, desc })} />
+          <BiLines label={t('Bullet points')} value={s.points} onChange={points => set({ ...s, points })} />
           {(() => { const x = withServiceExtras(s); return (
           <div className="space-y-4 rounded-xl border border-a-line bg-a-soft p-4">
-            <div className="text-xs font-bold uppercase tracking-widest text-fuchsia-300">Buttons on the card</div>
+            <div className="text-xs font-bold uppercase tracking-widest text-fuchsia-300">{t('Buttons on the card')}</div>
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="“Book a session” opens" hint="Price on the card comes from this booking type. None = no Book button.">
+              <Field label={t('“Book a session” opens')} hint={t('Price on the card comes from this booking type. None = no Book button.')}>
                 <select className={input} value={x.bookType} onChange={e => set({ ...s, bookType: e.target.value })}>
-                  <option value="">— no Book button —</option>
-                  {doc.appointments.types.map(t => <option key={t.id} value={t.id}>{t.title.en}{t.active ? '' : ' (inactive)'}</option>)}
+                  <option value="">{t('— no Book button —')}</option>
+                  {doc.appointments.types.map(ty => <option key={ty.id} value={ty.id}>{ty.title.en}{ty.active ? '' : ` (${t('inactive')})`}</option>)}
                 </select></Field>
-              <Field label="“See details” link" hint="e.g. /teaching, /projects, /services#automations. Empty = hidden.">
+              <Field label={t('“See details” link')} hint={t('e.g. /teaching, /projects, /services#automations. Empty = hidden.')}>
                 <input className={input} value={x.link} onChange={e => set({ ...s, link: e.target.value })} placeholder="/services" /></Field>
-              <Field label="Related blog category" hint="2 latest posts from this category show on the card.">
+              <Field label={t('Related blog category')} hint={t('2 latest posts from this category show on the card.')}>
                 <input className={input} list="blog-cats" value={x.blogCategory} onChange={e => set({ ...s, blogCategory: e.target.value })} placeholder="Web Development" /></Field>
             </div>
-            <div className="text-xs font-bold uppercase tracking-widest text-fuchsia-300">“What are you looking for?” chip (home page)</div>
-            <Toggle checked={x.finder.show} onChange={show => set({ ...s, finder: { ...x.finder, show } })}>Show this service as a chip and in the 3-question finder</Toggle>
+            <div className="text-xs font-bold uppercase tracking-widest text-fuchsia-300">{t('“What are you looking for?” chip (home page)')}</div>
+            <Toggle checked={x.finder.show} onChange={show => set({ ...s, finder: { ...x.finder, show } })}>{t('Show this service as a chip and in the 3-question finder')}</Toggle>
             {x.finder.show && <div className="grid gap-4 sm:grid-cols-[6rem_1fr]">
-              <Field label="Emoji"><input className={input} value={x.finder.emoji} onChange={e => set({ ...s, finder: { ...x.finder, emoji: e.target.value } })} /></Field>
-              <BiField label="Chip text" value={x.finder.label} onChange={label => set({ ...s, finder: { ...x.finder, label } })} />
+              <Field label={t('Emoji')}><input className={input} value={x.finder.emoji} onChange={e => set({ ...s, finder: { ...x.finder, emoji: e.target.value } })} /></Field>
+              <BiField label={t('Chip text')} value={x.finder.label} onChange={label => set({ ...s, finder: { ...x.finder, label } })} />
             </div>}
           </div>); })()}
           <div className="grid gap-4 sm:grid-cols-2">
             <IconSelect value={s.icon} onChange={icon => set({ ...s, icon })} />
-            <Field label="Colour"><select className={input} value={s.accent} onChange={e => set({ ...s, accent: e.target.value })}>
+            <Field label={t('Colour')}><select className={input} value={s.accent} onChange={e => set({ ...s, accent: e.target.value })}>
               {['from-emerald-500 to-teal-500', 'from-fuchsia-500 to-purple-600', 'from-sky-500 to-indigo-500', 'from-amber-500 to-orange-500', 'from-pink-500 to-rose-500', 'from-violet-500 to-fuchsia-500'].map(c => <option key={c} value={c}>{c.replace('from-', '').replace(' to-', ' → ')}</option>)}
             </select></Field>
           </div>
@@ -569,97 +597,106 @@ export const ServicesPage = ({ doc, update }: P) => (
       <datalist id="blog-cats">{['Quran & Tajweed', 'Quran Recitation', 'Islamic Teaching', 'Web Development', 'AI', 'Operations', 'IT Support', 'Graphic Design', 'Digital Marketing'].map(c => <option key={c} value={c} />)}</datalist>
     </Card>
   </>
-);
+  );
+};
 
 export const TeachingPage = ({ doc, update }: P) => {
-  const t = doc.content.teaching;
-  const set = (patch: Partial<TeachingData>) => setContent(doc, update, { teaching: { ...t, ...patch } });
-  const st = t.settings;
+  const t = useT();
+  const tc = doc.content.teaching;
+  const set = (patch: Partial<TeachingData>) => setContent(doc, update, { teaching: { ...tc, ...patch } });
+  const st = tc.settings;
   const setSt = (patch: Partial<typeof st>) => set({ settings: { ...st, ...patch } });
   const num = (v: string) => Math.max(0, Number(v) || 0);
   return (
     <>
-      <PageHead title="Teaching" sub="The “Teaching Experience” section: your Quran courses and 1-to-1 session plans." action={<ResetBtn onClick={() => setContent(doc, update, { teaching: defaultContent.teaching })} />} />
-      <Card title="Settings">
+      <PageHead title={t('Teaching')} sub={t('The “Teaching Experience” section: your Quran courses and 1-to-1 session plans.')} action={<ResetBtn onClick={() => setContent(doc, update, { teaching: defaultContent.teaching })} />} />
+      <Card title={t('Settings')}>
         <div className="space-y-4">
-          <Toggle checked={st.open} onChange={open => setSt({ open })}>Accepting new students <span className="text-a-faint">(off = “enrolment paused” notice and “Request a slot” buttons)</span></Toggle>
+          <Toggle checked={st.open} onChange={open => setSt({ open })}>{t('Accepting new students')} <span className="text-a-faint">{t('(off = “enrolment paused” notice and “Request a slot” buttons)')}</span></Toggle>
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="TeacherOn (or booking) profile link" className="sm:col-span-2"><input className={input} value={st.profileUrl} onChange={e => setSt({ profileUrl: e.target.value })} placeholder="https://…" /></Field>
-            <Field label="Currency symbol"><input className={input} value={st.currency} onChange={e => setSt({ currency: e.target.value })} placeholder="$" /></Field>
+            <Field label={t('TeacherOn (or booking) profile link')} className="sm:col-span-2"><input className={input} value={st.profileUrl} onChange={e => setSt({ profileUrl: e.target.value })} placeholder="https://…" /></Field>
+            <Field label={t('Currency symbol')}><input className={input} value={st.currency} onChange={e => setSt({ currency: e.target.value })} placeholder="$" /></Field>
           </div>
-          <BiField label="Line under the courses heading" value={st.courseNote} onChange={courseNote => setSt({ courseNote })} />
-          <BiField label="Line under the plans heading" value={st.planSubNote} onChange={planSubNote => setSt({ planSubNote })} />
-          <BiField label="Note under the plans (e.g. discount)" value={st.planNote} onChange={planNote => setSt({ planNote })} />
-          <p className="text-xs text-a-faint">Leave a line empty to hide it.</p>
+          <BiField label={t('Line under the courses heading')} value={st.courseNote} onChange={courseNote => setSt({ courseNote })} />
+          <BiField label={t('Line under the plans heading')} value={st.planSubNote} onChange={planSubNote => setSt({ planSubNote })} />
+          <BiField label={t('Note under the plans (e.g. discount)')} value={st.planNote} onChange={planNote => setSt({ planNote })} />
+          <p className="text-xs text-a-faint">{t('Leave a line empty to hide it.')}</p>
         </div>
       </Card>
-      <Card className="mt-6" title="Courses" hint="Group courses such as Quran Revolution.">
-        <ListEditor items={t.courses} onChange={courses => set({ courses })} addLabel="Add course"
+      <Card className="mt-6" title={t('Courses')} hint={t('Group courses such as Quran Revolution.')}>
+        <ListEditor items={tc.courses} onChange={courses => set({ courses })} addLabel={t('Add course')}
           blank={() => ({ id: 'c' + Date.now().toString(36), visible: true, popular: false, name: '', level: { en: '', bn: '' }, points: { en: [], bn: [] } })}
-          title={c => `${c.name || 'New course'}${c.visible ? '' : ' (hidden)'}`}
+          title={c => `${c.name || t('New course')}${c.visible ? '' : ` (${t('hidden')})`}`}
           render={(c, s) => (<>
-            <Field label="Course name"><input className={input} value={c.name} onChange={e => s({ ...c, name: e.target.value })} /></Field>
-            <BiField label="Level badge" value={c.level} onChange={level => s({ ...c, level })} />
-            <BiLines label="What it covers" value={c.points} onChange={points => s({ ...c, points })} />
-            <div className="flex flex-wrap gap-6"><Toggle checked={c.visible} onChange={visible => s({ ...c, visible })}>Visible on the site</Toggle><Toggle checked={c.popular} onChange={popular => s({ ...c, popular })}>Highlight as popular</Toggle></div>
+            <Field label={t('Course name')}><input className={input} value={c.name} onChange={e => s({ ...c, name: e.target.value })} /></Field>
+            <BiField label={t('Level badge')} value={c.level} onChange={level => s({ ...c, level })} />
+            <BiLines label={t('What it covers')} value={c.points} onChange={points => s({ ...c, points })} />
+            <div className="flex flex-wrap gap-6"><Toggle checked={c.visible} onChange={visible => s({ ...c, visible })}>{t('Visible on the site')}</Toggle><Toggle checked={c.popular} onChange={popular => s({ ...c, popular })}>{t('Highlight as popular')}</Toggle></div>
           </>)} />
       </Card>
-      <Card className="mt-6" title="1-to-1 live plans" hint="Monthly one-to-one session packages.">
-        <ListEditor items={t.plans} onChange={plans => set({ plans })} addLabel="Add plan"
+      <Card className="mt-6" title={t('1-to-1 live plans')} hint={t('Monthly one-to-one session packages.')}>
+        <ListEditor items={tc.plans} onChange={plans => set({ plans })} addLabel={t('Add plan')}
           blank={() => ({ id: 'p' + Date.now().toString(36), visible: true, popular: false, name: '', price: 0, days: 1, lessons: 4 })}
-          title={p => `${p.name || 'New plan'} — ${st.currency}${p.price}/month${p.visible ? '' : ' (hidden)'}`}
+          title={p => `${p.name || t('New plan')} — ${t('{price}/month', { price: st.currency + p.price })}${p.visible ? '' : ` (${t('hidden')})`}`}
           render={(p, s) => (<>
-            <Field label="Plan name"><input className={input} value={p.name} onChange={e => s({ ...p, name: e.target.value })} placeholder="Silver" /></Field>
+            <Field label={t('Plan name')}><input className={input} value={p.name} onChange={e => s({ ...p, name: e.target.value })} placeholder="Silver" /></Field>
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label={`Price per month (${st.currency})`}><input type="number" min={0} className={input} value={p.price} onChange={e => s({ ...p, price: num(e.target.value) })} /></Field>
-              <Field label="Days per week"><input type="number" min={1} max={7} className={input} value={p.days} onChange={e => s({ ...p, days: num(e.target.value) })} /></Field>
-              <Field label="Lessons per month"><input type="number" min={1} className={input} value={p.lessons} onChange={e => s({ ...p, lessons: num(e.target.value) })} /></Field>
+              <Field label={t('Price per month ({currency})', { currency: st.currency })}><input type="number" min={0} className={input} value={p.price} onChange={e => s({ ...p, price: num(e.target.value) })} /></Field>
+              <Field label={t('Days per week')}><input type="number" min={1} max={7} className={input} value={p.days} onChange={e => s({ ...p, days: num(e.target.value) })} /></Field>
+              <Field label={t('Lessons per month')}><input type="number" min={1} className={input} value={p.lessons} onChange={e => s({ ...p, lessons: num(e.target.value) })} /></Field>
             </div>
-            <div className="flex flex-wrap gap-6"><Toggle checked={p.visible} onChange={visible => s({ ...p, visible })}>Visible on the site</Toggle><Toggle checked={p.popular} onChange={popular => s({ ...p, popular })}>Highlight as popular</Toggle></div>
+            <div className="flex flex-wrap gap-6"><Toggle checked={p.visible} onChange={visible => s({ ...p, visible })}>{t('Visible on the site')}</Toggle><Toggle checked={p.popular} onChange={popular => s({ ...p, popular })}>{t('Highlight as popular')}</Toggle></div>
           </>)} />
       </Card>
     </>
   );
 };
 
-export const FaqPage = ({ doc, update }: P) => (
+export const FaqPage = ({ doc, update }: P) => {
+  const t = useT();
+  return (
   <>
-    <PageHead title="FAQ" sub="Questions and answers shown on the site." action={<ResetBtn onClick={() => setContent(doc, update, { faqs: defaultContent.faqs })} />} />
+    <PageHead title={t('FAQ')} sub={t('Questions and answers shown on the site.')} action={<ResetBtn onClick={() => setContent(doc, update, { faqs: defaultContent.faqs })} />} />
     <Card>
-      <ListEditor items={doc.content.faqs} onChange={faqs => setContent(doc, update, { faqs })} addLabel="Add question"
-        blank={() => ({ id: 'f' + Date.now().toString(36), q: { en: '', bn: '' }, a: { en: '', bn: '' } })} title={f => f.q.en || 'New question'}
-        render={(f, set) => (<><BiField label="Question" value={f.q} onChange={q => set({ ...f, q })} /><BiField label="Answer" rows={3} value={f.a} onChange={a => set({ ...f, a })} /></>)} />
+      <ListEditor items={doc.content.faqs} onChange={faqs => setContent(doc, update, { faqs })} addLabel={t('Add question')}
+        blank={() => ({ id: 'f' + Date.now().toString(36), q: { en: '', bn: '' }, a: { en: '', bn: '' } })} title={f => f.q.en || t('New question')}
+        render={(f, set) => (<><BiField label={t('Question')} value={f.q} onChange={q => set({ ...f, q })} /><BiField label={t('Answer')} rows={3} value={f.a} onChange={a => set({ ...f, a })} /></>)} />
     </Card>
   </>
-);
+  );
+};
 
-export const PlatformsPage = ({ doc, update }: P) => (
+export const PlatformsPage = ({ doc, update }: P) => {
+  const t = useT();
+  return (
   <>
-    <PageHead title="Platforms & workflows" sub="The five cards under “Platforms & Workflows”." action={<ResetBtn onClick={() => setContent(doc, update, { platforms: defaultContent.platforms })} />} />
+    <PageHead title={t('Platforms & workflows')} sub={t('The five cards under “Platforms & Workflows”.')} action={<ResetBtn onClick={() => setContent(doc, update, { platforms: defaultContent.platforms })} />} />
     <Card>
-      <ListEditor items={doc.content.platforms} onChange={platforms => setContent(doc, update, { platforms })} addLabel="Add card"
-        blank={() => ({ id: 'p' + Date.now().toString(36), icon: 'sparkles' as const, href: '#projects', title: { en: '', bn: '' }, desc: { en: '', bn: '' } })} title={p => p.title.en || 'New card'}
+      <ListEditor items={doc.content.platforms} onChange={platforms => setContent(doc, update, { platforms })} addLabel={t('Add card')}
+        blank={() => ({ id: 'p' + Date.now().toString(36), icon: 'sparkles' as const, href: '#projects', title: { en: '', bn: '' }, desc: { en: '', bn: '' } })} title={p => p.title.en || t('New card')}
         render={(p, set) => (<>
-          <BiField label="Title" value={p.title} onChange={title => set({ ...p, title })} />
-          <BiField label="Description" rows={3} value={p.desc} onChange={desc => set({ ...p, desc })} />
+          <BiField label={t('Title')} value={p.title} onChange={title => set({ ...p, title })} />
+          <BiField label={t('Description')} rows={3} value={p.desc} onChange={desc => set({ ...p, desc })} />
           <div className="grid gap-4 sm:grid-cols-2"><IconSelect value={p.icon} onChange={icon => set({ ...p, icon })} />
-            <Field label="Link" hint="e.g. #projects, #services or https://…"><input className={input} value={p.href} onChange={e => set({ ...p, href: e.target.value })} /></Field></div>
+            <Field label={t('Link')} hint={t('e.g. #projects, #services or https://…')}><input className={input} value={p.href} onChange={e => set({ ...p, href: e.target.value })} /></Field></div>
         </>)} />
     </Card>
   </>
-);
+  );
+};
 
 export const AutomationsPage = ({ doc, update }: P) => {
+  const t = useT();
   const au = doc.content.automations;
   const setA = (patch: Partial<typeof au>) => setContent(doc, update, { automations: { ...au, ...patch } });
   return (
     <>
-      <PageHead title="Automations" action={<ResetBtn onClick={() => setContent(doc, update, { automations: defaultContent.automations })} />} />
+      <PageHead title={t('Automations')} action={<ResetBtn onClick={() => setContent(doc, update, { automations: defaultContent.automations })} />} />
       <div className="space-y-6">
-        <Card title="Section text"><div className="space-y-4"><BiField label="Heading" value={au.heading} onChange={heading => setA({ heading })} /><BiField label="Intro" rows={2} value={au.text} onChange={text => setA({ text })} /></div></Card>
-        <Card title="Items">
-          <ListEditor items={au.items} onChange={items => setA({ items })} addLabel="Add item" blank={() => ({ id: 'a' + Date.now().toString(36), title: { en: '', bn: '' }, desc: { en: '', bn: '' } })} title={i => i.title.en || 'New item'}
-            render={(i, set) => (<><BiField label="Title" value={i.title} onChange={title => set({ ...i, title })} /><BiField label="Description" rows={3} value={i.desc} onChange={desc => set({ ...i, desc })} /></>)} />
+        <Card title={t('Section text')}><div className="space-y-4"><BiField label={t('Heading')} value={au.heading} onChange={heading => setA({ heading })} /><BiField label={t('Intro')} rows={2} value={au.text} onChange={text => setA({ text })} /></div></Card>
+        <Card title={t('Items')}>
+          <ListEditor items={au.items} onChange={items => setA({ items })} addLabel={t('Add item')} blank={() => ({ id: 'a' + Date.now().toString(36), title: { en: '', bn: '' }, desc: { en: '', bn: '' } })} title={i => i.title.en || t('New item')}
+            render={(i, set) => (<><BiField label={t('Title')} value={i.title} onChange={title => set({ ...i, title })} /><BiField label={t('Description')} rows={3} value={i.desc} onChange={desc => set({ ...i, desc })} /></>)} />
         </Card>
       </div>
     </>
@@ -667,29 +704,31 @@ export const AutomationsPage = ({ doc, update }: P) => {
 };
 
 export const JourneyPage = ({ doc, update }: P) => {
+  const t = useT();
   const j = doc.content.journey;
   const setJ = (patch: Partial<typeof j>) => setContent(doc, update, { journey: { ...j, ...patch } });
+  const stateLabel: Record<string, string> = { done: t('Done'), doing: t('In progress'), next: t('Next') };
   return (
     <>
-      <PageHead title="Current focus" sub="Your learning / bootcamp progress section." action={<ResetBtn onClick={() => setContent(doc, update, { journey: defaultContent.journey })} />} />
+      <PageHead title={t('Current focus')} sub={t('Your learning / bootcamp progress section.')} action={<ResetBtn onClick={() => setContent(doc, update, { journey: defaultContent.journey })} />} />
       <div className="space-y-6">
-        <Card title="Overall progress">
+        <Card title={t('Overall progress')}>
           <div className="flex items-center gap-4"><input type="range" min={0} max={100} value={j.progress} onChange={e => setJ({ progress: Number(e.target.value) })} className="flex-1 accent-fuchsia-500" /><span className="w-14 text-right font-display text-2xl font-bold text-a-ink">{j.progress}%</span></div>
         </Card>
-        <Card title="Skill bars">
-          <ListEditor items={j.skills} onChange={skills => setJ({ skills })} addLabel="Add skill" blank={() => ({ id: 'j' + Date.now().toString(36), icon: 'code' as const, color: '#a78bfa', pct: 50, name: { en: '', bn: '' }, stack: { en: '', bn: '' } })} title={s => `${s.name.en || 'New skill'} · ${s.pct}%`}
+        <Card title={t('Skill bars')}>
+          <ListEditor items={j.skills} onChange={skills => setJ({ skills })} addLabel={t('Add skill')} blank={() => ({ id: 'j' + Date.now().toString(36), icon: 'code' as const, color: '#a78bfa', pct: 50, name: { en: '', bn: '' }, stack: { en: '', bn: '' } })} title={s => `${s.name.en || t('New skill')} · ${s.pct}%`}
             render={(s, set) => (<>
-              <BiField label="Name" value={s.name} onChange={name => set({ ...s, name })} />
-              <BiField label="Stack / note" value={s.stack} onChange={stack => set({ ...s, stack })} />
+              <BiField label={t('Name')} value={s.name} onChange={name => set({ ...s, name })} />
+              <BiField label={t('Stack / note')} value={s.stack} onChange={stack => set({ ...s, stack })} />
               <div className="grid gap-4 sm:grid-cols-3"><IconSelect value={s.icon} onChange={icon => set({ ...s, icon })} />
-                <Field label={`Progress ${s.pct}%`}><input type="range" min={0} max={100} className="w-full accent-fuchsia-500" value={s.pct} onChange={e => set({ ...s, pct: Number(e.target.value) })} /></Field>
-                <Field label="Colour"><input type="color" className="h-10 w-full rounded-lg border border-a-input-line bg-transparent" value={s.color} onChange={e => set({ ...s, color: e.target.value })} /></Field></div>
+                <Field label={t('Progress {n}%', { n: s.pct })}><input type="range" min={0} max={100} className="w-full accent-fuchsia-500" value={s.pct} onChange={e => set({ ...s, pct: Number(e.target.value) })} /></Field>
+                <Field label={t('Colour')}><input type="color" className="h-10 w-full rounded-lg border border-a-input-line bg-transparent" value={s.color} onChange={e => set({ ...s, color: e.target.value })} /></Field></div>
             </>)} />
         </Card>
-        <Card title="Roadmap phases">
-          <ListEditor items={j.phases} onChange={phases => setJ({ phases })} addLabel="Add phase" blank={() => ({ id: 'ph' + Date.now().toString(36), state: 'next' as const, title: { en: '', bn: '' } })} title={p => `${p.title.en || 'New phase'} · ${p.state}`}
-            render={(p, set) => (<><BiField label="Title" value={p.title} onChange={title => set({ ...p, title })} />
-              <Field label="Status"><select className={input} value={p.state} onChange={e => set({ ...p, state: e.target.value as any })}><option value="done">Done</option><option value="doing">In progress</option><option value="next">Next</option></select></Field></>)} />
+        <Card title={t('Roadmap phases')}>
+          <ListEditor items={j.phases} onChange={phases => setJ({ phases })} addLabel={t('Add phase')} blank={() => ({ id: 'ph' + Date.now().toString(36), state: 'next' as const, title: { en: '', bn: '' } })} title={p => `${p.title.en || t('New phase')} · ${stateLabel[p.state] ?? p.state}`}
+            render={(p, set) => (<><BiField label={t('Title')} value={p.title} onChange={title => set({ ...p, title })} />
+              <Field label={t('Status')}><select className={input} value={p.state} onChange={e => set({ ...p, state: e.target.value as any })}><option value="done">{t('Done')}</option><option value="doing">{t('In progress')}</option><option value="next">{t('Next')}</option></select></Field></>)} />
         </Card>
       </div>
     </>
@@ -698,31 +737,32 @@ export const JourneyPage = ({ doc, update }: P) => {
 
 /** The “At a glance” block on the home page. {projects} and {services} fill in live counts. */
 const GlanceEditor = ({ doc, update }: Pick<P, 'doc' | 'update'>) => {
+  const t = useT();
   const g = doc.content.glance;
   const set = (patch: Partial<Glance>) => setContent(doc, update, { glance: { ...g, ...patch } });
   return (
-    <Card title="Home: “At a glance”" action={<ResetBtn onClick={() => setContent(doc, update, { glance: defaultGlance })} />}>
+    <Card title={t('Home: “At a glance”')} action={<ResetBtn onClick={() => setContent(doc, update, { glance: defaultGlance })} />}>
       <div className="space-y-4">
-        <BiField label="Heading" value={g.heading} onChange={heading => set({ heading })} />
-        <BiField label="Short introduction" rows={3} value={g.intro} onChange={intro => set({ intro })} />
+        <BiField label={t('Heading')} value={g.heading} onChange={heading => set({ heading })} />
+        <BiField label={t('Short introduction')} rows={3} value={g.intro} onChange={intro => set({ intro })} />
         <div>
-          <label className={label}>Numbers <span className="normal-case tracking-normal text-a-faint">— write {'{projects}'} or {'{services}'} to show the live count</span></label>
-          <ListEditor items={g.stats} onChange={stats => set({ stats })} addLabel="Add number"
+          <label className={label}>{t('Numbers')} <span className="normal-case tracking-normal text-a-faint">{t('— write {projects} or {services} to show the live count')}</span></label>
+          <ListEditor items={g.stats} onChange={stats => set({ stats })} addLabel={t('Add number')}
             blank={() => ({ id: 'g' + Date.now().toString(36), value: '', label: { en: '', bn: '' } })}
-            title={x => `${x.value} ${x.label.en}`.trim() || 'New number'}
+            title={x => `${x.value} ${x.label.en}`.trim() || t('New number')}
             render={(x, setX) => (<div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
-              <Field label="Value"><input className={input} value={x.value} onChange={e => setX({ ...x, value: e.target.value })} placeholder="8+" /></Field>
-              <BiField label="Label" value={x.label} onChange={l => setX({ ...x, label: l })} />
+              <Field label={t('Value')}><input className={input} value={x.value} onChange={e => setX({ ...x, value: e.target.value })} placeholder="8+" /></Field>
+              <BiField label={t('Label')} value={x.label} onChange={l => setX({ ...x, label: l })} />
             </div>)} />
         </div>
         <div>
-          <label className={label}>Quick facts</label>
-          <ListEditor items={g.facts} onChange={facts => set({ facts })} addLabel="Add fact"
+          <label className={label}>{t('Quick facts')}</label>
+          <ListEditor items={g.facts} onChange={facts => set({ facts })} addLabel={t('Add fact')}
             blank={() => ({ id: 'f' + Date.now().toString(36), emoji: '⭐', text: { en: '', bn: '' } })}
-            title={x => `${x.emoji} ${x.text.en}`.trim() || 'New fact'}
+            title={x => `${x.emoji} ${x.text.en}`.trim() || t('New fact')}
             render={(x, setX) => (<div className="grid gap-4 sm:grid-cols-[6rem_1fr]">
-              <Field label="Emoji"><input className={input} value={x.emoji} onChange={e => setX({ ...x, emoji: e.target.value })} /></Field>
-              <BiField label="Text" value={x.text} onChange={text => setX({ ...x, text })} />
+              <Field label={t('Emoji')}><input className={input} value={x.emoji} onChange={e => setX({ ...x, emoji: e.target.value })} /></Field>
+              <BiField label={t('Text')} value={x.text} onChange={text => setX({ ...x, text })} />
             </div>)} />
         </div>
       </div>
@@ -731,29 +771,30 @@ const GlanceEditor = ({ doc, update }: Pick<P, 'doc' | 'update'>) => {
 };
 
 export const HeroContactPage = ({ doc, update }: P) => {
+  const t = useT();
   const s = doc.settings;
   const f = (k: keyof SiteSettings, l: string, ph = '') => <Field label={l}><input className={input} placeholder={ph} value={s[k]} onChange={e => update({ settings: { ...s, [k]: e.target.value } })} /></Field>;
   return (
     <>
-      <PageHead title="Hero & contact" sub="Rotating job titles in the hero, plus your contact details and social links." />
+      <PageHead title={t('Hero & contact')} sub={t('Rotating job titles in the hero, plus your contact details and social links.')} />
       <div className="space-y-6">
-        <Card title="Hero rotating titles"><BiLines label="Titles" value={doc.content.heroRoles} onChange={heroRoles => setContent(doc, update, { heroRoles })} /></Card>
+        <Card title={t('Hero rotating titles')}><BiLines label={t('Titles')} value={doc.content.heroRoles} onChange={heroRoles => setContent(doc, update, { heroRoles })} /></Card>
         <GlanceEditor doc={doc} update={update} />
-        <Card title="Contact details"><div className="grid gap-4 sm:grid-cols-2">
-          {f('email', 'Email')}{f('phone', 'Phone')}{f('whatsapp', 'WhatsApp number', '8801XXXXXXXXX (digits only)')}{f('address', 'Address')}{f('website', 'Website')}
+        <Card title={t('Contact details')}><div className="grid gap-4 sm:grid-cols-2">
+          {f('email', t('Email'))}{f('phone', t('Phone'))}{f('whatsapp', t('WhatsApp number'), t('8801XXXXXXXXX (digits only)'))}{f('address', t('Address'))}{f('website', t('Website'))}
         </div></Card>
-        <Card title="Social links"><div className="grid gap-4 sm:grid-cols-2">
+        <Card title={t('Social links')}><div className="grid gap-4 sm:grid-cols-2">
           {f('facebook', 'Facebook', 'https://…')}{f('linkedin', 'LinkedIn', 'https://…')}{f('github', 'GitHub', 'https://…')}{f('youtube', 'YouTube', 'https://…')}{f('instagram', 'Instagram', 'https://…')}{f('twitter', 'X / Twitter', 'https://…')}
         </div></Card>
-        <Card title="Visitor statistics (Google Analytics 4)" hint="Counts visits on every host (Hostinger, Vercel, Google Cloud). Empty = off. Your private dashboard is never counted, and the Privacy Policy updates itself when this is on.">
+        <Card title={t('Visitor statistics (Google Analytics 4)')} hint={t('Counts visits on every host (Hostinger, Vercel, Google Cloud). Empty = off. Your private dashboard is never counted, and the Privacy Policy updates itself when this is on.')}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Measurement ID" hint="Google Analytics → Admin → Data streams → your website → Measurement ID.">
+            <Field label="Measurement ID" hint={t('Google Analytics → Admin → Data streams → your website → Measurement ID.')}>
               <input className={input} placeholder="G-XXXXXXXXXX" value={s.gaId || ''} onChange={e => update({ settings: { ...s, gaId: e.target.value.trim().toUpperCase() } })} />
             </Field>
             <div className="self-end pb-2 text-sm">
-              {!s.gaId ? <span className="text-a-muted">Off</span>
-                : isGaId(s.gaId) ? <span className="text-emerald-300">✓ On after you save</span>
-                : <span className="text-amber-300">This does not look like a GA4 ID (it starts with G-).</span>}
+              {!s.gaId ? <span className="text-a-muted">{t('Off')}</span>
+                : isGaId(s.gaId) ? <span className="text-emerald-300">{t('✓ On after you save')}</span>
+                : <span className="text-amber-300">{t('This does not look like a GA4 ID (it starts with G-).')}</span>}
             </div>
           </div>
         </Card>
@@ -766,6 +807,7 @@ export { MediaPage } from './mediaAdmin';
 
 /* ============ Integrations ============ */
 export const IntegrationsPage = ({ flash }: Flash) => {
+  const t = useT();
   const [data, setData] = useState<any>(null);
   const [redirectUri, setRedirectUri] = useState('');
   const [g, setG] = useState({ clientId: '', clientSecret: '' });
@@ -779,64 +821,65 @@ export const IntegrationsPage = ({ flash }: Flash) => {
     setR(p => ({ ...p, from: x.integrations.resend.from, apiKey: '' }));
   }).catch(e => flash('err', e.message)), [flash]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { const q = new URLSearchParams(window.location.search).get('google'); if (q) { flash(q === 'connected' ? 'ok' : 'err', q === 'connected' ? 'Google account connected.' : 'Google connection was not completed.'); window.history.replaceState({}, '', '/#admin'); } }, [flash]);
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get('google'); if (q) { flash(q === 'connected' ? 'ok' : 'err', q === 'connected' ? t('Google account connected.') : t('Google connection was not completed.')); window.history.replaceState({}, '', '/#admin'); } }, [flash]);
 
   const save = async (which: 'google' | 'zoom' | 'resend') => {
     setBusy(which);
-    try { await adminApi('integrations_save', { [which]: which === 'google' ? g : which === 'zoom' ? z : r }); flash('ok', 'Saved.'); await load(); } catch (e: any) { flash('err', e.message); } finally { setBusy(''); }
+    try { await adminApi('integrations_save', { [which]: which === 'google' ? g : which === 'zoom' ? z : r }); flash('ok', t('Saved.')); await load(); } catch (e: any) { flash('err', e.message); } finally { setBusy(''); }
   };
   const test = async (which: 'google' | 'zoom') => {
     setBusy('t' + which);
-    try { const x = await adminApi<{ ok: boolean; error?: string }>('integrations_test', { which }); flash(x.ok ? 'ok' : 'err', x.ok ? 'Connection works.' : `Test failed: ${x.error}`); } catch (e: any) { flash('err', e.message); } finally { setBusy(''); }
+    try { const x = await adminApi<{ ok: boolean; error?: string }>('integrations_test', { which }); flash(x.ok ? 'ok' : 'err', x.ok ? t('Connection works.') : t('Test failed: {error}', { error: x.error ?? '' })); } catch (e: any) { flash('err', e.message); } finally { setBusy(''); }
   };
   if (!data) return <Loader2 className="animate-spin text-fuchsia-400" />;
-  const copy = (t: string) => navigator.clipboard.writeText(t).then(() => flash('ok', 'Copied'));
+  const copy = (text: string) => navigator.clipboard.writeText(text).then(() => flash('ok', t('Copied')));
+  const code = (c: string) => <code className="rounded bg-a-hover px-1">{c}</code>;
   return (
     <>
-      <PageHead title="Meet, Zoom & email" sub="Connect the services that create meeting links and send confirmations. Secrets are stored privately on the server and are never shown again." />
+      <PageHead title={t('Meet, Zoom & email')} sub={t('Connect the services that create meeting links and send confirmations. Secrets are stored privately on the server and are never shown again.')} />
       <div className="space-y-6">
-        <Card title={<span className="flex items-center gap-2">Google Meet {data.google.connected ? <Pill tone="green">connected</Pill> : <Pill tone="amber">not connected</Pill>}</span>}
-          hint="Every booking creates a Google Calendar event with a Meet link and emails the guest an invitation.">
+        <Card title={<span className="flex items-center gap-2">Google Meet {data.google.connected ? <Pill tone="green">{t('connected')}</Pill> : <Pill tone="amber">{t('not connected')}</Pill>}</span>}
+          hint={t('Every booking creates a Google Calendar event with a Meet link and emails the guest an invitation.')}>
           <ol className="mb-4 list-decimal space-y-1 pl-5 text-xs text-a-muted">
-            <li>Google Cloud Console → create a project → enable <b>Google Calendar API</b>.</li>
-            <li>OAuth consent screen → External → add yourself as a test user (or publish).</li>
-            <li>Credentials → <b>OAuth client ID</b> (Web application). Add this redirect URI:
+            <li>{rich(t('Google Cloud Console → create a project → enable {api}.'), { api: <b>Google Calendar API</b> })}</li>
+            <li>{t('OAuth consent screen → External → add yourself as a test user (or publish).')}</li>
+            <li>{rich(t('Credentials → {client} (Web application). Add this redirect URI:'), { client: <b>OAuth client ID</b> })}
               <button onClick={() => copy(redirectUri)} className="ml-1 break-all rounded bg-a-hover px-1.5 py-0.5 text-left text-fuchsia-200">{redirectUri}</button></li>
-            <li>Paste the Client ID and secret below, Save, then press <b>Connect Google account</b>.</li>
+            <li>{rich(t('Paste the Client ID and secret below, Save, then press {connect}.'), { connect: <b>{t('Connect Google account')}</b> })}</li>
           </ol>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Client ID"><input className={input} value={g.clientId} onChange={e => setG({ ...g, clientId: e.target.value })} /></Field>
-            <Field label="Client secret" hint={data.google.hasSecret ? 'A secret is saved. Leave blank to keep it.' : ''}><input className={input} type="password" autoComplete="off" value={g.clientSecret} onChange={e => setG({ ...g, clientSecret: e.target.value })} /></Field>
+            <Field label="Client secret" hint={data.google.hasSecret ? t('A secret is saved. Leave blank to keep it.') : ''}><input className={input} type="password" autoComplete="off" value={g.clientSecret} onChange={e => setG({ ...g, clientSecret: e.target.value })} /></Field>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button className={btnPrimary} disabled={busy === 'google'} onClick={() => save('google')}>Save</button>
-            <a className={`${btnGhost} ${data.google.hasSecret ? '' : 'pointer-events-none opacity-40'}`} href="/api/admin?action=google_connect">Connect Google account</a>
-            {data.google.connected && <button className={btnGhost} onClick={() => test('google')} disabled={busy === 'tgoogle'}>Test</button>}
-            {data.google.connected && <button className={`${btnGhost} !text-red-300`} onClick={async () => { await adminApi('google_disconnect', {}); load(); }}><Unplug size={14} />Disconnect</button>}
+            <button className={btnPrimary} disabled={busy === 'google'} onClick={() => save('google')}>{t('Save')}</button>
+            <a className={`${btnGhost} ${data.google.hasSecret ? '' : 'pointer-events-none opacity-40'}`} href="/api/admin?action=google_connect">{t('Connect Google account')}</a>
+            {data.google.connected && <button className={btnGhost} onClick={() => test('google')} disabled={busy === 'tgoogle'}>{t('Test')}</button>}
+            {data.google.connected && <button className={`${btnGhost} !text-red-300`} onClick={async () => { await adminApi('google_disconnect', {}); load(); }}><Unplug size={14} />{t('Disconnect')}</button>}
           </div>
-          {data.google.connected && <p className="mt-3 text-xs text-a-muted">Connected as {data.google.email || 'your account'}.</p>}
+          {data.google.connected && <p className="mt-3 text-xs text-a-muted">{t('Connected as {email}.', { email: data.google.email || t('your account') })}</p>}
         </Card>
 
-        <Card title={<span className="flex items-center gap-2">Zoom {data.zoom.hasSecret ? <Pill tone="green">saved</Pill> : <Pill>optional</Pill>}</span>} hint="Creates a Zoom meeting for each booking that uses the Zoom service.">
+        <Card title={<span className="flex items-center gap-2">Zoom {data.zoom.hasSecret ? <Pill tone="green">{t('saved')}</Pill> : <Pill>{t('optional')}</Pill>}</span>} hint={t('Creates a Zoom meeting for each booking that uses the Zoom service.')}>
           <ol className="mb-4 list-decimal space-y-1 pl-5 text-xs text-a-muted">
-            <li>Zoom App Marketplace → Develop → <b>Build App</b> → <b>Server-to-Server OAuth</b>.</li>
-            <li>Add scopes <code className="rounded bg-a-hover px-1">meeting:write:meeting:admin</code> (or <code className="rounded bg-a-hover px-1">meeting:write:admin</code>) and activate the app.</li>
-            <li>Copy Account ID, Client ID and Client secret here.</li>
+            <li>{rich(t('Zoom App Marketplace → Develop → {build} → {s2s}.'), { build: <b>Build App</b>, s2s: <b>Server-to-Server OAuth</b> })}</li>
+            <li>{rich(t('Add scopes {scope} (or {scope2}) and activate the app.'), { scope: code('meeting:write:meeting:admin'), scope2: code('meeting:write:admin') })}</li>
+            <li>{t('Copy Account ID, Client ID and Client secret here.')}</li>
           </ol>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Account ID"><input className={input} value={z.accountId} onChange={e => setZ({ ...z, accountId: e.target.value })} /></Field>
             <Field label="Client ID"><input className={input} value={z.clientId} onChange={e => setZ({ ...z, clientId: e.target.value })} /></Field>
-            <Field label="Client secret" hint={data.zoom.hasSecret ? 'Saved. Leave blank to keep.' : ''}><input className={input} type="password" autoComplete="off" value={z.clientSecret} onChange={e => setZ({ ...z, clientSecret: e.target.value })} /></Field>
+            <Field label="Client secret" hint={data.zoom.hasSecret ? t('Saved. Leave blank to keep.') : ''}><input className={input} type="password" autoComplete="off" value={z.clientSecret} onChange={e => setZ({ ...z, clientSecret: e.target.value })} /></Field>
           </div>
-          <div className="mt-4 flex gap-2"><button className={btnPrimary} disabled={busy === 'zoom'} onClick={() => save('zoom')}>Save</button>{data.zoom.hasSecret && <button className={btnGhost} onClick={() => test('zoom')} disabled={busy === 'tzoom'}>Test</button>}</div>
+          <div className="mt-4 flex gap-2"><button className={btnPrimary} disabled={busy === 'zoom'} onClick={() => save('zoom')}>{t('Save')}</button>{data.zoom.hasSecret && <button className={btnGhost} onClick={() => test('zoom')} disabled={busy === 'tzoom'}>{t('Test')}</button>}</div>
         </Card>
 
-        <Card title={<span className="flex items-center gap-2">Confirmation emails (Resend) {data.resend.hasKey ? <Pill tone="green">on</Pill> : <Pill>optional</Pill>}</span>} hint="Sends the guest a confirmation with the join link, and notifies you of each new booking. Without this, guests still see the link on screen.">
+        <Card title={<span className="flex items-center gap-2">{t('Confirmation emails (Resend)')} {data.resend.hasKey ? <Pill tone="green">{t('on')}</Pill> : <Pill>{t('optional')}</Pill>}</span>} hint={t('Sends the guest a confirmation with the join link, and notifies you of each new booking. Without this, guests still see the link on screen.')}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="From address" hint="Must be on a domain verified in Resend, e.g. Al Amin <book@alamin.us>"><input className={input} value={r.from} onChange={e => setR({ ...r, from: e.target.value })} /></Field>
-            <Field label="API key" hint={data.resend.hasKey ? 'Saved. Leave blank to keep.' : ''}><input className={input} type="password" autoComplete="off" value={r.apiKey} onChange={e => setR({ ...r, apiKey: e.target.value })} /></Field>
+            <Field label={t('From address')} hint={t('Must be on a domain verified in Resend, e.g. Al Amin <book@alamin.us>')}><input className={input} value={r.from} onChange={e => setR({ ...r, from: e.target.value })} /></Field>
+            <Field label={t('API key')} hint={data.resend.hasKey ? t('Saved. Leave blank to keep.') : ''}><input className={input} type="password" autoComplete="off" value={r.apiKey} onChange={e => setR({ ...r, apiKey: e.target.value })} /></Field>
           </div>
-          <div className="mt-4"><button className={btnPrimary} disabled={busy === 'resend'} onClick={() => save('resend')}>Save</button></div>
+          <div className="mt-4"><button className={btnPrimary} disabled={busy === 'resend'} onClick={() => save('resend')}>{t('Save')}</button></div>
         </Card>
       </div>
     </>
@@ -845,29 +888,30 @@ export const IntegrationsPage = ({ flash }: Flash) => {
 
 /* ============ Security ============ */
 export const SecurityPage = ({ flash, onLogout }: Flash & { onLogout: () => void }) => {
+  const t = useT();
   const [cur, setCur] = useState(''); const [n1, setN1] = useState(''); const [n2, setN2] = useState('');
   const change = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (n1 !== n2) return flash('err', 'The new passwords do not match.');
-    try { await adminApi('password_change', { current: cur, password: n1 }); setCur(''); setN1(''); setN2(''); flash('ok', 'Password changed. Other devices were signed out.'); } catch (x: any) { flash('err', x.message); }
+    if (n1 !== n2) return flash('err', t('The new passwords do not match.'));
+    try { await adminApi('password_change', { current: cur, password: n1 }); setCur(''); setN1(''); setN2(''); flash('ok', t('Password changed. Other devices were signed out.')); } catch (x: any) { flash('err', x.message); }
   };
   return (
     <>
-      <PageHead title="Security" sub="Only you can open this dashboard. Sign-in is protected by a password, a secure cookie and login lockout." />
+      <PageHead title={t('Security')} sub={t('Only you can open this dashboard. Sign-in is protected by a password, a secure cookie and login lockout.')} />
       <div className="space-y-6">
-        <Card title="Change password">
+        <Card title={t('Change password')}>
           <form onSubmit={change} className="grid gap-4 sm:grid-cols-3">
-            <Field label="Current password"><input type="password" className={input} value={cur} onChange={e => setCur(e.target.value)} required autoComplete="current-password" /></Field>
-            <Field label="New password (min 10)"><input type="password" className={input} value={n1} onChange={e => setN1(e.target.value)} required autoComplete="new-password" /></Field>
-            <Field label="Repeat new password"><input type="password" className={input} value={n2} onChange={e => setN2(e.target.value)} required autoComplete="new-password" /></Field>
-            <div className="sm:col-span-3"><button className={btnPrimary} type="submit">Update password</button></div>
+            <Field label={t('Current password')}><input type="password" className={input} value={cur} onChange={e => setCur(e.target.value)} required autoComplete="current-password" /></Field>
+            <Field label={t('New password (min 10)')}><input type="password" className={input} value={n1} onChange={e => setN1(e.target.value)} required autoComplete="new-password" /></Field>
+            <Field label={t('Repeat new password')}><input type="password" className={input} value={n2} onChange={e => setN2(e.target.value)} required autoComplete="new-password" /></Field>
+            <div className="sm:col-span-3"><button className={btnPrimary} type="submit">{t('Update password')}</button></div>
           </form>
         </Card>
-        <Card title="Sign out everywhere" hint="Ends every active session on every device, including this one if you wish.">
-          <button className={`${btnGhost} !border-red-500/40 !text-red-300`} onClick={async () => { if (!confirm('Sign out all devices?')) return; try { await adminApi('sessions_revoke', {}); flash('ok', 'All other sessions ended.'); } catch (x: any) { flash('err', x.message); } }}>Sign out other devices</button>
-          <button className={`${btnGhost} ml-2`} onClick={onLogout}>Sign out here</button>
+        <Card title={t('Sign out everywhere')} hint={t('Ends every active session on every device, including this one if you wish.')}>
+          <button className={`${btnGhost} !border-red-500/40 !text-red-300`} onClick={async () => { if (!confirm(t('Sign out all devices?'))) return; try { await adminApi('sessions_revoke', {}); flash('ok', t('All other sessions ended.')); } catch (x: any) { flash('err', x.message); } }}>{t('Sign out other devices')}</button>
+          <button className={`${btnGhost} ml-2`} onClick={onLogout}>{t('Sign out here')}</button>
         </Card>
-        <Card title="After first setup" hint="Once your password is created, delete the ADMIN_SETUP_KEY environment variable in Vercel. Setup can never run twice, but removing the key is good hygiene." children={null} />
+        <Card title={t('After first setup')} hint={t('Once your password is created, delete the ADMIN_SETUP_KEY environment variable in Vercel. Setup can never run twice, but removing the key is good hygiene.')} children={null} />
       </div>
     </>
   );
@@ -875,6 +919,7 @@ export const SecurityPage = ({ flash, onLogout }: Flash & { onLogout: () => void
 
 /* ============ Backup ============ */
 export const BackupPage = ({ doc, update, flash }: P) => {
+  const t = useT();
   const download = () => {
     const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `portfolio-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();

@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ArrowLeft, ChevronDown, Copy, Eye, Loader2, Plus, S
 import { PLAN_50_30_20, computeTotals, defaultTerms, docLang, lineFromCatalog, money, packageTotals, stageAmounts, type BillingConfig, type BillingDoc, type CatalogItem, type Line, type Pkg, type Stage } from '../../../shared/billing';
 import { DocumentA4 } from '../../billing/DocumentA4';
 import { FitA4 } from '../../billing/PublicDoc';
+import { useT } from '../i18n';
 import { Card, Field, Toggle, btnGhost, btnPrimary, input, label } from '../ui';
 import { MoneyInput, billingApi, curOf, today, type Client, type Flash } from './shared';
 import { ClientForm } from './Clients';
@@ -18,6 +19,7 @@ type Draft = Partial<BillingDoc> & { kind: BillingDoc['kind']; lines: Line[] };
 
 /** Catalog picker: a native select (best on phones), grouped by category. */
 export const CatalogPicker = ({ catalog, onPick, className = '' }: { catalog: CatalogItem[]; onPick: (c: CatalogItem) => void; className?: string }) => {
+  const t = useT();
   const groups = useMemo(() => {
     const m = new Map<string, CatalogItem[]>();
     catalog.filter(c => c.active).forEach(c => m.set(c.category || 'Other', [...(m.get(c.category || 'Other') || []), c]));
@@ -27,11 +29,11 @@ export const CatalogPicker = ({ catalog, onPick, className = '' }: { catalog: Ca
   return (
     <div className={`relative ${className}`}>
       <Sparkles size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fuchsia-300" />
-      <select className={`${input} pl-9 font-semibold text-fuchsia-100`} value="" aria-label="Add from catalog"
+      <select className={`${input} pl-9 font-semibold text-fuchsia-100`} value="" aria-label={t('Add from catalog')}
         onChange={e => { const c = catalog.find(x => x.id === e.target.value); if (c) onPick(c); }}>
-        <option value="">Add from service catalog…</option>
+        <option value="">{t('Add from service catalog…')}</option>
         {groups.map(([g, list]) => (
-          <optgroup key={g} label={g}>
+          <optgroup key={g} label={g === 'Other' ? t('Other') : g}>
             {list.map(c => <option key={c.id} value={c.id}>{c.title}{c.price ? ` — ${c.currency} ${(c.price / 100).toLocaleString('en-US')}${c.unit ? ` / ${c.unit}` : ''}` : ''}</option>)}
           </optgroup>
         ))}
@@ -43,6 +45,7 @@ export const CatalogPicker = ({ catalog, onPick, className = '' }: { catalog: Ca
 export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
   cfg: BillingConfig; clients: Client[]; initial: Draft; onClients: (c: Client[]) => void; onDone: (d?: BillingDoc) => void; flash: Flash;
 }) => {
+  const t = useT();
   const [d, setD] = useState<Draft>(initial);
   const [busy, setBusy] = useState('');
   const [newClient, setNewClient] = useState(false);
@@ -82,7 +85,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
     const l = lineFromCatalog(c, d.currency || cfg.defaultCurrency, newLineId(), docLang(d.alt ?? 'bn'));
     if (c.yearly) l.renewsOn = nextYear(d.issueDate || today());
     setD(x => ({ ...x, lines: [...x.lines.filter(y => y.title.trim() || y.price), l] }));
-    flash('ok', `Added: ${c.title}`);
+    flash('ok', t('Added: {title}', { title: c.title }));
   };
 
   /** Switching the language also switches the default terms (unless you wrote your own). */
@@ -98,7 +101,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
     try {
       let saved = (await billingApi<{ doc: BillingDoc }>('save', { doc: { ...d, lines: d.lines.filter(l => l.title.trim()) } })).doc;
       if (then === 'issue') saved = (await billingApi<{ doc: BillingDoc }>('issue', { id: saved.id })).doc;
-      flash('ok', then === 'issue' ? `${saved.number} is ready to share.` : 'Saved.');
+      flash('ok', then === 'issue' ? t('{number} is ready to share.', { number: saved.number || '' }) : t('Saved.'));
       onDone(saved);
     } catch (e: any) { flash('err', e.message); }
     setBusy('');
@@ -107,20 +110,20 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
   useEffect(() => { if (!d.fx) set({ fx: cfg.fx, tax: cfg.tax, terms: d.terms ?? defaultTerms(cfg, d.kind, docLang(d.alt ?? 'bn')) }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isNew = !d.id;
-  const noun = d.kind === 'invoice' ? 'invoice' : 'quotation';
+  const inv = d.kind === 'invoice';
   const canIssue = isNew || d.status === 'draft';
-  const saveBtn = (cls = btnGhost) => <button className={cls} disabled={!!busy} onClick={() => save()}>{busy === 'Saving…' ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}Save{d.status && d.status !== 'draft' ? '' : ' draft'}</button>;
-  const issueBtn = canIssue && <button className={btnPrimary} disabled={!!busy} onClick={() => save('issue')}>{busy === 'Issuing…' ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}{d.kind === 'invoice' ? 'Issue invoice' : 'Send quotation'}</button>;
+  const saveBtn = (cls = btnGhost) => <button className={cls} disabled={!!busy} onClick={() => save()}>{busy === 'Saving…' ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}{d.status && d.status !== 'draft' ? t('Save') : t('Save draft')}</button>;
+  const issueBtn = canIssue && <button className={btnPrimary} disabled={!!busy} onClick={() => save('issue')}>{busy === 'Issuing…' ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}{d.kind === 'invoice' ? t('Issue invoice') : t('Send quotation')}</button>;
   const page = <DocumentA4 doc={preview} cfg={cfg} />;
 
   return (
     <div className="pb-24 2xl:pb-0">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <button className={btnGhost} onClick={() => onDone()} aria-label="Back"><ArrowLeft size={14} /><span className="hidden sm:inline">Back</span></button>
+          <button className={btnGhost} onClick={() => onDone()} aria-label={t('Back')}><ArrowLeft size={14} /><span className="hidden sm:inline">{t('Back')}</span></button>
           <div className="min-w-0">
-            <h1 className="font-display text-xl font-bold text-a-ink sm:text-2xl">{isNew ? `New ${noun}` : `Edit ${d.number || `draft ${noun}`}`}</h1>
-            <p className="text-xs text-a-muted sm:text-sm">{d.status === 'draft' || isNew ? 'The number is given when you issue it, so there are never gaps.' : locked ? 'Payments are recorded, so amounts are locked. You can still change notes, terms and dates.' : 'Issued — changes update the client’s link.'}</p>
+            <h1 className="font-display text-xl font-bold text-a-ink sm:text-2xl">{isNew ? (inv ? t('New invoice') : t('New quotation')) : d.number ? t('Edit {number}', { number: d.number }) : inv ? t('Edit draft invoice') : t('Edit draft quotation')}</h1>
+            <p className="text-xs text-a-muted sm:text-sm">{d.status === 'draft' || isNew ? t('The number is given when you issue it, so there are never gaps.') : locked ? t('Payments are recorded, so amounts are locked. You can still change notes, terms and dates.') : t('Issued — changes update the client’s link.')}</p>
           </div>
         </div>
         <div className="hidden flex-wrap gap-2 sm:flex">{saveBtn()}{issueBtn}</div>
@@ -128,39 +131,39 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
 
       <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_460px]">
         <div className="min-w-0 space-y-5">
-          <Card title="Client & details">
+          <Card title={t('Client & details')}>
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Client" className="sm:col-span-2">
+              <Field label={t('Client')} className="sm:col-span-2">
                 <div className="flex gap-2">
                   <select className={input} value={d.clientId || ''} disabled={!!d.status && d.status !== 'draft'} onChange={e => pickClient(e.target.value)}>
-                    <option value="">— choose —</option>
+                    <option value="">{t('— choose —')}</option>
                     {clients.map(c => <option key={c.id} value={c.id}>{c.company ? `${c.company} · ${c.name}` : c.name}{c.country ? ` (${c.country})` : ''}</option>)}
                   </select>
-                  <button className={btnGhost} type="button" onClick={() => setNewClient(true)}><Plus size={14} />New</button>
+                  <button className={btnGhost} type="button" onClick={() => setNewClient(true)}><Plus size={14} />{t('New')}</button>
                 </div>
               </Field>
-              <Field label="Currency">
+              <Field label={t('Currency')}>
                 <select className={input} value={d.currency || cfg.defaultCurrency} disabled={locked} onChange={e => set({ currency: e.target.value })}>
                   {cfg.currencies.map(c => <option key={c.code} value={c.code}>{c.code} · {c.name.en}</option>)}
                 </select>
               </Field>
-              <Field label="Project" className="sm:col-span-2"><input className={input} value={d.project?.title || ''} onChange={e => set({ project: { ...d.project, title: e.target.value } })} placeholder="Website, accounts system & IP-PBX" /></Field>
-              <Field label="Document language" hint="Everything on the document prints in this one language.">
+              <Field label={t('Project')} className="sm:col-span-2"><input className={input} value={d.project?.title || ''} onChange={e => set({ project: { ...d.project, title: e.target.value } })} placeholder={t('Website, accounts system & IP-PBX')} /></Field>
+              <Field label={t('Document language')} hint={t('Everything on the document prints in this one language.')}>
                 <select className={input} value={d.alt ?? 'bn'} onChange={e => changeLang(e.target.value as Draft['alt'])}>
                   <option value="bn">বাংলা</option><option value="">English</option><option value="ar">العربية (Arabic)</option>
                 </select>
               </Field>
-              <Field label="Issue date" hint="Empty = the day you issue it."><input type="date" className={input} value={d.issueDate || ''} onChange={e => set({ issueDate: e.target.value || null })} /></Field>
-              <Field label={d.kind === 'invoice' ? 'Due date' : 'Valid until'} hint={`Empty = ${d.kind === 'invoice' ? cfg.dueDays : cfg.validDays} days after issue.`}><input type="date" className={input} value={d.dueDate || ''} onChange={e => set({ dueDate: e.target.value || null })} /></Field>
+              <Field label={t('Issue date')} hint={t('Empty = the day you issue it.')}><input type="date" className={input} value={d.issueDate || ''} onChange={e => set({ issueDate: e.target.value || null })} /></Field>
+              <Field label={d.kind === 'invoice' ? t('Due date') : t('Valid until')} hint={t('Empty = {n} days after issue.', { n: d.kind === 'invoice' ? cfg.dueDays : cfg.validDays })}><input type="date" className={input} value={d.dueDate || ''} onChange={e => set({ dueDate: e.target.value || null })} /></Field>
               <div className="grid grid-cols-2 gap-4 sm:col-span-1 sm:grid-cols-1">
-                <Field label="Reference"><input className={input} value={d.project?.ref || ''} onChange={e => set({ project: { ...d.project, ref: e.target.value } })} placeholder="PO / order no." /></Field>
+                <Field label={t('Reference')}><input className={input} value={d.project?.ref || ''} onChange={e => set({ project: { ...d.project, ref: e.target.value } })} placeholder={t('PO / order no.')} /></Field>
               </div>
-              <Field label="Period"><input className={input} value={d.project?.period || ''} onChange={e => set({ project: { ...d.project, period: e.target.value } })} placeholder="Dec 2026 – Jan 2027" /></Field>
+              <Field label={t('Period')}><input className={input} value={d.project?.period || ''} onChange={e => set({ project: { ...d.project, period: e.target.value } })} placeholder="Dec 2026 – Jan 2027" /></Field>
             </div>
             {newClient && <div className="mt-5 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/5 p-4"><ClientForm flash={flash} onCancel={() => setNewClient(false)} onSaved={(c, all) => { onClients(all); pickClient(c.id); setNewClient(false); }} /></div>}
           </Card>
 
-          <Card title="Items" hint={locked ? 'Locked because payments are recorded.' : 'Pick services from your catalog, or type your own. Original price + your price shows the discount struck through.'}>
+          <Card title={t('Items')} hint={locked ? t('Locked because payments are recorded.') : t('Pick services from your catalog, or type your own. Original price + your price shows the discount struck through.')}>
             {!locked && <CatalogPicker catalog={cfg.catalog} onPick={addFromCatalog} className="mb-4" />}
             <div className="space-y-3">
               {d.lines.map((l, i) => {
@@ -172,74 +175,74 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                   <div key={l.id} className="rounded-xl border border-a-line bg-a-soft p-3">
                     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
                       <div className="space-y-2">
-                        <input className={input} placeholder="Item (English)" value={l.title} disabled={locked} onChange={e => setLine(i, { title: e.target.value })} />
+                        <input className={input} placeholder={t('Item (English)')} value={l.title} disabled={locked} onChange={e => setLine(i, { title: e.target.value })} />
                         {altLang !== 'en' && <input className={input} placeholder={altLang === 'ar' ? 'اسم البند بالعربية (printed)' : 'বাংলায় নাম (ডকুমেন্টে ছাপা হবে)'} dir={altLang === 'ar' ? 'rtl' : undefined} value={l.titleAlt || ''} disabled={locked} onChange={e => setLine(i, { titleAlt: e.target.value })} />}
                       </div>
                       <div className="grid grid-cols-[64px_minmax(0,1fr)_minmax(0,1.4fr)] gap-2">
-                        <div><label className={label}>Qty</label><input className={`${input} text-right`} inputMode="decimal" value={String(l.qty)} disabled={locked} onChange={e => setLine(i, { qty: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} /></div>
-                        <div><label className={label}>Unit</label><input className={input} list="bill-units" placeholder="—" value={l.unit || ''} disabled={locked} onChange={e => setLine(i, { unit: e.target.value || undefined })} /></div>
+                        <div><label className={label}>{t('Qty')}</label><input className={`${input} text-right`} inputMode="decimal" value={String(l.qty)} disabled={locked} onChange={e => setLine(i, { qty: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} /></div>
+                        <div><label className={label}>{t('Unit')}</label><input className={input} list="bill-units" placeholder="—" value={l.unit || ''} disabled={locked} onChange={e => setLine(i, { unit: e.target.value || undefined })} /></div>
                         <div>
-                          <label className={label}>Price ({lc.code})</label>
-                          {locked ? <div className="py-2 text-right text-sm">{money(l.price, lc)}</div> : <MoneyInput value={l.price} currency={lc} onChange={v => setLine(i, { price: v ?? 0 })} placeholder="0 = free" />}
+                          <label className={label}>{t('Price ({code})', { code: lc.code })}</label>
+                          {locked ? <div className="py-2 text-right text-sm">{money(l.price, lc)}</div> : <MoneyInput value={l.price} currency={lc} onChange={v => setLine(i, { price: v ?? 0 })} placeholder={t('0 = free')} />}
                         </div>
                       </div>
                     </div>
                     {!locked && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                      {calc && <span className="text-xs text-a-muted">= <b className={calc.included ? 'text-a-ink-2' : 'text-a-faint line-through'}>{money(calc.amount, cur)}</b>{calc.converted ? ' (converted)' : ''}{l.optional ? ' · optional' : ''}{!calc.included && !l.optional ? ' · not in this package' : ''}</span>}
-                      <button className="ml-auto inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-a-ink-2 hover:bg-a-hover" onClick={() => setMore({ ...more, [l.id]: !open })}>More<ChevronDown size={13} className={open ? 'rotate-180' : ''} /></button>
-                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Up"><ArrowUp size={14} /></button>
-                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover disabled:opacity-30" disabled={i === d.lines.length - 1} onClick={() => move(i, 1)} aria-label="Down"><ArrowDown size={14} /></button>
-                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover" onClick={() => set({ lines: [...d.lines.slice(0, i + 1), { ...l, id: newLineId() }, ...d.lines.slice(i + 1)] })} aria-label="Duplicate"><Copy size={14} /></button>
-                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-red-300" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })} aria-label="Remove"><Trash2 size={14} /></button>
+                      {calc && <span className="text-xs text-a-muted">= <b className={calc.included ? 'text-a-ink-2' : 'text-a-faint line-through'}>{money(calc.amount, cur)}</b>{calc.converted ? ` (${t('converted')})` : ''}{l.optional ? ` · ${t('optional')}` : ''}{!calc.included && !l.optional ? ` · ${t('not in this package')}` : ''}</span>}
+                      <button className="ml-auto inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-a-ink-2 hover:bg-a-hover" onClick={() => setMore({ ...more, [l.id]: !open })}>{t('More')}<ChevronDown size={13} className={open ? 'rotate-180' : ''} /></button>
+                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('Up')}><ArrowUp size={14} /></button>
+                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover disabled:opacity-30" disabled={i === d.lines.length - 1} onClick={() => move(i, 1)} aria-label={t('Down')}><ArrowDown size={14} /></button>
+                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover" onClick={() => set({ lines: [...d.lines.slice(0, i + 1), { ...l, id: newLineId() }, ...d.lines.slice(i + 1)] })} aria-label={t('Duplicate')}><Copy size={14} /></button>
+                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-red-300" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })} aria-label={t('Remove')}><Trash2 size={14} /></button>
                     </div>}
                     {!locked && open && <div className="mt-3 space-y-3 border-t border-a-line pt-3">
                       <div className="grid gap-3 md:grid-cols-2">
-                        <input className={input} placeholder="Detail in English (optional)" value={l.detail || ''} onChange={e => setLine(i, { detail: e.target.value })} />
+                        <input className={input} placeholder={t('Detail in English (optional)')} value={l.detail || ''} onChange={e => setLine(i, { detail: e.target.value })} />
                         {altLang !== 'en' && <input className={input} dir={altLang === 'ar' ? 'rtl' : undefined} placeholder={altLang === 'ar' ? 'التفاصيل بالعربية' : 'বিস্তারিত (বাংলায়)'} value={l.detailAlt || ''} onChange={e => setLine(i, { detailAlt: e.target.value })} />}
-                        <input className={input} placeholder="Tag: Website, Hosting…" value={l.category || ''} onChange={e => setLine(i, { category: e.target.value })} />
+                        <input className={input} placeholder={t('Tag: Website, Hosting…')} value={l.category || ''} onChange={e => setLine(i, { category: e.target.value })} />
                         <select className={input} value={l.priceCurrency && l.priceCurrency !== cur.code ? l.priceCurrency : ''} onChange={e => setLine(i, { priceCurrency: e.target.value || undefined, cardPurchase: e.target.value ? l.cardPurchase : false })}>
-                          <option value="">Priced in {cur.code}</option>
-                          {cfg.currencies.filter(c => c.code !== cur.code).map(c => <option key={c.code} value={c.code}>Priced in {c.code} (converted)</option>)}
+                          <option value="">{t('Priced in {code}', { code: cur.code })}</option>
+                          {cfg.currencies.filter(c => c.code !== cur.code).map(c => <option key={c.code} value={c.code}>{t('Priced in {code} (converted)', { code: c.code })}</option>)}
                         </select>
-                        <label className="flex items-center gap-2 text-xs text-a-muted">Renews on<input type="date" className={input} value={l.renewsOn || ''} onChange={e => setLine(i, { renewsOn: e.target.value || undefined })} /></label>
+                        <label className="flex items-center gap-2 text-xs text-a-muted">{t('Renews on')}<input type="date" className={input} value={l.renewsOn || ''} onChange={e => setLine(i, { renewsOn: e.target.value || undefined })} /></label>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                        <Toggle checked={showList} onChange={on => setLine(i, { listPrice: on ? Math.max(l.price, 1) : undefined })}>Show original price (discount)</Toggle>
-                        {showList && <div className="flex items-center gap-2"><span className="text-a-muted">Original</span><MoneyInput className="w-36" value={l.listPrice} currency={lc} onChange={v => setLine(i, { listPrice: v })} /></div>}
-                        {l.priceCurrency && l.priceCurrency !== cur.code && <Toggle checked={!!l.cardPurchase} onChange={cardPurchase => setLine(i, { cardPurchase })}>Bought with my card (+ bank card fee)</Toggle>}
-                        <Toggle checked={!!l.optional} onChange={optional => setLine(i, { optional: optional || undefined })}>Optional add-on (the client can choose it)</Toggle>
-                        {l.optional && <Toggle checked={!!d.addons?.includes(l.id)} onChange={on => set({ addons: on ? [...(d.addons || []), l.id] : (d.addons || []).filter(x => x !== l.id) })}>Client chose it (counts in the total)</Toggle>}
+                        <Toggle checked={showList} onChange={on => setLine(i, { listPrice: on ? Math.max(l.price, 1) : undefined })}>{t('Show original price (discount)')}</Toggle>
+                        {showList && <div className="flex items-center gap-2"><span className="text-a-muted">{t('Original')}</span><MoneyInput className="w-36" value={l.listPrice} currency={lc} onChange={v => setLine(i, { listPrice: v })} /></div>}
+                        {l.priceCurrency && l.priceCurrency !== cur.code && <Toggle checked={!!l.cardPurchase} onChange={cardPurchase => setLine(i, { cardPurchase })}>{t('Bought with my card (+ bank card fee)')}</Toggle>}
+                        <Toggle checked={!!l.optional} onChange={optional => setLine(i, { optional: optional || undefined })}>{t('Optional add-on (the client can choose it)')}</Toggle>
+                        {l.optional && <Toggle checked={!!d.addons?.includes(l.id)} onChange={on => set({ addons: on ? [...(d.addons || []), l.id] : (d.addons || []).filter(x => x !== l.id) })}>{t('Client chose it (counts in the total)')}</Toggle>}
                       </div>
                     </div>}
                   </div>
                 );
               })}
-              {!locked && <button className={btnGhost} onClick={() => set({ lines: [...d.lines, blankLine()] })}><Plus size={14} />Add your own item</button>}
+              {!locked && <button className={btnGhost} onClick={() => set({ lines: [...d.lines, blankLine()] })}><Plus size={14} />{t('Add your own item')}</button>}
               <datalist id="bill-units">{['month', 'year', 'page', 'extension', 'set', 'mailbox', 'design', 'visit', 'hour'].map(u => <option key={u} value={u} />)}</datalist>
             </div>
           </Card>
 
-          <Card title="Scope of work & timeline" hint="Printed under the items. Clients see exactly what they get and when — the most convincing part of a quotation.">
+          <Card title={t('Scope of work & timeline')} hint={t('Printed under the items. Clients see exactly what they get and when — the most convincing part of a quotation.')}>
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Scope of work (one point per line)">
+              <Field label={t('Scope of work (one point per line)')}>
                 <textarea rows={6} className={input} value={d.scope || ''} onChange={e => set({ scope: e.target.value })} placeholder={'Bilingual website with admin panel\nAccounts & fee management\nIP-PBX with 10 extensions'} />
-                {preview.lines.length > 0 && <button className="mt-2 text-xs font-semibold text-fuchsia-300 hover:underline" onClick={buildScope}>Fill from the items</button>}
+                {preview.lines.length > 0 && <button className="mt-2 text-xs font-semibold text-fuchsia-300 hover:underline" onClick={buildScope}>{t('Fill from the items')}</button>}
               </Field>
-              <Field label="Timeline (one step per line: “Step: when”)">
+              <Field label={t('Timeline (one step per line: “Step: when”)')}>
                 <textarea rows={6} className={input} value={d.timeline || ''} onChange={e => set({ timeline: e.target.value })} placeholder={'Design approval: Week 2\nHandover: Week 6'} />
-                <button className="mt-2 text-xs font-semibold text-fuchsia-300 hover:underline" onClick={() => set({ timeline: PLAN_TEMPLATE })}>Use the standard 6-week plan</button>
+                <button className="mt-2 text-xs font-semibold text-fuchsia-300 hover:underline" onClick={() => set({ timeline: PLAN_TEMPLATE })}>{t('Use the standard 6-week plan')}</button>
               </Field>
             </div>
           </Card>
 
           {d.kind === 'quotation' && !locked && (
-            <Card title="Packages (Basic / Standard / Premium)" hint="Optional. Lines you tick in no package are part of every package. The client picks one on the quotation link; the invoice then gets that package.">
+            <Card title={t('Packages (Basic / Standard / Premium)')} hint={t('Optional. Lines you tick in no package are part of every package. The client picks one on the quotation link; the invoice then gets that package.')}>
               {!d.packages?.length ? (
                 <button className={btnGhost} onClick={() => set({ packages: [
                   { id: 'basic', name: 'Basic', nameAlt: 'বেসিক', lineIds: [] },
                   { id: 'standard', name: 'Standard', nameAlt: 'স্ট্যান্ডার্ড', lineIds: [], recommended: true },
                   { id: 'premium', name: 'Premium', nameAlt: 'প্রিমিয়াম', lineIds: [] },
-                ] })}><Plus size={14} />Offer packages</button>
+                ] })}><Plus size={14} />{t('Offer packages')}</button>
               ) : (
                 <div className="space-y-4">
                   <div className="grid gap-3 lg:grid-cols-3">
@@ -248,10 +251,10 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                       return (
                         <div key={p.id} className={`rounded-xl border p-3 ${p.recommended ? 'border-fuchsia-500/50 bg-fuchsia-500/5' : 'border-a-line'}`}>
                           <div className="grid grid-cols-2 gap-2">
-                            <input className={input} value={p.name} onChange={e => setPkg(i, { name: e.target.value })} placeholder="Name" />
+                            <input className={input} value={p.name} onChange={e => setPkg(i, { name: e.target.value })} placeholder={t('Name')} />
                             <input className={input} value={p.nameAlt || ''} onChange={e => setPkg(i, { nameAlt: e.target.value })} placeholder="বাংলা নাম" />
                           </div>
-                          <input className={`${input} mt-2`} value={p.note || ''} onChange={e => setPkg(i, { note: e.target.value })} placeholder="One line, e.g. Best for most madrasas" />
+                          <input className={`${input} mt-2`} value={p.note || ''} onChange={e => setPkg(i, { note: e.target.value })} placeholder={t('One line, e.g. Best for most madrasas')} />
                           <div className="mt-2 max-h-56 space-y-1 overflow-y-auto">
                             {d.lines.filter(l => l.title && !l.optional).map(l => (
                               <label key={l.id} className="flex items-start gap-2 text-sm text-a-ink-2">
@@ -260,66 +263,66 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                             ))}
                           </div>
                           <div className="mt-2 flex items-center justify-between text-sm">
-                            <label className="flex items-center gap-2 text-a-ink-2"><input type="radio" name="rec" checked={!!p.recommended} onChange={() => set({ packages: d.packages!.map((x, j) => ({ ...x, recommended: j === i || undefined })) })} />Recommended</label>
+                            <label className="flex items-center gap-2 text-a-ink-2"><input type="radio" name="rec" checked={!!p.recommended} onChange={() => set({ packages: d.packages!.map((x, j) => ({ ...x, recommended: j === i || undefined })) })} />{t('Recommended')}</label>
                             <b className="text-a-ink">{tot !== undefined && p.lineIds.length ? money(tot, cur) : '—'}</b>
                           </div>
-                          <button className="mt-1 text-xs text-a-muted hover:text-red-300" onClick={() => set({ packages: d.packages!.filter((_, j) => j !== i) })}>Remove package</button>
+                          <button className="mt-1 text-xs text-a-muted hover:text-red-300" onClick={() => set({ packages: d.packages!.filter((_, j) => j !== i) })}>{t('Remove package')}</button>
                         </div>
                       );
                     })}
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-sm">
-                    <span className="text-a-muted">Total shown for</span>
+                    <span className="text-a-muted">{t('Total shown for')}</span>
                     <select className={`${input} w-auto`} value={d.chosenPackage || ''} onChange={e => set({ chosenPackage: e.target.value || undefined })}>
-                      <option value="">the recommended package</option>
+                      <option value="">{t('the recommended package')}</option>
                       {d.packages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
-                    {d.packages.length < 4 && <button className={btnGhost} onClick={() => set({ packages: [...d.packages!, { id: `p${Date.now().toString(36)}`, name: 'Package', lineIds: [] }] })}><Plus size={14} />Package</button>}
-                    <button className="text-xs text-a-muted hover:text-red-300" onClick={() => set({ packages: undefined, chosenPackage: undefined })}>No packages</button>
+                    {d.packages.length < 4 && <button className={btnGhost} onClick={() => set({ packages: [...d.packages!, { id: `p${Date.now().toString(36)}`, name: 'Package', lineIds: [] }] })}><Plus size={14} />{t('Package')}</button>}
+                    <button className="text-xs text-a-muted hover:text-red-300" onClick={() => set({ packages: undefined, chosenPackage: undefined })}>{t('No packages')}</button>
                   </div>
                 </div>
               )}
             </Card>
           )}
 
-          <Card title="Payment schedule (installments)" hint="Optional. Printed as a table; on the invoice each stage shows Paid or Due now, and the pay steps ask for the stage that is due.">
+          <Card title={t('Payment schedule (installments)')} hint={t('Optional. Printed as a table; on the invoice each stage shows Paid or Due now, and the pay steps ask for the stage that is due.')}>
             {!d.schedule?.length ? (
               <div className="flex flex-wrap gap-2">
-                <button className={btnGhost} onClick={() => set({ schedule: PLAN_50_30_20.map(x => ({ ...x })) })}><Plus size={14} />50 / 30 / 20 plan</button>
-                <button className={btnGhost} onClick={() => set({ schedule: [{ id: 's1', label: 'Advance', labelAlt: 'অগ্রিম', percent: 50, when: 'On confirmation' }, { id: 's2', label: 'On handover', labelAlt: 'হস্তান্তরের সময়', percent: 50, when: 'On delivery' }] })}><Plus size={14} />50 / 50 plan</button>
+                <button className={btnGhost} onClick={() => set({ schedule: PLAN_50_30_20.map(x => ({ ...x })) })}><Plus size={14} />{t('50 / 30 / 20 plan')}</button>
+                <button className={btnGhost} onClick={() => set({ schedule: [{ id: 's1', label: 'Advance', labelAlt: 'অগ্রিম', percent: 50, when: 'On confirmation' }, { id: 's2', label: 'On handover', labelAlt: 'হস্তান্তরের সময়', percent: 50, when: 'On delivery' }] })}><Plus size={14} />{t('50 / 50 plan')}</button>
               </div>
             ) : (
               <div className="space-y-2">
                 {d.schedule.map((x, i) => (
                   <div key={x.id} className="grid grid-cols-[minmax(0,1fr)_70px] gap-2 rounded-xl border border-a-line p-2 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_70px_minmax(0,0.8fr)_120px_32px]">
-                    <input className={input} value={x.label} onChange={e => setStage(i, { label: e.target.value })} placeholder="Stage" />
-                    <input className={`${input} text-right md:order-3`} inputMode="decimal" value={String(x.percent)} onChange={e => setStage(i, { percent: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} aria-label="Percent" />
+                    <input className={input} value={x.label} onChange={e => setStage(i, { label: e.target.value })} placeholder={t('Stage')} />
+                    <input className={`${input} text-right md:order-3`} inputMode="decimal" value={String(x.percent)} onChange={e => setStage(i, { percent: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} aria-label={t('Percent')} />
                     <input className={`${input} md:order-2`} value={x.labelAlt || ''} onChange={e => setStage(i, { labelAlt: e.target.value })} placeholder="বাংলায়" />
-                    <input className={`${input} md:order-4`} value={x.when || ''} onChange={e => setStage(i, { when: e.target.value })} placeholder="When" />
+                    <input className={`${input} md:order-4`} value={x.when || ''} onChange={e => setStage(i, { when: e.target.value })} placeholder={t('When')} />
                     <div className="self-center text-right text-sm text-a-ink-2 md:order-5">{money(stageAmt[i] || 0, cur)}</div>
-                    <button className="self-center rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-red-300 md:order-6" onClick={() => set({ schedule: d.schedule!.filter((_, j) => j !== i) })} aria-label="Remove"><Trash2 size={14} /></button>
+                    <button className="self-center rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-red-300 md:order-6" onClick={() => set({ schedule: d.schedule!.filter((_, j) => j !== i) })} aria-label={t('Remove')}><Trash2 size={14} /></button>
                   </div>
                 ))}
                 <div className="flex flex-wrap items-center gap-3">
-                  <button className={btnGhost} onClick={() => set({ schedule: [...d.schedule!, { id: `s${Date.now().toString(36)}`, label: '', percent: Math.max(0, 100 - stageSum) }] })}><Plus size={14} />Stage</button>
-                  <span className={`text-sm ${stageSum === 100 ? 'text-emerald-300' : 'text-amber-300'}`}>{stageSum}% of the total{stageSum !== 100 ? ' — should add up to 100%' : ''}</span>
-                  <button className="ml-auto text-xs text-a-muted hover:text-red-300" onClick={() => set({ schedule: undefined })}>No schedule</button>
+                  <button className={btnGhost} onClick={() => set({ schedule: [...d.schedule!, { id: `s${Date.now().toString(36)}`, label: '', percent: Math.max(0, 100 - stageSum) }] })}><Plus size={14} />{t('Stage')}</button>
+                  <span className={`text-sm ${stageSum === 100 ? 'text-emerald-300' : 'text-amber-300'}`}>{t('{n}% of the total', { n: stageSum })}{stageSum !== 100 ? ` — ${t('should add up to 100%')}` : ''}</span>
+                  <button className="ml-auto text-xs text-a-muted hover:text-red-300" onClick={() => set({ schedule: undefined })}>{t('No schedule')}</button>
                 </div>
               </div>
             )}
           </Card>
 
-          <Card title="Rates, discount & tax">
+          <Card title={t('Rates, discount & tax')}>
             <div className="grid gap-4 sm:grid-cols-3">
               {foreignCodes.map(code => (
-                <Field key={code} label={`1 ${code} = ? BDT`} hint="Bank card selling rate on the purchase day.">
+                <Field key={code} label={`1 ${code} = ? BDT`} hint={t('Bank card selling rate on the purchase day.')}>
                   <input className={`${input} text-right`} inputMode="decimal" disabled={locked} value={String(d.fx?.rates?.[code] ?? cfg.fx.rates[code] ?? '')}
                     onChange={e => set({ fx: { ...(d.fx || cfg.fx), rates: { ...(d.fx || cfg.fx).rates, [code]: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 } } })} />
                 </Field>
               ))}
-              {preview.lines.some(l => l.cardPurchase) && <Field label="Bank card fee %" hint="Added on lines bought with your card."><input className={`${input} text-right`} inputMode="decimal" disabled={locked} value={String(d.fx?.cardFeePct ?? cfg.fx.cardFeePct)} onChange={e => set({ fx: { ...(d.fx || cfg.fx), cardFeePct: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 } })} /></Field>}
-              {foreignCodes.length > 0 && <Field label="Rate note (printed)"><input className={input} disabled={locked} value={d.fx?.note ?? cfg.fx.note ?? ''} onChange={e => set({ fx: { ...(d.fx || cfg.fx), note: e.target.value } })} placeholder="Islami Bank card rate, 26 Nov 2026" /></Field>}
-              <Field label="Extra discount on the total">
+              {preview.lines.some(l => l.cardPurchase) && <Field label={t('Bank card fee %')} hint={t('Added on lines bought with your card.')}><input className={`${input} text-right`} inputMode="decimal" disabled={locked} value={String(d.fx?.cardFeePct ?? cfg.fx.cardFeePct)} onChange={e => set({ fx: { ...(d.fx || cfg.fx), cardFeePct: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 } })} /></Field>}
+              {foreignCodes.length > 0 && <Field label={t('Rate note (printed)')}><input className={input} disabled={locked} value={d.fx?.note ?? cfg.fx.note ?? ''} onChange={e => set({ fx: { ...(d.fx || cfg.fx), note: e.target.value } })} placeholder="Islami Bank card rate, 26 Nov 2026" /></Field>}
+              <Field label={t('Extra discount on the total')}>
                 <div className="flex gap-2">
                   <select className={`${input} w-24`} disabled={locked} value={d.discount?.type || 'amount'} onChange={e => set({ discount: { type: e.target.value as 'amount' | 'percent', value: 0 } })}><option value="amount">{cur.code}</option><option value="percent">%</option></select>
                   {(d.discount?.type || 'amount') === 'percent'
@@ -327,30 +330,30 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                     : <MoneyInput value={d.discount?.value || undefined} currency={cur} onChange={v => set({ discount: { type: 'amount', value: v || 0 } })} />}
                 </div>
               </Field>
-              <Field label="Tax %"><input className={`${input} text-right`} inputMode="decimal" disabled={locked} value={String(d.tax?.rate ?? cfg.tax.rate)} onChange={e => set({ tax: { ...(d.tax || cfg.tax), rate: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 } })} /></Field>
-              <Field label="Tax label"><input className={input} disabled={locked} value={d.tax?.label ?? cfg.tax.label} onChange={e => set({ tax: { ...(d.tax || cfg.tax), label: e.target.value } })} /></Field>
+              <Field label={t('Tax %')}><input className={`${input} text-right`} inputMode="decimal" disabled={locked} value={String(d.tax?.rate ?? cfg.tax.rate)} onChange={e => set({ tax: { ...(d.tax || cfg.tax), rate: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 } })} /></Field>
+              <Field label={t('Tax label')}><input className={input} disabled={locked} value={d.tax?.label ?? cfg.tax.label} onChange={e => set({ tax: { ...(d.tax || cfg.tax), label: e.target.value } })} /></Field>
             </div>
-            {cur.code !== 'BDT' && <div className="mt-4"><Toggle checked={d.showBdt !== false} onChange={showBdt => set({ showBdt })}>Show the total in BDT too</Toggle></div>}
-            {totals.missingRates.length > 0 && <p className="mt-3 text-sm text-amber-300">Add the rate for {totals.missingRates.join(', ')} to calculate the total.</p>}
+            {cur.code !== 'BDT' && <div className="mt-4"><Toggle checked={d.showBdt !== false} onChange={showBdt => set({ showBdt })}>{t('Show the total in BDT too')}</Toggle></div>}
+            {totals.missingRates.length > 0 && <p className="mt-3 text-sm text-amber-300">{t('Add the rate for {codes} to calculate the total.', { codes: totals.missingRates.join(', ') })}</p>}
           </Card>
 
-          <Card title="Terms & notes (printed)">
+          <Card title={t('Terms & notes (printed)')}>
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Terms"><textarea rows={4} className={input} value={d.terms || ''} onChange={e => set({ terms: e.target.value })} /></Field>
-              <Field label="Note to the client"><textarea rows={4} className={input} value={d.notes || ''} onChange={e => set({ notes: e.target.value })} /></Field>
+              <Field label={t('Terms')}><textarea rows={4} className={input} value={d.terms || ''} onChange={e => set({ terms: e.target.value })} /></Field>
+              <Field label={t('Note to the client')}><textarea rows={4} className={input} value={d.notes || ''} onChange={e => set({ notes: e.target.value })} /></Field>
             </div>
           </Card>
 
           {/* Phones and tablets: the preview opens on demand under the form */}
           <div className="2xl:hidden">
-            <button className={`${btnGhost} w-full justify-center`} onClick={() => setShowPreview(v => !v)}><Eye size={14} />{showPreview ? 'Hide preview' : 'Preview the document'}</button>
+            <button className={`${btnGhost} w-full justify-center`} onClick={() => setShowPreview(v => !v)}><Eye size={14} />{showPreview ? t('Hide preview') : t('Preview the document')}</button>
             {showPreview && <div className="mt-3 rounded-xl bg-[#e9e4f5] p-2 sm:p-4"><FitA4>{page}</FitA4></div>}
           </div>
         </div>
 
         <div className="hidden 2xl:sticky 2xl:top-20 2xl:block 2xl:self-start">
           <div className="mb-3 flex items-center justify-between text-sm">
-            <span className="text-a-muted">Live preview</span>
+            <span className="text-a-muted">{t('Live preview')}</span>
             <b className="text-a-ink">{money(totals.total, cur)}</b>
           </div>
           <div className="max-h-[calc(100vh-7rem)] overflow-y-auto rounded-xl bg-[#e9e4f5] p-3"><FitA4>{page}</FitA4></div>
@@ -359,7 +362,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
 
       {/* Phones: total and the two actions stay at the bottom of the screen */}
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-a-line bg-a-topbar px-4 py-3 backdrop-blur sm:hidden" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-        <div className="mb-2 flex items-center justify-between text-sm"><span className="text-a-muted">Total</span><b className="text-a-ink">{money(totals.total, cur)}</b></div>
+        <div className="mb-2 flex items-center justify-between text-sm"><span className="text-a-muted">{t('Total')}</span><b className="text-a-ink">{money(totals.total, cur)}</b></div>
         <div className="flex gap-2 [&>button]:flex-1 [&>button]:justify-center">{saveBtn()}{issueBtn}</div>
       </div>
     </div>
