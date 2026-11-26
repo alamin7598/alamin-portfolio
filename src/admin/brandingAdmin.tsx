@@ -8,7 +8,7 @@ import { MOBILE_NAV_KEYS, defaultBranding, defaultMobileNav, type BrandMark as M
 import { BrandMark, CropImg, brandPhoto, shapeRadius } from '../components/Brand';
 import { MOBILE_NAV_ITEMS, MOBILE_NAV_LABELS } from '../components/MobileNav';
 
-type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT>) => void; flash: (k: 'ok' | 'err', t: string) => void };
+type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT> | ((d: SiteDocT) => Partial<SiteDocT>)) => void; flash: (k: 'ok' | 'err', t: string) => void };
 
 const Seg = <T extends string>({ value, options, onChange }: { value: T; options: { v: T; label: string; icon?: React.ReactNode }[]; onChange: (v: T) => void }) => (
   <div className="inline-flex flex-wrap gap-1 rounded-xl border border-a-line bg-black/20 p-1">
@@ -61,7 +61,9 @@ export const BrandingPage = ({ doc, update, flash }: P) => {
     setBusy(kind);
     try {
       const url = await uploadPhoto(f);
-      set(kind === 'photo' ? { photo: url } : { logo: url, mark: 'logo' });
+      // Merge into the branding as it is now: other settings may have changed during the upload.
+      const patch: Partial<Branding> = kind === 'photo' ? { photo: url } : { logo: url, mark: 'logo' };
+      update(d => ({ content: { ...d.content, branding: { ...d.content.branding, ...patch } } }));
       flash('ok', t('Uploaded — it goes live when the change is saved (automatically in a moment, or press "Save now").'));
     } catch (e: any) { flash('err', e.message); } finally {
       setBusy('');

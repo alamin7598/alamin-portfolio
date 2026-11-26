@@ -16,10 +16,13 @@ import { TERMS, UPDATED, isGaId, privacySections, type Section } from '../../sha
 import { AGENT_TOOLS } from '../../shared/agentTools.js';
 import { mergeContent, withServiceExtras, type SiteContent } from '../../src/data/content.js';
 import { defaultSiteData, defaultSettings, type Project, type SiteSettings } from '../../src/data/siteData.js';
+import { hasOwnDescription, seoDescription, seoImage, seoTitle } from '../../shared/seo.js';
 
 const NAME = 'Al Amin';
 const TAGLINE = 'Hafez, Quran & Tajweed instructor and AI technologist';
-const SUMMARY = 'Hafez of the Quran, Quran & Tajweed instructor and AI-driven web developer in Dhaka, Bangladesh. Online Quran classes, AI-driven websites, AI agents and automation, and IT & admin operations. Works in English, Bangla and Arabic.';
+const SUMMARY_DEFAULT = 'Hafez of the Quran, Quran & Tajweed instructor and AI-driven web developer in Dhaka, Bangladesh. Online Quran classes, AI-driven websites, AI agents and automation, and IT & admin operations. Works in English, Bangla and Arabic.';
+/** The short summary agents and structured data read: the owner's own description (Site settings & SEO), else the built-in one. */
+const summaryOf = (s: SiteSettings) => (hasOwnDescription(s.seo) ? seoDescription(s.seo) : SUMMARY_DEFAULT);
 
 /* ---------------- data ---------------- */
 
@@ -66,14 +69,14 @@ export const homeJsonLd = (origin: string, d: AgentData) => {
   const graph: Record<string, unknown>[] = [
     {
       '@type': 'Person', '@id': id('person'), name: NAME, alternateName: 'আল আমিন', url: `${origin}/`, image: `${origin}/profile.jpg`,
-      jobTitle: 'Hafez, Quran & Tajweed Instructor and AI Technologist', description: SUMMARY,
+      jobTitle: 'Hafez, Quran & Tajweed Instructor and AI Technologist', description: summaryOf(s),
       email: s.email ? `mailto:${s.email}` : undefined, telephone: telOf(s) || undefined, address,
       knowsAbout: ['Quran recitation', 'Tajweed', 'Islamic education', 'AI agents', 'Custom GPTs', 'Web development', 'Digital marketing', 'IT operations'],
       knowsLanguage: ['bn', 'en', 'ar'], worksFor: { '@id': id('business') }, sameAs,
     },
     {
       '@type': 'ProfessionalService', '@id': id('business'), name: `${NAME} — Quran teaching, AI web & IT services`, url: `${origin}/`,
-      image: `${origin}/og-image.jpg`, logo: `${origin}/icon-512.png`, description: SUMMARY,
+      image: seoImage(s.seo, origin), logo: `${origin}/icon-512.png`, description: summaryOf(s),
       email: s.email || undefined, telephone: telOf(s) || undefined, address,
       areaServed: [{ '@type': 'Country', name: 'Bangladesh' }, { '@type': 'Place', name: 'Worldwide (online)' }],
       founder: { '@id': id('person') }, knowsLanguage: ['bn', 'en', 'ar'], sameAs,
@@ -91,9 +94,9 @@ export const homeJsonLd = (origin: string, d: AgentData) => {
     },
     { '@type': 'WebSite', '@id': id('website'), name: NAME, url: `${origin}/`, inLanguage: ['en', 'bn', 'ar'], publisher: { '@id': id('person') } },
     {
-      '@type': 'WebPage', '@id': `${origin}/#webpage`, url: `${origin}/`, name: `${NAME} | ${TAGLINE}`, description: SUMMARY,
+      '@type': 'WebPage', '@id': `${origin}/#webpage`, url: `${origin}/`, name: seoTitle(s.seo), description: seoDescription(s.seo),
       isPartOf: { '@id': id('website') }, about: { '@id': id('business') }, mainEntity: { '@id': id('person') },
-      primaryImageOfPage: `${origin}/og-image.jpg`, inLanguage: 'en',
+      primaryImageOfPage: seoImage(s.seo, origin), inLanguage: 'en',
     },
     ...courses.map(c => ({
       '@type': 'Course', '@id': id(`course-${c.id}`), name: c.name, description: `${en(c.level)} level: ${c.points.en.join('; ')}`,
@@ -162,7 +165,7 @@ export const pageMarkdown = (origin: string, page: MdPage, d: AgentData, posts: 
     case 'home': return {
       title: `${NAME} — ${TAGLINE}`,
       body: [
-        SUMMARY,
+        summaryOf(s),
         `## Services\n\n${d.content.services.map(withServiceExtras).map(sv => `- [${en(sv.title)}](${abs(origin, sv.link || '/services')}): ${en(sv.desc)}`).join('\n')}`,
         `## Online Quran classes\n\nLive one-to-one and small-group Quran, Tajweed and Islamic studies classes for children and adults, with a free trial class. Details: [${origin}/teaching](${origin}/teaching)`,
         posts.length ? `## Latest articles\n\n${posts.slice(0, 6).map(p => `- [${en(p.title)}](${origin}/blog/${p.slug})`).join('\n')}` : '',
@@ -174,7 +177,7 @@ export const pageMarkdown = (origin: string, page: MdPage, d: AgentData, posts: 
     case 'about': return {
       title: `About ${NAME}`,
       body: [
-        SUMMARY,
+        summaryOf(s),
         `## Roles\n\n${d.content.heroRoles.en.map(r => `- ${r}`).join('\n')}`,
         d.content.journey.skills.length ? `## Skills\n\n${d.content.journey.skills.map(k => `- ${en(k.name)}${en(k.stack) ? ` (${en(k.stack)})` : ''}`).join('\n')}` : '',
         `## Languages\n\nBangla (native), English and Arabic.`,
@@ -238,7 +241,7 @@ export const postMarkdown = (origin: string, post: BlogPost) => {
 
 export const llmsTxt = (origin: string, d: AgentData, posts: PostSummary[]) => [
   `# ${NAME}`,
-  `> ${SUMMARY}`,
+  `> ${summaryOf(d.settings)}`,
   `This site is available in English, Bangla and Arabic. Every page below also has a Markdown version (append .md, or send "Accept: text/markdown"). Read-only tools for agents are served over MCP at ${origin}/mcp (server card: ${origin}/.well-known/mcp/server-card.json).`,
   `## Pages\n\n${PAGE_LINKS.map(([t, p, why]) => `- [${t}](${origin}${mdPath(p)}): ${why}`).join('\n')}`,
   `## Services\n\n${d.content.services.map(withServiceExtras).map(sv => `- [${en(sv.title)}](${abs(origin, sv.link || '/services')}): ${en(sv.desc)}`).join('\n')}`,
@@ -259,7 +262,7 @@ export const runTool = async (origin: string, name: string, args: Record<string,
   const s = d.settings;
   switch (name) {
     case 'get_profile': return {
-      name: NAME, alternateName: 'আল আমিন', summary: SUMMARY, roles: d.content.heroRoles.en,
+      name: NAME, alternateName: 'আল আমিন', summary: summaryOf(s), roles: d.content.heroRoles.en,
       location: 'Uttara, Dhaka, Bangladesh (UTC+6)', languages: ['Bangla', 'English', 'Arabic'],
       contact: { email: s.email, phone: s.phone, whatsapp: waLink(s), address: s.address, contactPage: `${origin}/contact`, booking: `${origin}/#appointment` },
       website: `${origin}/`, profiles: d.sameAs,

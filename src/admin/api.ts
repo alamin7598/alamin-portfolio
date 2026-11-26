@@ -1,3 +1,6 @@
+import { translate } from './i18n';
+/** The dashboard's language as set on <html lang> (src/admin/Dashboard.tsx). */
+export const uiLang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'bn' ? 'bn' as const : 'en' as const);
 export class AdminError extends Error {
   constructor(message: string, public code = '', public status = 0) { super(message); }
 }
@@ -12,6 +15,7 @@ export const adminApi = async <T = any>(action: string, body?: unknown, query = 
     body: post ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new AdminError(j.error || `Request failed (${r.status})`, j.code, r.status);
+  // Server messages are English; show them in the dashboard's language when the dictionary has them.
+  if (!r.ok) throw new AdminError(j.error ? translate(uiLang(), j.error) : translate(uiLang(), 'Request failed ({status})', { status: r.status }), j.code, r.status);
   return j as T;
 };

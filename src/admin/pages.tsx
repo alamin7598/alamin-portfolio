@@ -9,7 +9,6 @@ import { iconOptions, defaultContent, defaultGlance, mergeContent, withServiceEx
 import { defaultSiteData, type Project, type ProjectCategory, type SiteSettings, type Testimonial } from '../data/siteData';
 import type { AppointmentSettings, AppointmentType, Booking, Provider } from '../../shared/appointments';
 import { SERVICE_LABEL, type ReviewService } from '../../shared/reviews';
-import { isGaId } from '../../shared/legal';
 import { currencyOf, money } from '../../shared/billing';
 import { billingApi, isOverdue, type Summary as BillingSummary } from './billing/shared';
 import { openBilling } from './billing/BillingPage';
@@ -612,7 +611,7 @@ export const TeachingPage = ({ doc, update }: P) => {
       <PageHead title={t('Teaching')} sub={t('The “Teaching Experience” section: your Quran courses and 1-to-1 session plans.')} action={<ResetBtn onClick={() => setContent(doc, update, { teaching: defaultContent.teaching })} />} />
       <Card title={t('Settings')}>
         <div className="space-y-4">
-          <Toggle checked={st.open} onChange={open => setSt({ open })}>{t('Accepting new students')} <span className="text-a-faint">{t('(off = “enrolment paused” notice and “Request a slot” buttons)')}</span></Toggle>
+          <Toggle checked={st.open} onChange={open => setSt({ open })}>{t('Accepting new students')} <span className="text-a-faint">{t('(off = the class page says enrolment is paused and its buttons become “Join the waitlist” on WhatsApp)')}</span></Toggle>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label={t('TeacherOn (or booking) profile link')} className="sm:col-span-2"><input className={input} value={st.profileUrl} onChange={e => setSt({ profileUrl: e.target.value })} placeholder="https://…" /></Field>
             <Field label={t('Currency symbol')}><input className={input} value={st.currency} onChange={e => setSt({ currency: e.target.value })} placeholder="$" /></Field>
@@ -773,7 +772,8 @@ const GlanceEditor = ({ doc, update }: Pick<P, 'doc' | 'update'>) => {
 export const HeroContactPage = ({ doc, update }: P) => {
   const t = useT();
   const s = doc.settings;
-  const f = (k: keyof SiteSettings, l: string, ph = '') => <Field label={l}><input className={input} placeholder={ph} value={s[k]} onChange={e => update({ settings: { ...s, [k]: e.target.value } })} /></Field>;
+  type TextKey = { [K in keyof SiteSettings]-?: SiteSettings[K] extends string | undefined ? K : never }[keyof SiteSettings];
+  const f = (k: TextKey, l: string, ph = '', extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => <Field label={l}><input className={input} placeholder={ph} {...extra} value={s[k] || ''} onChange={e => update({ settings: { ...s, [k]: e.target.value } })} /></Field>;
   return (
     <>
       <PageHead title={t('Hero & contact')} sub={t('Rotating job titles in the hero, plus your contact details and social links.')} />
@@ -782,21 +782,13 @@ export const HeroContactPage = ({ doc, update }: P) => {
         <GlanceEditor doc={doc} update={update} />
         <Card title={t('Contact details')}><div className="grid gap-4 sm:grid-cols-2">
           {f('email', t('Email'))}{f('phone', t('Phone'))}{f('whatsapp', t('WhatsApp number'), t('8801XXXXXXXXX (digits only)'))}{f('address', t('Address'))}{f('website', t('Website'))}
+          {f('addressBn', t('Address in Bangla'), t('Empty = the English address is shown'), { lang: 'bn' })}{f('addressAr', t('Address in Arabic'), t('Empty = the English address is shown'), { lang: 'ar', dir: 'rtl' })}
         </div></Card>
         <Card title={t('Social links')}><div className="grid gap-4 sm:grid-cols-2">
           {f('facebook', 'Facebook', 'https://…')}{f('linkedin', 'LinkedIn', 'https://…')}{f('github', 'GitHub', 'https://…')}{f('youtube', 'YouTube', 'https://…')}{f('instagram', 'Instagram', 'https://…')}{f('twitter', 'X / Twitter', 'https://…')}
         </div></Card>
-        <Card title={t('Visitor statistics (Google Analytics 4)')} hint={t('Counts visits on every host (Hostinger, Vercel, Google Cloud). Empty = off. Your private dashboard is never counted, and the Privacy Policy updates itself when this is on.')}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Measurement ID" hint={t('Google Analytics → Admin → Data streams → your website → Measurement ID.')}>
-              <input className={input} placeholder="G-XXXXXXXXXX" value={s.gaId || ''} onChange={e => update({ settings: { ...s, gaId: e.target.value.trim().toUpperCase() } })} />
-            </Field>
-            <div className="self-end pb-2 text-sm">
-              {!s.gaId ? <span className="text-a-muted">{t('Off')}</span>
-                : isGaId(s.gaId) ? <span className="text-emerald-300">{t('✓ On after you save')}</span>
-                : <span className="text-amber-300">{t('This does not look like a GA4 ID (it starts with G-).')}</span>}
-            </div>
-          </div>
+        <Card title={t('Search & Google Analytics')}>
+          <p className="text-sm text-a-muted">{t('Search titles, the shared-link image, Google/Bing verification and the Google Analytics ID are now on their own page: Website → Site settings & SEO.')}</p>
         </Card>
       </div>
     </>

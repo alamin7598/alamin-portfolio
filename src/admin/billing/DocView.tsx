@@ -34,6 +34,11 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
 
   const phone = waNumber(d.client.phone);
   const wa = (text: string) => `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+  /** A WhatsApp button; without a client phone number it is shown disabled and explains why. */
+  const noPhone = t("Add the client's phone number to send on WhatsApp.");
+  const WaBtn = ({ text, className, children, label }: { text: string; className: string; children: React.ReactNode; label?: string }) => phone
+    ? <a className={className} href={wa(text)} target="_blank" rel="noopener" aria-label={label}>{children}</a>
+    : <button type="button" className={`${className} cursor-not-allowed opacity-50`} disabled title={noPhone} aria-label={label ? `${label} — ${noPhone}` : noPhone}>{children}</button>;
   const lang = docLang(d.alt);
   const m = (x: number) => money(x, cur, { bn: lang === 'bn' });
   const plan = stagePlan(d.schedule, tot.total, d.kind === 'invoice' ? tot.paid : 0);
@@ -120,12 +125,13 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
             <Card title={t('Share with the client')} hint={t('The link shows this document with a Download PDF button. It is private: only people with the link can open it.')}>
               <div className="flex gap-2"><input className={`${input} text-xs`} readOnly value={link} onFocus={e => e.target.select()} /><button className={btnGhost} onClick={() => { navigator.clipboard?.writeText(link); flash('ok', t('Link copied.')); }} aria-label={t('Copy link')}><Copy size={14} /></button></div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <a className={btnPrimary} href={wa(msg)} target="_blank" rel="noopener"><MessageCircle size={14} />WhatsApp</a>
+                <WaBtn className={btnPrimary} text={msg}><MessageCircle size={14} />WhatsApp</WaBtn>
                 {d.client.email && d.status !== 'void' && <button className={btnPrimary} disabled={!!busy} onClick={emailDoc}>{busy === 'maildoc' ? <Loader2 size={14} className="animate-spin" /> : <Mail size={14} />}{t('Send email')}</button>}
                 {d.client.email && <a className={btnGhost} href={`mailto:${d.client.email}?subject=${encodeURIComponent(`${d.kind === 'invoice' ? 'Invoice' : 'Quotation'} ${d.number}`)}&body=${encodeURIComponent(msg)}`}><Mail size={14} />{t('Email app')}</a>}
                 <a className={btnGhost} href={link} target="_blank" rel="noopener"><Link2 size={14} />{t('Open')}</a>
                 {typeof navigator !== 'undefined' && 'share' in navigator && <button className={btnGhost} onClick={() => navigator.share({ title: `${d.kind === 'invoice' ? 'Invoice' : 'Quotation'} ${d.number}`, text: msg, url: link }).catch(() => {})}><Link2 size={14} />{t('Share…')}</button>}
               </div>
+              {!phone && <p className="mt-2 text-xs text-amber-500">{noPhone}</p>}
             </Card>
           )}
 
@@ -153,7 +159,7 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
               {sent && (() => { const p = d.payments.find(x => x.id === sent.paymentId); return p ? (
                 <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
                   <b>{p.number}</b> {t('saved.')} {sent.emailed ? t('Emailed to {email} ✓', { email: d.client.email || '' }) : d.client.email ? t('Not emailed (set up email under Meet / Zoom / Email).') : t('No email on file for this client.')}
-                  <a className={`${btnPrimary} mt-2`} href={wa(receiptMsg(p))} target="_blank" rel="noopener"><MessageCircle size={14} />{t('Send on WhatsApp')}</a>
+                  <WaBtn className={`${btnPrimary} mt-2`} text={receiptMsg(p)}><MessageCircle size={14} />{t('Send on WhatsApp')}</WaBtn>
                 </div>
               ) : null; })()}
               {d.payments.length > 0 && (
@@ -163,7 +169,7 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
                       <div><b className={p.amount < 0 ? 'text-rose-300' : 'text-a-ink'}>{money(p.amount, cur)}</b> <span className="text-a-muted">· {p.method} · {fmtDate(p.paidAt)}</span><div className="text-xs text-a-faint">{p.number}{p.reference ? ` · ${p.reference}` : ''}</div></div>
                       <div className="flex flex-wrap gap-1">
                         <button className={btnGhost} onClick={() => print(doc({ kind: 'receipt', payment: p }))}><Receipt size={14} />{t('Receipt')}</button>
-                        <a className={btnGhost} href={wa(receiptMsg(p))} target="_blank" rel="noopener" aria-label={t('Send on WhatsApp')}><MessageCircle size={14} /></a>
+                        <WaBtn className={btnGhost} text={receiptMsg(p)} label={t('Send on WhatsApp')}><MessageCircle size={14} /></WaBtn>
                         {d.client.email && <button className={btnGhost} disabled={!!busy} onClick={() => emailOne(p)} aria-label={t('Email again')}><Mail size={14} /></button>}
                         <button className="rounded p-2 text-a-muted hover:bg-a-hover hover:text-red-300" aria-label={t('Remove')} onClick={() => confirm(t('Remove {number}? Use this only for a mistake — for money returned, record a refund.', { number: p.number })) && act('unpay', () => call('unpay', { id: d.id, paymentId: p.id }), t('Removed.'))}><Trash2 size={14} /></button>
                       </div>

@@ -133,7 +133,7 @@ const Editor = ({ initial, categories, onDone, flash }: { initial: Draft; catego
         </div>
 
         <div className="space-y-5">
-          <Card title={t('Publish')}>
+          <Card title={t('Publish settings')}>
             <div className="space-y-4">
               <div className="flex items-center justify-between text-sm text-a-ink-2">{t('Status')} {d.id ? <StatePill p={d} /> : <Pill>{t('new')}</Pill>}</div>
               <Field label={t('Publish date & time')} hint={t('Pick a future time to schedule the post.')}><input type="datetime-local" className={input} value={toLocal(d.publishAt)} onChange={e => set({ publishAt: fromLocal(e.target.value) })} /></Field>
