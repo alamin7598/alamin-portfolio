@@ -54,6 +54,25 @@ export type SiteSettings = {
   twitter: string;
   /** Google Analytics 4 measurement ID (G-…). Empty = no Google Analytics. */
   gaId?: string;
+  /** The address in Bangla and Arabic. Empty = the English address is shown. */
+  addressBn?: string;
+  addressAr?: string;
+  /** Search and link-preview text set in the dashboard (Site settings & SEO). Empty fields keep the built-in text. */
+  seo?: SiteSeo;
+};
+
+/** Search engine and social preview settings. Every field is optional; see shared/seo.ts for how they are read. */
+export type SiteSeo = {
+  /** Browser tab and search result title of the home page. */
+  title?: { en?: string; bn?: string; ar?: string };
+  /** Search result description of the home page (and the short summary agents read). */
+  description?: { en?: string; bn?: string; ar?: string };
+  /** Image shown when a link is shared (Facebook, WhatsApp, LinkedIn …): an uploaded photo or an https URL. */
+  image?: string;
+  /** Google Search Console "HTML tag" verification code (only the content value). */
+  google?: string;
+  /** Bing Webmaster Tools verification code (msvalidate.01). */
+  bing?: string;
 };
 
 export type Testimonial = {

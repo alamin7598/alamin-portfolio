@@ -1,4 +1,5 @@
 import React from 'react';
+import { addressIn } from '../../shared/seo';
 import { tl } from '../i18n';
 import { motion } from 'motion/react';
 import { BadgeCheck, Calendar, Download, Globe, Heart, Mail, MapPin, MessageCircle, Phone, Sparkles } from 'lucide-react';
@@ -21,7 +22,7 @@ export const ProfileCard = ({ lang, settings, photo, name, social, onResume }: P
   const info = [
     { icon: <Mail size={15} />, label: tl('Email', 'ইমেইল'), value: settings.email, href: `mailto:${settings.email}` },
     { icon: <Phone size={15} />, label: tl('Phone / WhatsApp', 'ফোন / হোয়াটসঅ্যাপ'), value: settings.phone, href: phoneHref },
-    { icon: <MapPin size={15} />, label: tl('Location', 'ঠিকানা'), value: settings.address },
+    { icon: <MapPin size={15} />, label: tl('Location', 'ঠিকানা'), value: addressIn(settings, lang) },
     { icon: <Calendar size={15} />, label: tl('Date of birth', 'জন্ম তারিখ'), value: tl('07/05/1998 (Chandpur)', '০৭/০৫/১৯৯৮ (চাঁদপুর)') },
     { icon: <Heart size={15} />, label: tl('Marital status', 'বৈবাহিক অবস্থা'), value: tl('Married', 'বিবাহিত') },
     { icon: <Globe size={15} />, label: tl('Website', 'ওয়েবসাইট'), value: settings.website.replace(/^https?:\/\//, ''), href: settings.website },
@@ -73,9 +74,10 @@ export const ProfileCard = ({ lang, settings, photo, name, social, onResume }: P
             <a href={`https://wa.me/${settings.whatsapp}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3 text-xs font-bold uppercase tracking-widest text-white shadow-lg shadow-fuchsia-900/30 transition-opacity hover:opacity-90">
               <MessageCircle size={15} />{tl('Hire me', 'যোগাযোগ করুন')}
             </a>
-            <a href="/Al_Amin_Resume.pdf" onClick={onResume} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-white/20 px-5 py-3 text-xs font-bold uppercase tracking-widest text-slate-700 dark:text-slate-200 transition-colors hover:border-fuchsia-500 hover:text-fuchsia-500">
+            {/* A button, not a link: the PDF is optional (without it the page prints as the résumé), so crawlers never see a dead link. */}
+            <button type="button" onClick={onResume} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-white/20 px-5 py-3 text-xs font-bold uppercase tracking-widest text-slate-700 dark:text-slate-200 transition-colors hover:border-fuchsia-500 hover:text-fuchsia-500">
               <Download size={15} />{tl('Resume', 'রিজিউমি')}
-            </a>
+            </button>
             <div className="ml-1">{social}</div>
           </div>
         </div>

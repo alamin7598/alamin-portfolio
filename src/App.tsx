@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import profileImg from './profile.jpg';
 import { useSiteData } from './data/store';
-import { LANG_LABEL, arabize, fillAr, fontClass, isRtl, nextLang, pickL, setLang, toAr, type Lang, tl } from './i18n';
+import { LANG_LABEL, arabize, fillAr, fontClass, getLang, isRtl, nextLang, pickL, setLang, toAr, type Lang, tl } from './i18n';
+import { addressIn, seoDescription, seoTitle } from '../shared/seo';
 import { ProjectsGallery } from './components/ProjectsSection';
 const AdminApp = lazy(() => import('./admin/AdminApp').then(m => ({ default: m.AdminApp })));
 import { AppointmentSection, BookingPage, startBooking } from './components/Appointment';
@@ -1109,6 +1110,14 @@ export default function App() {
   useGoogleAnalytics(rawSite.data.settings.gaId);
   const siteCtx = site.ctx;
   const page: PageKey = pageFromPath() ?? 'home';
+  // Home page tab title and description in the visitor's language (Dashboard → Site settings & SEO).
+  // Detail pages, the blog and the legal pages set their own.
+  const seo = rawSite.data.settings.seo;
+  useEffect(() => {
+    if (page !== 'home' || blogPath() || /^#(blog\/|booking\/|terms|privacy|review|admin)/.test(window.location.hash)) return;
+    document.title = seoTitle(seo, language);
+    document.querySelector('meta[name="description"]')?.setAttribute('content', seoDescription(seo, language));
+  }, [page, language, seo]);
   // A #section link whose section lives on another page goes to that page.
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -1672,7 +1681,7 @@ export default function App() {
                   <ul className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
                     <li className="flex items-start gap-2"><Phone size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`tel:${set.phone.replace(/[^\d+]/g, '')}`} className={lnk}>{set.phone}</a></li>
                     <li className="flex items-start gap-2"><Mail size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`mailto:${set.email}`} className={`break-all ${lnk}`}>{set.email}</a></li>
-                    <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><span>{set.address}</span></li>
+                    <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><span>{addressIn(set, getLang())}</span></li>
                   </ul>
                   <a href="#appointment" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-fuchsia-900/30 hover:opacity-90"><CalendarCheck size={15} />{tl('Book a session', 'সেশন বুক করুন')}</a>
                 </div>

@@ -1,9 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, FolderPlus, ImagePlus, Loader2, Plus, Trash2 } from 'lucide-react';
-import { adminApi } from './api';
+import { adminApi, uiLang } from './api';
 import { BiField, Card, Field, PageHead, Pill, btnGhost, input } from './ui';
 import { fileToDataUrl } from './editors';
-import { useT } from './i18n';
+import { translate, useT } from './i18n';
 import { defaultContent, type MediaCategory, type MediaItem, type PhotoItem, type SiteContent } from '../data/content';
 import type { SiteDocT } from './pages';
 
@@ -124,7 +124,7 @@ const CatSelect = ({ value, cats, onChange }: { value: string; cats: MediaCatego
 export const uploadPhoto = async (file: File): Promise<string> => {
   let url = await fileToDataUrl(file, 1600);
   if (url.length > 1_050_000) url = await fileToDataUrl(file, 1100);
-  if (url.length > 1_050_000) throw new Error('Image is too large even after resizing.');
+  if (url.length > 1_050_000) throw new Error(translate(uiLang(), 'Image is too large even after resizing.'));
   return (await adminApi<{ url: string }>('photo_upload', { dataUrl: url })).url;
 };
 

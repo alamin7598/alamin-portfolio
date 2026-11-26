@@ -1,6 +1,7 @@
 import { renderMarkdown } from '../../shared/markdown.js';
 import { pick, type BlogPost, type PostSummary } from '../../shared/blog.js';
 import { homeJsonLd, pageMarkdown, type AgentData, type MdPage } from './agent.js';
+import { cleanVerify, seoDescription, seoImage, seoTitle } from '../../shared/seo.js';
 
 /**
  * Server-rendered blog pages for search engines and link previews.
@@ -179,7 +180,7 @@ export const sitePage = (html: string, origin: string, key: string, d: AgentData
     crumbs(origin, [{ name: 'Home', url: origin }, { name: m.name, url }]),
   ] };
   return withBody(
-    withHead(html, { title: m.title, description: m.description, url, image: `${origin}/og-image.jpg`, type: 'website', extra: `<link rel="alternate" type="text/markdown" href="${esc(url)}.md" />\n    <script type="application/ld+json">${jsonLd(ld)}</script>` }),
+    withHead(html, { title: m.title, description: m.description, url, image: seoImage(d.settings.seo, origin), type: 'website', extra: `<link rel="alternate" type="text/markdown" href="${esc(url)}.md" />\n    <script type="application/ld+json">${jsonLd(ld)}</script>` }),
     `${navHtml}<main><h1>${esc(page.title)}</h1>${bodyHtml(page.body)}</main>${key === 'contact' ? '' : contactHtml(d)}`,
   );
 };
@@ -187,12 +188,16 @@ export const sitePage = (html: string, origin: string, key: string, d: AgentData
 /** The home page for crawlers and agents: one h1, links to every page, contact details and full structured data. */
 export const homePage = (html: string, origin: string, d: AgentData, posts: PostSummary[]) => {
   const page = pageMarkdown(origin, 'home', d, posts);
-  const title = 'Al Amin | Hafez, Educator & AI Technologist';
-  const description = 'Al Amin — Hafez, educator and AI technologist in Dhaka, Bangladesh. AI-driven web development, AI automation and IT operations, plus Quran & Tajweed teaching. Explore live projects and get in touch.';
+  const seo = d.settings.seo;
+  const title = seoTitle(seo);
+  const description = seoDescription(seo);
+  // Search Console / Bing ownership checks read these from the home page only.
+  const google = cleanVerify(seo?.google), bing = cleanVerify(seo?.bing);
+  const verify = [google && `<meta name="google-site-verification" content="${esc(google)}" />`, bing && `<meta name="msvalidate.01" content="${esc(bing)}" />`].filter(Boolean).join('\n    ');
   return withBody(
     withHead(html, {
-      title, description, url: `${origin}/`, image: `${origin}/og-image.jpg`, type: 'website', replaceLd: true,
-      extra: `<link rel="alternate" type="text/markdown" href="${esc(origin)}/index.md" />\n    <script type="application/ld+json">${jsonLd(homeJsonLd(origin, d))}</script>`,
+      title, description, url: `${origin}/`, image: seoImage(seo, origin), type: 'website', replaceLd: true,
+      extra: `<link rel="alternate" type="text/markdown" href="${esc(origin)}/index.md" />\n    <script type="application/ld+json">${jsonLd(homeJsonLd(origin, d))}</script>${verify ? `\n    ${verify}` : ''}`,
     }),
     `${navHtml}<main><h1>${esc(page.title)}</h1>${bodyHtml(page.body)}</main>${contactHtml(d)}`,
   );

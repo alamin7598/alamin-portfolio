@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BarChart3, PlayCircle, Bot, CalendarCheck, CalendarClock, CircleHelp, Download, FolderGit2, Layers, ListChecks, LogOut, Menu, MessageSquareQuote,
   GraduationCap, Plug, Route, Save, ChevronDown, RefreshCw, Settings2, ShieldCheck, Newspaper, Users, Sparkles, Type, Languages, Sun, Moon, Upload, X, CheckCircle2, AlertTriangle, Loader2, ExternalLink,
-  Palette, Gift, Receipt, BookOpen, FileText, FilePlus2, UserPlus, Wallet, RotateCcw, Plus, LayoutDashboard, Contact, PenSquare,
+  Palette, Gift, Receipt, BookOpen, FileText, FilePlus2, UserPlus, Wallet, RotateCcw, Plus, LayoutDashboard, Contact, PenSquare, SearchCheck,
 } from 'lucide-react';
 import { adminApi } from './api';
 import { BlogAdminPage } from './blogAdmin';
@@ -17,6 +17,7 @@ import { defaultContent, mergeContent } from '../data/content';
 import { defaultAppointmentSettings } from '../../shared/appointments';
 import type { SiteDocT } from './pages';
 import { BrandingPage } from './brandingAdmin';
+import { SeoPage } from './seoAdmin';
 import { ProjectsPage } from './projectsAdmin';
 import { ALL_SEED_IDS } from '../../shared/projectSeeds';
 import {
@@ -24,7 +25,7 @@ import {
   PlatformsPage, AutomationsPage, MediaPage, JourneyPage, TeachingPage, HeroContactPage, IntegrationsPage, SecurityPage, BackupPage,
 } from './pages';
 
-type PageId = 'clients' | 'quotations' | 'invoices' | 'receipts' | 'renewals' | 'billing-settings' | 'leads' | 'students' | 'blog' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'branding' | 'integrations' | 'security' | 'backup';
+type PageId = 'clients' | 'quotations' | 'invoices' | 'receipts' | 'renewals' | 'billing-settings' | 'leads' | 'students' | 'blog' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'branding' | 'integrations' | 'security' | 'backup' | 'seo';
 const BILLING: Partial<Record<PageId, BillingTab>> = { clients: 'clients', quotations: 'quotations', invoices: 'invoices', receipts: 'receipts', renewals: 'renewals', 'billing-settings': 'settings' };
 
 type NavItem = { id: PageId; label: string; icon: React.ReactNode };
@@ -63,6 +64,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { id: 'platforms', label: 'Platforms', icon: <Sparkles size={16} /> },
     { id: 'automations', label: 'Automations', icon: <Bot size={16} /> },
     { id: 'faq', label: 'FAQ', icon: <CircleHelp size={16} /> },
+    { id: 'seo', label: 'Site settings & SEO', icon: <SearchCheck size={16} /> },
   ] },
   { group: 'Setup', items: [
     { id: 'integrations', label: 'Meet / Zoom / Email', icon: <Plug size={16} /> },
@@ -147,11 +149,14 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
     }
   }, []);
 
+  // The parent passes a new onLogout on every render; read it through a ref so the site loads only once.
+  // (Reloading it again while the owner types would throw away unsaved edits.)
+  const onLogoutRef = useRef(onLogout); onLogoutRef.current = onLogout;
   useEffect(() => {
     fetchLatest(readRev())
       .then(d => { setDoc(d); rememberRev(d.rev); })
-      .catch(e => { if (e.status === 401) onLogout(); else setLoadErr(e.message); });
-  }, [onLogout, fetchLatest]);
+      .catch(e => { if (e.status === 401) onLogoutRef.current(); else setLoadErr(e.message); });
+  }, [fetchLatest]);
 
   useEffect(() => { try { localStorage.setItem('admin-page', page); } catch { /* ignore */ } }, [page]);
 
@@ -175,12 +180,12 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       if (editSeq.current === seq) { setDoc(saved); setDirty(false); }
       else setDoc(cur => (cur ? { ...cur, rev: saved.rev, seeds: saved.seeds } : cur)); // edited while saving: keep the edits, save again next
     } catch (e: any) {
-      if (e.status === 401) { onLogout(); return; }
+      if (e.status === 401) { onLogoutRef.current(); return; }
       setPaused(true);
       if (e.code === 'stale') setConflict(true);
       else flash('err', e.message || t('Could not save.'));
     } finally { savingRef.current = false; setSaving(false); }
-  }, [flash, onLogout]);
+  }, [flash]);
 
   // Changes save on their own a moment after you stop editing.
   useEffect(() => {
@@ -321,6 +326,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       case 'journey': return <JourneyPage {...p} />;
       case 'branding': return <BrandingPage {...p} />;
       case 'hero': return <HeroContactPage {...p} />;
+      case 'seo': return <SeoPage {...p} />;
       case 'integrations': return <IntegrationsPage flash={flash} />;
       case 'security': return <SecurityPage flash={flash} onLogout={onLogout} />;
       case 'backup': return <BackupPage {...p} />;

@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { BiField, BiLines } from './ui';
-import { useT } from './i18n';
+import { translate, useT } from './i18n';
+import { uiLang } from './api';
 import { ImageIcon, Save, Upload, X } from 'lucide-react';
 import { categories as defaultCategories, type CategoryId, type Project, type ProjectCategory, type Testimonial } from '../data/siteData';
 import { REVIEW_SERVICES, SERVICE_LABEL } from '../../shared/reviews';
@@ -43,7 +44,7 @@ export const fileToDataUrl = (file: File, maxW = 1200): Promise<string> =>
       URL.revokeObjectURL(url);
       resolve(c.toDataURL('image/jpeg', 0.8));
     };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(translate(uiLang(), 'This file could not be read as a picture. Use a JPG, PNG or WebP image.'))); };
     img.src = url;
   });
 
