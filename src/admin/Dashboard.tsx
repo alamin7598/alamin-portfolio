@@ -160,8 +160,9 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
 
   useEffect(() => { try { localStorage.setItem('admin-page', page); } catch { /* ignore */ } }, [page]);
 
-  const update = useCallback((patch: Partial<SiteDocT>) => {
-    setDoc(d => (d ? { ...d, ...patch } : d));
+  /** A patch, or a function that builds it from the latest doc (for changes that land after an await, e.g. an upload). */
+  const update = useCallback((patch: Partial<SiteDocT> | ((d: SiteDocT) => Partial<SiteDocT>)) => {
+    setDoc(d => (d ? { ...d, ...(typeof patch === 'function' ? patch(d) : patch) } : d));
     editSeq.current++;
     setDirty(true);
     setPaused(false);

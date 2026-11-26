@@ -7,7 +7,7 @@ import { translate, useT } from './i18n';
 import { defaultContent, type MediaCategory, type MediaItem, type PhotoItem, type SiteContent } from '../data/content';
 import type { SiteDocT } from './pages';
 
-type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT>) => void; flash: (k: 'ok' | 'err', t: string) => void };
+type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT> | ((d: SiteDocT) => Partial<SiteDocT>)) => void; flash: (k: 'ok' | 'err', t: string) => void };
 const uid = (p: string) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const iconBtn = 'rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-a-ink disabled:opacity-30';
 
@@ -146,7 +146,8 @@ export const MediaPage = ({ doc, update, flash }: P) => {
         try { added.push({ id: uid('p'), category: target, title: { en: '', bn: '' }, src: await uploadPhoto(f) }); }
         catch (e: any) { flash('err', `${f.name}: ${e.message || t('upload failed')}`); }
       }
-      if (added.length) { setM({ photos: [...m.photos, ...added] }); flash('ok', t('{n} photo(s) added.', { n: added.length })); }
+      // Added to the photos as they are now: titles may have been edited while the files uploaded.
+      if (added.length) { update(d => ({ content: { ...d.content, media: { ...d.content.media, photos: [...d.content.media.photos, ...added] } } as SiteContent })); flash('ok', t('{n} photo(s) added.', { n: added.length })); }
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   };
 

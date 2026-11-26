@@ -8,7 +8,7 @@ import type { SiteSeo } from '../data/siteData';
 import { isGaId } from '../../shared/legal';
 import { SEO_DEFAULTS, SEO_LIMITS, cleanVerify, seoDescription, seoTitle } from '../../shared/seo';
 
-type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT>) => void; flash: (k: 'ok' | 'err', t: string) => void };
+type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT> | ((d: SiteDocT) => Partial<SiteDocT>)) => void; flash: (k: 'ok' | 'err', t: string) => void };
 type L = 'en' | 'bn' | 'ar';
 const LANGS: { l: L; label: string }[] = [{ l: 'en', label: 'English' }, { l: 'bn', label: 'বাংলা' }, { l: 'ar', label: 'العربية' }];
 
@@ -57,8 +57,12 @@ export const SeoPage = ({ doc, update, flash }: P) => {
   const upload = async (f?: File) => {
     if (!f) return;
     setBusy(true);
-    try { set({ image: await uploadPhoto(f) }); flash('ok', t('Uploaded — it goes live when the change is saved (automatically in a moment, or press "Save now").')); }
-    catch (e: any) { flash('err', e.message); }
+    try {
+      const image = await uploadPhoto(f);
+      // Merge into the settings as they are now: the owner may have edited other fields during the upload.
+      update(d => ({ settings: { ...d.settings, seo: { ...(d.settings.seo || {}), image } } }));
+      flash('ok', t('Uploaded — it goes live when the change is saved (automatically in a moment, or press "Save now").'));
+    } catch (e: any) { flash('err', e.message); }
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   };
 

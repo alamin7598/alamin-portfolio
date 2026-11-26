@@ -88,7 +88,8 @@ export const BillingSettings = ({ cfg, onSaved, flash, site }: { cfg: BillingCon
   const [c, setC] = useState<BillingConfig>(() => ({ ...cfg, company: { ...cfg.company, email: cfg.company.email || site.email, phone: cfg.company.phone || site.phone, address: cfg.company.address || site.address, website: cfg.company.website || site.website } }));
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<BillingConfig>) => setC(x => ({ ...x, ...p }));
-  const co = (p: Partial<BillingConfig['company']>) => set({ company: { ...c.company, ...p } });
+  // From the latest config, not this render's copy: an upload can finish after other fields were edited.
+  const co = (p: Partial<BillingConfig['company']>) => setC(x => ({ ...x, company: { ...x.company, ...p } }));
   const setCur = (i: number, p: Partial<Currency>) => set({ currencies: c.currencies.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const save = async () => {
     setBusy(true);
@@ -157,7 +158,7 @@ export const BillingSettings = ({ cfg, onSaved, flash, site }: { cfg: BillingCon
           <div className="space-y-2">
             <div className={label}>{t('Bangla QR image')}</div>
             <Upload value={c.qrs[0]?.image} flash={flash} labelText={t('Upload QR image')}
-              onChange={image => set({ qrs: image ? [{ id: c.qrs[0]?.id || 'qr1', label: c.qrs[0]?.label || 'Bangla QR', image, caption: c.qrs[0]?.caption || '' }] : [] })} />
+              onChange={image => setC(x => ({ ...x, qrs: image ? [{ id: x.qrs[0]?.id || 'qr1', label: x.qrs[0]?.label || 'Bangla QR', image, caption: x.qrs[0]?.caption || '' }] : [] }))} />
             {c.qrs[0] && <input className={input} placeholder={t('Under the QR, e.g. Islami Bank')} value={c.qrs[0].caption || ''} onChange={e => set({ qrs: [{ ...c.qrs[0], caption: e.target.value }] })} />}
           </div>
           <Field label={t('Bank account (printed next to the QR)')} hint={t('One line each. “Label: value” lines print as a neat table.')}>
