@@ -15,7 +15,7 @@ import { isDateStr } from './_lib/schedule.js';
 import type { AppointmentSettings, AppointmentType, Provider } from '../shared/appointments.js';
 import { applySeeds } from '../shared/projectSeeds.js';
 import { approvePending, listPending, rejectPending } from './_lib/reviews.js';
-import { backupList, backupRead, backupWrite } from './_lib/backup.js';
+import { backupList, backupMeta, backupRead, backupWrite, markBackup } from './_lib/backup.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -221,6 +221,8 @@ export default handle(async (req: Req, res: Res) => {
   }
 
   /* ---- full backup / restore (the dashboard reads and writes it in small batches) ---- */
+  if (action === 'backup_meta' && req.method === 'GET') return json(res, 200, { meta: await backupMeta() });
+  if (action === 'backup_done' && req.method === 'POST') return json(res, 200, { meta: await markBackup((await readBody(req))?.items) });
   if (action === 'backup_list' && req.method === 'GET') return json(res, 200, await backupList());
   if (action === 'backup_read' && req.method === 'POST') return json(res, 200, await backupRead((await readBody(req))?.paths));
   if (action === 'backup_write' && req.method === 'POST') return json(res, 200, await backupWrite((await readBody(req, RESTORE_MAX_BYTES))?.docs));

@@ -10,7 +10,17 @@ import { getDoc, listDocs, putDoc } from './store.js';
 export const BACKUP_PREFIXES = ['config/', 'blog/', 'bookings/', 'students/', 'leads/', 'reviews/', 'gallery/', 'locks/', 'private/'] as const;
 
 /** Rebuilt by each server on its own (a restored session key would sign the owner out mid-restore). */
-const SKIP = new Set(['private/secrets.json', 'private/ratelimit.json']);
+const SKIP = new Set(['private/secrets.json', 'private/ratelimit.json', 'private/backup-meta.json']);
+
+/** When the owner last downloaded a full backup (kept out of backups so a restore never rewinds it). */
+const META = 'private/backup-meta.json';
+type BackupMeta = { lastAt: string; items: number };
+export const backupMeta = async (): Promise<BackupMeta | null> => (await getDoc<BackupMeta>(META))?.data ?? null;
+export const markBackup = async (items: unknown) => {
+  const meta: BackupMeta = { lastAt: new Date().toISOString(), items: Math.max(0, Math.min(1e6, Number(items) || 0)) };
+  await putDoc(META, meta);
+  return meta;
+};
 /** Written last: restoring the login replaces the current password with the one in the file. */
 const AUTH = 'private/auth.json';
 
