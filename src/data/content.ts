@@ -1,5 +1,5 @@
 import {
-  BookOpen, Bot, Briefcase, Cloud, Code2, Database, FileCode2, GraduationCap, Globe, Layers, MonitorPlay, Palette, Rocket,
+  BookOpen, Bot, Briefcase, Cloud, Code2, Database, FileCode2, GraduationCap, Globe, Layers, MonitorPlay, Palette, PhoneCall, Rocket,
   School, Server, ShieldCheck, Sparkles, Star, Terminal, Zap, type LucideIcon
 } from 'lucide-react';
 
@@ -8,7 +8,7 @@ export type Bi<T = string> = { en: T; bn: T; ar?: T };
 export const iconMap = {
   book: BookOpen, code: Code2, server: Server, bot: Bot, palette: Palette, school: School, sparkles: Sparkles, rocket: Rocket,
   cloud: Cloud, monitor: MonitorPlay, database: Database, file: FileCode2, shield: ShieldCheck, globe: Globe, zap: Zap, star: Star,
-  briefcase: Briefcase, graduation: GraduationCap, terminal: Terminal, layers: Layers,
+  briefcase: Briefcase, graduation: GraduationCap, terminal: Terminal, layers: Layers, phone: PhoneCall,
 } satisfies Record<string, LucideIcon>;
 export type IconKey = keyof typeof iconMap;
 export const iconOptions = (Object.keys(iconMap) as IconKey[]).map(k => ({ value: k, label: k }));
@@ -33,6 +33,7 @@ const SERVICE_EXTRAS: Record<string, Required<Pick<ServiceItem, 'bookType' | 'li
   ai: { bookType: 'ai-automation', link: '/services#automations', blogCategory: 'AI', finder: { show: true, emoji: '🤖', label: { en: 'AI & automation', bn: 'এআই / অটোমেশন', ar: 'ذكاء اصطناعي وأتمتة' } } },
   it: { bookType: 'domain-hosting', link: '/services', blogCategory: 'Operations', finder: { show: true, emoji: '🏢', label: { en: 'Office & IT help', bn: 'অফিস ও আইটি সাহায্য', ar: 'مساعدة مكتبية وتقنية' } } },
   design: { bookType: 'company-profile', link: '/projects', blogCategory: 'Graphic Design', finder: { show: false, emoji: '🎨', label: { en: 'Design & social media', bn: 'ডিজাইন ও সোশ্যাল মিডিয়া', ar: 'تصميم ووسائل تواصل' } } },
+  pbx: { bookType: 'domain-hosting', link: '/services', blogCategory: 'IT Support', finder: { show: true, emoji: '☎️', label: { en: 'Office phone system', bn: 'অফিস টেলিফোন সিস্টেম', ar: 'نظام هاتف للمكتب' } } },
   edu: { bookType: 'islamic-education', link: '/services', blogCategory: 'Islamic Teaching', finder: { show: false, emoji: '🏫', label: { en: 'Run an institution', bn: 'প্রতিষ্ঠান পরিচালনা', ar: 'إدارة مؤسسة' } } },
 };
 /** A service with its actions filled in (saved values first, then the built-in ones). */
@@ -223,11 +224,15 @@ export const defaultContent: SiteContent = {
     { id: 'web', icon: 'code', accent: 'from-fuchsia-500 to-purple-600',
       title: b('AI-Driven Web Development', 'এআই-চালিত ওয়েব ডেভেলপমেন্ট'),
       desc: b('Fast, responsive business websites, SaaS tools and landing pages built with modern React / Next.js and AI-assisted workflows.', 'আধুনিক React / Next.js ও এআই-সহায়ক ওয়ার্কফ্লোতে তৈরি দ্রুত, রেসপন্সিভ বিজনেস ওয়েবসাইট, সাস টুল ও ল্যান্ডিং পেজ।'),
-      points: bl(['Business & portfolio sites', 'SaaS & dashboards', 'Bangla + English interfaces'], ['বিজনেস ও পোর্টফোলিও সাইট', 'সাস ও ড্যাশবোর্ড', 'বাংলা + ইংরেজি ইন্টারফেস']) },
+      points: bl(['Business, school & madrasa websites', 'Accounts & fee management systems', 'SaaS & dashboards', 'Bangla + English interfaces'], ['বিজনেস, স্কুল ও মাদ্রাসার ওয়েবসাইট', 'হিসাব ও ফি ব্যবস্থাপনা সিস্টেম', 'সাস ও ড্যাশবোর্ড', 'বাংলা + ইংরেজি ইন্টারফেস']) },
     { id: 'it', icon: 'server', accent: 'from-sky-500 to-indigo-500',
       title: b('IT & Admin Operations', 'আইটি ও অ্যাডমিন অপারেশনস'),
       desc: b('IT infrastructure, system administration, security and office automation for organisations that want things to run smoothly.', 'যেসব প্রতিষ্ঠান সবকিছু সুচারুভাবে চালাতে চায় তাদের জন্য আইটি অবকাঠামো, সিস্টেম অ্যাডমিন, সিকিউরিটি ও অফিস অটোমেশন।'),
-      points: bl(['Networking & servers', 'Security management', 'Google Workspace / Office 365'], ['নেটওয়ার্কিং ও সার্ভার', 'সিকিউরিটি ম্যানেজমেন্ট', 'গুগল ওয়ার্কস্পেস / অফিস ৩৬৫']) },
+      points: bl(['Domain, email, hosting & social accounts under one admin account', 'Account security checks', 'Networking & servers', 'Google Workspace / Office 365'], ['ডোমেইন, ইমেইল, হোস্টিং ও সোশ্যাল অ্যাকাউন্ট এক অ্যাডমিন অ্যাকাউন্টে', 'অ্যাকাউন্ট সিকিউরিটি চেক', 'নেটওয়ার্কিং ও সার্ভার', 'গুগল ওয়ার্কস্পেস / অফিস ৩৬৫']) },
+    { id: 'pbx', icon: 'phone', accent: 'from-sky-500 to-indigo-500',
+      title: b('IP-PBX Telephone Systems', 'আইপি-পিবিএক্স টেলিফোন সিস্টেম'),
+      desc: b('A professional office phone system: I design and set up the IP-PBX, arrange the telephony subscription from a licensed provider and make it ready to use on desk phones and mobiles.', 'পেশাদার অফিস টেলিফোন সিস্টেম: আইপি-পিবিএক্স ডিজাইন ও সেটআপ করি, লাইসেন্সধারী সরবরাহকারী থেকে টেলিফোনি সাবস্ক্রিপশন এনে ডেস্ক ফোন ও মোবাইলে ব্যবহারের উপযোগী করে দিই।'),
+      points: bl(['Extensions, welcome menu (IVR) & call routing', 'Subscription arranged and configured', 'Desk phones & mobile app', 'Call recording & staff training'], ['এক্সটেনশন, ওয়েলকাম মেনু (IVR) ও কল রাউটিং', 'সাবস্ক্রিপশন এনে কনফিগার করা', 'ডেস্ক ফোন ও মোবাইল অ্যাপ', 'কল রেকর্ডিং ও স্টাফ প্রশিক্ষণ']) },
     { id: 'ai', icon: 'bot', accent: 'from-amber-500 to-orange-500',
       title: b('AI Agents & Automation', 'এআই এজেন্ট ও অটোমেশন'),
       desc: b('Custom GPTs, AI agent integration and prompt engineering to automate repetitive work and content.', 'পুনরাবৃত্তিমূলক কাজ ও কনটেন্ট স্বয়ংক্রিয় করতে কাস্টম জিপিটি, এআই এজেন্ট ইন্টিগ্রেশন ও প্রম্পট ইঞ্জিনিয়ারিং।'),
@@ -235,14 +240,14 @@ export const defaultContent: SiteContent = {
     { id: 'design', icon: 'palette', accent: 'from-pink-500 to-rose-500',
       title: b('Graphics & Social Media', 'গ্রাফিক্স ও সোশ্যাল মিডিয়া'),
       desc: b('AI-driven graphic design and Meta marketing support that keeps your brand consistent and visible.', 'এআই-চালিত গ্রাফিক ডিজাইন ও মেটা মার্কেটিং সহায়তা, যা আপনার ব্র্যান্ডকে সামঞ্জস্যপূর্ণ ও দৃশ্যমান রাখে।'),
-      points: bl(['Canva & Adobe CC', 'Social content design', 'Meta marketing'], ['ক্যানভা ও অ্যাডোবি সিসি', 'সোশ্যাল কনটেন্ট ডিজাইন', 'মেটা মার্কেটিং']) },
+      points: bl(['Social accounts setup & management', 'Social content design', 'Canva & Adobe CC', 'Meta marketing'], ['সোশ্যাল অ্যাকাউন্ট সেটআপ ও ব্যবস্থাপনা', 'সোশ্যাল কনটেন্ট ডিজাইন', 'ক্যানভা ও অ্যাডোবি সিসি', 'মেটা মার্কেটিং']) },
     { id: 'edu', icon: 'school', accent: 'from-violet-500 to-fuchsia-500',
       title: b('Institution Management', 'প্রতিষ্ঠান ব্যবস্থাপনা'),
       desc: b('Academic administration and LMS setup (such as eSkooly) for madrasahs, schools and training centres.', 'মাদ্রাসা, স্কুল ও প্রশিক্ষণ কেন্দ্রের জন্য একাডেমিক প্রশাসন ও এলএমএস সেটআপ (যেমন eSkooly)।'),
-      points: bl(['Academic administration', 'LMS & eSkooly', 'Staff & process setup'], ['একাডেমিক প্রশাসন', 'এলএমএস ও eSkooly', 'স্টাফ ও প্রক্রিয়া সেটআপ']) },
+      points: bl(['Academic administration', 'Fees & accounts management', 'LMS & eSkooly', 'Staff & process setup'], ['একাডেমিক প্রশাসন', 'ফি ও হিসাব ব্যবস্থাপনা', 'এলএমএস ও eSkooly', 'স্টাফ ও প্রক্রিয়া সেটআপ']) },
   ],
   faqs: [
-    { id: 'f1', q: b('What services do you offer?', 'আপনি কী কী সার্ভিস দেন?'), a: b('Quran & Tajweed instruction, AI-driven web development, IT & admin operations, AI agents and automation, graphics & social media, and institution management. See the Services section above.', 'কুরআন ও তাজবীদ শিক্ষা, এআই-চালিত ওয়েব ডেভেলপমেন্ট, আইটি ও অ্যাডমিন অপারেশনস, এআই এজেন্ট ও অটোমেশন, গ্রাফিক্স ও সোশ্যাল মিডিয়া এবং প্রতিষ্ঠান ব্যবস্থাপনা। উপরের সার্ভিস সেকশন দেখুন।') },
+    { id: 'f1', q: b('What services do you offer?', 'আপনি কী কী সার্ভিস দেন?'), a: b('Quran & Tajweed instruction, AI-driven web development, IT & admin operations, IP-PBX telephone systems, AI agents and automation, graphics & social media, and institution management. See the Services section above.', 'কুরআন ও তাজবীদ শিক্ষা, এআই-চালিত ওয়েব ডেভেলপমেন্ট, আইটি ও অ্যাডমিন অপারেশনস, আইপি-পিবিএক্স টেলিফোন সিস্টেম, এআই এজেন্ট ও অটোমেশন, গ্রাফিক্স ও সোশ্যাল মিডিয়া এবং প্রতিষ্ঠান ব্যবস্থাপনা। উপরের সার্ভিস সেকশন দেখুন।') },
     { id: 'f2', q: b('How can I contact you?', 'আপনার সাথে কীভাবে যোগাযোগ করব?'), a: b('Book an appointment, or reach me on WhatsApp or email — use the Quick enquiry builder or the contact form.', 'অ্যাপয়েন্টমেন্ট বুক করুন, অথবা হোয়াটসঅ্যাপ বা ইমেইলে যোগাযোগ করুন — কুইক এনকোয়্যারি বা কন্টাক্ট ফর্ম ব্যবহার করুন।') },
     { id: 'f3', q: b('How do appointments work?', 'অ্যাপয়েন্টমেন্ট কীভাবে কাজ করে?'), a: b('Pick a type, date and time in the Appointment section. You instantly get a meeting link and a calendar file; you can join from any device.', 'অ্যাপয়েন্টমেন্ট সেকশনে ধরন, তারিখ ও সময় বেছে নিন। সঙ্গে সঙ্গে মিটিং লিংক ও ক্যালেন্ডার ফাইল পাবেন; যেকোনো ডিভাইস থেকে জয়েন করা যায়।') },
     { id: 'f4', q: b('Which languages do you work in?', 'আপনি কোন কোন ভাষায় কাজ করেন?'), a: b('Bangla (native), English and basic Arabic. Websites I build can be bilingual (Bangla + English).', 'বাংলা (মাতৃভাষা), ইংরেজি ও প্রাথমিক আরবি। আমার তৈরি ওয়েবসাইট দ্বিভাষিক (বাংলা + ইংরেজি) হতে পারে।') },

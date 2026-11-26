@@ -6,7 +6,7 @@ import { loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
 import {
   DEFAULT_BILLING, DEFAULT_CURRENCIES, computeTotals, currencyOf, money, formatDocNumber, mergeBilling, paymentStatus,
-  type BillingConfig, type BillingDoc, type Currency, type Line, type NumberScope, type Party, type Payment,
+  type BillingConfig, type BillingDoc, type CatalogItem, type Currency, type Line, type NumberScope, type Party, type Payment,
 } from '../../shared/billing.js';
 
 /**
@@ -78,6 +78,19 @@ const cleanCurrency = (c: any): Currency | null => {
   };
 };
 
+const cleanCatalogItem = (x: any, currencies: Currency[]): CatalogItem | null => {
+  const title = clean(x?.title, 200);
+  if (!title) return null;
+  const cur = currencies.find(c => c.code === clean(x?.currency, 3).toUpperCase())?.code || 'BDT';
+  return {
+    id: clean(x?.id, 30).replace(/[^\w-]/g, '') || newId(),
+    category: clean(x?.category, 40) || 'Other',
+    title, titleAlt: clean(x?.titleAlt, 200) || undefined, detail: clean(x?.detail, 400) || undefined,
+    price: int(x?.price, 0, 1e13, 0), currency: cur, unit: clean(x?.unit, 20) || undefined,
+    yearly: x?.yearly ? true : undefined, active: x?.active !== false,
+  };
+};
+
 export const saveConfig = async (input: any): Promise<BillingConfig> => {
   const d = DEFAULT_BILLING;
   // Parts the request leaves out keep their current values (only what is sent changes).
@@ -107,6 +120,7 @@ export const saveConfig = async (input: any): Promise<BillingConfig> => {
     methods: (Array.isArray(body?.methods) ? body.methods : d.methods).slice(0, 12).map((m: any) => ({ id: clean(m?.id, 30) || newId(), label: clean(m?.label, 40), labelAlt: clean(m?.labelAlt, 40), active: m?.active !== false })).filter((m: any) => m.label),
     qrs: (Array.isArray(body?.qrs) ? body.qrs : []).slice(0, 1).map((q: any) => ({ id: clean(q?.id, 30) || newId(), label: clean(q?.label, 40) || 'Bangla QR', image: url(q?.image), caption: clean(q?.caption, 60) })).filter((q: any) => q.image),
     bankDetails: clean(body?.bankDetails, 400, true),
+    catalog: (Array.isArray(body?.catalog) ? body.catalog : d.catalog).slice(0, 300).map((x: any) => cleanCatalogItem(x, currencies)).filter(Boolean) as CatalogItem[],
     terms: { quotation: clean(body?.terms?.quotation, 1200, true), invoice: clean(body?.terms?.invoice, 1200, true) },
     footer: clean(body?.footer, 160),
     tax: { rate: num(body?.tax?.rate, 0, 50, 0), label: clean(body?.tax?.label, 20) || 'VAT' },
@@ -254,6 +268,7 @@ const cleanLine = (l: any, currencies: string[]): Line => {
     priceCurrency: currencies.includes(pc) ? pc : undefined,
     cardPurchase: !!l?.cardPurchase && !!pc,
     renewsOn: ymd(l?.renewsOn) || undefined,
+    unit: clean(l?.unit, 20) || undefined,
   };
 };
 
@@ -296,6 +311,8 @@ const buildDoc = (body: any, existing: BillingDoc | null, cfg: BillingConfig, cl
     showBdt: body?.showBdt !== false,
     notes: clean(body?.notes, 1500, true) || undefined,
     terms: clean(body?.terms, 1500, true) || undefined,
+    scope: clean(body?.scope, 3000, true) || undefined,
+    timeline: clean(body?.timeline, 1500, true) || undefined,
     payments: existing?.payments || [],
     token: existing?.token || randomBytes(18).toString('base64url'),
     quotationId: existing?.quotationId,
@@ -511,4 +528,58 @@ export const emailReceipt = async (d: BillingDoc, paymentId: string, origin: str
 </div>`;
   const subject = `${refund ? 'Refund' : 'Receipt'} ${p.number} · ${d.number} · ${status}`;
   return sendMail(integrations, to, subject, html);
+};
+
+/* ------------------------------------------------------------------ quotation / invoice email */
+
+/** Link that opens the document on the client's page. */
+export const docLink = (origin: string, d: BillingDoc) => `${origin}/i/${d.id}.${d.token}`;
+
+/**
+ * Emails a sent quotation or an issued invoice to the client: the total, what is due (invoice) or how
+ * long the price holds (quotation), and a button to the client's page with its PDF download.
+ */
+export const emailDocument = async (d: BillingDoc, origin: string): Promise<'sent' | 'no_email' | 'not_set_up' | 'draft' | 'failed'> => {
+  if (d.status === 'draft') return 'draft';
+  const to = d.client.email;
+  if (!to) return 'no_email';
+  const integrations = await loadIntegrations();
+  if (!integrations.resend?.apiKey || !integrations.resend.from) return 'not_set_up';
+  const cfg = await loadConfig();
+  const cur = currencyOf(d.currency, cfg.currencies);
+  const t = computeTotals(d, cfg.currencies);
+  const bn = d.alt === 'bn';
+  const q = d.kind === 'quotation';
+  const word = q ? 'Quotation' : 'Invoice';
+  const wordBn = q ? 'কোটেশন' : 'ইনভয়েস';
+  const due = Math.max(0, t.balance);
+  const link = docLink(origin, d);
+  const row = (l: string, v: string, strong = false) => `<tr><td style="padding:6px 0;color:#6b6185">${l}</td><td style="padding:6px 0;text-align:right;${strong ? 'font-weight:700;' : ''}color:#1b0b3a">${v}</td></tr>`;
+  const items = d.lines.slice(0, 12).map(l => `<li style="margin:2px 0">${escHtml(l.title)}</li>`).join('') + (d.lines.length > 12 ? `<li>… ${d.lines.length - 12} more</li>` : '');
+  const html = `
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:auto;border:1px solid #e7e0f5;border-radius:14px;overflow:hidden">
+  <div style="background:linear-gradient(118deg,#7c3aed,#c026d3 45%,#3b0764);color:#fff;padding:22px 24px">
+    <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;opacity:.85">${escHtml(cfg.company.name)}</div>
+    <div style="font-size:22px;font-weight:700;margin-top:4px">${word} · ${escHtml(d.number || '')}</div>
+    ${bn ? `<div style="font-size:15px;color:#fde68a;margin-top:2px">${wordBn}</div>` : ''}
+  </div>
+  <div style="padding:22px 24px">
+    <p style="margin:0 0 14px;color:#1b0b3a">Assalamu alaikum ${escHtml(d.client.name)},<br>${q ? 'Here is our quotation' : 'Here is your invoice'}${d.project?.title ? ` for <b>${escHtml(d.project.title)}</b>` : ''}.</p>
+    ${items ? `<ul style="margin:0 0 14px;padding-left:18px;color:#1b0b3a;font-size:14px">${items}</ul>` : ''}
+    <table style="width:100%;border-collapse:collapse;font-size:14px">
+      ${row(q ? 'Quotation no' : 'Invoice no', escHtml(d.number || ''))}
+      ${row('Date', escHtml(d.issueDate || ''))}
+      ${d.dueDate ? row(q ? 'Valid until' : 'Due date', escHtml(d.dueDate)) : ''}
+      ${row('Total', escHtml(money(t.total, cur)), q)}
+      ${!q && t.paid ? row('Paid', escHtml(money(t.paid, cur))) : ''}
+      ${!q ? row('Balance due', escHtml(money(due, cur)), true) : ''}
+    </table>
+    <p style="margin:22px 0 8px"><a href="${escHtml(link)}" style="display:inline-block;background:linear-gradient(90deg,#7c3aed,#c026d3);color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:99px">View ${word.toLowerCase()} &amp; download PDF</a></p>
+    <p style="color:#6b6185;font-size:13px">${q ? 'Reply to this email or message us on WhatsApp to confirm, and we will start.' : 'You can pay with the Bangla QR on the invoice. Please write the invoice number as the reference.'}</p>
+    ${bn ? `<p style="color:#6b6185;font-size:13px">${q ? 'নিশ্চিত করতে এই ইমেইলের উত্তর দিন বা হোয়াটসঅ্যাপে জানান।' : 'ইনভয়েসের বাংলা কিউআর স্ক্যান করে পরিশোধ করুন, রেফারেন্সে ইনভয়েস নম্বর লিখুন।'}</p>` : ''}
+  </div>
+  <div style="background:#12042b;color:#e9d5ff;font-size:12px;padding:12px 24px">${escHtml(cfg.company.name)}${cfg.company.website ? ` · ${escHtml(cfg.company.website)}` : ''}${cfg.company.phone ? ` · ${escHtml(cfg.company.phone)}` : ''}</div>
+</div>`;
+  const subject = `${word} ${d.number} · ${money(t.total, cur)}${d.project?.title ? ` · ${d.project.title}` : ''}`;
+  return (await sendMail(integrations, to, subject, html)) ? 'sent' : 'failed';
 };

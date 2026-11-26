@@ -45,6 +45,8 @@ export type Line = {
   cardPurchase?: boolean;
   /** Next renewal (domains, hosting), YYYY-MM-DD. */
   renewsOn?: string;
+  /** Unit printed after the quantity: month, year, page, extension … */
+  unit?: string;
 };
 
 export type Payment = {
@@ -96,6 +98,10 @@ export type BillingDoc = {
   showBdt: boolean;
   notes?: string;
   terms?: string;
+  /** What the work includes: one point per line (printed as a list). */
+  scope?: string;
+  /** Delivery plan: one step per line, "Step: when" (printed as a table). */
+  timeline?: string;
   payments: Payment[];
   token: string;            // secret for the client's link
   quotationId?: string;
@@ -313,6 +319,55 @@ export const amountInWords = (minor: number, c: Currency, lang: 'en' | 'bn' | 'a
 /* ------------------------------------------------------------------ settings */
 
 export type PaymentMethod = { id: string; label: string; labelAlt?: string; active: boolean };
+
+/** A service or product you sell, ready to drop into a quotation or invoice with one tap. */
+export type CatalogItem = {
+  id: string;
+  /** Group shown in the picker (Website, Telephone (IP-PBX), Accounts system …). */
+  category: string;
+  title: string;
+  titleAlt?: string;
+  detail?: string;
+  /** Price per unit in minor units of `currency` (0 = price agreed per job). */
+  price: number;
+  currency: string;
+  /** month, year, page, extension … (printed after the quantity). */
+  unit?: string;
+  /** Renews every year (domains, hosting): the line gets a renewal date one year after issue. */
+  yearly?: boolean;
+  active: boolean;
+};
+
+const tk = (n: number) => n * 100; // whole taka → poisha
+const item = (id: string, category: string, title: string, titleAlt: string, price: number, detail = '', unit = '', yearly = false): CatalogItem =>
+  ({ id, category, title, titleAlt, detail: detail || undefined, price: tk(price), currency: 'BDT', unit: unit || undefined, yearly: yearly || undefined, active: true });
+
+/**
+ * Starting catalog: suggested Bangladesh market prices (BDT, late 2026). Edit or delete anything under
+ * Billing → Settings → Service catalog; documents keep the price they were made with.
+ */
+export const DEFAULT_CATALOG: CatalogItem[] = [
+  item('web-site', 'Website', 'Website design & development (bilingual, admin panel)', 'ওয়েবসাইট ডিজাইন ও ডেভেলপমেন্ট (বাংলা-ইংরেজি, অ্যাডমিন প্যানেল)', 35000, 'Up to 10 pages: home, about, admission, notices, gallery, contact. Mobile-friendly, SEO-ready.'),
+  item('web-page', 'Website', 'Extra page', 'অতিরিক্ত পেজ', 2000, '', 'page'),
+  item('web-domain', 'Website', 'Domain registration (.com)', 'ডোমেইন রেজিস্ট্রেশন (.com)', 1800, 'Registered in the client’s name.', 'year', true),
+  item('web-hosting', 'Website', 'Website hosting with SSL & daily backup', 'হোস্টিং, এসএসএল ও দৈনিক ব্যাকআপ', 6000, '', 'year', true),
+  item('web-care', 'Website', 'Website maintenance & updates', 'ওয়েবসাইট রক্ষণাবেক্ষণ ও আপডেট', 2000, 'Content updates, security patches, monitoring.', 'month'),
+  item('acc-system', 'Accounts system', 'Accounts & fee management system', 'হিসাব ও ফি ব্যবস্থাপনা সিস্টেম', 45000, 'Student fees, income & expense, receipts, due list, monthly reports.'),
+  item('acc-sms', 'Accounts system', 'SMS notifications setup (fees due, receipts)', 'এসএমএস নোটিফিকেশন সেটআপ (বকেয়া, রসিদ)', 5000),
+  item('acc-train', 'Accounts system', 'Staff training & handover', 'স্টাফ প্রশিক্ষণ ও হস্তান্তর', 3000, 'On-site or online, with a written guide.'),
+  item('pbx-setup', 'Telephone (IP-PBX)', 'IP-PBX telephone system design & setup', 'আইপি-পিবিএক্স টেলিফোন সিস্টেম ডিজাইন ও সেটআপ', 25000, 'Extensions, welcome menu (IVR), call routing, voicemail and call recording.'),
+  item('pbx-sub', 'Telephone (IP-PBX)', 'IP telephony subscription (arranged from provider)', 'আইপি টেলিফোনি সাবস্ক্রিপশন (সরবরাহকারী থেকে)', 1500, 'Number and call package from a licensed provider, configured for your office.', 'month'),
+  item('pbx-ext', 'Telephone (IP-PBX)', 'Extension setup (desk phone or mobile app)', 'এক্সটেনশন সেটআপ (ডেস্ক ফোন বা মোবাইল অ্যাপ)', 500, '', 'extension'),
+  item('pbx-phone', 'Telephone (IP-PBX)', 'IP desk phone (supply & install)', 'আইপি ডেস্ক ফোন (সরবরাহ ও স্থাপন)', 4500, '', 'set'),
+  item('soc-setup', 'Social & security', 'Social accounts setup & management system', 'সোশ্যাল অ্যাকাউন্ট সেটআপ ও ব্যবস্থাপনা', 8000, 'Facebook page, YouTube, WhatsApp Business: roles, access and posting plan.'),
+  item('soc-audit', 'Social & security', 'Account security check', 'অ্যাকাউন্ট সিকিউরিটি চেক', 5000, 'Two-step verification, recovery details, admin access review on every account.'),
+  item('soc-manage', 'Social & security', 'Social media management', 'সোশ্যাল মিডিয়া ব্যবস্থাপনা', 6000, '12 designed posts a month and page moderation.', 'month'),
+  item('adm-central', 'Admin & IT', 'One admin account for all services', 'সব সার্ভিস এক অ্যাডমিন অ্যাকাউন্টে', 10000, 'Domain, hosting, email, social and telephone under the institution’s own owner account, with a written access record.'),
+  item('adm-email', 'Admin & IT', 'Business email setup', 'অফিসিয়াল ইমেইল সেটআপ', 500, 'Google Workspace or Zoho.', 'mailbox'),
+  item('adm-support', 'Admin & IT', 'IT support', 'আইটি সাপোর্ট', 1500, '', 'visit'),
+  item('des-logo', 'Design', 'Logo & brand kit', 'লোগো ও ব্র্যান্ড কিট', 6000),
+  item('des-post', 'Design', 'Banner / social post design', 'ব্যানার / সোশ্যাল পোস্ট ডিজাইন', 800, '', 'design'),
+];
 export type PayQr = { id: string; label: string; image: string; caption?: string };
 
 export type BillingConfig = {
@@ -333,6 +388,8 @@ export type BillingConfig = {
   methods: PaymentMethod[];
   qrs: PayQr[];
   bankDetails: string;
+  /** Services and products for the "Add from catalog" picker. */
+  catalog: CatalogItem[];
   terms: { quotation: string; invoice: string };
   footer: string;
   tax: { rate: number; label: string };
@@ -354,6 +411,7 @@ export const DEFAULT_BILLING: BillingConfig = {
   methods: [{ id: 'bangla-qr', label: 'Bangla QR', labelAlt: 'বাংলা কিউআর', active: true }],
   qrs: [],
   bankDetails: '',
+  catalog: DEFAULT_CATALOG,
   terms: {
     quotation: 'Prices are valid until the date above. Work starts after confirmation and the agreed advance.',
     invoice: '50% advance, the rest on delivery. Domain and hosting renew yearly at the provider’s price.',
@@ -376,7 +434,25 @@ export const mergeBilling = (s?: Partial<BillingConfig> | null): BillingConfig =
     prefixes: { ...d.prefixes, ...(s.prefixes || {}) },
     methods: Array.isArray(s.methods) ? s.methods : d.methods,
     qrs: Array.isArray(s.qrs) ? s.qrs : d.qrs,
+    catalog: Array.isArray(s.catalog) ? s.catalog : d.catalog,
     terms: { ...d.terms, ...(s.terms || {}) },
     tax: { ...d.tax, ...(s.tax || {}) },
   };
+};
+
+/** A document line made from a catalog item (price stays in the item's currency and converts on the document). */
+export const lineFromCatalog = (c: CatalogItem, docCurrency: string, id: string): Line => ({
+  id, title: c.title, titleAlt: c.titleAlt || undefined, detail: c.detail || undefined, category: c.category || undefined,
+  qty: 1, price: c.price, unit: c.unit || undefined,
+  priceCurrency: c.currency && c.currency !== docCurrency ? c.currency : undefined,
+});
+
+/** "Label: value" lines → rows (used for the bank account and the timeline). */
+export const labelRows = (text?: string) => (text || '').split('\n').map(l => l.trim()).filter(Boolean)
+  .map(l => { const m = /^([^:]{1,40}):\s*(.+)$/.exec(l); return m ? { k: m[1].trim(), v: m[2].trim() } : { k: '', v: l }; });
+
+/** WhatsApp number from what people type: Bangladeshi 01XXXXXXXXX gets the 88 country code. */
+export const waNumber = (phone?: string) => {
+  const d = (phone || '').replace(/\D/g, '').replace(/^00/, '');
+  return /^01\d{9}$/.test(d) ? `88${d}` : d;
 };

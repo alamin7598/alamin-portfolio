@@ -29,7 +29,7 @@ export const ServicesSection = ({ lang, heading, whatsapp = '' }: { lang: Lang; 
       <div className="container-site">
         {heading}
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:[&>*:last-child:nth-child(3n+1)]:col-start-2">
           {services.map((s, i) => {
             const type = appointments.types.find(t => t.active && t.id === s.bookType);
             const related = (posts ?? []).filter(p => s.blogCategory && p.category === s.blogCategory).slice(0, 2);

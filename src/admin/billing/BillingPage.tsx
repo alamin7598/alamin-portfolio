@@ -32,6 +32,8 @@ export const BillingPage = ({ flash, site }: { flash: Flash; site: { email: stri
     } catch (e: any) { flash('err', e.message); setCfg(DEFAULT_BILLING); setDocs([]); }
   }, [flash]);
   useEffect(() => { load(); }, [load]);
+  // Each screen (list, editor, document) starts at the top, also on phones
+  useEffect(() => { window.scrollTo(0, 0); }, [screen]);
 
   // Receipts tab: read the paid invoices once (each invoice keeps its own receipts)
   useEffect(() => {
@@ -69,9 +71,9 @@ export const BillingPage = ({ flash, site }: { flash: Flash; site: { email: stri
   return (
     <>
       <PageHead title="Billing" sub="Quotation → invoice → receipt. Numbers are given only when you issue, so there are never gaps."
-        action={<div className="flex flex-wrap gap-2"><button className={btnGhost} onClick={() => create('quotation')}><FileText size={14} />New quotation</button><button className={btnPrimary} onClick={() => create('invoice')}><FilePlus2 size={14} />New invoice</button></div>} />
+        action={<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto"><button className={`${btnGhost} justify-center`} onClick={() => create('quotation')}><FileText size={14} />New quotation</button><button className={`${btnPrimary} justify-center`} onClick={() => create('invoice')}><FilePlus2 size={14} />New invoice</button></div>} />
 
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {[
           ['Outstanding', totalsBy(open_, s => s.total - s.paid), `${open_.length} invoice${open_.length === 1 ? '' : 's'} not fully paid`, ''],
           ['Invoiced this month', totalsBy(invoices.filter(d => d.issueDate?.startsWith(month) && d.status !== 'void'), s => s.total), 'issued this month', ''],
@@ -86,19 +88,33 @@ export const BillingPage = ({ flash, site }: { flash: Flash; site: { email: stri
         ))}
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-1.5">
-        {TABS.map(([id, l]) => <button key={id} onClick={() => { setTab(id); setFilter('all'); }} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${tab === id ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white' : 'border border-white/10 text-slate-300 hover:bg-white/5'}`}>{l}{id === 'renewals' && renewals.length ? ` (${renewals.length})` : ''}</button>)}
+      <div className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
+        {TABS.map(([id, l]) => <button key={id} onClick={() => { setTab(id); setFilter('all'); }} className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ${tab === id ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white' : 'border border-white/10 text-slate-300 hover:bg-white/5'}`}>{l}{id === 'renewals' && renewals.length ? ` (${renewals.length})` : ''}</button>)}
         <button className={`${btnGhost} ml-auto`} onClick={() => { setReceipts(null); load(); }}><RefreshCw size={14} />Refresh</button>
       </div>
 
       {(tab === 'invoices' || tab === 'quotations') && (
         <Card>
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <div className="relative w-full max-w-xs"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input className={`${input} pl-9`} placeholder="Search number, client, project" value={q} onChange={e => setQ(e.target.value)} /></div>
+            <div className="relative w-full sm:max-w-xs"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input className={`${input} pl-9`} placeholder="Search number, client, project" value={q} onChange={e => setQ(e.target.value)} /></div>
             <div className="flex flex-wrap gap-1">{filters.map(f => <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-3 py-1 text-xs font-semibold ${filter === f ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-white'}`}>{f === 'all' ? 'All' : f === 'overdue' ? 'Overdue' : STATUS_LABEL[f]?.label || f}</button>)}</div>
           </div>
           {!shown.length ? <Empty>{docs.some(d => d.kind === kind) ? 'Nothing matches.' : <>No {kind}s yet. <button className="text-fuchsia-300 underline" onClick={() => create(kind)}>Create the first one</button>.</>}</Empty> : (
-            <div className="overflow-x-auto">
+            <>
+            {/* Phones: one card per document */}
+            <ul className="divide-y divide-white/10 sm:hidden">
+              {shown.map(d => {
+                const c = currencyOf(d.currency, cfg.currencies);
+                const st = isOverdue(d) ? { label: `Overdue ${-daysUntil(d.dueDate!)} d`, tone: 'red' as const } : STATUS_LABEL[d.status] || STATUS_LABEL.draft;
+                return (
+                  <li key={d.id}><button className="flex w-full items-start justify-between gap-3 py-3 text-left" onClick={() => open(d.id)}>
+                    <div className="min-w-0"><div className="font-semibold text-white">{d.number || <span className="text-slate-400">Draft</span>} <span className="font-normal text-slate-400">· {d.clientName}</span></div><div className="truncate text-xs text-slate-400">{d.title || '—'} · {fmtDate(d.issueDate)}</div></div>
+                    <div className="shrink-0 text-right"><div className="tabular-nums text-white">{money(d.total, c)}</div><Pill tone={st.tone}>{st.label}</Pill></div>
+                  </button></li>
+                );
+              })}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[760px] text-left text-sm">
                 <thead className="text-xs uppercase tracking-wider text-slate-500"><tr><th className="py-2 pr-3">Number</th><th className="py-2 pr-3">Client</th><th className="py-2 pr-3">For</th><th className="py-2 pr-3">Issued</th><th className="py-2 pr-3">{kind === 'invoice' ? 'Due' : 'Valid until'}</th><th className="py-2 pr-3 text-right">Total</th>{kind === 'invoice' && <th className="py-2 pr-3 text-right">Balance</th>}<th className="py-2">Status</th></tr></thead>
                 <tbody className="divide-y divide-white/5">
@@ -121,6 +137,7 @@ export const BillingPage = ({ flash, site }: { flash: Flash; site: { email: stri
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </Card>
       )}

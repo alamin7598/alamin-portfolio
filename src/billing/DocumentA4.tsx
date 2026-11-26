@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  amountInWords, computeTotals, currencyOf, formatAmount, money,
+  amountInWords, computeTotals, currencyOf, formatAmount, labelRows, money,
   type BillingConfig, type BillingDoc, type Currency, type LangAlt, type Payment,
 } from '../../shared/billing';
 import './document.css';
@@ -51,6 +51,8 @@ const L: Record<string, { en: string; bn: string; ar: string }> = {
   invTotal: { en: 'Invoice total', bn: 'ইনভয়েসের মোট', ar: 'إجمالي الفاتورة' },
   paidToDate: { en: 'Paid to date', bn: 'এ পর্যন্ত পরিশোধ', ar: 'المدفوع حتى الآن' },
   scan: { en: 'Scan to view online', bn: 'স্ক্যান করে অনলাইনে দেখুন', ar: 'امسح لعرض المستند' },
+  scope: { en: 'Scope of work', bn: 'কাজের পরিধি', ar: 'نطاق العمل' },
+  timeline: { en: 'Timeline', bn: 'সময়সূচি', ar: 'الجدول الزمني' },
 };
 
 const STAMP: Record<string, { cls: string; key: { en: string; bn: string; ar: string } }> = {
@@ -104,7 +106,9 @@ export const DocumentA4 = ({ doc, cfg, view, viewUrl, verifyUrl }: { doc: Billin
   const wordsAlt = alt ? amountInWords(wordsAmount, cur, alt) : '';
   // One way to pay: a single Bangla QR, with the bank account printed beside it ("Label: value" lines become a table)
   const qr = cfg.qrs[0];
-  const acct = (cfg.bankDetails || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = /^([^:]{1,28}):\s*(.+)$/.exec(l); return m ? { k: m[1], v: m[2] } : { k: '', v: l }; });
+  const acct = labelRows(cfg.bankDetails);
+  const scope = (doc.scope || '').split('\n').map(l => l.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
+  const plan = labelRows(doc.timeline);
   // Paid up to and including this receipt, by its place in the payment history (same-day payments stay apart)
   const upTo = receipt ? doc.payments.findIndex(p => p.id === receipt.id) : -1;
   const paidBefore = receipt ? doc.payments.slice(0, upTo < 0 ? doc.payments.length : upTo + 1).reduce((s, p) => s + p.amount, 0) : 0;
@@ -234,7 +238,7 @@ export const DocumentA4 = ({ doc, cfg, view, viewUrl, verifyUrl }: { doc: Billin
                           {l.renewsOn && <span className="chip renew">↻ Renews {fmtDate(l.renewsOn)}</span>}
                         </div>
                       </td>
-                      <td className="r num">{l.qty}</td>
+                      <td className="r num">{l.qty}{l.unit && <span className="unit">{l.unit}{l.qty !== 1 && !/s$/.test(l.unit) ? 's' : ''}</span>}</td>
                       <td className="r num">{lc.saved > 0 && <span className="strike">{formatAmount(unitList, cur)}</span>}{formatAmount(unitDoc, cur)}</td>
                       <td className="r num">
                         {lc.saved > 0 && <span className="strike">{formatAmount(lc.listAmount, cur)}</span>}
@@ -245,6 +249,19 @@ export const DocumentA4 = ({ doc, cfg, view, viewUrl, verifyUrl }: { doc: Billin
                 })}
               </tbody>
             </table>
+
+            {(scope.length > 0 || plan.length > 0) && (
+              <div className={`plan ${scope.length && plan.length ? 'two' : ''}`}>
+                {scope.length > 0 && <section>
+                  <h5>{E('scope')} {A('scope')}</h5>
+                  <ul>{scope.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                </section>}
+                {plan.length > 0 && <section>
+                  <h5>{E('timeline')} {A('timeline')}</h5>
+                  <ol className="tl">{plan.map((r, i) => <li key={i}><span className="dot">{i + 1}</span>{r.k ? <><b>{r.k}</b><span>{r.v}</span></> : <b>{r.v}</b>}</li>)}</ol>
+                </section>}
+              </div>
+            )}
 
             <div className="bottom">
               <div>
@@ -292,7 +309,8 @@ export const DocumentA4 = ({ doc, cfg, view, viewUrl, verifyUrl }: { doc: Billin
 
         {(receipt || doc.kind === 'quotation') && (
           <div className="terms">
-            <div>{!receipt && termsBlock}</div>
+            {/* The quotation's terms are already printed beside the totals */}
+            <div />
             {signBlock}
           </div>
         )}

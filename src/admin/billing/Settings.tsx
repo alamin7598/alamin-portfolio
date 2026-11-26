@@ -1,9 +1,70 @@
 import React, { useState } from 'react';
-import { ImagePlus, Loader2, Plus, Save, Trash2 } from 'lucide-react';
-import type { BillingConfig, Currency } from '../../../shared/billing';
+import { ArrowDown, ArrowUp, ImagePlus, Loader2, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { DEFAULT_CATALOG, currencyOf, type BillingConfig, type CatalogItem, type Currency } from '../../../shared/billing';
 import { uploadPhoto } from '../mediaAdmin';
-import { Card, Field, btnGhost, btnPrimary, input, label } from '../ui';
-import { billingApi, type Flash } from './shared';
+import { Card, Field, Toggle, btnGhost, btnPrimary, input, label } from '../ui';
+import { MoneyInput, billingApi, type Flash } from './shared';
+
+/** Services and products for the "Add from catalog" picker in quotations and invoices. */
+const CatalogEditor = ({ c, set }: { c: BillingConfig; set: (p: Partial<BillingConfig>) => void }) => {
+  const [open, setOpen] = useState<string | null>(null);
+  const [cat, setCat] = useState('all');
+  const list = c.catalog;
+  const cats = [...new Set(list.map(x => x.category || 'Other'))];
+  const put = (id: string, p: Partial<CatalogItem>) => set({ catalog: list.map(x => (x.id === id ? { ...x, ...p } : x)) });
+  const move = (i: number, by: number) => { const a = [...list]; const [x] = a.splice(i, 1); a.splice(i + by, 0, x); set({ catalog: a }); };
+  const add = () => {
+    const id = `c${Date.now().toString(36)}`;
+    set({ catalog: [...list, { id, category: cat !== 'all' ? cat : cats[0] || 'Other', title: '', price: 0, currency: c.defaultCurrency, active: true }] });
+    setOpen(id);
+  };
+  const missing = DEFAULT_CATALOG.filter(x => !list.some(y => y.id === x.id));
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-1.5">
+        {['all', ...cats].map(x => <button key={x} onClick={() => setCat(x)} className={`rounded-full px-3 py-1 text-xs font-semibold ${cat === x ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-white'}`}>{x === 'all' ? `All (${list.length})` : x}</button>)}
+      </div>
+      <datalist id="cat-groups">{cats.map(x => <option key={x} value={x} />)}</datalist>
+      <ul className="divide-y divide-white/10 rounded-xl border border-white/10">
+        {list.map((x, i) => (cat === 'all' || (x.category || 'Other') === cat) && (
+          <li key={x.id} className="p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(open === x.id ? null : x.id)}>
+                <div className={`truncate text-sm font-semibold ${x.active ? 'text-white' : 'text-slate-500 line-through'}`}>{x.title || 'New item'}</div>
+                <div className="truncate text-xs text-slate-400">{x.category} · {x.price ? `${x.currency} ${(x.price / 100).toLocaleString('en-US')}` : 'price per job'}{x.unit ? ` / ${x.unit}` : ''}{x.yearly ? ' · renews yearly' : ''}</div>
+              </button>
+              <button className="rounded p-1.5 text-slate-400 hover:bg-white/10 disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Up"><ArrowUp size={14} /></button>
+              <button className="rounded p-1.5 text-slate-400 hover:bg-white/10 disabled:opacity-30" disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label="Down"><ArrowDown size={14} /></button>
+              <button className="rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-red-300" onClick={() => confirm(`Remove “${x.title || 'this item'}” from the catalog? Documents that use it keep their lines.`) && set({ catalog: list.filter(y => y.id !== x.id) })} aria-label="Remove"><Trash2 size={14} /></button>
+            </div>
+            {open === x.id && (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Field label="Name (English)"><input className={input} value={x.title} onChange={e => put(x.id, { title: e.target.value })} /></Field>
+                <Field label="নাম (বাংলা)"><input className={input} value={x.titleAlt || ''} onChange={e => put(x.id, { titleAlt: e.target.value })} /></Field>
+                <Field label="Detail printed under the name" className="sm:col-span-2"><input className={input} value={x.detail || ''} onChange={e => put(x.id, { detail: e.target.value })} /></Field>
+                <Field label="Group"><input className={input} list="cat-groups" value={x.category} onChange={e => put(x.id, { category: e.target.value })} /></Field>
+                <div className="grid grid-cols-[90px_minmax(0,1fr)_minmax(0,1fr)] gap-2">
+                  <Field label="Currency"><select className={input} value={x.currency} onChange={e => put(x.id, { currency: e.target.value })}>{c.currencies.map(y => <option key={y.code}>{y.code}</option>)}</select></Field>
+                  <Field label="Price"><MoneyInput value={x.price} currency={currencyOf(x.currency, c.currencies)} onChange={v => put(x.id, { price: v ?? 0 })} placeholder="0 = per job" /></Field>
+                  <Field label="Per"><input className={input} list="bill-units-s" placeholder="—" value={x.unit || ''} onChange={e => put(x.id, { unit: e.target.value || undefined })} /></Field>
+                </div>
+                <div className="flex flex-wrap gap-x-5 gap-y-2 sm:col-span-2">
+                  <Toggle checked={!!x.yearly} onChange={yearly => put(x.id, { yearly })}>Renews every year (adds a renewal reminder)</Toggle>
+                  <Toggle checked={x.active} onChange={active => put(x.id, { active })}>Show in the picker</Toggle>
+                </div>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <datalist id="bill-units-s">{['month', 'year', 'page', 'extension', 'set', 'mailbox', 'design', 'visit', 'hour'].map(u => <option key={u} value={u} />)}</datalist>
+      <div className="flex flex-wrap gap-2">
+        <button className={btnGhost} onClick={add}><Plus size={14} />Add item</button>
+        {missing.length > 0 && <button className={btnGhost} onClick={() => set({ catalog: [...list, ...missing] })}><RotateCcw size={14} />Add the {missing.length} suggested item{missing.length === 1 ? '' : 's'}</button>}
+      </div>
+    </div>
+  );
+};
 
 const Upload = ({ value, onChange, flash, labelText }: { value?: string; onChange: (url: string) => void; flash: Flash; labelText: string }) => {
   const [busy, setBusy] = useState(false);
@@ -86,6 +147,10 @@ export const BillingSettings = ({ cfg, onSaved, flash, site }: { cfg: BillingCon
               placeholder={'Bank: Islami Bank Bangladesh PLC\nAccount name: …\nAccount no: …\nBranch: …\nRouting no: …'} />
           </Field>
         </div>
+      </Card>
+
+      <Card title="Service catalog" action={saveBtn} hint="What you sell, with your usual price. In a quotation or invoice, pick from the list and the line fills itself; you can still change it there. Changing a price here never changes documents already made.">
+        <CatalogEditor c={c} set={set} />
       </Card>
 
       <Card title="Numbers, dates & default text" action={saveBtn}>

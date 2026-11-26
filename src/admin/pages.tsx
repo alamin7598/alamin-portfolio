@@ -423,9 +423,47 @@ const IconSelect = ({ value, onChange }: { value: string; onChange: (v: any) => 
 const setContent = (doc: SiteDocT, update: P['update'], patch: Partial<SiteContent>) => update({ content: { ...doc.content, ...patch } });
 const ResetBtn = ({ onClick }: { onClick: () => void }) => <button className={btnGhost} onClick={() => confirm('Restore the original text for this section?') && onClick()}>Restore defaults</button>;
 
+/**
+ * New or updated built-in services (e.g. a service added in a later version) that the saved list does not
+ * have yet. Nothing changes until the owner taps Add / Update, so their own edits are never overwritten.
+ */
+const SuggestedServices = ({ doc, update }: Pick<P, "doc" | "update">) => {
+  const saved = doc.content.services;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const missing = defaultContent.services.filter(d => !saved.some(s => s.id === d.id));
+  const changed = defaultContent.services.filter(d => { const s = saved.find(x => x.id === d.id); return s && (!same(s.points, d.points) || !same(s.desc, d.desc)); });
+  if (!missing.length && !changed.length) return null;
+  const add = (d: typeof missing[number]) => {
+    // Put it after the service it follows in the built-in list
+    const at = defaultContent.services.findIndex(x => x.id === d.id);
+    const prev = defaultContent.services.slice(0, at).reverse().find(x => saved.some(s => s.id === x.id));
+    const i = prev ? saved.findIndex(s => s.id === prev.id) + 1 : saved.length;
+    setContent(doc, update, { services: [...saved.slice(0, i), d, ...saved.slice(i)] });
+  };
+  return (
+    <Card className="mb-5" title="Suggested from the latest version" hint="Nothing changes until you tap a button, then Save.">
+      <ul className="divide-y divide-white/10">
+        {missing.map(d => (
+          <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+            <div><b className="text-white">{d.title.en}</b> <span className="text-slate-400">· new service</span><div className="text-xs text-slate-400">{d.points.en.join(' · ')}</div></div>
+            <button className={btnPrimary} onClick={() => add(d)}>Add</button>
+          </li>
+        ))}
+        {changed.map(d => (
+          <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+            <div><b className="text-white">{d.title.en}</b> <span className="text-slate-400">· updated description and points</span><div className="text-xs text-slate-400">{d.points.en.join(' · ')}</div></div>
+            <button className={btnGhost} onClick={() => confirm(`Replace the description and bullet points of “${d.title.en}” with the new text? Title, buttons and colour stay as they are.`) && setContent(doc, update, { services: saved.map(s => (s.id === d.id ? { ...s, desc: d.desc, points: d.points } : s)) })}>Use new text</button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+};
+
 export const ServicesPage = ({ doc, update }: P) => (
   <>
     <PageHead title="Services" sub="Cards in the Services section (also used by the quick-enquiry builder)." action={<ResetBtn onClick={() => setContent(doc, update, { services: defaultContent.services })} />} />
+    <SuggestedServices doc={doc} update={update} />
     <Card>
       <ListEditor items={doc.content.services} onChange={services => setContent(doc, update, { services })} addLabel="Add service"
         blank={() => ({ id: 's' + Date.now().toString(36), icon: 'sparkles' as const, accent: 'from-fuchsia-500 to-purple-600', title: { en: '', bn: '' }, desc: { en: '', bn: '' }, points: { en: [], bn: [] } })}

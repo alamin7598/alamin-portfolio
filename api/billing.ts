@@ -2,7 +2,7 @@ import { clientIp, handle, HttpError, json, origin, readBody, type Req, type Res
 import { isConfigured } from './_lib/store.js';
 import { requireAdmin } from './_lib/auth.js';
 import {
-  addPayment, convertQuotation, emailReceipt, deleteClient, deleteDraft, duplicateDoc, issueDoc, listClients, listIndex, loadConfig, loadDoc,
+  addPayment, convertQuotation, emailDocument, emailReceipt, deleteClient, deleteDraft, duplicateDoc, issueDoc, listClients, listIndex, loadConfig, loadDoc,
   publicView, removePayment, saveClient, saveConfig, saveDoc, setQuotationStatus, verifyDocument, voidDoc,
 } from './_lib/billing.js';
 
@@ -56,6 +56,7 @@ export default handle(async (req: Req, res: Res) => {
       const doc = await loadDoc(body?.id);
       return json(res, 200, { emailed: await emailReceipt(doc, String(body?.paymentId || ''), origin(req)) });
     } break;
+    case 'email_doc': if (!get) return json(res, 200, { result: await emailDocument(await loadDoc(body?.id), origin(req)) }); break;
     case 'unpay': if (!get) return json(res, 200, { doc: await removePayment(body?.id, body?.paymentId) }); break;
     case 'void': if (!get) return json(res, 200, { doc: await voidDoc(body?.id, body?.reason) }); break;
     case 'delete': if (!get) { await deleteDraft(body?.id); return json(res, 200, { ok: true }); } break;
