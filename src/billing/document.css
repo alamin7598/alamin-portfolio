@@ -142,3 +142,12 @@
   @page { size: A4; margin: 0; }
   .ab-doc { box-shadow: none !important; }
 }
+
+/* print: only the chosen document goes to the printer / "Save as PDF" */
+.ab-print-root { display: none; }
+@media print {
+  html.ab-printing, html.ab-printing body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+  html.ab-printing body > *:not(.ab-print-root) { display: none !important; }
+  html.ab-printing .ab-print-root { display: block !important; }
+  html.ab-printing .ab-print-root .ab-doc { break-after: page; }
+}

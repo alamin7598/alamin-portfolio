@@ -1,0 +1,65 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { AdminError } from '../api';
+import { currencyOf, toMajor, toMinor, type BillingConfig, type BillingDoc, type Currency } from '../../../shared/billing';
+import { input } from '../ui';
+
+export type Flash = (k: 'ok' | 'err', t: string) => void;
+export type Client = { id: string; name: string; company?: string; phone?: string; email?: string; address?: string; country?: string; currency?: string; alt?: 'bn' | 'ar' | ''; notes?: string; createdAt: string };
+export type Summary = {
+  id: string; kind: 'invoice' | 'quotation'; number: string | null; status: string; clientId: string; clientName: string;
+  currency: string; total: number; paid: number; issueDate: string | null; dueDate: string | null; title: string; updatedAt: string;
+  renewals: { title: string; date: string }[];
+};
+
+/** Calls /api/billing (same login cookie and CSRF header as the rest of the dashboard). */
+export const billingApi = async <T = any,>(action: string, body?: unknown, query = ''): Promise<T> => {
+  const post = body !== undefined;
+  const r = await fetch(`/api/billing?action=${action}${query}`, {
+    method: post ? 'POST' : 'GET',
+    credentials: 'same-origin',
+    headers: { 'X-Requested-With': 'portfolio-admin', ...(post ? { 'Content-Type': 'application/json' } : {}) },
+    body: post ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new AdminError(j.error || `Request failed (${r.status})`, j.code, r.status);
+  return j as T;
+};
+
+export const publicLink = (d: Pick<BillingDoc, 'id' | 'token'>) => `${window.location.origin}/i/${d.id}.${d.token}`;
+
+export const fmtDate = (ymd?: string | null) => (ymd ? new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ymd.slice(0, 10)}T00:00:00Z`)) : '—');
+export const today = () => new Date().toISOString().slice(0, 10);
+export const daysUntil = (ymd: string) => Math.round((Date.parse(`${ymd}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86_400_000);
+
+export const STATUS_LABEL: Record<string, { label: string; tone: 'slate' | 'green' | 'red' | 'amber' | 'fuchsia' }> = {
+  draft: { label: 'Draft', tone: 'slate' },
+  issued: { label: 'Unpaid', tone: 'amber' },
+  partially_paid: { label: 'Partly paid', tone: 'fuchsia' },
+  paid: { label: 'Paid', tone: 'green' },
+  void: { label: 'Void', tone: 'slate' },
+  sent: { label: 'Sent', tone: 'fuchsia' },
+  accepted: { label: 'Accepted', tone: 'green' },
+  rejected: { label: 'Declined', tone: 'red' },
+  converted: { label: 'Invoiced', tone: 'green' },
+};
+export const isOverdue = (s: Pick<Summary, 'kind' | 'status' | 'dueDate'>) => s.kind === 'invoice' && (s.status === 'issued' || s.status === 'partially_paid') && !!s.dueDate && daysUntil(s.dueDate) < 0;
+
+/** A money field typed in major units (35,000.50) and kept in minor units. */
+export const MoneyInput = ({ value, currency, onChange, placeholder, className = '' }: { value: number | undefined; currency: Currency; onChange: (minor: number | undefined) => void; placeholder?: string; className?: string }) => {
+  const shown = value === undefined ? '' : String(toMajor(value, currency));
+  const [text, setText] = useState(shown);
+  const last = useRef(value);
+  useEffect(() => { if (value !== last.current) { setText(shown); last.current = value; } }, [value, shown]);
+  return (
+    <input className={`${input} text-right tabular-nums ${className}`} inputMode="decimal" placeholder={placeholder} value={text}
+      onChange={e => {
+        const t = e.target.value.replace(/[^\d.]/g, '');
+        setText(t);
+        const v = t === '' ? undefined : toMinor(Number(t), currency);
+        last.current = v;
+        onChange(v);
+      }} />
+  );
+};
+
+export const curOf = (code: string, cfg: BillingConfig) => currencyOf(code, cfg.currencies);

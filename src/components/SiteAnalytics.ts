@@ -3,7 +3,8 @@ import { isGaId } from '../../shared/legal';
 
 declare global { interface Window { dataLayer?: unknown[]; gtag?: (...a: unknown[]) => void; [k: `ga-disable-${string}`]: boolean } }
 
-const inAdmin = () => window.location.hash.startsWith('#admin');
+/** Never count the dashboard or private document links (their address holds a secret). */
+const inAdmin = () => window.location.hash.startsWith('#admin') || window.location.pathname.startsWith('/i/');
 
 /**
  * Google Analytics 4, switched on by a measurement ID in the dashboard (Hero & contact → Visitor statistics).

@@ -1,8 +1,9 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { ConflictError, createDoc, deleteDoc, getDoc, getDocForUpdate, listDocs, putDoc } from './store.js';
 import { HttpError } from './http.js';
+import { loadSiteDoc } from './booking.js';
 import {
-  DEFAULT_BILLING, computeTotals, formatDocNumber, mergeBilling, paymentStatus,
+  DEFAULT_BILLING, DEFAULT_CURRENCIES, computeTotals, formatDocNumber, mergeBilling, paymentStatus,
   type BillingConfig, type BillingDoc, type Currency, type Line, type NumberScope, type Party, type Payment,
 } from '../../shared/billing.js';
 
@@ -52,21 +53,36 @@ const update = async <T>(path: string, fallback: T, fn: (cur: T) => T): Promise<
 
 /* ------------------------------------------------------------------ settings */
 
-export const loadConfig = async (): Promise<BillingConfig> => mergeBilling((await getDoc<Partial<BillingConfig>>(CONFIG))?.data);
+export const loadConfig = async (): Promise<BillingConfig> => {
+  const cfg = mergeBilling((await getDoc<Partial<BillingConfig>>(CONFIG))?.data);
+  const c = cfg.company;
+  if (!c.phone || !c.email || !c.address || !c.website) {
+    // Until billing settings are saved, documents use the contact details from the site's settings.
+    const s = (await loadSiteDoc().catch(() => null))?.data.settings || {};
+    cfg.company = { ...c, phone: c.phone || s.phone || '', email: c.email || s.email || '', address: c.address || s.address || '', website: c.website || s.website || '' };
+  }
+  return cfg;
+};
 
 const cleanCurrency = (c: any): Currency | null => {
   const code = clean(c?.code, 3).toUpperCase();
   if (!/^[A-Z]{3}$/.test(code)) return null;
-  const pair = (v: any, a: string, b: string): [string, string] => [clean(v?.[0], 40) || a, clean(v?.[1], 40) || b];
+  const known = DEFAULT_CURRENCIES.find(x => x.code === code); // missing parts of BDT / USD / QAR fall back to the built-in ones
+  const pair = (v: any, d: [string, string]): [string, string] => [clean(v?.[0], 40) || d[0], clean(v?.[1], 40) || d[1]];
   return {
-    code, symbol: clean(c?.symbol, 6) || code, decimals: int(c?.decimals, 0, 3, 2),
-    name: { en: clean(c?.name?.en, 60) || code, bn: clean(c?.name?.bn, 60) || code, ar: clean(c?.name?.ar, 60) || undefined },
-    words: { en: pair(c?.words?.en, code, 'cents'), bn: pair(c?.words?.bn, code, 'সেন্ট') },
+    code, symbol: clean(c?.symbol, 6) || known?.symbol || code, decimals: int(c?.decimals, 0, 3, known?.decimals ?? 2),
+    name: { en: clean(c?.name?.en, 60) || known?.name.en || code, bn: clean(c?.name?.bn, 60) || known?.name.bn || code, ar: clean(c?.name?.ar, 60) || known?.name.ar },
+    words: { en: pair(c?.words?.en, known?.words.en || [code, 'cents']), bn: pair(c?.words?.bn, known?.words.bn || [code, 'সেন্ট']) },
   };
 };
 
-export const saveConfig = async (body: any): Promise<BillingConfig> => {
+export const saveConfig = async (input: any): Promise<BillingConfig> => {
   const d = DEFAULT_BILLING;
+  // Parts the request leaves out keep their current values (only what is sent changes).
+  const cur = mergeBilling((await getDoc<Partial<BillingConfig>>(CONFIG))?.data);
+  const i = input && typeof input === 'object' ? input : {};
+  const body = { ...cur, ...i, company: { ...cur.company, ...(i.company || {}) }, fx: { ...cur.fx, ...(i.fx || {}), rates: { ...cur.fx.rates, ...(i.fx?.rates || {}) } },
+    prefixes: { ...cur.prefixes, ...(i.prefixes || {}) }, terms: { ...cur.terms, ...(i.terms || {}) }, tax: { ...cur.tax, ...(i.tax || {}) } };
   const currencies = (Array.isArray(body?.currencies) ? body.currencies : d.currencies).map(cleanCurrency).filter(Boolean).slice(0, 20) as Currency[];
   if (!currencies.some(c => c.code === 'BDT')) currencies.unshift(d.currencies[0]);
   const rates: Record<string, number> = {};
