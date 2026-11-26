@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Ban, Check, Copy, CopyPlus, FileText, Link2, Loader2, Mail, MessageCircle, Pencil, Printer, Receipt, Trash2, X } from 'lucide-react';
-import { computeTotals, money, waNumber, type BillingConfig, type BillingDoc, type Payment } from '../../../shared/billing';
+import { activePackage, computeTotals, docLang, money, stagePlan, waNumber, type BillingConfig, type BillingDoc, type Payment } from '../../../shared/billing';
 import { DocumentA4 } from '../../billing/DocumentA4';
 import { usePrint } from '../../billing/print';
 import { FitA4 } from '../../billing/PublicDoc';
@@ -33,10 +33,24 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
   const phone = waNumber(d.client.phone);
   const wa = (text: string) => `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
   const kindWord = d.kind === 'invoice' ? 'invoice' : 'quotation';
-  const bn = d.alt === 'bn';
-  const msg = d.kind === 'invoice'
-    ? `Assalamu alaikum ${d.client.name},\nYour invoice ${d.number}${d.project?.title ? ` for ${d.project.title}` : ''}: ${money(t.total, cur)}${t.paid > 0 ? `, balance ${money(Math.max(0, t.balance), cur)}` : ''}${d.dueDate ? `, due ${fmtDate(d.dueDate)}` : ''}.\nView & download PDF: ${link}${bn ? `\n\nআসসালামু আলাইকুম, আপনার ইনভয়েস ${d.number} এর লিংক উপরে দেওয়া হলো। বাংলা কিউআর স্ক্যান করে পরিশোধ করতে পারবেন।` : ''}`
-    : `Assalamu alaikum ${d.client.name},\nOur quotation ${d.number}${d.project?.title ? ` for ${d.project.title}` : ''}: ${money(t.total, cur)}${d.dueDate ? `, valid until ${fmtDate(d.dueDate)}` : ''}.\nView & download PDF: ${link}${bn ? `\n\nআসসালামু আলাইকুম, আপনার কোটেশন ${d.number} এর লিংক উপরে দেওয়া হলো। কোনো প্রশ্ন থাকলে জানাবেন।` : ''}`;
+  const lang = docLang(d.alt);
+  const m = (x: number) => money(x, cur, { bn: lang === 'bn' });
+  const plan = stagePlan(d.schedule, t.total, d.kind === 'invoice' ? t.paid : 0);
+  const pkg = activePackage(d);
+  const proj = d.project?.title || '';
+  /** The message to the client, written in the document's language only. */
+  const msg = (() => {
+    const due = d.dueDate ? fmtDate(d.dueDate) : '';
+    if (lang === 'bn') return d.kind === 'invoice'
+      ? `আসসালামু আলাইকুম ${d.client.name},\nআপনার ইনভয়েস ${d.number}${proj ? ` (${proj})` : ''}: মোট ${m(t.total)}${t.paid > 0 ? `, বাকি ${m(Math.max(0, t.balance))}` : ''}${plan.next ? `, এখন পরিশোধযোগ্য ${m(plan.next.remaining)}` : ''}${due ? `, শেষ তারিখ ${due}` : ''}।\nদেখুন ও PDF ডাউনলোড করুন: ${link}\nইনভয়েসের বাংলা QR স্ক্যান করে পরিশোধ করতে পারবেন।`
+      : `আসসালামু আলাইকুম ${d.client.name},\nআমাদের কোটেশন ${d.number}${proj ? ` (${proj})` : ''}: মোট ${m(t.total)}${due ? `, মেয়াদ ${due} পর্যন্ত` : ''}।\nদেখুন, প্যাকেজ বেছে নিন ও অনলাইনে গ্রহণ করুন: ${link}`;
+    if (lang === 'ar') return d.kind === 'invoice'
+      ? `السلام عليكم ${d.client.name}،\nفاتورتكم ${d.number}${proj ? ` (${proj})` : ''}: الإجمالي ${m(t.total)}${t.paid > 0 ? `، المتبقي ${m(Math.max(0, t.balance))}` : ''}${due ? `، تاريخ الاستحقاق ${due}` : ''}.\nللعرض وتنزيل PDF: ${link}`
+      : `السلام عليكم ${d.client.name}،\nعرض السعر ${d.number}${proj ? ` (${proj})` : ''}: الإجمالي ${m(t.total)}${due ? `، صالح حتى ${due}` : ''}.\nللعرض والموافقة عبر الإنترنت: ${link}`;
+    return d.kind === 'invoice'
+      ? `Assalamu alaikum ${d.client.name},\nYour invoice ${d.number}${proj ? ` for ${proj}` : ''}: ${m(t.total)}${t.paid > 0 ? `, balance ${m(Math.max(0, t.balance))}` : ''}${plan.next ? `, due now ${m(plan.next.remaining)}` : ''}${due ? `, due ${due}` : ''}.\nView & download PDF: ${link}`
+      : `Assalamu alaikum ${d.client.name},\nOur quotation ${d.number}${proj ? ` for ${proj}` : ''}: ${m(t.total)}${due ? `, valid until ${due}` : ''}.\nView, choose a package and accept online: ${link}`;
+  })();
   const emailDoc = () => act('maildoc', async () => {
     const r = await billingApi<{ result: string }>('email_doc', { id: d.id });
     const why: Record<string, string> = {
@@ -62,9 +76,15 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
     const paid = d.payments.slice(0, upTo + 1).reduce((s2, x) => s2 + x.amount, 0);
     const due = Math.max(0, t.total - paid);
     const rl = `${link}?r=${encodeURIComponent(p.id)}`;
+    if (lang === 'bn') return p.amount < 0
+      ? `আসসালামু আলাইকুম ${d.client.name}, ইনভয়েস ${d.number} এর ${m(-p.amount)} ফেরত দেওয়া হয়েছে। রসিদ ${p.number}: ${rl}`
+      : `আসসালামু আলাইকুম ${d.client.name}, ধন্যবাদ — ইনভয়েস ${d.number} এর জন্য ${m(p.amount)} পেয়েছি। ${due > 0 ? `বাকি: ${m(due)}।` : 'ইনভয়েস সম্পূর্ণ পরিশোধিত।'} রসিদ ${p.number}: ${rl}`;
+    if (lang === 'ar') return p.amount < 0
+      ? `السلام عليكم ${d.client.name}، أعدنا ${m(-p.amount)} من الفاتورة ${d.number}. الإيصال ${p.number}: ${rl}`
+      : `السلام عليكم ${d.client.name}، شكراً لكم — استلمنا ${m(p.amount)} للفاتورة ${d.number}. ${due > 0 ? `المتبقي: ${m(due)}.` : 'تم سداد الفاتورة بالكامل.'} الإيصال ${p.number}: ${rl}`;
     return p.amount < 0
-      ? `Assalamu alaikum ${d.client.name}, we have refunded ${money(-p.amount, cur)} for invoice ${d.number}. Receipt ${p.number}: ${rl}`
-      : `Assalamu alaikum ${d.client.name}, thank you — we received ${money(p.amount, cur)} for invoice ${d.number}. ${due > 0 ? `Remaining: ${money(due, cur)}.` : 'The invoice is now paid in full.'} Receipt ${p.number}: ${rl}`;
+      ? `Assalamu alaikum ${d.client.name}, we have refunded ${m(-p.amount)} for invoice ${d.number}. Receipt ${p.number}: ${rl}`
+      : `Assalamu alaikum ${d.client.name}, thank you — we received ${m(p.amount)} for invoice ${d.number}. ${due > 0 ? `Remaining: ${m(due)}.` : 'The invoice is now paid in full.'} Receipt ${p.number}: ${rl}`;
   };
   const emailOne = (p: Payment) => act('mail', async () => {
     const r = await billingApi<{ emailed: boolean }>('email_receipt', { id: d.id, paymentId: p.id });
@@ -109,6 +129,13 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
 
           {d.kind === 'quotation' && d.status !== 'draft' && (
             <Card title="Client's answer">
+              {d.acceptance && (
+                <div className="mb-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
+                  Accepted online by <b>{d.acceptance.name}</b> · {fmtDate(d.acceptance.at)}{pkg ? <> · package <b>{pkg.name}</b></> : null}
+                  {d.addons?.length ? <div className="text-xs">Add-ons: {d.lines.filter(l => d.addons!.includes(l.id)).map(l => l.title).join(', ')}</div> : null}
+                  {d.acceptance.note && <div className="mt-1 text-xs italic">“{d.acceptance.note}”</div>}
+                </div>
+              )}
               {d.status === 'converted' ? <p className="text-sm text-emerald-300">Turned into an invoice.</p> : (
                 <div className="flex flex-wrap gap-2">
                   <button className={btnPrimary} disabled={!!busy} onClick={() => act('convert', async () => { const inv = await call('convert', { id: d.id }); onOpen(inv); }, 'Draft invoice created from the quotation.')}><FileText size={14} />Accepted → make invoice</button>
@@ -138,6 +165,18 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
                         {d.client.email && <button className={btnGhost} disabled={!!busy} onClick={() => emailOne(p)} aria-label="Email again"><Mail size={14} /></button>}
                         <button className="rounded p-2 text-slate-400 hover:bg-white/10 hover:text-red-300" aria-label="Remove" onClick={() => confirm(`Remove ${p.number}? Use this only for a mistake — for money returned, record a refund.`) && act('unpay', () => call('unpay', { id: d.id, paymentId: p.id }), 'Removed.')}><Trash2 size={14} /></button>
                       </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {plan.rows.length > 0 && (
+                <ul className="mb-4 space-y-1.5 text-sm">
+                  {plan.rows.map((r, i) => (
+                    <li key={r.stage.id} className="flex flex-wrap items-center gap-2">
+                      <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${r.paid ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-slate-300'}`}>{i + 1}</span>
+                      <span className="text-slate-200">{r.stage.label}</span><span className="text-slate-500">{r.stage.percent}% · {money(r.amount, cur)}</span>
+                      {r.paid ? <span className="ml-auto text-xs font-bold text-emerald-300">Paid ✓</span>
+                        : d.status !== 'void' && <button className="ml-auto rounded-full bg-fuchsia-600/80 px-3 py-1 text-xs font-bold text-white hover:bg-fuchsia-600" onClick={() => setPay({ amount: r.remaining, method: cfg.methods.find(x => x.active)?.label || 'Bank transfer', reference: '', date: today(), note: r.stage.label, refund: false, notify: true })}>Record {money(r.remaining, cur)}</button>}
                     </li>
                   ))}
                 </ul>

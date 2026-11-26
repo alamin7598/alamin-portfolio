@@ -33,6 +33,8 @@ export type Line = {
   /** Same text in the document's second language (Bangla or Arabic). */
   titleAlt?: string;
   detail?: string;
+  /** Detail in the document's language (Bangla or Arabic). */
+  detailAlt?: string;
   category?: string;
   qty: number;
   /** Price per unit after any discount, in minor units of `priceCurrency`. 0 = complimentary. */
@@ -47,7 +49,18 @@ export type Line = {
   renewsOn?: string;
   /** Unit printed after the quantity: month, year, page, extension … */
   unit?: string;
+  /** Add-on the client may choose: not in the total unless it is in `addons`. */
+  optional?: boolean;
 };
+
+/** A package in a quotation (Basic / Standard / Premium). Lines in no package belong to every package. */
+export type Pkg = { id: string; name: string; nameAlt?: string; note?: string; lineIds: string[]; recommended?: boolean };
+
+/** One step of the payment plan (advance, after demo, on handover …). */
+export type Stage = { id: string; label: string; labelAlt?: string; percent: number; when?: string };
+
+/** The client's "I accept" on the quotation link. */
+export type Acceptance = { name: string; at: string; packageId?: string; addons?: string[]; note?: string };
 
 export type Payment = {
   id: string;
@@ -102,6 +115,14 @@ export type BillingDoc = {
   scope?: string;
   /** Delivery plan: one step per line, "Step: when" (printed as a table). */
   timeline?: string;
+  /** Quotation packages; the total follows `chosenPackage` (else the recommended one, else the first). */
+  packages?: Pkg[];
+  chosenPackage?: string;
+  /** Optional lines the client chose (their ids). */
+  addons?: string[];
+  /** Payment plan in percent of the total. */
+  schedule?: Stage[];
+  acceptance?: Acceptance;
   payments: Payment[];
   token: string;            // secret for the client's link
   quotationId?: string;
@@ -150,6 +171,22 @@ export type LineCalc = {
   complimentary: boolean;  // price 0 with an original price shown
   converted?: { from: Currency; foreign: number; rate: number; fee: number }; // foreign-priced lines
   ok: boolean;             // false when a needed rate is missing
+  included: boolean;       // counts in the total (not an unchosen add-on or another package's line)
+};
+
+type PkgFields = Pick<BillingDoc, 'packages' | 'chosenPackage' | 'addons'>;
+const livePackages = (doc: Partial<PkgFields>) => (doc.packages || []).filter(p => p.lineIds.length);
+/** The package the total is shown for: chosen, else recommended, else the first. */
+export const activePackage = (doc: Partial<PkgFields>): Pkg | null => {
+  const pk = livePackages(doc);
+  return pk.find(p => p.id === doc.chosenPackage) || pk.find(p => p.recommended) || pk[0] || null;
+};
+/** Whether a line counts in the total. */
+export const lineIncluded = (doc: Partial<PkgFields>, l: Line): boolean => {
+  if (l.optional) return !!doc.addons?.includes(l.id);
+  const pk = livePackages(doc);
+  if (!pk.length || !pk.some(p => p.lineIds.includes(l.id))) return true;
+  return !!activePackage(doc)?.lineIds.includes(l.id);
 };
 
 export const lineCalc = (l: Line, doc: Pick<BillingDoc, 'currency' | 'fx'>, list?: Currency[]): LineCalc => {
@@ -170,6 +207,7 @@ export const lineCalc = (l: Line, doc: Pick<BillingDoc, 'currency' | 'fx'>, list
     complimentary: (Number(l.price) || 0) === 0 && (l.listPrice || 0) > 0,
     converted: conv,
     ok,
+    included: true,
   };
 };
 
@@ -189,11 +227,12 @@ export type Totals = {
   missingRates: string[];
 };
 
-export const computeTotals = (doc: Pick<BillingDoc, 'currency' | 'fx' | 'lines' | 'discount' | 'tax' | 'payments'>, list?: Currency[]): Totals => {
+export const computeTotals = (doc: Pick<BillingDoc, 'currency' | 'fx' | 'lines' | 'discount' | 'tax' | 'payments'> & Partial<PkgFields>, list?: Currency[]): Totals => {
   const cur = currencyOf(doc.currency, list);
-  const lines = doc.lines.map(l => lineCalc(l, doc, list));
-  const subtotal = lines.reduce((s, l) => s + l.amount, 0);
-  const listTotal = lines.reduce((s, l) => s + l.listAmount, 0);
+  const lines = doc.lines.map(l => ({ ...lineCalc(l, doc, list), included: lineIncluded(doc, l) }));
+  const inc = lines.filter(l => l.included);
+  const subtotal = inc.reduce((s, l) => s + l.amount, 0);
+  const listTotal = inc.reduce((s, l) => s + l.listAmount, 0);
   const d = doc.discount || { type: 'amount', value: 0 };
   const discount = Math.min(subtotal, Math.max(0, d.type === 'percent' ? Math.round(subtotal * (Number(d.value) || 0) / 100) : Math.round(Number(d.value) || 0)));
   const taxable = subtotal - discount;
@@ -205,7 +244,7 @@ export const computeTotals = (doc: Pick<BillingDoc, 'currency' | 'fx' | 'lines' 
   doc.lines.forEach((l, i) => { if (!lines[i].ok) missing.add(l.priceCurrency || doc.currency); });
   if (cur.code !== BDT && !doc.fx.rates[cur.code]) missing.add(cur.code);
   return {
-    lines, subtotal, listTotal, lineSavings: lines.reduce((s, l) => s + l.saved, 0), discount, taxable, tax, total, paid,
+    lines, subtotal, listTotal, lineSavings: inc.reduce((s, l) => s + l.saved, 0), discount, taxable, tax, total, paid,
     balance: total - paid,
     bdtTotal: bdt !== null && Number.isFinite(bdt) ? bdt : null,
     missingRates: [...missing].filter(c => c !== BDT),
@@ -328,6 +367,7 @@ export type CatalogItem = {
   title: string;
   titleAlt?: string;
   detail?: string;
+  detailAlt?: string;
   /** Price per unit in minor units of `currency` (0 = price agreed per job). */
   price: number;
   currency: string;
@@ -335,38 +375,48 @@ export type CatalogItem = {
   unit?: string;
   /** Renews every year (domains, hosting): the line gets a renewal date one year after issue. */
   yearly?: boolean;
+  /** Paid with your own card abroad (AI tools, subscriptions): billed at the card rate plus the card fee. */
+  cardPurchase?: boolean;
   active: boolean;
 };
 
 const tk = (n: number) => n * 100; // whole taka → poisha
-const item = (id: string, category: string, title: string, titleAlt: string, price: number, detail = '', unit = '', yearly = false): CatalogItem =>
-  ({ id, category, title, titleAlt, detail: detail || undefined, price: tk(price), currency: 'BDT', unit: unit || undefined, yearly: yearly || undefined, active: true });
+const item = (id: string, category: string, title: string, titleAlt: string, price: number, detail: [string, string] | '' = '', unit = '', yearly = false): CatalogItem =>
+  ({ id, category, title, titleAlt, detail: detail ? detail[0] : undefined, detailAlt: detail ? detail[1] : undefined, price: tk(price), currency: 'BDT', unit: unit || undefined, yearly: yearly || undefined, active: true });
+
+const usd = (id: string, title: string, titleAlt: string, price: number, detail: [string, string], unit = ''): CatalogItem =>
+  ({ id, category: 'Tools & AI subscriptions', title, titleAlt, detail: detail[0], detailAlt: detail[1], price: price * 100, currency: 'USD', unit: unit || undefined, cardPurchase: true, active: true });
 
 /**
  * Starting catalog: suggested Bangladesh market prices (BDT, late 2026). Edit or delete anything under
  * Billing → Settings → Service catalog; documents keep the price they were made with.
  */
 export const DEFAULT_CATALOG: CatalogItem[] = [
-  item('web-site', 'Website', 'Website design & development (bilingual, admin panel)', 'ওয়েবসাইট ডিজাইন ও ডেভেলপমেন্ট (বাংলা-ইংরেজি, অ্যাডমিন প্যানেল)', 35000, 'Up to 10 pages: home, about, admission, notices, gallery, contact. Mobile-friendly, SEO-ready.'),
+  item('web-site', 'Website', 'Website design & development (bilingual, admin panel)', 'ওয়েবসাইট ডিজাইন ও ডেভেলপমেন্ট (বাংলা-ইংরেজি, অ্যাডমিন প্যানেল)', 35000, ['Up to 10 pages: home, about, admission, notices, gallery, contact. Mobile-friendly, SEO-ready.', 'সর্বোচ্চ ১০টি পেজ: হোম, পরিচিতি, ভর্তি, নোটিশ, গ্যালারি, যোগাযোগ। মোবাইল-বান্ধব, SEO-প্রস্তুত।']),
   item('web-page', 'Website', 'Extra page', 'অতিরিক্ত পেজ', 2000, '', 'page'),
-  item('web-domain', 'Website', 'Domain registration (.com)', 'ডোমেইন রেজিস্ট্রেশন (.com)', 1800, 'Registered in the client’s name.', 'year', true),
+  item('web-domain', 'Website', 'Domain registration (.com)', 'ডোমেইন রেজিস্ট্রেশন (.com)', 1800, ['Registered in the client’s name.', 'ক্লায়েন্টের নিজের নামে রেজিস্ট্রেশন।'], 'year', true),
   item('web-hosting', 'Website', 'Website hosting with SSL & daily backup', 'হোস্টিং, এসএসএল ও দৈনিক ব্যাকআপ', 6000, '', 'year', true),
-  item('web-care', 'Website', 'Website maintenance & updates', 'ওয়েবসাইট রক্ষণাবেক্ষণ ও আপডেট', 2000, 'Content updates, security patches, monitoring.', 'month'),
-  item('acc-system', 'Accounts system', 'Accounts & fee management system', 'হিসাব ও ফি ব্যবস্থাপনা সিস্টেম', 45000, 'Student fees, income & expense, receipts, due list, monthly reports.'),
+  item('web-care', 'Website', 'Website maintenance & updates', 'ওয়েবসাইট রক্ষণাবেক্ষণ ও আপডেট', 2000, ['Content updates, security patches, monitoring.', 'কনটেন্ট আপডেট, সিকিউরিটি আপডেট ও নিয়মিত পর্যবেক্ষণ।'], 'month'),
+  item('acc-system', 'Accounts system', 'Accounts & fee management system', 'হিসাব ও ফি ব্যবস্থাপনা সিস্টেম', 45000, ['Student fees, income & expense, receipts, due list, monthly reports.', 'ছাত্রদের ফি, আয়-ব্যয়, রসিদ, বকেয়া তালিকা ও মাসিক রিপোর্ট।']),
   item('acc-sms', 'Accounts system', 'SMS notifications setup (fees due, receipts)', 'এসএমএস নোটিফিকেশন সেটআপ (বকেয়া, রসিদ)', 5000),
-  item('acc-train', 'Accounts system', 'Staff training & handover', 'স্টাফ প্রশিক্ষণ ও হস্তান্তর', 3000, 'On-site or online, with a written guide.'),
-  item('pbx-setup', 'Telephone (IP-PBX)', 'IP-PBX telephone system design & setup', 'আইপি-পিবিএক্স টেলিফোন সিস্টেম ডিজাইন ও সেটআপ', 25000, 'Extensions, welcome menu (IVR), call routing, voicemail and call recording.'),
-  item('pbx-sub', 'Telephone (IP-PBX)', 'IP telephony subscription (arranged from provider)', 'আইপি টেলিফোনি সাবস্ক্রিপশন (সরবরাহকারী থেকে)', 1500, 'Number and call package from a licensed provider, configured for your office.', 'month'),
+  item('acc-train', 'Accounts system', 'Staff training & handover', 'স্টাফ প্রশিক্ষণ ও হস্তান্তর', 3000, ['On-site or online, with a written guide.', 'সরাসরি বা অনলাইনে, লিখিত গাইডসহ।']),
+  item('pbx-setup', 'Telephone (IP-PBX)', 'IP-PBX telephone system design & setup', 'আইপি-পিবিএক্স টেলিফোন সিস্টেম ডিজাইন ও সেটআপ', 25000, ['Extensions, welcome menu (IVR), call routing, voicemail and call recording.', 'এক্সটেনশন, ওয়েলকাম মেনু (IVR), কল রাউটিং, ভয়েসমেইল ও কল রেকর্ডিং।']),
+  item('pbx-sub', 'Telephone (IP-PBX)', 'IP telephony subscription (arranged from provider)', 'আইপি টেলিফোনি সাবস্ক্রিপশন (সরবরাহকারী থেকে)', 1500, ['Number and call package from a licensed provider, configured for your office.', 'লাইসেন্সধারী সরবরাহকারীর নম্বর ও কল প্যাকেজ, আপনার অফিসের জন্য কনফিগার করা।'], 'month'),
   item('pbx-ext', 'Telephone (IP-PBX)', 'Extension setup (desk phone or mobile app)', 'এক্সটেনশন সেটআপ (ডেস্ক ফোন বা মোবাইল অ্যাপ)', 500, '', 'extension'),
   item('pbx-phone', 'Telephone (IP-PBX)', 'IP desk phone (supply & install)', 'আইপি ডেস্ক ফোন (সরবরাহ ও স্থাপন)', 4500, '', 'set'),
-  item('soc-setup', 'Social & security', 'Social accounts setup & management system', 'সোশ্যাল অ্যাকাউন্ট সেটআপ ও ব্যবস্থাপনা', 8000, 'Facebook page, YouTube, WhatsApp Business: roles, access and posting plan.'),
-  item('soc-audit', 'Social & security', 'Account security check', 'অ্যাকাউন্ট সিকিউরিটি চেক', 5000, 'Two-step verification, recovery details, admin access review on every account.'),
-  item('soc-manage', 'Social & security', 'Social media management', 'সোশ্যাল মিডিয়া ব্যবস্থাপনা', 6000, '12 designed posts a month and page moderation.', 'month'),
-  item('adm-central', 'Admin & IT', 'One admin account for all services', 'সব সার্ভিস এক অ্যাডমিন অ্যাকাউন্টে', 10000, 'Domain, hosting, email, social and telephone under the institution’s own owner account, with a written access record.'),
-  item('adm-email', 'Admin & IT', 'Business email setup', 'অফিসিয়াল ইমেইল সেটআপ', 500, 'Google Workspace or Zoho.', 'mailbox'),
+  item('soc-setup', 'Social & security', 'Social accounts setup & management system', 'সোশ্যাল অ্যাকাউন্ট সেটআপ ও ব্যবস্থাপনা', 8000, ['Facebook page, YouTube, WhatsApp Business: roles, access and posting plan.', 'ফেসবুক পেজ, ইউটিউব, হোয়াটসঅ্যাপ বিজনেস: দায়িত্ব, অ্যাক্সেস ও পোস্টিং পরিকল্পনা।']),
+  item('soc-audit', 'Social & security', 'Account security check', 'অ্যাকাউন্ট সিকিউরিটি চেক', 5000, ['Two-step verification, recovery details, admin access review on every account.', 'প্রতিটি অ্যাকাউন্টে টু-স্টেপ ভেরিফিকেশন, রিকভারি তথ্য ও অ্যাডমিন অ্যাক্সেস যাচাই।']),
+  item('soc-manage', 'Social & security', 'Social media management', 'সোশ্যাল মিডিয়া ব্যবস্থাপনা', 6000, ['12 designed posts a month and page moderation.', 'মাসে ১২টি ডিজাইন করা পোস্ট ও পেজ পরিচালনা।'], 'month'),
+  item('adm-central', 'Admin & IT', 'One admin account for all services', 'সব সার্ভিস এক অ্যাডমিন অ্যাকাউন্টে', 10000, ['Domain, hosting, email, social and telephone under the institution’s own owner account, with a written access record.', 'ডোমেইন, হোস্টিং, ইমেইল, সোশ্যাল ও টেলিফোন প্রতিষ্ঠানের নিজের মালিকানা অ্যাকাউন্টে, লিখিত অ্যাক্সেস রেকর্ডসহ।']),
+  item('adm-email', 'Admin & IT', 'Business email setup', 'অফিসিয়াল ইমেইল সেটআপ', 500, ['Google Workspace or Zoho.', 'Google Workspace বা Zoho।'], 'mailbox'),
   item('adm-support', 'Admin & IT', 'IT support', 'আইটি সাপোর্ট', 1500, '', 'visit'),
   item('des-logo', 'Design', 'Logo & brand kit', 'লোগো ও ব্র্যান্ড কিট', 6000),
   item('des-post', 'Design', 'Banner / social post design', 'ব্যানার / সোশ্যাল পোস্ট ডিজাইন', 800, '', 'design'),
+  // Costs paid for the client's project with your own card, billed at cost (USD → BDT at the card rate + card fee)
+  usd('tool-ai-api', 'AI API usage for this project (Google Gemini / OpenAI)', 'এই প্রকল্পের জন্য AI API ব্যবহার (Google Gemini / OpenAI)', 15, ['Actual usage, billed at cost.', 'প্রকৃত ব্যবহার অনুযায়ী, খরচের দামে।']),
+  usd('tool-claude-max', 'Claude Max subscription (used for this project)', 'Claude Max সাবস্ক্রিপশন (এই প্রকল্পে ব্যবহৃত)', 100, ['AI development tool, billed at cost.', 'AI ডেভেলপমেন্ট টুল, খরচের দামে।'], 'month'),
+  usd('tool-claude-pro', 'Claude Pro subscription (used for this project)', 'Claude Pro সাবস্ক্রিপশন (এই প্রকল্পে ব্যবহৃত)', 20, ['AI tool, billed at cost.', 'AI টুল, খরচের দামে।'], 'month'),
+  usd('tool-other', 'Software / tool subscription for this project', 'এই প্রকল্পের জন্য সফটওয়্যার / টুল সাবস্ক্রিপশন', 0, ['Name the tool in the line; billed at cost.', 'লাইনে টুলের নাম লিখুন; খরচের দামে।'], 'month'),
 ];
 export type PayQr = { id: string; label: string; image: string; caption?: string };
 
@@ -380,6 +430,9 @@ export type BillingConfig = {
     initials: string;
     /** Signature image for the "Authorised signature" line. */
     signature?: string;
+    /** Address in Bangla; name, tagline and address in Arabic (Bangla name/tagline are nameAlt/taglineAlt). */
+    addressAlt?: string;
+    nameAr?: string; taglineAr?: string; addressAr?: string;
   };
   currencies: Currency[];
   defaultCurrency: string;
@@ -391,7 +444,12 @@ export type BillingConfig = {
   /** Services and products for the "Add from catalog" picker. */
   catalog: CatalogItem[];
   terms: { quotation: string; invoice: string };
+  /** Default terms for Bangla and Arabic documents. */
+  termsBn: { quotation: string; invoice: string };
+  termsAr: { quotation: string; invoice: string };
   footer: string;
+  footerBn?: string;
+  footerAr?: string;
   tax: { rate: number; label: string };
   dueDays: number;
   validDays: number;
@@ -416,7 +474,17 @@ export const DEFAULT_BILLING: BillingConfig = {
     quotation: 'Prices are valid until the date above. Work starts after confirmation and the agreed advance.',
     invoice: '50% advance, the rest on delivery. Domain and hosting renew yearly at the provider’s price.',
   },
+  termsBn: {
+    quotation: 'উপরের তারিখ পর্যন্ত এই দাম প্রযোজ্য। নিশ্চিতকরণ ও নির্ধারিত অগ্রিম পাওয়ার পর কাজ শুরু হবে।',
+    invoice: '৫০% অগ্রিম, বাকি অংশ কাজ হস্তান্তরের সময়। ডোমেইন ও হোস্টিং প্রতি বছর সরবরাহকারীর দামে নবায়ন হয়।',
+  },
+  termsAr: {
+    quotation: 'الأسعار سارية حتى التاريخ المذكور أعلاه. يبدأ العمل بعد التأكيد واستلام الدفعة المقدمة المتفق عليها.',
+    invoice: 'دفعة مقدمة 50٪ والباقي عند التسليم. يُجدَّد النطاق والاستضافة سنويًا بسعر المزوّد.',
+  },
   footer: 'Websites · AI automation · IT support · Quran classes',
+  footerBn: 'ওয়েবসাইট · এআই অটোমেশন · আইটি সাপোর্ট · কুরআন শিক্ষা',
+  footerAr: 'مواقع إلكترونية · أتمتة بالذكاء الاصطناعي · دعم تقني · تعليم القرآن',
   tax: { rate: 0, label: 'VAT' },
   dueDays: 7,
   validDays: 15,
@@ -436,15 +504,19 @@ export const mergeBilling = (s?: Partial<BillingConfig> | null): BillingConfig =
     qrs: Array.isArray(s.qrs) ? s.qrs : d.qrs,
     catalog: Array.isArray(s.catalog) ? s.catalog : d.catalog,
     terms: { ...d.terms, ...(s.terms || {}) },
+    termsBn: { ...d.termsBn, ...(s.termsBn || {}) },
+    termsAr: { ...d.termsAr, ...(s.termsAr || {}) },
     tax: { ...d.tax, ...(s.tax || {}) },
   };
 };
 
 /** A document line made from a catalog item (price stays in the item's currency and converts on the document). */
-export const lineFromCatalog = (c: CatalogItem, docCurrency: string, id: string): Line => ({
-  id, title: c.title, titleAlt: c.titleAlt || undefined, detail: c.detail || undefined, category: c.category || undefined,
+export const lineFromCatalog = (c: CatalogItem, docCurrency: string, id: string, lang: 'en' | 'bn' | 'ar' = 'bn'): Line => ({
+  // The catalog's second texts are Bangla: they go on Bangla documents only
+  id, title: c.title, titleAlt: lang === 'bn' ? c.titleAlt || undefined : undefined, detail: c.detail || undefined, detailAlt: lang === 'bn' ? c.detailAlt || undefined : undefined, category: c.category || undefined,
   qty: 1, price: c.price, unit: c.unit || undefined,
   priceCurrency: c.currency && c.currency !== docCurrency ? c.currency : undefined,
+  cardPurchase: c.cardPurchase && c.currency !== docCurrency ? true : undefined,
 });
 
 /** "Label: value" lines → rows (used for the bank account and the timeline). */
@@ -456,3 +528,43 @@ export const waNumber = (phone?: string) => {
   const d = (phone || '').replace(/\D/g, '').replace(/^00/, '');
   return /^01\d{9}$/.test(d) ? `88${d}` : d;
 };
+
+/** Total of each package (same discount and tax as the document). */
+export const packageTotals = (doc: Parameters<typeof computeTotals>[0], list?: Currency[]) =>
+  livePackages(doc).map(p => ({ pkg: p, total: computeTotals({ ...doc, chosenPackage: p.id }, list).total }));
+
+/** Amount of each payment stage; the last stage takes the rounding remainder when the plan adds up to 100%. */
+export const stageAmounts = (schedule: Stage[] | undefined, total: number) => {
+  const st = schedule || [];
+  const sum = st.reduce((s, x) => s + (Number(x.percent) || 0), 0);
+  const amounts = st.map(x => Math.round(total * (Number(x.percent) || 0) / 100));
+  if (st.length && Math.abs(sum - 100) < 0.001) amounts[amounts.length - 1] = total - amounts.slice(0, -1).reduce((s, a) => s + a, 0);
+  return amounts;
+};
+
+/** Payment plan with what is paid against each stage, in order, and the amount due now. */
+export const stagePlan = (schedule: Stage[] | undefined, total: number, paid: number) => {
+  const amounts = stageAmounts(schedule, total);
+  let left = Math.max(0, paid);
+  const rows = (schedule || []).map((s, i) => {
+    const covered = Math.min(left, amounts[i]);
+    left -= covered;
+    return { stage: s, amount: amounts[i], covered, remaining: amounts[i] - covered, paid: covered >= amounts[i] };
+  });
+  const next = rows.find(r => !r.paid) || null;
+  return { rows, next, sum: (schedule || []).reduce((s, x) => s + (Number(x.percent) || 0), 0) };
+};
+
+/** A common plan: half in advance, the rest after the demo and on handover. */
+export const PLAN_50_30_20: Stage[] = [
+  { id: 's1', label: 'Advance on confirmation', labelAlt: 'নিশ্চিত করার সময় অগ্রিম', percent: 50, when: 'On confirmation' },
+  { id: 's2', label: 'After the demo / first delivery', labelAlt: 'ডেমো দেখানোর পর', percent: 30, when: 'Week 3' },
+  { id: 's3', label: 'On handover', labelAlt: 'হস্তান্তরের সময়', percent: 20, when: 'Week 6' },
+];
+
+/** The document's language: '' = English, 'bn' = Bangla, 'ar' = Arabic. Every label prints in that one language. */
+export type DocLang = 'en' | 'bn' | 'ar';
+export const docLang = (alt: LangAlt | undefined): DocLang => (alt === 'bn' ? 'bn' : alt === 'ar' ? 'ar' : 'en');
+
+/** Default terms in the document's language. */
+export const defaultTerms = (cfg: BillingConfig, kind: DocKind, lang: DocLang) => (lang === 'bn' ? cfg.termsBn : lang === 'ar' ? cfg.termsAr : cfg.terms)[kind];

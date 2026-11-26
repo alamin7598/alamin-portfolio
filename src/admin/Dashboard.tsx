@@ -68,7 +68,7 @@ const BN: Record<string, string> = {
   'Videos & Photos': 'ভিডিও ও ছবি', Blog: 'ব্লগ', Services: 'সার্ভিস', Teaching: 'শিক্ষাদান', 'Current focus': 'বর্তমান ফোকাস', Platforms: 'প্ল্যাটফর্ম', Automations: 'অটোমেশন',
   FAQ: 'প্রশ্নোত্তর', Account: 'অ্যাকাউন্ট', 'Bookings & students': 'বুকিং ও ছাত্র', 'Homepage sections': 'হোমপেজের সেকশন', Portfolio: 'পোর্টফোলিও',
   Publishing: 'প্রকাশনা', Settings: 'সেটিংস', 'Saving…': 'সংরক্ষণ হচ্ছে…', 'Save now': 'এখনই সংরক্ষণ', 'All changes saved': 'সব পরিবর্তন সংরক্ষিত', Security: 'নিরাপত্তা', Backup: 'ব্যাকআপ', 'Owner dashboard': 'মালিকের ড্যাশবোর্ড', 'View website': 'ওয়েবসাইট দেখুন',
-  'Sign out': 'সাইন আউট', 'Unsaved changes': 'সংরক্ষণ হয়নি',
+  'Sign out': 'সাইন আউট', 'Unsaved changes': 'সংরক্ষণ হয়নি', Home: 'হোম', Menu: 'মেনু',
 };
 type Prefs = { lang: 'en' | 'bn'; font: number; light: boolean };
 const loadPrefs = (): Prefs => { try { return { lang: 'en', font: 1, light: false, ...JSON.parse(localStorage.getItem('admin-prefs') || '{}') }; } catch { return { lang: 'en', font: 1, light: false }; } };
@@ -336,10 +336,19 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
             <button className={btnGhost} onClick={() => { setPaused(false); }}>Try again</button>
           </div>
         )}
-        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">{body()}</main>
+        <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:py-8">{body()}</main>
       </div>
+      {/* Phones: the everyday pages one tap away, like an app */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0a0226]/95 backdrop-blur lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-label="Quick">
+        <div className="mx-auto grid max-w-md grid-cols-5">
+          {([['overview', 'Home', <BarChart3 size={19} />], ['billing', 'Billing', <Receipt size={19} />], ['students', 'Students', <Users size={19} />], ['blog', 'Blog', <Newspaper size={19} />]] as [PageId, string, React.ReactNode][]).map(([id, l, icon]) => (
+            <button key={id} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined} className={`flex flex-col items-center gap-0.5 py-2 text-[0.68rem] font-semibold ${page === id ? 'text-fuchsia-300' : 'text-slate-400'}`}>{icon}<span className="max-w-full truncate px-1">{tr(l === 'Billing' ? 'Billing' : l)}</span></button>
+          ))}
+          <button onClick={() => setMenu(true)} className="flex flex-col items-center gap-0.5 py-2 text-[0.68rem] font-semibold text-slate-400"><Menu size={19} /><span>{tr('Menu')}</span></button>
+        </div>
+      </nav>
       {toast && (
-        <div role="status" className={`fixed bottom-5 left-1/2 z-[400] -translate-x-1/2 rounded-xl px-5 py-3 text-sm font-semibold shadow-2xl ${toast.kind === 'ok' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>{toast.text}</div>
+        <div role="status" className={`fixed bottom-24 left-1/2 z-[400] lg:bottom-5 -translate-x-1/2 rounded-xl px-5 py-3 text-sm font-semibold shadow-2xl ${toast.kind === 'ok' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>{toast.text}</div>
       )}
     </div>
   );

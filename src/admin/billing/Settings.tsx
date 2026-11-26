@@ -40,8 +40,9 @@ const CatalogEditor = ({ c, set }: { c: BillingConfig; set: (p: Partial<BillingC
             {open === x.id && (
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <Field label="Name (English)"><input className={input} value={x.title} onChange={e => put(x.id, { title: e.target.value })} /></Field>
-                <Field label="নাম (বাংলা)"><input className={input} value={x.titleAlt || ''} onChange={e => put(x.id, { titleAlt: e.target.value })} /></Field>
-                <Field label="Detail printed under the name" className="sm:col-span-2"><input className={input} value={x.detail || ''} onChange={e => put(x.id, { detail: e.target.value })} /></Field>
+                <Field label="Name in Bangla"><input className={input} value={x.titleAlt || ''} onChange={e => put(x.id, { titleAlt: e.target.value })} /></Field>
+                <Field label="Detail (English)"><input className={input} value={x.detail || ''} onChange={e => put(x.id, { detail: e.target.value })} /></Field>
+                <Field label="Detail in Bangla"><input className={input} value={x.detailAlt || ''} onChange={e => put(x.id, { detailAlt: e.target.value })} /></Field>
                 <Field label="Group"><input className={input} list="cat-groups" value={x.category} onChange={e => put(x.id, { category: e.target.value })} /></Field>
                 <div className="grid grid-cols-[90px_minmax(0,1fr)_minmax(0,1fr)] gap-2">
                   <Field label="Currency"><select className={input} value={x.currency} onChange={e => put(x.id, { currency: e.target.value })}>{c.currencies.map(y => <option key={y.code}>{y.code}</option>)}</select></Field>
@@ -50,6 +51,7 @@ const CatalogEditor = ({ c, set }: { c: BillingConfig; set: (p: Partial<BillingC
                 </div>
                 <div className="flex flex-wrap gap-x-5 gap-y-2 sm:col-span-2">
                   <Toggle checked={!!x.yearly} onChange={yearly => put(x.id, { yearly })}>Renews every year (adds a renewal reminder)</Toggle>
+                  <Toggle checked={!!x.cardPurchase} onChange={cardPurchase => put(x.id, { cardPurchase: cardPurchase || undefined })}>Paid with my card abroad (card rate + card fee)</Toggle>
                   <Toggle checked={x.active} onChange={active => put(x.id, { active })}>Show in the picker</Toggle>
                 </div>
               </div>
@@ -108,6 +110,18 @@ export const BillingSettings = ({ cfg, onSaved, flash, site }: { cfg: BillingCon
           <Field label="Signature (transparent PNG)"><Upload value={c.company.signature} onChange={signature => co({ signature })} flash={flash} labelText="Upload signature" /></Field>
           <Field label="Footer line"><input className={input} value={c.footer} onChange={e => set({ footer: e.target.value })} /></Field>
         </div>
+        <div className="mt-5 text-xs font-bold uppercase tracking-widest text-fuchsia-300">For Bangla documents</div>
+        <div className="mt-3 grid gap-4 sm:grid-cols-3">
+          <Field label="Address in Bangla"><input className={input} value={c.company.addressAlt || ''} onChange={e => co({ addressAlt: e.target.value })} placeholder="উত্তরা, ঢাকা" /></Field>
+          <Field label="Footer line in Bangla" className="sm:col-span-2"><input className={input} value={c.footerBn || ''} onChange={e => set({ footerBn: e.target.value })} /></Field>
+        </div>
+        <div className="mt-5 text-xs font-bold uppercase tracking-widest text-fuchsia-300">For Arabic documents</div>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <Field label="Name in Arabic"><input dir="rtl" className={input} value={c.company.nameAr || ''} onChange={e => co({ nameAr: e.target.value })} placeholder="الأمين" /></Field>
+          <Field label="Tagline in Arabic"><input dir="rtl" className={input} value={c.company.taglineAr || ''} onChange={e => co({ taglineAr: e.target.value })} /></Field>
+          <Field label="Address in Arabic"><input dir="rtl" className={input} value={c.company.addressAr || ''} onChange={e => co({ addressAr: e.target.value })} /></Field>
+          <Field label="Footer line in Arabic"><input dir="rtl" className={input} value={c.footerAr || ''} onChange={e => set({ footerAr: e.target.value })} /></Field>
+        </div>
       </Card>
 
       <Card title="Currencies & exchange rates" hint="Rates are BDT for 1 unit — use your bank’s card selling rate (Islami Bank dual-currency card: from the SMS or statement). Each document keeps the rate it was made with.">
@@ -163,8 +177,12 @@ export const BillingSettings = ({ cfg, onSaved, flash, site }: { cfg: BillingCon
           <Field label="Default tax % · label"><div className="flex gap-2"><input className={`${input} w-24 text-right`} value={String(c.tax.rate)} onChange={e => set({ tax: { ...c.tax, rate: Number(e.target.value) || 0 } })} /><input className={input} value={c.tax.label} onChange={e => set({ tax: { ...c.tax, label: e.target.value } })} /></div></Field>
         </div>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <Field label="Default invoice terms"><textarea rows={4} className={input} value={c.terms.invoice} onChange={e => set({ terms: { ...c.terms, invoice: e.target.value } })} /></Field>
-          <Field label="Default quotation terms"><textarea rows={4} className={input} value={c.terms.quotation} onChange={e => set({ terms: { ...c.terms, quotation: e.target.value } })} /></Field>
+          <Field label="Default invoice terms (English)"><textarea rows={4} className={input} value={c.terms.invoice} onChange={e => set({ terms: { ...c.terms, invoice: e.target.value } })} /></Field>
+          <Field label="Default quotation terms (English)"><textarea rows={4} className={input} value={c.terms.quotation} onChange={e => set({ terms: { ...c.terms, quotation: e.target.value } })} /></Field>
+          <Field label="Invoice terms (Bangla)"><textarea rows={4} className={input} value={c.termsBn.invoice} onChange={e => set({ termsBn: { ...c.termsBn, invoice: e.target.value } })} /></Field>
+          <Field label="Quotation terms (Bangla)"><textarea rows={4} className={input} value={c.termsBn.quotation} onChange={e => set({ termsBn: { ...c.termsBn, quotation: e.target.value } })} /></Field>
+          <Field label="Invoice terms (Arabic)"><textarea rows={4} dir="rtl" className={input} value={c.termsAr.invoice} onChange={e => set({ termsAr: { ...c.termsAr, invoice: e.target.value } })} /></Field>
+          <Field label="Quotation terms (Arabic)"><textarea rows={4} dir="rtl" className={input} value={c.termsAr.quotation} onChange={e => set({ termsAr: { ...c.termsAr, quotation: e.target.value } })} /></Field>
         </div>
       </Card>
     </div>

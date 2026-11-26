@@ -2,7 +2,7 @@ import { clientIp, handle, HttpError, json, origin, readBody, type Req, type Res
 import { isConfigured } from './_lib/store.js';
 import { requireAdmin } from './_lib/auth.js';
 import {
-  addPayment, convertQuotation, emailDocument, emailReceipt, deleteClient, deleteDraft, duplicateDoc, issueDoc, listClients, listIndex, loadConfig, loadDoc,
+  acceptQuotation, addPayment, convertQuotation, emailDocument, emailReceipt, deleteClient, deleteDraft, duplicateDoc, issueDoc, listClients, listIndex, loadConfig, loadDoc,
   publicView, removePayment, saveClient, saveConfig, saveDoc, setQuotationStatus, verifyDocument, voidDoc,
 } from './_lib/billing.js';
 
@@ -29,6 +29,13 @@ export default handle(async (req: Req, res: Res) => {
     throttle(clientIp(req), 30);
     const found = await verifyDocument(req.query.number, req.query.amount);
     return json(res, 200, { found: !!found, doc: found });
+  }
+
+  if (action === 'accept' && req.method === 'POST') {
+    // The client's "I accept" on the quotation link (the secret in the body is the permission)
+    throttle(clientIp(req), 10);
+    if (req.headers['x-requested-with'] !== 'portfolio-doc') throw new HttpError(403, 'Forbidden', 'csrf');
+    return json(res, 200, await acceptQuotation(await readBody(req, 20_000), origin(req)));
   }
 
   await requireAdmin(req);

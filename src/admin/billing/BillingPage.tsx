@@ -12,14 +12,18 @@ import '../../billing/document.css';
 type Tab = 'invoices' | 'quotations' | 'receipts' | 'clients' | 'renewals' | 'settings';
 type Screen = { kind: 'list' } | { kind: 'edit'; doc: Partial<BillingDoc> & { kind: BillingDoc['kind']; lines: BillingDoc['lines'] } } | { kind: 'view'; doc: BillingDoc };
 
-const TABS: [Tab, string][] = [['invoices', 'Invoices'], ['quotations', 'Quotations'], ['receipts', 'Receipts'], ['clients', 'Clients'], ['renewals', 'Renewals'], ['settings', 'Settings']];
+/** In the order the work happens: client → quotation → invoice → receipt → renewal. */
+const TABS: [Tab, string][] = [['clients', 'Clients'], ['quotations', 'Quotations'], ['invoices', 'Invoices'], ['receipts', 'Receipts'], ['renewals', 'Renewals'], ['settings', 'Settings']];
+
+/** Shortcuts from the Overview page (and the phone home screen) open Billing at the right place. */
+export const openBilling = (intent: 'new-quotation' | 'new-invoice' | Tab) => { try { sessionStorage.setItem('billing-intent', intent); } catch { /* ignore */ } };
 
 /** Dashboard → Billing: quotations, invoices, receipts, clients, renewals and settings. */
 export const BillingPage = ({ flash, site }: { flash: Flash; site: { email: string; phone: string; address: string; website: string } }) => {
   const [cfg, setCfg] = useState<BillingConfig | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [docs, setDocs] = useState<Summary[] | null>(null);
-  const [tab, setTab] = useState<Tab>('invoices');
+  const [tab, setTab] = useState<Tab>(() => { try { const t = sessionStorage.getItem('billing-intent') as Tab; return TABS.some(([x]) => x === t) ? t : 'quotations'; } catch { return 'quotations'; } });
   const [screen, setScreen] = useState<Screen>({ kind: 'list' });
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('all');
@@ -45,6 +49,14 @@ export const BillingPage = ({ flash, site }: { flash: Flash; site: { email: stri
   const open = async (id: string) => { try { setScreen({ kind: 'view', doc: (await billingApi<{ doc: BillingDoc }>('get', undefined, `&id=${id}`)).doc }); } catch (e: any) { flash('err', e.message); } };
   const back = () => { setScreen({ kind: 'list' }); setReceipts(null); load(); };
   const create = (kind: BillingDoc['kind']) => setScreen({ kind: 'edit', doc: { kind, currency: cfg?.defaultCurrency, alt: 'bn', lines: [{ id: 'l1', title: '', qty: 1, price: 0 }] } });
+  // A shortcut asked for a new quotation or invoice: open the editor once the settings are in
+  useEffect(() => {
+    if (!cfg) return;
+    let intent: string | null = null;
+    try { intent = sessionStorage.getItem('billing-intent'); sessionStorage.removeItem('billing-intent'); } catch { /* ignore */ }
+    if (intent === 'new-quotation') create('quotation');
+    if (intent === 'new-invoice') create('invoice');
+  }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!cfg || !docs) return <div className="flex justify-center py-24"><Loader2 className="animate-spin text-fuchsia-400" /></div>;
 

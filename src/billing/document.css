@@ -42,23 +42,23 @@
   background: radial-gradient(60mm 40mm at 12% 0%, rgba(255,255,255,.18), transparent 70%), radial-gradient(70mm 50mm at 100% 120%, rgba(245,158,11,.22), transparent 70%); }
 .ab-doc .hdr svg.waves { position: absolute; left: 0; bottom: 0; width: 100%; height: 16mm; opacity: .5; }
 .ab-doc .brand { position: relative; z-index: 1; display: flex; align-items: center; gap: 4mm; }
-.ab-doc .brand .mark { width: 21mm; height: 21mm; border-radius: 5mm; overflow: hidden; background: rgba(255,255,255,.12); border: .6mm solid rgba(255,255,255,.55); display: flex; align-items: center; justify-content: center; font: 700 15pt 'Outfit', sans-serif; flex: none; }
+.ab-doc .brand .mark { width: 21mm; height: 21mm; border-radius: 5mm; overflow: hidden; background: rgba(255,255,255,.12); border: .6mm solid rgba(255,255,255,.55); display: flex; align-items: center; justify-content: center; font: 700 15pt 'Outfit', 'Hind Siliguri', 'Noto Kufi Arabic', sans-serif; flex: none; }
 .ab-doc .brand .mark img { width: 100%; height: 100%; object-fit: cover; }
-.ab-doc .brand .name { font: 700 17pt/1.05 'Outfit', sans-serif; letter-spacing: .3px; }
+.ab-doc .brand .name { font: 700 17pt/1.05 'Outfit', 'Hind Siliguri', 'Noto Kufi Arabic', sans-serif; letter-spacing: .3px; }
 .ab-doc .brand .tag { font-size: 7.6pt; letter-spacing: 1.6px; text-transform: uppercase; color: #f5d0fe; margin-top: 1mm; }
 .ab-doc .brand .tag-alt { font-size: 8.4pt; color: #fde68a; margin-top: .5mm; }
 .ab-doc .title { position: absolute; z-index: 1; right: 12mm; top: 6.5mm; text-align: right; }
-.ab-doc .title .doc-title { font: 800 27pt/1 'Outfit', sans-serif; letter-spacing: 4px; }
+.ab-doc .title .doc-title { font: 800 27pt/1 'Outfit', 'Hind Siliguri', 'Noto Kufi Arabic', sans-serif; letter-spacing: 4px; }
 .ab-doc .title .doc-alt { font-size: 13pt; font-weight: 700; color: #fde68a; margin-top: .5mm; line-height: 1.2; }
 .ab-doc .meta { position: absolute; z-index: 1; right: 12mm; bottom: 5.5mm; display: flex; gap: 7mm; text-align: left; }
 .ab-doc .meta span { display: block; color: #e9d5ff; font-size: 6.8pt; letter-spacing: .7px; text-transform: uppercase; }
-.ab-doc .meta b { font: 700 10.5pt 'Outfit', sans-serif; white-space: nowrap; }
+.ab-doc .meta b { font: 700 10.5pt 'Outfit', 'Hind Siliguri', 'Noto Kufi Arabic', sans-serif; white-space: nowrap; }
 .ab-doc .band { height: 2.2mm; background: linear-gradient(90deg, var(--amber), #fb7185 55%, var(--fuchsia)); }
 
 .ab-doc .wrap { padding: 8mm 12mm 0; flex: 1; position: relative; }
 
 /* status stamp */
-.ab-doc .stamp { position: absolute; right: 14mm; top: 1.2mm; transform: rotate(-8deg); border: .7mm solid; border-radius: 2.2mm; padding: 1mm 3.5mm; font: 800 10.5pt 'Outfit', sans-serif; letter-spacing: 1.5px; background: #fff; display: flex; gap: 2.5mm; align-items: baseline; z-index: 2; }
+.ab-doc .stamp { position: absolute; right: 14mm; top: 1.2mm; transform: rotate(-8deg); border: .7mm solid; border-radius: 2.2mm; padding: 1mm 3.5mm; font: 800 10.5pt 'Outfit', 'Hind Siliguri', 'Noto Kufi Arabic', sans-serif; letter-spacing: 1.5px; background: #fff; display: flex; gap: 2.5mm; align-items: baseline; z-index: 2; }
 .ab-doc .stamp .alt { color: inherit; font-size: 9pt; letter-spacing: 0; }
 .ab-doc .stamp.paid { color: #059669; } .ab-doc .stamp.partial { color: #0284c7; } .ab-doc .stamp.unpaid { color: #d97706; }
 .ab-doc .stamp.neutral { color: #64748b; } .ab-doc .stamp.info { color: var(--purple); } .ab-doc .stamp.refund { color: #e11d48; }
@@ -97,6 +97,38 @@
 .ab-doc .unit { display: block; font-size: 6.8pt; color: var(--muted); }
 .ab-doc table.items tr { break-inside: avoid; }
 
+/* packages, add-ons, payment schedule */
+.ab-doc table.items tr.excl td { color: #a59cba; }
+.ab-doc table.items tr.excl .amt { text-decoration: line-through; text-decoration-color: #d8cfe8; }
+.ab-doc .chip.opt { background: #fef3c7; color: #b45309; }
+.ab-doc .chip.pkg { background: #ede9fe; color: #5b21b6; }
+.ab-doc .pkgs { margin-top: 3.5mm; break-inside: avoid; }
+.ab-doc .pkgs h5, .ab-doc .sched h5 { font-size: 7.3pt; letter-spacing: 1.2px; text-transform: uppercase; color: var(--purple); margin-bottom: 1.8mm; }
+.ab-doc .pkgs h5 .alt, .ab-doc .sched h5 .alt { font-size: 8.6pt; letter-spacing: 0; text-transform: none; }
+.ab-doc .pkg-row { display: grid; gap: 3mm; }
+.ab-doc .pkg { position: relative; border: 1px solid var(--line); border-radius: 3mm; padding: 3mm 3.5mm; background: #fff; }
+.ab-doc .pkg.on { border: .5mm solid var(--fuchsia); background: linear-gradient(180deg, #fdf4ff, #fff); }
+.ab-doc .pkg .badge { position: absolute; top: -2.2mm; right: 3mm; background: linear-gradient(90deg, var(--purple), var(--fuchsia)); color: #fff; font-size: 6.4pt; font-weight: 700; padding: .4mm 2mm; border-radius: 99px; }
+.ab-doc .pkg .pname { font: 700 10pt 'Outfit', 'Hind Siliguri', 'Noto Kufi Arabic', sans-serif; }
+.ab-doc .pkg .pname .alt { font-size: 8.6pt; }
+.ab-doc .pkg .ptotal { font: 800 13pt 'Outfit', 'Hind Siliguri', 'Noto Kufi Arabic', sans-serif; color: var(--purple); margin-top: .6mm; }
+.ab-doc .pkg .pnote { font-size: 7.6pt; color: var(--muted); margin-top: .6mm; }
+.ab-doc .pkg .pcount { font-size: 6.9pt; color: var(--muted); margin-top: 1mm; }
+.ab-doc .opt-note { margin-top: 2mm; font-size: 7.8pt; color: #92400e; }
+.ab-doc .sched { margin-top: 3.5mm; border: 1px solid var(--line); border-radius: 3mm; padding: 3mm 4mm; break-inside: avoid; }
+.ab-doc .sched .warn { color: #d97706; }
+.ab-doc .sched table { width: 100%; border-collapse: collapse; font-size: 8.4pt; }
+.ab-doc .sched td { padding: 1mm 1.5mm; border-top: 1px solid var(--line); vertical-align: baseline; }
+.ab-doc .sched tr:first-child td { border-top: 0; }
+.ab-doc .sched td.r { text-align: right; white-space: nowrap; }
+.ab-doc .sched td.dot { width: 6mm; color: var(--purple); font-weight: 700; }
+.ab-doc .sched td.when { color: var(--muted); }
+.ab-doc .sched td.st { font-weight: 700; color: #d97706; }
+.ab-doc .sched tr.paid td { color: #059669; }
+.ab-doc .sched tr.paid td.st { color: #059669; }
+.ab-doc .sched tr.next td { background: #fffbeb; }
+.ab-doc .accepted-by { display: flex; justify-content: space-between; gap: 2mm; font-size: 8pt; color: #059669; padding-top: 1.5mm; }
+
 /* scope of work + timeline */
 .ab-doc .plan { margin-top: 3.5mm; display: grid; gap: 4mm; break-inside: avoid; }
 .ab-doc .plan.two { grid-template-columns: 1.25fr 1fr; }
@@ -108,7 +140,7 @@
 .ab-doc .plan ul li::before { content: ''; position: absolute; left: .4mm; top: 1.5mm; width: 1.6mm; height: 1.6mm; border-radius: 50%; background: linear-gradient(135deg, var(--fuchsia), var(--purple)); }
 .ab-doc .plan ol.tl { list-style: none; font-size: 8.4pt; display: grid; gap: 1.4mm; }
 .ab-doc .plan ol.tl li { display: grid; grid-template-columns: 5mm 1fr auto; gap: 2mm; align-items: baseline; }
-.ab-doc .plan ol.tl .dot { width: 4.4mm; height: 4.4mm; border-radius: 50%; background: #f3e8ff; color: var(--purple); font: 700 6.8pt/4.4mm 'Outfit', sans-serif; text-align: center; }
+.ab-doc .plan ol.tl .dot { width: 4.4mm; height: 4.4mm; border-radius: 50%; background: #f3e8ff; color: var(--purple); font: 700 6.8pt/4.4mm 'Outfit', 'Hind Siliguri', 'Noto Kufi Arabic', sans-serif; text-align: center; }
 .ab-doc .plan ol.tl li > span:last-child { color: var(--muted); white-space: nowrap; }
 .ab-doc .strike { color: #94a3b8; text-decoration: line-through; font-size: 8pt; display: block; }
 .ab-doc .amt { font-weight: 800; }
@@ -134,7 +166,7 @@
 .ab-doc .methods { display: flex; flex-wrap: wrap; gap: 1.5mm; margin: 1.2mm 0 2mm; }
 .ab-doc .methods > span { border: 1px solid var(--line); border-radius: 99px; padding: .6mm 2.4mm; font-size: 7.6pt; }
 .ab-doc .acct { font-size: 7.8pt; color: var(--ink); line-height: 1.45; }
-.ab-doc .pay-title { font: 700 10pt 'Outfit', sans-serif; color: var(--purple); margin: .5mm 0 1.6mm; }
+.ab-doc .pay-title { font: 700 10pt 'Outfit', 'Hind Siliguri', 'Noto Kufi Arabic', sans-serif; color: var(--purple); margin: .5mm 0 1.6mm; }
 .ab-doc .pay-title .alt { font-size: 8.6pt; font-weight: 600; }
 .ab-doc .acct-grid { display: grid; grid-template-columns: auto 1fr; gap: .6mm 3mm; font-size: 8.2pt; background: var(--mist); border-radius: 2mm; padding: 2mm 3mm; }
 .ab-doc .acct-grid span { color: var(--muted); }
@@ -147,7 +179,7 @@
 .ab-doc .totals > div:first-child { border-top: 0; }
 .ab-doc .totals .alt { font-size: 8pt; margin-left: 1.5mm; }
 .ab-doc .totals .save { color: #15803d; }
-.ab-doc .totals .grand { background: linear-gradient(100deg, #7c3aed, #c026d3); color: #fff; padding: 3.2mm 4mm; font: 800 12pt 'Outfit', sans-serif; white-space: nowrap; }
+.ab-doc .totals .grand { background: linear-gradient(100deg, #7c3aed, #c026d3); color: #fff; padding: 3.2mm 4mm; font: 800 12pt 'Outfit', 'Hind Siliguri', 'Noto Kufi Arabic', sans-serif; white-space: nowrap; }
 .ab-doc .totals .grand .alt { color: #fde68a; font: 600 9pt 'Hind Siliguri', sans-serif; }
 .ab-doc .totals .equiv { background: #fffbeb; font-size: 8pt; color: #92400e; }
 .ab-doc .totals .due { background: #fff1f2; color: #be123c; font-weight: 800; }
@@ -166,7 +198,7 @@
 /* receipt body */
 .ab-doc .rcpt-grid { margin-top: 5mm; display: grid; grid-template-columns: 1fr 76mm; gap: 5mm; align-items: start; }
 .ab-doc .thanks-box { margin-top: 5mm; border-radius: 3mm; padding: 4mm 5mm; background: linear-gradient(100deg, #faf5ff, #fdf4ff); border: 1px solid var(--line); font-size: 9pt; }
-.ab-doc .big-amt { font: 800 20pt 'Outfit', sans-serif; color: var(--purple); }
+.ab-doc .big-amt { font: 800 20pt 'Outfit', 'Hind Siliguri', 'Noto Kufi Arabic', sans-serif; color: var(--purple); }
 
 @media print {
   @page { size: A4; margin: 0; }
@@ -180,4 +212,41 @@
   html.ab-printing body > *:not(.ab-print-root) { display: none !important; }
   html.ab-printing .ab-print-root { display: block !important; }
   html.ab-printing .ab-print-root .ab-doc { break-after: page; }
+}
+
+/* ---------------------------------------------------------------- one language per document */
+.ab-doc.lang-bn { font-family: 'Hind Siliguri', 'Plus Jakarta Sans', sans-serif; }
+.ab-doc.lang-ar { font-family: 'Noto Kufi Arabic', 'Plus Jakarta Sans', sans-serif; direction: rtl; text-align: right; }
+/* letter-spacing breaks Bangla conjuncts and Arabic joining */
+.ab-doc.lang-bn *, .ab-doc.lang-ar * { letter-spacing: 0 !important; }
+.ab-doc.lang-bn .title .doc-title { font-size: 24pt; font-family: 'Hind Siliguri', sans-serif; font-weight: 700; }
+.ab-doc.lang-ar .title .doc-title { font-size: 22pt; font-family: 'Noto Kufi Arabic', sans-serif; font-weight: 700; }
+.ab-doc.lang-bn .label, .ab-doc.lang-bn h4, .ab-doc.lang-bn h5, .ab-doc.lang-bn .meta span, .ab-doc.lang-bn .strip span { font-size: 8pt; }
+.ab-doc.lang-ar .label, .ab-doc.lang-ar h4, .ab-doc.lang-ar h5, .ab-doc.lang-ar .meta span, .ab-doc.lang-ar .strip span { font-size: 7.6pt; }
+/* Arabic: mirror the layout */
+.ab-doc.lang-ar .title { right: auto; left: 12mm; text-align: left; }
+.ab-doc.lang-ar .meta { right: auto; left: 12mm; text-align: right; }
+.ab-doc.lang-ar .stamp { right: auto; left: 14mm; transform: rotate(8deg); }
+.ab-doc.lang-ar table.items thead th { text-align: right; }
+.ab-doc.lang-ar table.items th.r, .ab-doc.lang-ar table.items td.r, .ab-doc.lang-ar .sched td.r { text-align: left; }
+.ab-doc.lang-ar .plan ul li { padding-left: 0; padding-right: 4mm; }
+.ab-doc.lang-ar .plan ul li::before { left: auto; right: .4mm; }
+.ab-doc.lang-ar .steps { margin: 4.5mm 4mm 0 0; }
+.ab-doc.lang-ar .pkg .badge { right: auto; left: 3mm; }
+.ab-doc.lang-ar .num, .ab-doc.lang-ar .amt, .ab-doc.lang-ar .acct-grid b { direction: ltr; unicode-bidi: isolate; }
+.ab-doc.lang-ar .acct-grid b { text-align: right; }
+
+/* ---------------------------------------------------------------- several A4 pages */
+.ab-pages { display: flex; flex-direction: column; gap: 18px; }
+.ab-doc.page { height: 297mm; min-height: 297mm; overflow: hidden; }
+.ab-doc.measuring { min-height: 0; }
+.ab-doc .hdr-cont { display: flex; justify-content: space-between; align-items: center; gap: 6mm; padding: 5mm 12mm; color: #fff;
+  background: linear-gradient(118deg, #4c1d95, #7c3aed 40%, #a21caf 75%, #3b0764); }
+.ab-doc .hdr-cont .cname { font: 700 12pt 'Outfit', 'Hind Siliguri', 'Noto Kufi Arabic', sans-serif; }
+.ab-doc .hdr-cont .ctitle { font-size: 9pt; font-weight: 700; color: #f5d0fe; }
+.ab-doc .hdr-cont .ctitle i { font-style: normal; font-weight: 500; color: #e9d5ff; }
+.ab-doc .foot .pg { white-space: nowrap; }
+@media print {
+  .ab-pages { gap: 0; }
+  .ab-print-root .ab-doc:last-child { break-after: auto; }
 }
