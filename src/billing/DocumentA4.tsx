@@ -109,7 +109,9 @@ export const DocumentA4 = ({ doc, cfg, view, viewUrl, verifyUrl }: { doc: Billin
   const wordsEn = amountInWords(wordsAmount, cur, 'en');
   const wordsAlt = alt ? amountInWords(wordsAmount, cur, alt) : '';
   const methods = cfg.methods.filter(m => m.active);
-  const paidBefore = receipt ? doc.payments.filter(p => p.paidAt <= receipt.paidAt).reduce((s, p) => s + p.amount, 0) : 0;
+  // Paid up to and including this receipt, by its place in the payment history (same-day payments stay apart)
+  const upTo = receipt ? doc.payments.findIndex(p => p.id === receipt.id) : -1;
+  const paidBefore = receipt ? doc.payments.slice(0, upTo < 0 ? doc.payments.length : upTo + 1).reduce((s, p) => s + p.amount, 0) : 0;
   const fmt = (n: number, cc: Currency = cur) => money(n, cc, { bn: false });
 
   return (

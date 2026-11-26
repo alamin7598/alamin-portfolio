@@ -36,7 +36,7 @@ export const BillingPage = ({ flash, site }: { flash: Flash; site: { email: stri
   // Receipts tab: read the paid invoices once (each invoice keeps its own receipts)
   useEffect(() => {
     if (tab !== 'receipts' || !docs || receipts) return;
-    Promise.all(docs.filter(d => d.kind === 'invoice' && d.paid !== 0).map(d => billingApi<{ doc: BillingDoc }>('get', undefined, `&id=${d.id}`).then(r => r.doc.payments.map(p => ({ doc: d, p })))))
+    Promise.all(docs.filter(d => d.kind === 'invoice' && (d.receipts ?? (d.paid !== 0 ? 1 : 0)) > 0).map(d => billingApi<{ doc: BillingDoc }>('get', undefined, `&id=${d.id}`).then(r => r.doc.payments.map(p => ({ doc: d, p })))))
       .then(all => setReceipts(all.flat().sort((a, b) => b.p.paidAt.localeCompare(a.p.paidAt)))).catch(() => setReceipts([]));
   }, [tab, docs, receipts]);
 

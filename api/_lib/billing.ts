@@ -151,6 +151,8 @@ export type Summary = {
   id: string; kind: BillingDoc['kind']; number: string | null; status: string; clientId: string; clientName: string;
   currency: string; total: number; paid: number; issueDate: string | null; dueDate: string | null; title: string; updatedAt: string;
   renewals: { title: string; date: string }[];
+  /** How many receipts (payments and refunds) the document has — a fully refunded invoice still has them. */
+  receipts?: number;
 };
 type Index = { docs: Summary[] };
 
@@ -159,7 +161,7 @@ const summarize = (d: BillingDoc, cfg: BillingConfig): Summary => {
   return {
     id: d.id, kind: d.kind, number: d.number, status: d.status, clientId: d.clientId, clientName: d.client.company || d.client.name,
     currency: d.currency, total: t.total, paid: t.paid, issueDate: d.issueDate, dueDate: d.dueDate,
-    title: d.project?.title || d.lines[0]?.title || '', updatedAt: d.updatedAt,
+    title: d.project?.title || d.lines[0]?.title || '', updatedAt: d.updatedAt, receipts: d.payments.length,
     renewals: d.status === 'void' ? [] : d.lines.filter(l => l.renewsOn).map(l => ({ title: l.title, date: l.renewsOn! })),
   };
 };
@@ -200,12 +202,39 @@ export const loadDoc = async (id: unknown): Promise<BillingDoc> => {
   return d.data;
 };
 
-const writeDoc = async (d: BillingDoc, cfg?: BillingConfig) => {
+/** A brand-new document (its id is new, so nothing can be overwritten). */
+const createNewDoc = async (d: BillingDoc, cfg?: BillingConfig) => {
   d.updatedAt = new Date().toISOString();
-  await putDoc(docPath(d.id), d);
+  await createDoc(docPath(d.id), d);
   await indexPut(d, cfg || (await loadConfig()));
   return d;
 };
+
+/**
+ * Change an existing document with compare-and-set: `fn` gets a fresh copy on every attempt and checks
+ * its rules again, so two requests at once (two payments, a payment and an edit) never overwrite each other.
+ */
+const mutateDoc = async (id: unknown, fn: (d: BillingDoc) => BillingDoc | Promise<BillingDoc>, cfg?: BillingConfig): Promise<BillingDoc> => {
+  if (!validId(id)) throw new HttpError(400, 'Unknown document', 'bad_id');
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const cur = await getDocForUpdate<BillingDoc>(docPath(id));
+    if (!cur) throw new HttpError(404, 'Document not found', 'not_found');
+    const next = await fn(structuredClone(cur.data));
+    next.updatedAt = new Date().toISOString();
+    try {
+      await putDoc(docPath(id), next, { ifMatch: cur.etag });
+    } catch (e) {
+      if (e instanceof ConflictError) { await new Promise(r => setTimeout(r, 40 + Math.random() * 120)); continue; }
+      throw e;
+    }
+    await indexPut(next, cfg || (await loadConfig()));
+    return next;
+  }
+  throw new HttpError(409, 'Busy, please try again.', 'busy');
+};
+
+/** Takes a number from the counter at most once, even when the write around it is retried. */
+const numberOnce = (scope: NumberScope, cfg: BillingConfig) => { let n: Promise<string> | null = null; return () => (n ??= nextNumber(scope, cfg)); };
 
 const cleanLine = (l: any, currencies: string[]): Line => {
   const pc = clean(l?.priceCurrency, 3).toUpperCase();
@@ -229,11 +258,15 @@ const cleanLine = (l: any, currencies: string[]): Line => {
 /** Create or update a document from the editor. Payments, numbers and status are never taken from the body. */
 export const saveDoc = async (body: any): Promise<BillingDoc> => {
   const cfg = await loadConfig();
+  const clients = await listClients();
+  if (validId(body?.id) && (await getDoc<BillingDoc>(docPath(body.id)))) return mutateDoc(body.id, existing => buildDoc(body, existing, cfg, clients), cfg);
+  return createNewDoc(buildDoc(body, null, cfg, clients), cfg);
+};
+
+const buildDoc = (body: any, existing: BillingDoc | null, cfg: BillingConfig, clients: Client[]): BillingDoc => {
   const codes = cfg.currencies.map(c => c.code);
-  const existing = validId(body?.id) ? await loadDoc(body.id).catch(() => null) : null;
   if (existing && (existing.status === 'void' || existing.status === 'converted')) throw new HttpError(409, 'This document is closed and cannot be changed.', 'closed');
   const locked = !!existing && existing.payments.length > 0; // money already received: the amounts stay as issued
-  const clients = await listClients();
   const client = clients.find(c => c.id === body?.clientId);
   if (!client && !existing) throw new HttpError(400, 'Choose a client first.', 'no_client');
   const kind: BillingDoc['kind'] = existing?.kind || (body?.kind === 'quotation' ? 'quotation' : 'invoice');
@@ -272,55 +305,61 @@ export const saveDoc = async (body: any): Promise<BillingDoc> => {
   if (!draft.lines.length) throw new HttpError(400, 'Add at least one line.', 'no_lines');
   const t = computeTotals(draft, cfg.currencies);
   if (t.missingRates.length) throw new HttpError(400, `Add the exchange rate for ${t.missingRates.join(', ')} (BDT per 1 unit).`, 'missing_rate');
-  return writeDoc(draft, cfg);
+  return draft;
 };
 
 /** Invoice: give the number and dates. Quotation: give the number and mark it sent. */
 export const issueDoc = async (id: unknown): Promise<BillingDoc> => {
-  const d = await loadDoc(id);
-  if (d.status !== 'draft') throw new HttpError(409, 'Already issued.', 'issued');
   const cfg = await loadConfig();
-  if (computeTotals(d, cfg.currencies).missingRates.length) throw new HttpError(400, 'An exchange rate is missing.', 'missing_rate');
-  const issueDate = d.issueDate || today();
-  d.number = await nextNumber(d.kind, cfg);
-  d.issueDate = issueDate;
-  d.dueDate = d.dueDate || addDays(issueDate, d.kind === 'invoice' ? cfg.dueDays : cfg.validDays);
-  d.status = d.kind === 'invoice' ? 'issued' : 'sent';
-  d.issuedAt = new Date().toISOString();
-  return writeDoc(d, cfg);
+  const kind = (await loadDoc(id)).kind;
+  const number = numberOnce(kind, cfg);
+  return mutateDoc(id, async d => {
+    if (d.status !== 'draft') throw new HttpError(409, 'Already issued.', 'issued');
+    if (computeTotals(d, cfg.currencies).missingRates.length) throw new HttpError(400, 'An exchange rate is missing.', 'missing_rate');
+    const issueDate = d.issueDate || today();
+    d.number = await number();
+    d.issueDate = issueDate;
+    d.dueDate = d.dueDate || addDays(issueDate, d.kind === 'invoice' ? cfg.dueDays : cfg.validDays);
+    d.status = d.kind === 'invoice' ? 'issued' : 'sent';
+    d.issuedAt = new Date().toISOString();
+    return d;
+  }, cfg);
 };
 
 export const setQuotationStatus = async (id: unknown, status: unknown) => {
-  const d = await loadDoc(id);
-  if (d.kind !== 'quotation' || d.status === 'draft' || d.status === 'converted') throw new HttpError(409, 'Not possible for this document.', 'bad_state');
   if (status !== 'accepted' && status !== 'rejected' && status !== 'sent') throw new HttpError(400, 'Unknown status', 'bad_status');
-  d.status = status;
-  return writeDoc(d);
+  return mutateDoc(id, d => {
+    if (d.kind !== 'quotation' || d.status === 'draft' || d.status === 'converted') throw new HttpError(409, 'Not possible for this document.', 'bad_state');
+    d.status = status;
+    return d;
+  });
 };
 
 /** Quotation → new draft invoice with the same client, lines and rates. */
 export const convertQuotation = async (id: unknown): Promise<BillingDoc> => {
-  const q = await loadDoc(id);
-  if (q.kind !== 'quotation' || q.status === 'draft' || q.status === 'converted') throw new HttpError(409, 'Send the quotation first.', 'bad_state');
   const cfg = await loadConfig();
+  const invId = newId();
+  // Mark the quotation first (compare-and-set), so converting twice at once cannot make two invoices.
+  const q = await mutateDoc(id, d => {
+    if (d.kind !== 'quotation' || d.status === 'draft' || d.status === 'converted') throw new HttpError(409, 'Send the quotation first.', 'bad_state');
+    d.status = 'converted';
+    d.convertedInvoiceId = invId;
+    return d;
+  }, cfg);
   const now = new Date().toISOString();
   const inv: BillingDoc = {
-    ...q, id: newId(), kind: 'invoice', number: null, status: 'draft', issueDate: null, dueDate: null, payments: [],
+    ...q, id: invId, kind: 'invoice', number: null, status: 'draft', issueDate: null, dueDate: null, payments: [],
     token: randomBytes(18).toString('base64url'), quotationId: q.id, convertedInvoiceId: undefined,
     project: { ...q.project, ref: q.project?.ref || q.number || undefined }, terms: cfg.terms.invoice || q.terms,
     createdAt: now, updatedAt: now, issuedAt: undefined,
   };
-  await writeDoc(inv, cfg);
-  q.status = 'converted';
-  q.convertedInvoiceId = inv.id;
-  await writeDoc(q, cfg);
-  return inv;
+  return createNewDoc(inv, cfg);
 };
 
 export const duplicateDoc = async (id: unknown): Promise<BillingDoc> => {
   const src = await loadDoc(id);
   const now = new Date().toISOString();
-  return writeDoc({
+  return createNewDoc({
     ...src, id: newId(), number: null, status: 'draft', issueDate: null, dueDate: null, payments: [], token: randomBytes(18).toString('base64url'),
     quotationId: undefined, convertedInvoiceId: undefined, voidReason: undefined, createdAt: now, updatedAt: now, issuedAt: undefined,
     lines: src.lines.map(l => ({ ...l, id: newId() })),
@@ -328,41 +367,48 @@ export const duplicateDoc = async (id: unknown): Promise<BillingDoc> => {
 };
 
 export const addPayment = async (id: unknown, body: any): Promise<BillingDoc> => {
-  const d = await loadDoc(id);
-  if (d.kind !== 'invoice' || d.status === 'draft' || d.status === 'void') throw new HttpError(409, 'Issue the invoice before recording payments.', 'bad_state');
   const cfg = await loadConfig();
   const amount = int(body?.amount, -1e13, 1e13, 0);
   if (!amount) throw new HttpError(400, 'Enter the amount received.', 'bad_amount');
-  const t = computeTotals(d, cfg.currencies);
-  if (amount > 0 && amount > t.balance) throw new HttpError(400, 'This is more than the balance due.', 'too_much');
-  if (amount < 0 && -amount > t.paid) throw new HttpError(400, 'A refund cannot be more than what was paid.', 'too_much');
   const paidAt = typeof body?.paidAt === 'string' && Date.parse(body.paidAt) ? new Date(body.paidAt).toISOString() : new Date().toISOString();
-  const p: Payment = {
-    id: newId(), number: await nextNumber('receipt', cfg), amount, method: clean(body?.method, 40) || 'Bank transfer',
-    reference: clean(body?.reference, 80) || undefined, paidAt, note: clean(body?.note, 300) || undefined,
-  };
-  d.payments = [...d.payments, p].sort((a, b) => a.paidAt.localeCompare(b.paidAt));
-  d.status = paymentStatus(t.total, t.paid + amount);
-  return writeDoc(d, cfg);
+  const number = numberOnce('receipt', cfg);
+  const pid = newId();
+  return mutateDoc(id, async d => {
+    // Checked again on every attempt, against the latest payments
+    if (d.kind !== 'invoice' || d.status === 'draft' || d.status === 'void') throw new HttpError(409, 'Issue the invoice before recording payments.', 'bad_state');
+    const t = computeTotals(d, cfg.currencies);
+    if (amount > 0 && amount > t.balance) throw new HttpError(400, 'This is more than the balance due.', 'too_much');
+    if (amount < 0 && -amount > t.paid) throw new HttpError(400, 'A refund cannot be more than what was paid.', 'too_much');
+    const p: Payment = {
+      id: pid, number: await number(), amount, method: clean(body?.method, 40) || 'Bank transfer',
+      reference: clean(body?.reference, 80) || undefined, paidAt, note: clean(body?.note, 300) || undefined,
+    };
+    // Stable sort: payments on the same moment keep the order they were recorded in
+    d.payments = [...d.payments, p].sort((a, b) => a.paidAt.localeCompare(b.paidAt));
+    d.status = paymentStatus(t.total, t.paid + amount);
+    return d;
+  }, cfg);
 };
 
 export const removePayment = async (id: unknown, paymentId: unknown): Promise<BillingDoc> => {
-  const d = await loadDoc(id);
   const cfg = await loadConfig();
-  d.payments = d.payments.filter(p => p.id !== paymentId);
-  if (d.status !== 'void') { const t = computeTotals(d, cfg.currencies); d.status = paymentStatus(t.total, t.paid); }
-  return writeDoc(d, cfg);
+  return mutateDoc(id, d => {
+    d.payments = d.payments.filter(p => p.id !== paymentId);
+    if (d.status !== 'void') { const t = computeTotals(d, cfg.currencies); d.status = paymentStatus(t.total, t.paid); }
+    return d;
+  }, cfg);
 };
 
 export const voidDoc = async (id: unknown, reason: unknown) => {
-  const d = await loadDoc(id);
-  if (d.kind !== 'invoice' || d.status === 'draft') throw new HttpError(409, 'Only issued invoices can be voided (delete drafts instead).', 'bad_state');
-  if (d.payments.reduce((s, p) => s + p.amount, 0) !== 0) throw new HttpError(409, 'Refund the payments first, then void.', 'has_payments');
   const r = clean(reason, 200);
   if (r.length < 3) throw new HttpError(400, 'Write the reason.', 'no_reason');
-  d.status = 'void';
-  d.voidReason = r;
-  return writeDoc(d);
+  return mutateDoc(id, d => {
+    if (d.kind !== 'invoice' || d.status === 'draft') throw new HttpError(409, 'Only issued invoices can be voided (delete drafts instead).', 'bad_state');
+    if (d.payments.reduce((s, p) => s + p.amount, 0) !== 0) throw new HttpError(409, 'Refund the payments first, then void.', 'has_payments');
+    d.status = 'void';
+    d.voidReason = r;
+    return d;
+  });
 };
 
 export const deleteDraft = async (id: unknown) => {
@@ -399,7 +445,7 @@ export const verifyDocument = async (number: unknown, amount: unknown) => {
     const cur = cfg.currencies.find(c => c.code === s.currency);
     const scale = 10 ** (cur?.decimals ?? 2);
     if (s.number === n && Math.round(a * scale) === s.total) return { kind: s.kind, number: n, date: s.issueDate, amount: s.total / scale, currency: s.currency, status: s.status };
-    if (s.kind === 'invoice' && s.paid !== 0) {
+    if (s.kind === 'invoice' && (s.receipts ?? (s.paid !== 0 ? 1 : 0)) > 0) {
       const d = await getDoc<BillingDoc>(docPath(s.id));
       const p = d?.data.payments.find(x => x.number === n);
       if (p && Math.round(Math.abs(a) * scale) === Math.abs(p.amount)) return { kind: 'receipt' as const, number: n, date: p.paidAt.slice(0, 10), amount: p.amount / scale, currency: s.currency, status: p.amount < 0 ? 'refund' : 'payment' };

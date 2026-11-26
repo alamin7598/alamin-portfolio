@@ -9,6 +9,7 @@ export type Summary = {
   id: string; kind: 'invoice' | 'quotation'; number: string | null; status: string; clientId: string; clientName: string;
   currency: string; total: number; paid: number; issueDate: string | null; dueDate: string | null; title: string; updatedAt: string;
   renewals: { title: string; date: string }[];
+  receipts?: number;
 };
 
 /** Calls /api/billing (same login cookie and CSRF header as the rest of the dashboard). */
