@@ -1,0 +1,393 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { ConflictError, createDoc, deleteDoc, getDoc, getDocForUpdate, listDocs, putDoc } from './store.js';
+import { HttpError } from './http.js';
+import {
+  DEFAULT_BILLING, computeTotals, formatDocNumber, mergeBilling, paymentStatus,
+  type BillingConfig, type BillingDoc, type Currency, type Line, type NumberScope, type Party, type Payment,
+} from '../../shared/billing.js';
+
+/**
+ * Billing storage. Every document is its own record (billing/docs/<id>.json); a small index keeps the
+ * list fast, clients live in one list, and numbers come from a counter updated with compare-and-set,
+ * so two tabs can never give out the same number. Numbers are only given when a document is issued.
+ */
+const CONFIG = 'billing/config.json';
+const CLIENTS = 'billing/clients.json';
+const INDEX = 'billing/index.json';
+const COUNTERS = 'billing/counters.json';
+const docPath = (id: string) => `billing/docs/${id}.json`;
+const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-f0-9]{16,32}$/.test(id);
+const newId = () => randomBytes(10).toString('hex');
+const today = () => new Date().toISOString().slice(0, 10);
+const addDays = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/* ------------------------------------------------------------------ helpers */
+
+const clean = (v: unknown, max: number, lines = false) => {
+  let t = String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+  t = lines ? t.replace(/\r\n?/g, '\n') : t.replace(/\s+/g, ' ');
+  return t.trim().slice(0, max);
+};
+const num = (v: unknown, min: number, max: number, d = 0) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
+const int = (v: unknown, min: number, max: number, d = 0) => Math.round(num(v, min, max, d));
+const ymd = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+const url = (v: unknown) => { const s = clean(v, 500); return /^(https:\/\/|\/api\/gallery\?id=[a-f0-9]+$)/.test(s) ? s : ''; };
+
+/** Compare-and-set update with retries (same pattern as the rest of the store). */
+const update = async <T>(path: string, fallback: T, fn: (cur: T) => T): Promise<T> => {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const cur = await getDocForUpdate<T>(path);
+    const next = fn(cur ? cur.data : fallback);
+    try {
+      if (cur) await putDoc(path, next, { ifMatch: cur.etag });
+      else await createDoc(path, next);
+      return next;
+    } catch (e) {
+      if (e instanceof ConflictError) { await new Promise(r => setTimeout(r, 40 + Math.random() * 120)); continue; }
+      throw e;
+    }
+  }
+  throw new HttpError(409, 'Busy, please try again.', 'busy');
+};
+
+/* ------------------------------------------------------------------ settings */
+
+export const loadConfig = async (): Promise<BillingConfig> => mergeBilling((await getDoc<Partial<BillingConfig>>(CONFIG))?.data);
+
+const cleanCurrency = (c: any): Currency | null => {
+  const code = clean(c?.code, 3).toUpperCase();
+  if (!/^[A-Z]{3}$/.test(code)) return null;
+  const pair = (v: any, a: string, b: string): [string, string] => [clean(v?.[0], 40) || a, clean(v?.[1], 40) || b];
+  return {
+    code, symbol: clean(c?.symbol, 6) || code, decimals: int(c?.decimals, 0, 3, 2),
+    name: { en: clean(c?.name?.en, 60) || code, bn: clean(c?.name?.bn, 60) || code, ar: clean(c?.name?.ar, 60) || undefined },
+    words: { en: pair(c?.words?.en, code, 'cents'), bn: pair(c?.words?.bn, code, 'সেন্ট') },
+  };
+};
+
+export const saveConfig = async (body: any): Promise<BillingConfig> => {
+  const d = DEFAULT_BILLING;
+  const currencies = (Array.isArray(body?.currencies) ? body.currencies : d.currencies).map(cleanCurrency).filter(Boolean).slice(0, 20) as Currency[];
+  if (!currencies.some(c => c.code === 'BDT')) currencies.unshift(d.currencies[0]);
+  const rates: Record<string, number> = {};
+  for (const c of currencies) if (c.code !== 'BDT') rates[c.code] = num(body?.fx?.rates?.[c.code], 0, 1e6, 0);
+  const cfg: BillingConfig = {
+    company: {
+      name: clean(body?.company?.name, 80) || d.company.name, nameAlt: clean(body?.company?.nameAlt, 80),
+      tagline: clean(body?.company?.tagline, 120), taglineAlt: clean(body?.company?.taglineAlt, 120),
+      phone: clean(body?.company?.phone, 60), email: clean(body?.company?.email, 120), website: clean(body?.company?.website, 120), address: clean(body?.company?.address, 200),
+      logo: url(body?.company?.logo), initials: clean(body?.company?.initials, 3) || 'AA', signature: url(body?.company?.signature),
+    },
+    currencies,
+    defaultCurrency: currencies.some(c => c.code === body?.defaultCurrency) ? body.defaultCurrency : 'BDT',
+    fx: { rates, cardFeePct: num(body?.fx?.cardFeePct, 0, 50, 0), note: clean(body?.fx?.note, 160) },
+    prefixes: {
+      quotation: clean(body?.prefixes?.quotation, 8).toUpperCase().replace(/[^A-Z0-9]/g, '') || d.prefixes.quotation,
+      invoice: clean(body?.prefixes?.invoice, 8).toUpperCase().replace(/[^A-Z0-9]/g, '') || d.prefixes.invoice,
+      receipt: clean(body?.prefixes?.receipt, 8).toUpperCase().replace(/[^A-Z0-9]/g, '') || d.prefixes.receipt,
+    },
+    methods: (Array.isArray(body?.methods) ? body.methods : d.methods).slice(0, 12).map((m: any) => ({ id: clean(m?.id, 30) || newId(), label: clean(m?.label, 40), labelAlt: clean(m?.labelAlt, 40), active: m?.active !== false })).filter((m: any) => m.label),
+    qrs: (Array.isArray(body?.qrs) ? body.qrs : []).slice(0, 2).map((q: any) => ({ id: clean(q?.id, 30) || newId(), label: clean(q?.label, 40) || 'Bangla QR', image: url(q?.image), caption: clean(q?.caption, 60) })).filter((q: any) => q.image),
+    bankDetails: clean(body?.bankDetails, 400, true),
+    terms: { quotation: clean(body?.terms?.quotation, 1200, true), invoice: clean(body?.terms?.invoice, 1200, true) },
+    footer: clean(body?.footer, 160),
+    tax: { rate: num(body?.tax?.rate, 0, 50, 0), label: clean(body?.tax?.label, 20) || 'VAT' },
+    dueDays: int(body?.dueDays, 0, 365, 7),
+    validDays: int(body?.validDays, 0, 365, 15),
+  };
+  await putDoc(CONFIG, cfg);
+  return cfg;
+};
+
+/* ------------------------------------------------------------------ clients */
+
+export type Client = Party & { id: string; currency?: string; alt?: 'bn' | 'ar' | ''; notes?: string; createdAt: string };
+type ClientList = { clients: Client[] };
+
+export const listClients = async () => (await getDoc<ClientList>(CLIENTS))?.data.clients || [];
+
+const cleanParty = (p: any): Party => ({
+  name: clean(p?.name, 120), company: clean(p?.company, 120), phone: clean(p?.phone, 40), email: clean(p?.email, 120).toLowerCase(),
+  address: clean(p?.address, 240), country: clean(p?.country, 60),
+});
+
+export const saveClient = async (body: any): Promise<Client> => {
+  const p = cleanParty(body);
+  if (p.name.length < 2) throw new HttpError(400, 'Client name is required.', 'bad_name');
+  const id = validId(body?.id) ? body.id : newId();
+  let saved: Client | null = null;
+  await update<ClientList>(CLIENTS, { clients: [] }, cur => {
+    const old = cur.clients.find(c => c.id === id);
+    saved = { ...p, id, currency: clean(body?.currency, 3).toUpperCase() || undefined, alt: ['bn', 'ar', ''].includes(body?.alt) ? body.alt : 'bn', notes: clean(body?.notes, 600, true), createdAt: old?.createdAt || new Date().toISOString() };
+    return { clients: old ? cur.clients.map(c => (c.id === id ? saved! : c)) : [saved, ...cur.clients].slice(0, 5000) };
+  });
+  return saved!;
+};
+
+export const deleteClient = async (id: string) => {
+  if ((await listIndex()).some(d => d.clientId === id)) throw new HttpError(409, 'This client has documents. Delete or move them first.', 'in_use');
+  await update<ClientList>(CLIENTS, { clients: [] }, cur => ({ clients: cur.clients.filter(c => c.id !== id) }));
+};
+
+/* ------------------------------------------------------------------ index */
+
+export type Summary = {
+  id: string; kind: BillingDoc['kind']; number: string | null; status: string; clientId: string; clientName: string;
+  currency: string; total: number; paid: number; issueDate: string | null; dueDate: string | null; title: string; updatedAt: string;
+  renewals: { title: string; date: string }[];
+};
+type Index = { docs: Summary[] };
+
+const summarize = (d: BillingDoc, cfg: BillingConfig): Summary => {
+  const t = computeTotals(d, cfg.currencies);
+  return {
+    id: d.id, kind: d.kind, number: d.number, status: d.status, clientId: d.clientId, clientName: d.client.company || d.client.name,
+    currency: d.currency, total: t.total, paid: t.paid, issueDate: d.issueDate, dueDate: d.dueDate,
+    title: d.project?.title || d.lines[0]?.title || '', updatedAt: d.updatedAt,
+    renewals: d.status === 'void' ? [] : d.lines.filter(l => l.renewsOn).map(l => ({ title: l.title, date: l.renewsOn! })),
+  };
+};
+
+export const listIndex = async (): Promise<Summary[]> => {
+  const cur = await getDoc<Index>(INDEX);
+  if (cur) return cur.data.docs;
+  // First run or a lost index: rebuild from the documents themselves.
+  const cfg = await loadConfig();
+  const paths = await listDocs('billing/docs/');
+  const docs = (await Promise.all(paths.map(p => getDoc<BillingDoc>(p)))).filter(Boolean).map(x => summarize(x!.data, cfg));
+  docs.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  if (docs.length) await update<Index>(INDEX, { docs: [] }, () => ({ docs }));
+  return docs;
+};
+
+const indexPut = async (d: BillingDoc, cfg: BillingConfig) => {
+  const s = summarize(d, cfg);
+  await update<Index>(INDEX, { docs: [] }, cur => ({ docs: [s, ...cur.docs.filter(x => x.id !== d.id)] }));
+};
+const indexDrop = async (id: string) => { await update<Index>(INDEX, { docs: [] }, cur => ({ docs: cur.docs.filter(x => x.id !== id) })); };
+
+/* ------------------------------------------------------------------ numbers */
+
+const nextNumber = async (scope: NumberScope, cfg: BillingConfig) => {
+  const year = new Date().getUTCFullYear();
+  const key = `${scope}-${year}`;
+  const c = await update<Record<string, number>>(COUNTERS, {}, cur => ({ ...cur, [key]: (cur[key] || 0) + 1 }));
+  return formatDocNumber(cfg.prefixes[scope], year, c[key]);
+};
+
+/* ------------------------------------------------------------------ documents */
+
+export const loadDoc = async (id: unknown): Promise<BillingDoc> => {
+  if (!validId(id)) throw new HttpError(400, 'Unknown document', 'bad_id');
+  const d = await getDoc<BillingDoc>(docPath(id));
+  if (!d) throw new HttpError(404, 'Document not found', 'not_found');
+  return d.data;
+};
+
+const writeDoc = async (d: BillingDoc, cfg?: BillingConfig) => {
+  d.updatedAt = new Date().toISOString();
+  await putDoc(docPath(d.id), d);
+  await indexPut(d, cfg || (await loadConfig()));
+  return d;
+};
+
+const cleanLine = (l: any, currencies: string[]): Line => {
+  const pc = clean(l?.priceCurrency, 3).toUpperCase();
+  const price = int(l?.price, 0, 1e13, 0);
+  const listPrice = int(l?.listPrice, 0, 1e13, 0);
+  return {
+    id: clean(l?.id, 24) || newId(),
+    title: clean(l?.title, 200) || 'Item',
+    titleAlt: clean(l?.titleAlt, 200) || undefined,
+    detail: clean(l?.detail, 400) || undefined,
+    category: clean(l?.category, 30) || undefined,
+    qty: num(l?.qty, 0, 1e6, 1),
+    price,
+    listPrice: listPrice > price ? listPrice : undefined,
+    priceCurrency: currencies.includes(pc) ? pc : undefined,
+    cardPurchase: !!l?.cardPurchase && !!pc,
+    renewsOn: ymd(l?.renewsOn) || undefined,
+  };
+};
+
+/** Create or update a document from the editor. Payments, numbers and status are never taken from the body. */
+export const saveDoc = async (body: any): Promise<BillingDoc> => {
+  const cfg = await loadConfig();
+  const codes = cfg.currencies.map(c => c.code);
+  const existing = validId(body?.id) ? await loadDoc(body.id).catch(() => null) : null;
+  if (existing && (existing.status === 'void' || existing.status === 'converted')) throw new HttpError(409, 'This document is closed and cannot be changed.', 'closed');
+  const locked = !!existing && existing.payments.length > 0; // money already received: the amounts stay as issued
+  const clients = await listClients();
+  const client = clients.find(c => c.id === body?.clientId);
+  if (!client && !existing) throw new HttpError(400, 'Choose a client first.', 'no_client');
+  const kind: BillingDoc['kind'] = existing?.kind || (body?.kind === 'quotation' ? 'quotation' : 'invoice');
+  const currency = codes.includes(body?.currency) ? body.currency : existing?.currency || cfg.defaultCurrency;
+  const lines = (Array.isArray(body?.lines) ? body.lines : []).slice(0, 100).map((l: any) => cleanLine(l, codes));
+  const rates: Record<string, number> = {};
+  for (const c of codes) if (c !== 'BDT') { const r = num(body?.fx?.rates?.[c], 0, 1e6, cfg.fx.rates[c] || 0); if (r) rates[c] = r; }
+  const now = new Date().toISOString();
+  const draft: BillingDoc = {
+    id: existing?.id || newId(),
+    kind,
+    number: existing?.number || null,
+    status: existing?.status || 'draft',
+    clientId: client?.id || existing!.clientId,
+    client: existing && existing.status !== 'draft' && !client ? existing.client : cleanParty(client || existing!.client),
+    currency: locked ? existing!.currency : currency,
+    alt: ['bn', 'ar', ''].includes(body?.alt) ? body.alt : (client?.alt ?? 'bn'),
+    issueDate: ymd(body?.issueDate) || existing?.issueDate || null,
+    dueDate: ymd(body?.dueDate) || existing?.dueDate || null,
+    project: { title: clean(body?.project?.title, 160) || undefined, ref: clean(body?.project?.ref, 60) || undefined, period: clean(body?.project?.period, 80) || undefined },
+    lines: locked ? existing!.lines : lines,
+    discount: locked ? existing!.discount : { type: body?.discount?.type === 'percent' ? 'percent' : 'amount', value: body?.discount?.type === 'percent' ? num(body?.discount?.value, 0, 100, 0) : int(body?.discount?.value, 0, 1e13, 0) },
+    tax: locked ? existing!.tax : { rate: num(body?.tax?.rate, 0, 50, cfg.tax.rate), label: clean(body?.tax?.label, 20) || cfg.tax.label },
+    fx: locked ? existing!.fx : { rates, cardFeePct: num(body?.fx?.cardFeePct, 0, 50, cfg.fx.cardFeePct), note: clean(body?.fx?.note, 160) || cfg.fx.note },
+    showBdt: body?.showBdt !== false,
+    notes: clean(body?.notes, 1500, true) || undefined,
+    terms: clean(body?.terms, 1500, true) || undefined,
+    payments: existing?.payments || [],
+    token: existing?.token || randomBytes(18).toString('base64url'),
+    quotationId: existing?.quotationId,
+    convertedInvoiceId: existing?.convertedInvoiceId,
+    createdAt: existing?.createdAt || now,
+    updatedAt: now,
+    issuedAt: existing?.issuedAt,
+  };
+  if (!draft.lines.length) throw new HttpError(400, 'Add at least one line.', 'no_lines');
+  const t = computeTotals(draft, cfg.currencies);
+  if (t.missingRates.length) throw new HttpError(400, `Add the exchange rate for ${t.missingRates.join(', ')} (BDT per 1 unit).`, 'missing_rate');
+  return writeDoc(draft, cfg);
+};
+
+/** Invoice: give the number and dates. Quotation: give the number and mark it sent. */
+export const issueDoc = async (id: unknown): Promise<BillingDoc> => {
+  const d = await loadDoc(id);
+  if (d.status !== 'draft') throw new HttpError(409, 'Already issued.', 'issued');
+  const cfg = await loadConfig();
+  if (computeTotals(d, cfg.currencies).missingRates.length) throw new HttpError(400, 'An exchange rate is missing.', 'missing_rate');
+  const issueDate = d.issueDate || today();
+  d.number = await nextNumber(d.kind, cfg);
+  d.issueDate = issueDate;
+  d.dueDate = d.dueDate || addDays(issueDate, d.kind === 'invoice' ? cfg.dueDays : cfg.validDays);
+  d.status = d.kind === 'invoice' ? 'issued' : 'sent';
+  d.issuedAt = new Date().toISOString();
+  return writeDoc(d, cfg);
+};
+
+export const setQuotationStatus = async (id: unknown, status: unknown) => {
+  const d = await loadDoc(id);
+  if (d.kind !== 'quotation' || d.status === 'draft' || d.status === 'converted') throw new HttpError(409, 'Not possible for this document.', 'bad_state');
+  if (status !== 'accepted' && status !== 'rejected' && status !== 'sent') throw new HttpError(400, 'Unknown status', 'bad_status');
+  d.status = status;
+  return writeDoc(d);
+};
+
+/** Quotation → new draft invoice with the same client, lines and rates. */
+export const convertQuotation = async (id: unknown): Promise<BillingDoc> => {
+  const q = await loadDoc(id);
+  if (q.kind !== 'quotation' || q.status === 'draft' || q.status === 'converted') throw new HttpError(409, 'Send the quotation first.', 'bad_state');
+  const cfg = await loadConfig();
+  const now = new Date().toISOString();
+  const inv: BillingDoc = {
+    ...q, id: newId(), kind: 'invoice', number: null, status: 'draft', issueDate: null, dueDate: null, payments: [],
+    token: randomBytes(18).toString('base64url'), quotationId: q.id, convertedInvoiceId: undefined,
+    project: { ...q.project, ref: q.project?.ref || q.number || undefined }, terms: cfg.terms.invoice || q.terms,
+    createdAt: now, updatedAt: now, issuedAt: undefined,
+  };
+  await writeDoc(inv, cfg);
+  q.status = 'converted';
+  q.convertedInvoiceId = inv.id;
+  await writeDoc(q, cfg);
+  return inv;
+};
+
+export const duplicateDoc = async (id: unknown): Promise<BillingDoc> => {
+  const src = await loadDoc(id);
+  const now = new Date().toISOString();
+  return writeDoc({
+    ...src, id: newId(), number: null, status: 'draft', issueDate: null, dueDate: null, payments: [], token: randomBytes(18).toString('base64url'),
+    quotationId: undefined, convertedInvoiceId: undefined, voidReason: undefined, createdAt: now, updatedAt: now, issuedAt: undefined,
+    lines: src.lines.map(l => ({ ...l, id: newId() })),
+  });
+};
+
+export const addPayment = async (id: unknown, body: any): Promise<BillingDoc> => {
+  const d = await loadDoc(id);
+  if (d.kind !== 'invoice' || d.status === 'draft' || d.status === 'void') throw new HttpError(409, 'Issue the invoice before recording payments.', 'bad_state');
+  const cfg = await loadConfig();
+  const amount = int(body?.amount, -1e13, 1e13, 0);
+  if (!amount) throw new HttpError(400, 'Enter the amount received.', 'bad_amount');
+  const t = computeTotals(d, cfg.currencies);
+  if (amount > 0 && amount > t.balance) throw new HttpError(400, 'This is more than the balance due.', 'too_much');
+  if (amount < 0 && -amount > t.paid) throw new HttpError(400, 'A refund cannot be more than what was paid.', 'too_much');
+  const paidAt = typeof body?.paidAt === 'string' && Date.parse(body.paidAt) ? new Date(body.paidAt).toISOString() : new Date().toISOString();
+  const p: Payment = {
+    id: newId(), number: await nextNumber('receipt', cfg), amount, method: clean(body?.method, 40) || 'Bank transfer',
+    reference: clean(body?.reference, 80) || undefined, paidAt, note: clean(body?.note, 300) || undefined,
+  };
+  d.payments = [...d.payments, p].sort((a, b) => a.paidAt.localeCompare(b.paidAt));
+  d.status = paymentStatus(t.total, t.paid + amount);
+  return writeDoc(d, cfg);
+};
+
+export const removePayment = async (id: unknown, paymentId: unknown): Promise<BillingDoc> => {
+  const d = await loadDoc(id);
+  const cfg = await loadConfig();
+  d.payments = d.payments.filter(p => p.id !== paymentId);
+  if (d.status !== 'void') { const t = computeTotals(d, cfg.currencies); d.status = paymentStatus(t.total, t.paid); }
+  return writeDoc(d, cfg);
+};
+
+export const voidDoc = async (id: unknown, reason: unknown) => {
+  const d = await loadDoc(id);
+  if (d.kind !== 'invoice' || d.status === 'draft') throw new HttpError(409, 'Only issued invoices can be voided (delete drafts instead).', 'bad_state');
+  if (d.payments.reduce((s, p) => s + p.amount, 0) !== 0) throw new HttpError(409, 'Refund the payments first, then void.', 'has_payments');
+  const r = clean(reason, 200);
+  if (r.length < 3) throw new HttpError(400, 'Write the reason.', 'no_reason');
+  d.status = 'void';
+  d.voidReason = r;
+  return writeDoc(d);
+};
+
+export const deleteDraft = async (id: unknown) => {
+  const d = await loadDoc(id);
+  if (d.status !== 'draft') throw new HttpError(409, 'Only drafts can be deleted. Void an issued invoice instead.', 'bad_state');
+  await deleteDoc(docPath(d.id));
+  await indexDrop(d.id);
+};
+
+/* ------------------------------------------------------------------ public */
+
+const sameSecret = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
+
+/** The client's link: /i/<id>.<secret>. Drafts are never shown. */
+export const publicView = async (key: unknown) => {
+  const [id, secret] = String(key || '').split('.');
+  if (!validId(id) || !secret) throw new HttpError(404, 'Not found', 'not_found');
+  const d = await getDoc<BillingDoc>(docPath(id));
+  if (!d || d.data.status === 'draft' || !sameSecret(secret, d.data.token)) throw new HttpError(404, 'Not found', 'not_found');
+  const cfg = await loadConfig();
+  const { token: _t, ...doc } = d.data;
+  return { doc: { ...doc, token: '' }, cfg: { ...cfg, fx: { ...cfg.fx } } };
+};
+
+/** "Is this document genuine?": number AND exact amount must match. No client data is returned. */
+export const verifyDocument = async (number: unknown, amount: unknown) => {
+  const n = clean(number, 30).toUpperCase();
+  const a = Number(amount);
+  if (!/^[A-Z0-9]+-\d{4}-\d{4,}$/.test(n) || !Number.isFinite(a)) return null;
+  const cfg = await loadConfig();
+  const idx = await listIndex();
+  for (const s of idx) {
+    if (s.status === 'draft') continue;
+    const cur = cfg.currencies.find(c => c.code === s.currency);
+    const scale = 10 ** (cur?.decimals ?? 2);
+    if (s.number === n && Math.round(a * scale) === s.total) return { kind: s.kind, number: n, date: s.issueDate, amount: s.total / scale, currency: s.currency, status: s.status };
+    if (s.kind === 'invoice' && s.paid !== 0) {
+      const d = await getDoc<BillingDoc>(docPath(s.id));
+      const p = d?.data.payments.find(x => x.number === n);
+      if (p && Math.round(Math.abs(a) * scale) === Math.abs(p.amount)) return { kind: 'receipt' as const, number: n, date: p.paidAt.slice(0, 10), amount: p.amount / scale, currency: s.currency, status: p.amount < 0 ? 'refund' : 'payment' };
+    }
+  }
+  return null;
+};

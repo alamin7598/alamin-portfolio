@@ -75,9 +75,25 @@
     {
       "source": "/.well-known/mcp/server-card.json",
       "destination": "/api/mcp?action=card"
+    },
+    {
+      "source": "/i/:key([A-Za-z0-9._-]+)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/verify",
+      "destination": "/index.html"
     }
   ],
   "headers": [
+    {
+      "source": "/i/:key([A-Za-z0-9._-]+)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
     {
       "source": "/",
       "headers": [
