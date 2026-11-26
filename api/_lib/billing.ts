@@ -2,8 +2,10 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { ConflictError, createDoc, deleteDoc, getDoc, getDocForUpdate, listDocs, putDoc } from './store.js';
 import { HttpError } from './http.js';
 import { loadSiteDoc } from './booking.js';
+import { loadIntegrations } from './integrations.js';
+import { sendMail } from './mail.js';
 import {
-  DEFAULT_BILLING, DEFAULT_CURRENCIES, computeTotals, formatDocNumber, mergeBilling, paymentStatus,
+  DEFAULT_BILLING, DEFAULT_CURRENCIES, computeTotals, currencyOf, money, formatDocNumber, mergeBilling, paymentStatus,
   type BillingConfig, type BillingDoc, type Currency, type Line, type NumberScope, type Party, type Payment,
 } from '../../shared/billing.js';
 
@@ -366,14 +368,14 @@ export const duplicateDoc = async (id: unknown): Promise<BillingDoc> => {
   });
 };
 
-export const addPayment = async (id: unknown, body: any): Promise<BillingDoc> => {
+export const addPayment = async (id: unknown, body: any): Promise<{ doc: BillingDoc; paymentId: string }> => {
   const cfg = await loadConfig();
   const amount = int(body?.amount, -1e13, 1e13, 0);
   if (!amount) throw new HttpError(400, 'Enter the amount received.', 'bad_amount');
   const paidAt = typeof body?.paidAt === 'string' && Date.parse(body.paidAt) ? new Date(body.paidAt).toISOString() : new Date().toISOString();
   const number = numberOnce('receipt', cfg);
   const pid = newId();
-  return mutateDoc(id, async d => {
+  const doc = await mutateDoc(id, async d => {
     // Checked again on every attempt, against the latest payments
     if (d.kind !== 'invoice' || d.status === 'draft' || d.status === 'void') throw new HttpError(409, 'Issue the invoice before recording payments.', 'bad_state');
     const t = computeTotals(d, cfg.currencies);
@@ -388,6 +390,7 @@ export const addPayment = async (id: unknown, body: any): Promise<BillingDoc> =>
     d.status = paymentStatus(t.total, t.paid + amount);
     return d;
   }, cfg);
+  return { doc, paymentId: pid };
 };
 
 export const removePayment = async (id: unknown, paymentId: unknown): Promise<BillingDoc> => {
@@ -452,4 +455,60 @@ export const verifyDocument = async (number: unknown, amount: unknown) => {
     }
   }
   return null;
+};
+
+/* ------------------------------------------------------------------ receipt email */
+
+const escHtml = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+/** Link that opens this receipt on the client's page (with its own PDF download). */
+export const receiptLink = (origin: string, d: BillingDoc, paymentId: string) => `${origin}/i/${d.id}.${d.token}?r=${encodeURIComponent(paymentId)}`;
+
+/**
+ * Emails the receipt for one payment to the client (when the email service is set up and the client
+ * has an email address). Says plainly whether the invoice is now paid in full or what is still due.
+ */
+export const emailReceipt = async (d: BillingDoc, paymentId: string, origin: string): Promise<boolean> => {
+  const to = d.client.email;
+  const p = d.payments.find(x => x.id === paymentId);
+  if (!to || !p) return false;
+  const integrations = await loadIntegrations();
+  if (!integrations.resend?.apiKey) return false;
+  const cfg = await loadConfig();
+  const cur = currencyOf(d.currency, cfg.currencies);
+  const t = computeTotals(d, cfg.currencies);
+  const idx = d.payments.findIndex(x => x.id === p.id);
+  const paidToDate = d.payments.slice(0, idx + 1).reduce((s2, x) => s2 + x.amount, 0);
+  const due = Math.max(0, t.total - paidToDate);
+  const bn = d.alt === 'bn';
+  const refund = p.amount < 0;
+  const status = refund ? 'Refund' : due <= 0 ? 'Paid in full' : 'Partly paid';
+  const statusBn = refund ? 'ফেরত' : due <= 0 ? 'সম্পূর্ণ পরিশোধিত' : 'আংশিক পরিশোধিত';
+  const link = receiptLink(origin, d, p.id);
+  const row = (l: string, v: string, strong = false) => `<tr><td style="padding:6px 0;color:#6b6185">${l}</td><td style="padding:6px 0;text-align:right;${strong ? 'font-weight:700;color:#1b0b3a' : 'color:#1b0b3a'}">${v}</td></tr>`;
+  const html = `
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:auto;border:1px solid #e7e0f5;border-radius:14px;overflow:hidden">
+  <div style="background:linear-gradient(118deg,#7c3aed,#c026d3 45%,#3b0764);color:#fff;padding:22px 24px">
+    <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;opacity:.85">${escHtml(cfg.company.name)}</div>
+    <div style="font-size:22px;font-weight:700;margin-top:4px">${refund ? 'Refund receipt' : 'Payment received'} · ${escHtml(p.number)}</div>
+    ${bn ? `<div style="font-size:15px;color:#fde68a;margin-top:2px">${refund ? 'ফেরতের রসিদ' : 'পেমেন্ট পেয়েছি'} — ধন্যবাদ</div>` : ''}
+  </div>
+  <div style="padding:22px 24px">
+    <p style="margin:0 0 14px;color:#1b0b3a">Assalamu alaikum ${escHtml(d.client.name)},<br>${refund ? 'We have returned' : 'Thank you — we have received'} <b>${escHtml(money(Math.abs(p.amount), cur))}</b> for invoice <b>${escHtml(d.number || '')}</b>.</p>
+    <table style="width:100%;border-collapse:collapse;font-size:14px">
+      ${row('Receipt', escHtml(p.number))}
+      ${row('Date', escHtml(p.paidAt.slice(0, 10)))}
+      ${row('Method', escHtml(p.method) + (p.reference ? ` · ${escHtml(p.reference)}` : ''))}
+      ${row('Invoice total', escHtml(money(t.total, cur)))}
+      ${row('Paid to date', escHtml(money(paidToDate, cur)))}
+      ${row('Balance due', escHtml(money(due, cur)), true)}
+    </table>
+    <p style="margin:16px 0 0;display:inline-block;padding:6px 12px;border-radius:99px;font-weight:700;font-size:13px;background:${due <= 0 && !refund ? '#dcfce7;color:#15803d' : '#fef3c7;color:#b45309'}">${status}${bn ? ` · ${statusBn}` : ''}</p>
+    <p style="margin:22px 0 8px"><a href="${escHtml(link)}" style="display:inline-block;background:linear-gradient(90deg,#7c3aed,#c026d3);color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:99px">View receipt &amp; download PDF</a></p>
+    ${due > 0 && !refund ? `<p style="color:#6b6185;font-size:13px">The remaining ${escHtml(money(due, cur))} can be paid with the Bangla QR on the invoice.</p>` : ''}
+  </div>
+  <div style="background:#12042b;color:#e9d5ff;font-size:12px;padding:12px 24px">${escHtml(cfg.company.name)}${cfg.company.website ? ` · ${escHtml(cfg.company.website)}` : ''}${cfg.company.phone ? ` · ${escHtml(cfg.company.phone)}` : ''}</div>
+</div>`;
+  const subject = `${refund ? 'Refund' : 'Receipt'} ${p.number} · ${d.number} · ${status}`;
+  return sendMail(integrations, to, subject, html);
 };

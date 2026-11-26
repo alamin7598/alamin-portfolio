@@ -50,7 +50,7 @@ export const PublicDoc = ({ docKey }: { docKey: string }) => {
     const meta = document.createElement('meta'); meta.name = 'robots'; meta.content = 'noindex, nofollow'; document.head.appendChild(meta);
     fetch(`/api/billing?action=view&k=${encodeURIComponent(docKey)}`)
       .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Not found'); return j; })
-      .then(j => { setData(j); document.title = `${j.doc.kind === 'invoice' ? 'Invoice' : 'Quotation'} ${j.doc.number} · ${j.cfg.company.name}`; })
+      .then(j => { setData(j); const r = new URLSearchParams(window.location.search).get('r'); const rp = r && j.doc.payments.find((x: Payment) => x.id === r); if (rp) setReceipt(rp); document.title = `${j.doc.kind === 'invoice' ? 'Invoice' : 'Quotation'} ${j.doc.number} · ${j.cfg.company.name}`; })
       .catch(e => setErr(e.message));
     return () => { meta.remove(); };
   }, [docKey]);

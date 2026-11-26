@@ -12,7 +12,8 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
 }) => {
   const [d, setD] = useState(initial);
   const [busy, setBusy] = useState('');
-  const [pay, setPay] = useState<{ amount?: number; method: string; reference: string; date: string; note: string; refund: boolean } | null>(null);
+  const [pay, setPay] = useState<{ amount?: number; method: string; reference: string; date: string; note: string; refund: boolean; notify: boolean } | null>(null);
+  const [sent, setSent] = useState<{ paymentId: string; emailed: boolean } | null>(null);
   const [voiding, setVoiding] = useState<string | null>(null);
   const { print, portal } = usePrint();
   const cur = curOf(d.currency, cfg);
@@ -35,10 +36,26 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
 
   const savePayment = () => pay && act('pay', async () => {
     if (!pay.amount) throw new Error('Enter the amount.');
-    const doc2 = await call('pay', { id: d.id, payment: { amount: pay.refund ? -pay.amount : pay.amount, method: pay.method, reference: pay.reference, note: pay.note, paidAt: new Date(`${pay.date}T12:00:00`).toISOString() } });
+    const r = await billingApi<{ doc: BillingDoc; paymentId: string; emailed: boolean }>('pay', { id: d.id, notify: pay.notify, payment: { amount: pay.refund ? -pay.amount : pay.amount, method: pay.method, reference: pay.reference, note: pay.note, paidAt: new Date(`${pay.date}T12:00:00`).toISOString() } });
     setPay(null);
-    return doc2;
+    setSent({ paymentId: r.paymentId, emailed: r.emailed });
+    return r.doc;
   }, pay.refund ? 'Refund recorded.' : 'Payment recorded — the receipt is ready.');
+
+  /** WhatsApp message for one receipt: amount, what is still due, and the link that opens that receipt. */
+  const receiptMsg = (p: Payment) => {
+    const upTo = d.payments.findIndex(x => x.id === p.id);
+    const paid = d.payments.slice(0, upTo + 1).reduce((s2, x) => s2 + x.amount, 0);
+    const due = Math.max(0, t.total - paid);
+    const rl = `${link}?r=${encodeURIComponent(p.id)}`;
+    return p.amount < 0
+      ? `Assalamu alaikum ${d.client.name}, we have refunded ${money(-p.amount, cur)} for invoice ${d.number}. Receipt ${p.number}: ${rl}`
+      : `Assalamu alaikum ${d.client.name}, thank you — we received ${money(p.amount, cur)} for invoice ${d.number}. ${due > 0 ? `Remaining: ${money(due, cur)}.` : 'The invoice is now paid in full.'} Receipt ${p.number}: ${rl}`;
+  };
+  const emailOne = (p: Payment) => act('mail', async () => {
+    const r = await billingApi<{ emailed: boolean }>('email_receipt', { id: d.id, paymentId: p.id });
+    if (!r.emailed) throw new Error('Not sent: the email service (Meet / Zoom / Email page) is not set up, or the client has no email.');
+  }, `Receipt ${p.number} emailed to ${d.client.email}.`);
 
   return (
     <div>
@@ -88,13 +105,21 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
 
           {d.kind === 'invoice' && d.status !== 'draft' && (
             <Card title="Payments & receipts" hint={`Paid ${money(t.paid, cur)} of ${money(t.total, cur)}.`}>
+              {sent && (() => { const p = d.payments.find(x => x.id === sent.paymentId); return p ? (
+                <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
+                  <b>{p.number}</b> saved. {sent.emailed ? <>Emailed to {d.client.email} ✓</> : d.client.email ? 'Not emailed (set up email under Meet / Zoom / Email).' : 'No email on file for this client.'}
+                  {phone && <a className={`${btnPrimary} mt-2`} href={`https://wa.me/${phone}?text=${encodeURIComponent(receiptMsg(p))}`} target="_blank" rel="noopener"><MessageCircle size={14} />Send on WhatsApp</a>}
+                </div>
+              ) : null; })()}
               {d.payments.length > 0 && (
                 <ul className="mb-4 divide-y divide-white/10">
                   {d.payments.map((p: Payment) => (
                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                       <div><b className={p.amount < 0 ? 'text-rose-300' : 'text-white'}>{money(p.amount, cur)}</b> <span className="text-slate-400">· {p.method} · {fmtDate(p.paidAt)}</span><div className="text-xs text-slate-500">{p.number}{p.reference ? ` · ${p.reference}` : ''}</div></div>
-                      <div className="flex gap-1">
+                      <div className="flex flex-wrap gap-1">
                         <button className={btnGhost} onClick={() => print(doc({ kind: 'receipt', payment: p }))}><Receipt size={14} />Receipt</button>
+                        {phone && <a className={btnGhost} href={`https://wa.me/${phone}?text=${encodeURIComponent(receiptMsg(p))}`} target="_blank" rel="noopener" aria-label="Send on WhatsApp"><MessageCircle size={14} /></a>}
+                        {d.client.email && <button className={btnGhost} disabled={!!busy} onClick={() => emailOne(p)} aria-label="Email again"><Mail size={14} /></button>}
                         <button className="rounded p-2 text-slate-400 hover:bg-white/10 hover:text-red-300" aria-label="Remove" onClick={() => confirm(`Remove ${p.number}? Use this only for a mistake — for money returned, record a refund.`) && act('unpay', () => call('unpay', { id: d.id, paymentId: p.id }), 'Removed.')}><Trash2 size={14} /></button>
                       </div>
                     </li>
@@ -111,12 +136,14 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
                   </div>
                   <Field label="Note on the receipt (optional)"><input className={input} value={pay.note} onChange={e => setPay({ ...pay, note: e.target.value })} /></Field>
                   <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={pay.refund} onChange={e => setPay({ ...pay, refund: e.target.checked })} />This is a refund (money returned)</label>
+                  {d.client.email ? <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={pay.notify} onChange={e => setPay({ ...pay, notify: e.target.checked })} />Email the receipt to {d.client.email}</label>
+                    : <p className="text-xs text-slate-400">No email on file — you can send the receipt on WhatsApp after saving.</p>}
                   <div className="flex gap-2"><button className={btnPrimary} disabled={!!busy} onClick={savePayment}>{busy === 'pay' && <Loader2 size={14} className="animate-spin" />}Save payment</button><button className={btnGhost} onClick={() => setPay(null)}>Cancel</button></div>
                 </div>
               ) : t.balance > 0 || t.paid > 0 ? (
                 <div className="flex flex-wrap gap-2">
-                  {t.balance > 0 && <button className={btnPrimary} onClick={() => setPay({ amount: t.balance, method: cfg.methods.find(m => m.active)?.label || 'Bank transfer', reference: '', date: today(), note: '', refund: false })}><Receipt size={14} />Record payment</button>}
-                  {t.paid > 0 && <button className={btnGhost} onClick={() => setPay({ amount: undefined, method: cfg.methods.find(m => m.active)?.label || 'Bank transfer', reference: '', date: today(), note: '', refund: true })}>Refund</button>}
+                  {t.balance > 0 && <button className={btnPrimary} onClick={() => setPay({ amount: t.balance, method: cfg.methods.find(m => m.active)?.label || 'Bank transfer', reference: '', date: today(), note: '', refund: false, notify: true })}><Receipt size={14} />Record payment</button>}
+                  {t.paid > 0 && <button className={btnGhost} onClick={() => setPay({ amount: undefined, method: cfg.methods.find(m => m.active)?.label || 'Bank transfer', reference: '', date: today(), note: '', refund: true, notify: true })}>Refund</button>}
                 </div>
               ) : null)}
             </Card>
