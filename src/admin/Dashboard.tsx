@@ -115,7 +115,9 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
   const [menu, setMenu] = useState(false);
   const [loadErr, setLoadErr] = useState('');
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
-  const t = (k: string, vars?: Record<string, string | number>) => translate(prefs.lang, k, vars);
+  // Through a ref, so messages from async handlers (save, tab focus) use the language chosen now.
+  const langRef = useRef(prefs.lang); langRef.current = prefs.lang;
+  const t = (k: string, vars?: Record<string, string | number>) => translate(langRef.current, k, vars);
 
   // Refs mirror state for the async save / focus handlers.
   const docRef = useRef<SiteDocT | null>(null); docRef.current = doc;
@@ -176,7 +178,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       if (e.status === 401) { onLogout(); return; }
       setPaused(true);
       if (e.code === 'stale') setConflict(true);
-      else flash('err', e.message || 'Could not save.');
+      else flash('err', e.message || t('Could not save.'));
     } finally { savingRef.current = false; setSaving(false); }
   }, [flash, onLogout]);
 
@@ -197,7 +199,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
         if (latest.rev <= (docRef.current?.rev || 0)) return;
         if (dirtyRef.current) { setConflict(true); return; }
         setDoc(latest); rememberRev(latest.rev);
-        flash('ok', 'Loaded the latest version saved from another tab or device.');
+        flash('ok', t('Loaded the latest version saved from another tab or device.'));
       } catch { /* offline: try again next time */ }
     };
     window.addEventListener('focus', check); document.addEventListener('visibilitychange', check);
@@ -205,8 +207,8 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
   }, [flash]);
 
   const reloadLatest = async () => {
-    if (dirtyRef.current && !confirm('Discard the changes made in this tab and load the latest saved version?')) return;
-    try { const d = await fetchLatest(); setDoc(d); rememberRev(d.rev); setDirty(false); setConflict(false); setPaused(false); flash('ok', 'Loaded the latest version.'); }
+    if (dirtyRef.current && !confirm(t('Discard the changes made in this tab and load the latest saved version?'))) return;
+    try { const d = await fetchLatest(); setDoc(d); rememberRev(d.rev); setDirty(false); setConflict(false); setPaused(false); flash('ok', t('Loaded the latest version.')); }
     catch (e: any) { flash('err', e.message); }
   };
 
@@ -220,7 +222,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
   /** Leaving the dashboard (view site / sign out): save first so nothing is lost. */
   const leave = (fn: () => void) => async () => {
     if (dirtyRef.current) await save();
-    if (dirtyRef.current && !confirm('Some changes could not be saved yet. Leave anyway?')) return;
+    if (dirtyRef.current && !confirm(t('Some changes could not be saved yet. Leave anyway?'))) return;
     fn();
   };
 
@@ -341,7 +343,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       )}
       <div className="lg:pl-[17rem]">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-a-line bg-a-topbar px-3 backdrop-blur-xl sm:px-6">
-          <button className="rounded-lg p-2 text-a-ink-2 hover:bg-a-hover lg:hidden" aria-label="Menu" onClick={() => setMenu(true)}><Menu size={20} /></button>
+          <button className="rounded-lg p-2 text-a-ink-2 hover:bg-a-hover lg:hidden" aria-label={t('Menu')} onClick={() => setMenu(true)}><Menu size={20} /></button>
           <div className="min-w-0">
             {group?.group && <div className="text-[0.7rem] font-bold uppercase tracking-[0.12em] text-a-faint">{t(group.group)}</div>}
             <h1 className="truncate font-display text-[1.02rem] font-bold text-a-ink">{t(title)}</h1>
@@ -367,22 +369,22 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
         {conflict && (
           <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-700 sm:px-6">
             <AlertTriangle size={16} className="shrink-0" />
-            <span className="min-w-0 flex-1">The site was changed in another tab or device. To avoid overwriting that work, saving here is paused.</span>
-            <button className={btnGhost} onClick={reloadLatest}><RefreshCw size={13} />Load latest</button>
+            <span className="min-w-0 flex-1">{t('The site was changed in another tab or device. To avoid overwriting that work, saving here is paused.')}</span>
+            <button className={btnGhost} onClick={reloadLatest}><RefreshCw size={13} />{t('Load latest')}</button>
           </div>
         )}
         {paused && !conflict && dirty && (
           <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-rose-700 sm:px-6">
             <AlertTriangle size={16} className="shrink-0" />
-            <span className="min-w-0 flex-1">The last save did not go through. Your changes are still here.</span>
-            <button className={btnGhost} onClick={() => { setPaused(false); }}>Try again</button>
+            <span className="min-w-0 flex-1">{t('The last save did not go through. Your changes are still here.')}</span>
+            <button className={btnGhost} onClick={() => { setPaused(false); }}>{t('Try again')}</button>
           </div>
         )}
         <main className={`admin-main mx-auto px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-12 ${page === 'overview' ? 'max-w-7xl' : 'max-w-6xl'}`}>{body()}</main>
       </div>
 
       {/* Phones: an app-like bar with the everyday pages and a big "+" in the middle */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-a-line bg-a-topbar backdrop-blur-xl lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-label="Quick">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-a-line bg-a-topbar backdrop-blur-xl lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-label={t('Quick')}>
         <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center">
           {([['overview', 'Home', <LayoutDashboard size={20} />], ['quotations', 'Quotations', <FileText size={20} />]] as [PageId, string, React.ReactNode][]).map(([id, l, icon]) => (
             <button key={id} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined} className={`flex flex-col items-center gap-0.5 text-[0.7rem] font-semibold ${page === id ? 'text-fuchsia-600' : 'text-a-muted'}`}>{icon}<span className="max-w-full truncate px-1">{t(l)}</span></button>

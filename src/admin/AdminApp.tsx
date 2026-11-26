@@ -1,19 +1,40 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, DatabaseZap, KeyRound, Loader2, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { adminApi } from './api';
 import { Dashboard } from './Dashboard';
 import { btnPrimary, input, label } from './ui';
+import { AdminLangProvider, translate, useT, type AdminLang } from './i18n';
 
 type Status = { configured: boolean; setupRequired: boolean; authed: boolean; setupKeySet: boolean };
 
-const Shell = ({ children, exit }: { children: React.ReactNode; exit: () => void }) => (
-  <div className="flex min-h-screen items-center justify-center bg-a-page px-5 py-12 text-a-ink-2">
-    <div className="w-full max-w-md">
-      <button onClick={exit} className="mb-6 inline-flex items-center gap-2 text-xs font-bold text-fuchsia-300 hover:underline"><ArrowLeft size={14} />Back to site</button>
-      <div className="rounded-3xl border border-fuchsia-500/20 bg-a-surface p-7 shadow-2xl shadow-fuchsia-900/30">{children}</div>
+/* The dashboard language lives in the same 'admin-prefs' JSON the dashboard uses, so a choice made here carries over. */
+const PREFS_KEY = 'admin-prefs';
+const readPrefs = (): Record<string, unknown> => {
+  try { const v = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+  catch { return {}; }
+};
+const readLang = (): AdminLang => (readPrefs().lang === 'bn' ? 'bn' : 'en');
+const saveLang = (lang: AdminLang) => { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...readPrefs(), lang })); } catch { /* ignore */ } };
+
+const Shell = ({ children, exit, onLang }: { children: React.ReactNode; exit: () => void; onLang: (l: AdminLang) => void }) => {
+  const t = useT();
+  return (
+    <div lang={t.lang} className="flex min-h-screen items-center justify-center bg-a-page px-5 py-12 text-a-ink-2">
+      <div className="w-full max-w-md">
+        <button onClick={exit} className="mb-6 inline-flex items-center gap-2 text-xs font-bold text-fuchsia-300 hover:underline"><ArrowLeft size={14} />{t('Back to site')}</button>
+        <div className="relative rounded-3xl border border-fuchsia-500/20 bg-a-surface p-7 shadow-2xl shadow-fuchsia-900/30">
+          <div role="group" aria-label={t('Dashboard language')} className="absolute right-5 top-5 inline-flex rounded-full border border-white/10 bg-white/[0.06] p-0.5 text-xs font-semibold">
+            {(['en', 'bn'] as const).map(l => (
+              <button key={l} type="button" lang={l} aria-pressed={t.lang === l} onClick={() => onLang(l)}
+                className={`rounded-full px-2.5 py-1 transition ${t.lang === l ? 'bg-white text-[#1b0b3a]' : 'text-white/70 hover:text-white'}`}>{l === 'en' ? 'English' : 'বাংলা'}</button>
+            ))}
+          </div>
+          {children}
+        </div>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const Icon = ({ children }: { children: React.ReactNode }) => (
   <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-900/40">{children}</span>
@@ -27,10 +48,15 @@ export const AdminApp = ({ exit }: { exit: () => void }) => {
   const [key, setKey] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [lang, setLangState] = useState<AdminLang>(readLang);
+  const setLang = (l: AdminLang) => { setLangState(l); saveLang(l); };
+  // Through a ref, so messages set from async handlers use the language chosen now.
+  const langRef = useRef(lang); langRef.current = lang;
+  const t = (k: string, vars?: Record<string, string | number>) => translate(langRef.current, k, vars);
 
   const refresh = useCallback(async () => {
     try { setStatus(await adminApi<Status>('status')); setFatal(''); }
-    catch { setFatal('Could not reach the server. Check your connection and reload.'); }
+    catch { setFatal(t('Could not reach the server. Check your connection and reload.')); }
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -38,8 +64,8 @@ export const AdminApp = ({ exit }: { exit: () => void }) => {
     e.preventDefault();
     setErr('');
     if (status?.setupRequired) {
-      if (pw.length < 10) return setErr('Use at least 10 characters.');
-      if (pw !== pw2) return setErr('The two passwords do not match.');
+      if (pw.length < 10) return setErr(t('Use at least 10 characters.'));
+      if (pw !== pw2) return setErr(t('The two passwords do not match.'));
     }
     setBusy(true);
     try {
@@ -49,49 +75,52 @@ export const AdminApp = ({ exit }: { exit: () => void }) => {
     } catch (e2) { setErr((e2 as Error).message); } finally { setBusy(false); }
   };
 
-  if (fatal) return <Shell exit={exit}><p className="text-sm text-red-300">{fatal}</p></Shell>;
-  if (!status) return <Shell exit={exit}><div className="flex justify-center py-6"><Loader2 className="animate-spin text-fuchsia-400" /></div></Shell>;
+  const shell = (children: React.ReactNode) => <Shell exit={exit} onLang={setLang}>{children}</Shell>;
+  /** Puts JSX (bold words, code) into a translated sentence at its {placeholders}. */
+  const fill = (text: string, parts: Record<string, React.ReactNode>) =>
+    text.split(/(\{\w+\})/).map((x, i) => { const m = /^\{(\w+)\}$/.exec(x); return m && m[1] in parts ? <React.Fragment key={i}>{parts[m[1]]}</React.Fragment> : x; });
 
-  if (!status.configured) {
-    return (
-      <Shell exit={exit}>
+  const screen = () => {
+    if (fatal) return shell(<p className="text-sm text-red-300">{fatal}</p>);
+    if (!status) return shell(<div className="flex justify-center py-6"><Loader2 className="animate-spin text-fuchsia-400" /></div>);
+
+    if (!status.configured) {
+      return shell(<>
         <Icon><DatabaseZap size={22} /></Icon>
-        <h1 className="font-display text-xl font-bold text-a-ink">Storage is not connected</h1>
-        <p className="mt-2 text-sm leading-relaxed text-a-muted">The dashboard keeps its data in a private Vercel Blob store. Create one and connect it to this project, then reload this page.</p>
+        <h1 className="font-display text-xl font-bold text-a-ink">{t('Storage is not connected')}</h1>
+        <p className="mt-2 text-sm leading-relaxed text-a-muted">{t('The dashboard keeps its data in a private Vercel Blob store. Create one and connect it to this project, then reload this page.')}</p>
         <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-sm text-a-ink-2">
           <li>Vercel → <b>Storage</b> → <b>Create Database</b> → <b>Blob</b></li>
-          <li>Choose <b>Private</b> access and connect it to <b>alamin-portfolio</b></li>
-          <li>Redeploy, then open <code className="rounded bg-a-hover px-1">/#admin</code> again</li>
+          <li>{fill(t('Choose {private} access and connect it to {project}'), { private: <b>Private</b>, project: <b>alamin-portfolio</b> })}</li>
+          <li>{fill(t('Redeploy, then open {path} again'), { path: <code className="rounded bg-a-hover px-1">/#admin</code> })}</li>
         </ol>
-      </Shell>
-    );
-  }
+      </>);
+    }
 
-  if (status.authed) return <Dashboard exit={exit} onLogout={async () => { await adminApi('logout', {}).catch(() => undefined); await refresh(); }} />;
+    if (status.authed) return <Dashboard exit={exit} onLogout={async () => { await adminApi('logout', {}).catch(() => undefined); await refresh(); setLangState(readLang()); }} />;
 
-  if (status.setupRequired && !status.setupKeySet) {
-    return (
-      <Shell exit={exit}>
+    if (status.setupRequired && !status.setupKeySet) {
+      return shell(<>
         <Icon><AlertTriangle size={22} /></Icon>
-        <h1 className="font-display text-xl font-bold text-a-ink">Setup is locked</h1>
-        <p className="mt-2 text-sm text-a-muted">No admin password exists yet and no setup key is configured on the server, so nobody can create one. Add the <code className="rounded bg-a-hover px-1">ADMIN_SETUP_KEY</code> environment variable in Vercel and redeploy.</p>
-      </Shell>
-    );
-  }
+        <h1 className="font-display text-xl font-bold text-a-ink">{t('Setup is locked')}</h1>
+        <p className="mt-2 text-sm text-a-muted">{fill(t('No admin password exists yet and no setup key is configured on the server, so nobody can create one. Add the {env} environment variable in Vercel and redeploy.'), { env: <code className="rounded bg-a-hover px-1">ADMIN_SETUP_KEY</code> })}</p>
+      </>);
+    }
 
-  const setup = status.setupRequired;
-  return (
-    <Shell exit={exit}>
+    const setup = status.setupRequired;
+    return shell(<>
       <Icon>{setup ? <ShieldCheck size={22} /> : <LockKeyhole size={22} />}</Icon>
-      <h1 className="font-display text-xl font-bold text-a-ink">{setup ? 'Create the owner account' : 'Owner sign in'}</h1>
-      <p className="mt-1 text-sm text-a-muted">{setup ? 'One-time setup. Only the person with the setup key can do this, and it works only once.' : 'This dashboard is private. Enter the owner password to continue.'}</p>
+      <h1 className="font-display text-xl font-bold text-a-ink">{setup ? t('Create the owner account') : t('Owner sign in')}</h1>
+      <p className="mt-1 text-sm text-a-muted">{setup ? t('One-time setup. Only the person with the setup key can do this, and it works only once.') : t('This dashboard is private. Enter the owner password to continue.')}</p>
       <form onSubmit={submit} className="mt-5 space-y-4">
-        {setup && <div><label className={label}>Setup key</label><input className={input} type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} required /></div>}
-        <div><label className={label}>{setup ? 'New password (min 10 characters)' : 'Password'}</label><input className={input} type="password" autoComplete={setup ? 'new-password' : 'current-password'} value={pw} onChange={e => setPw(e.target.value)} required autoFocus /></div>
-        {setup && <div><label className={label}>Repeat password</label><input className={input} type="password" autoComplete="new-password" value={pw2} onChange={e => setPw2(e.target.value)} required /></div>}
+        {setup && <div><label className={label}>{t('Setup key')}</label><input className={input} type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} required /></div>}
+        <div><label className={label}>{setup ? t('New password (min 10 characters)') : t('Password')}</label><input className={input} type="password" autoComplete={setup ? 'new-password' : 'current-password'} value={pw} onChange={e => setPw(e.target.value)} required autoFocus /></div>
+        {setup && <div><label className={label}>{t('Repeat password')}</label><input className={input} type="password" autoComplete="new-password" value={pw2} onChange={e => setPw2(e.target.value)} required /></div>}
         {err && <p role="alert" className="text-xs text-red-300">{err}</p>}
-        <button type="submit" disabled={busy} className={`${btnPrimary} w-full justify-center py-3 disabled:opacity-60`}>{busy ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />}{setup ? 'Create & sign in' : 'Sign in'}</button>
+        <button type="submit" disabled={busy} className={`${btnPrimary} w-full justify-center py-3 disabled:opacity-60`}>{busy ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />}{setup ? t('Create & sign in') : t('Sign in')}</button>
       </form>
-    </Shell>
-  );
+    </>);
+  };
+
+  return <AdminLangProvider value={lang}>{screen()}</AdminLangProvider>;
 };
