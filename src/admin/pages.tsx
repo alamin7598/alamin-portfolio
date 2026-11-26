@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  CalendarCheck, CalendarX2, Check, Copy, Download, Eye, EyeOff, FolderGit2, Loader2, MessageSquareQuote, Pencil, Plus, Star, Trash2, Unplug, Upload, Video, Plus as PlusIcon
+  CalendarCheck, CalendarX2, Check, Copy, Download, Eye, EyeOff, FolderGit2, Loader2, MessageSquareQuote, Pencil, Plus, Star, Trash2, Unplug, Upload, Video, Plus as PlusIcon, FileText, FilePlus2, Receipt, Users, GraduationCap, Newspaper,
 } from 'lucide-react';
 import { adminApi } from './api';
 import { BiField, BiLines, Card, Empty, Field, ListEditor, PageHead, Pill, Stat, Toggle, btnGhost, btnPrimary, input, label } from './ui';
@@ -10,6 +10,9 @@ import { defaultSiteData, type Project, type ProjectCategory, type SiteSettings,
 import type { AppointmentSettings, AppointmentType, Booking, Provider } from '../../shared/appointments';
 import { SERVICE_LABEL, type ReviewService } from '../../shared/reviews';
 import { isGaId } from '../../shared/legal';
+import { currencyOf, money } from '../../shared/billing';
+import { billingApi, type Summary as BillingSummary } from './billing/shared';
+import { openBilling } from './billing/BillingPage';
 
 export type SiteDocT = {
   version: 1;
@@ -36,6 +39,49 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const fmtDT = (iso: string, tz: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: tz }).format(new Date(iso));
 
 /* ============ Overview ============ */
+/** The everyday jobs, one tap each (big buttons that work well on a phone), with the money at a glance. */
+const QuickActions = ({ go }: { go: (id: string) => void }) => {
+  const [docs, setDocs] = useState<BillingSummary[] | null>(null);
+  useEffect(() => { billingApi<{ docs: BillingSummary[] }>('list').then(r => setDocs(r.docs)).catch(() => setDocs([])); }, []);
+  const to = (intent: Parameters<typeof openBilling>[0]) => { openBilling(intent); go('billing'); };
+  const open = (docs || []).filter(d => d.kind === 'invoice' && (d.status === 'issued' || d.status === 'partially_paid'));
+  const waiting = (docs || []).filter(d => d.kind === 'quotation' && d.status === 'sent');
+  const accepted = (docs || []).filter(d => d.kind === 'quotation' && d.status === 'accepted');
+  const bdt = (list: BillingSummary[], f: (d: BillingSummary) => number) => {
+    const by: Record<string, number> = {};
+    list.forEach(d => { by[d.currency] = (by[d.currency] || 0) + f(d); });
+    return Object.entries(by).map(([c, v]) => money(v, currencyOf(c))).join(' · ') || '0';
+  };
+  const actions: [string, string, React.ReactNode, () => void, string][] = [
+    ['New quotation', 'Client → price → send', <FileText size={20} />, () => to('new-quotation'), 'from-purple-600 to-fuchsia-600'],
+    ['New invoice', 'Bill and get paid', <FilePlus2 size={20} />, () => to('new-invoice'), 'from-fuchsia-600 to-pink-600'],
+    ['Receipts', 'Payments received', <Receipt size={20} />, () => to('receipts'), 'from-emerald-600 to-teal-600'],
+    ['Clients', 'Your client list', <Users size={20} />, () => to('clients'), 'from-sky-600 to-indigo-600'],
+    ['Students', 'Classes & fees', <GraduationCap size={20} />, () => go('students'), 'from-amber-500 to-orange-600'],
+    ['Blog post', 'Write or publish', <Newspaper size={20} />, () => go('blog'), 'from-violet-600 to-purple-700'],
+  ];
+  return (
+    <div className="mb-6 space-y-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {actions.map(([l, sub, icon, on, grad]) => (
+          <button key={l} onClick={on} className="group rounded-2xl border border-white/10 bg-[#0f0630] p-4 text-left transition hover:border-fuchsia-500/40 hover:bg-[#150840]">
+            <span className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${grad} text-white shadow-lg`}>{icon}</span>
+            <div className="font-display text-sm font-bold text-white">{l}</div>
+            <div className="text-xs text-slate-400">{sub}</div>
+          </button>
+        ))}
+      </div>
+      {docs && docs.length > 0 && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <button onClick={() => to('invoices')} className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#1a0b45] to-[#0f0630] p-4 text-left"><div className="text-xs uppercase tracking-widest text-slate-400">Outstanding</div><div className="mt-1 font-display text-xl font-bold text-white">{bdt(open, d => d.total - d.paid)}</div><div className="text-xs text-slate-400">{open.length} unpaid invoice{open.length === 1 ? '' : 's'}</div></button>
+          <button onClick={() => to('quotations')} className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#1a0b45] to-[#0f0630] p-4 text-left"><div className="text-xs uppercase tracking-widest text-slate-400">Quotations waiting</div><div className="mt-1 font-display text-xl font-bold text-white">{waiting.length}</div><div className="text-xs text-slate-400">{bdt(waiting, d => d.total)}</div></button>
+          <button onClick={() => to('quotations')} className={`rounded-2xl border p-4 text-left ${accepted.length ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-white/10 bg-[#0f0630]'}`}><div className="text-xs uppercase tracking-widest text-slate-400">Accepted · make invoice</div><div className="mt-1 font-display text-xl font-bold text-white">{accepted.length}</div><div className="text-xs text-slate-400">{accepted.length ? bdt(accepted, d => d.total) : 'nothing to invoice'}</div></button>
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [integ, setInteg] = useState<any>(null);
@@ -64,6 +110,7 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
           <button className={btnPrimary} onClick={() => go('backup')}><Download size={14} />Back up now</button>
         </div>
       )}
+      <QuickActions go={go} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat icon={<CalendarCheck size={16} />} label="Upcoming" value={bookings ? upcoming.length : '…'} sub="confirmed appointments" />
         <Stat icon={<CalendarX2 size={16} />} label="All bookings" value={bookings ? bookings.length : '…'} sub="including past & cancelled" />
@@ -423,9 +470,47 @@ const IconSelect = ({ value, onChange }: { value: string; onChange: (v: any) => 
 const setContent = (doc: SiteDocT, update: P['update'], patch: Partial<SiteContent>) => update({ content: { ...doc.content, ...patch } });
 const ResetBtn = ({ onClick }: { onClick: () => void }) => <button className={btnGhost} onClick={() => confirm('Restore the original text for this section?') && onClick()}>Restore defaults</button>;
 
+/**
+ * New or updated built-in services (e.g. a service added in a later version) that the saved list does not
+ * have yet. Nothing changes until the owner taps Add / Update, so their own edits are never overwritten.
+ */
+const SuggestedServices = ({ doc, update }: Pick<P, "doc" | "update">) => {
+  const saved = doc.content.services;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const missing = defaultContent.services.filter(d => !saved.some(s => s.id === d.id));
+  const changed = defaultContent.services.filter(d => { const s = saved.find(x => x.id === d.id); return s && (!same(s.points, d.points) || !same(s.desc, d.desc)); });
+  if (!missing.length && !changed.length) return null;
+  const add = (d: typeof missing[number]) => {
+    // Put it after the service it follows in the built-in list
+    const at = defaultContent.services.findIndex(x => x.id === d.id);
+    const prev = defaultContent.services.slice(0, at).reverse().find(x => saved.some(s => s.id === x.id));
+    const i = prev ? saved.findIndex(s => s.id === prev.id) + 1 : saved.length;
+    setContent(doc, update, { services: [...saved.slice(0, i), d, ...saved.slice(i)] });
+  };
+  return (
+    <Card className="mb-5" title="Suggested from the latest version" hint="Nothing changes until you tap a button, then Save.">
+      <ul className="divide-y divide-white/10">
+        {missing.map(d => (
+          <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+            <div><b className="text-white">{d.title.en}</b> <span className="text-slate-400">· new service</span><div className="text-xs text-slate-400">{d.points.en.join(' · ')}</div></div>
+            <button className={btnPrimary} onClick={() => add(d)}>Add</button>
+          </li>
+        ))}
+        {changed.map(d => (
+          <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+            <div><b className="text-white">{d.title.en}</b> <span className="text-slate-400">· updated description and points</span><div className="text-xs text-slate-400">{d.points.en.join(' · ')}</div></div>
+            <button className={btnGhost} onClick={() => confirm(`Replace the description and bullet points of “${d.title.en}” with the new text? Title, buttons and colour stay as they are.`) && setContent(doc, update, { services: saved.map(s => (s.id === d.id ? { ...s, desc: d.desc, points: d.points } : s)) })}>Use new text</button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+};
+
 export const ServicesPage = ({ doc, update }: P) => (
   <>
     <PageHead title="Services" sub="Cards in the Services section (also used by the quick-enquiry builder)." action={<ResetBtn onClick={() => setContent(doc, update, { services: defaultContent.services })} />} />
+    <SuggestedServices doc={doc} update={update} />
     <Card>
       <ListEditor items={doc.content.services} onChange={services => setContent(doc, update, { services })} addLabel="Add service"
         blank={() => ({ id: 's' + Date.now().toString(36), icon: 'sparkles' as const, accent: 'from-fuchsia-500 to-purple-600', title: { en: '', bn: '' }, desc: { en: '', bn: '' }, points: { en: [], bn: [] } })}

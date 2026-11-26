@@ -64,3 +64,9 @@ These rules apply to this repository and are the owner's standard for every new 
 - Before pushing: `npm run lint`, `npm run build`, and test the changed flow on the Node server
   (`npm start`). Test storage changes on every `DB_DRIVER` (file, mysql, postgres).
 - Answer review comments on their threads; fix real findings with a test that reproduces them first.
+
+## 8. Open items for this repository (not part of the template)
+- **Blog (26 posts lost with the old Vercel Blob):** do not rewrite them unasked. At the start of the owner's
+  next task, ask once whether to rewrite the remaining posts now (same slugs, Bangla + English, verified
+  references, free stock covers with licence noted, Quran/hadith quotes checked with the tools).
+  Slugs and categories: `docs/blog-backlog.md`. Remove this item when the posts are back.

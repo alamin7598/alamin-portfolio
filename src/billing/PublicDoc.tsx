@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, Loader2, Receipt, SearchCheck, ShieldCheck, XCircle } from 'lucide-react';
-import { computeTotals, currencyOf, money, type BillingConfig, type BillingDoc, type Payment } from '../../shared/billing';
+import { computeTotals, currencyOf, docLang, money, packageTotals, type BillingConfig, type BillingDoc, type DocLang, type Payment } from '../../shared/billing';
 import { DocumentA4 } from './DocumentA4';
 import { usePrint } from './print';
 import './document.css';
@@ -38,11 +38,98 @@ const shell = (body: React.ReactNode) => (
   </div>
 );
 
+/** Words on the client's page, in the document's language. */
+const P: Record<string, Record<DocLang, string>> = {
+  invoice: { en: 'Invoice', bn: 'ইনভয়েস', ar: 'فاتورة' },
+  quotation: { en: 'Quotation', bn: 'কোটেশন', ar: 'عرض سعر' },
+  receipt: { en: 'Receipt', bn: 'রসিদ', ar: 'إيصال' },
+  pdf: { en: 'Download PDF', bn: 'PDF ডাউনলোড', ar: 'تنزيل PDF' },
+  pdfHelp: { en: '“Download PDF” opens your device’s print screen — choose Save as PDF.', bn: '“PDF ডাউনলোড” চাপলে প্রিন্ট স্ক্রিন খুলবে — সেখানে Save as PDF বেছে নিন।', ar: 'يفتح زر «تنزيل PDF» شاشة الطباعة — اختر الحفظ كملف PDF.' },
+  genuine: { en: 'Check that this document is genuine at', bn: 'ডকুমেন্টটি আসল কিনা যাচাই করুন:', ar: 'تحقّق من صحة المستند على' },
+  accept: { en: 'Accept this quotation', bn: 'কোটেশনটি গ্রহণ করুন', ar: 'قبول عرض السعر' },
+  acceptHelp: { en: 'Choose what you want, write your name and tap Accept. We will send the invoice and start the work.', bn: 'যা চান বেছে নিন, আপনার নাম লিখে “গ্রহণ করছি” চাপুন। আমরা ইনভয়েস পাঠিয়ে কাজ শুরু করব।', ar: 'اختر ما تريد واكتب اسمك ثم اضغط «أوافق». سنرسل الفاتورة ونبدأ العمل.' },
+  pkg: { en: 'Package', bn: 'প্যাকেজ', ar: 'الباقة' },
+  addons: { en: 'Optional add-ons', bn: 'ঐচ্ছিক সংযোজন', ar: 'إضافات اختيارية' },
+  name: { en: 'Your full name', bn: 'আপনার পূর্ণ নাম', ar: 'اسمك الكامل' },
+  note: { en: 'Message (optional)', bn: 'বার্তা (ঐচ্ছিক)', ar: 'رسالة (اختياري)' },
+  total: { en: 'Total', bn: 'সর্বমোট', ar: 'الإجمالي' },
+  agree: { en: 'I accept', bn: 'গ্রহণ করছি', ar: 'أوافق' },
+  accepted: { en: 'Accepted by', bn: 'গ্রহণ করেছেন', ar: 'وافق عليه' },
+  thanks: { en: 'Thank you! We have your acceptance and will be in touch shortly.', bn: 'ধন্যবাদ! আপনার সম্মতি পেয়েছি, শিগগিরই যোগাযোগ করব।', ar: 'شكراً لك! استلمنا موافقتك وسنتواصل معك قريباً.' },
+  expired: { en: 'This quotation has expired. Please contact us for an updated one.', bn: 'এই কোটেশনের মেয়াদ শেষ। নতুন কোটেশনের জন্য যোগাযোগ করুন।', ar: 'انتهت صلاحية هذا العرض. يرجى التواصل معنا لعرض محدّث.' },
+};
+
+/** The client accepts a quotation: package, add-ons, name. */
+const AcceptPanel = ({ doc, cfg, docKey, lang, onDone }: { doc: BillingDoc; cfg: BillingConfig; docKey: string; lang: DocLang; onDone: (d: BillingDoc) => void }) => {
+  const pk = packageTotals(doc, cfg.currencies);
+  const optional = doc.lines.filter(l => l.optional);
+  const [pkgId, setPkgId] = useState(() => (pk.find(x => x.pkg.recommended) || pk[0])?.pkg.id || '');
+  const [addons, setAddons] = useState<string[]>(doc.addons || []);
+  const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const cur = currencyOf(doc.currency, cfg.currencies);
+  const bn = lang === 'bn';
+  const total = computeTotals({ ...doc, chosenPackage: pkgId || undefined, addons }, cfg.currencies).total;
+  const tx = (k: keyof typeof P) => P[k][lang];
+  const title = (l: { title: string; titleAlt?: string }) => (lang !== 'en' && l.titleAlt) || l.title;
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr('');
+    try {
+      const r = await fetch('/api/billing?action=accept', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'portfolio-doc' }, body: JSON.stringify({ k: docKey, name, note, packageId: pkgId, addons }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Not possible right now.');
+      onDone(j.doc);
+    } catch (e2: any) { setErr(e2.message); }
+    setBusy(false);
+  };
+  const field = 'w-full rounded-xl border border-purple-200 bg-white px-4 py-3 outline-none focus:border-fuchsia-500';
+  return (
+    <form onSubmit={submit} dir={lang === 'ar' ? 'rtl' : undefined} className="mx-auto mt-5 max-w-[794px] rounded-2xl border border-fuchsia-200 bg-white p-5 shadow-xl shadow-purple-900/10">
+      <h2 className="text-lg font-bold text-purple-900">{tx('accept')}</h2>
+      <p className="mt-1 text-sm text-slate-600">{tx('acceptHelp')}</p>
+      {pk.length > 0 && (
+        <fieldset className="mt-4"><legend className="mb-2 text-xs font-bold uppercase text-slate-500">{tx('pkg')}</legend>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {pk.map(({ pkg, total: pt }) => (
+              <label key={pkg.id} className={`cursor-pointer rounded-xl border p-3 ${pkgId === pkg.id ? 'border-fuchsia-500 bg-fuchsia-50 ring-2 ring-fuchsia-200' : 'border-purple-100'}`}>
+                <input type="radio" name="pkg" className="sr-only" checked={pkgId === pkg.id} onChange={() => setPkgId(pkg.id)} />
+                <div className="font-bold">{(lang !== 'en' && pkg.nameAlt) || pkg.name}</div>
+                <div className="text-lg font-extrabold text-purple-700">{money(pt, cur, { bn })}</div>
+                {pkg.note && <div className="text-xs text-slate-500">{pkg.note}</div>}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {optional.length > 0 && (
+        <fieldset className="mt-4"><legend className="mb-2 text-xs font-bold uppercase text-slate-500">{tx('addons')}</legend>
+          {optional.map(l => {
+            const amount = computeTotals({ ...doc, lines: [{ ...l, optional: undefined }], discount: { type: 'amount', value: 0 }, tax: { rate: 0, label: '' }, packages: undefined }, cfg.currencies).total;
+            return <label key={l.id} className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={addons.includes(l.id)} onChange={e => setAddons(e.target.checked ? [...addons, l.id] : addons.filter(x => x !== l.id))} />{title(l)} <b className="ms-auto">+{money(amount, cur, { bn })}</b></label>;
+          })}
+        </fieldset>
+      )}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <input className={field} required minLength={2} maxLength={80} placeholder={tx('name')} value={name} onChange={e => setName(e.target.value)} />
+        <input className={field} maxLength={500} placeholder={tx('note')} value={note} onChange={e => setNote(e.target.value)} />
+      </div>
+      {err && <p className="mt-3 text-sm font-semibold text-rose-600">{err}</p>}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="text-sm text-slate-600">{tx('total')}: <b className="text-xl text-purple-900">{money(total, cur, { bn })}</b></div>
+        <button disabled={busy} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-6 py-3 font-bold text-white shadow-lg shadow-fuchsia-600/30">{busy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}{tx('agree')}</button>
+      </div>
+    </form>
+  );
+};
+
 /** /i/<id>.<secret>: the client's copy of an invoice or quotation, with its receipts and a PDF download. */
 export const PublicDoc = ({ docKey }: { docKey: string }) => {
   const [data, setData] = useState<{ doc: BillingDoc; cfg: BillingConfig } | null>(null);
   const [err, setErr] = useState('');
   const [receipt, setReceipt] = useState<Payment | null>(null);
+  const [accepted, setAccepted] = useState(false);
   const { print, portal } = usePrint();
 
   useEffect(() => {
@@ -63,6 +150,11 @@ export const PublicDoc = ({ docKey }: { docKey: string }) => {
   const verify = `${window.location.host}/verify`;
   const cur = currencyOf(doc.currency, cfg.currencies);
   const t = computeTotals(doc, cfg.currencies);
+  const lang = docLang(doc.alt);
+  const tx = (k: keyof typeof P) => P[k][lang];
+  const today = new Date().toISOString().slice(0, 10);
+  const canAccept = doc.kind === 'quotation' && doc.status === 'sent' && !receipt;
+  const expired = canAccept && !!doc.dueDate && doc.dueDate < today;
   const shown = receipt ? <DocumentA4 doc={doc} cfg={cfg} view={{ kind: 'receipt', payment: receipt }} verifyUrl={verify} /> : <DocumentA4 doc={doc} cfg={cfg} viewUrl={link} verifyUrl={verify} />;
 
   return shell(
@@ -72,22 +164,29 @@ export const PublicDoc = ({ docKey }: { docKey: string }) => {
         <div className="mx-auto flex max-w-[860px] flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div>
             <div className="text-xs font-semibold uppercase tracking-widest text-fuchsia-600">{cfg.company.name}</div>
-            <div className="font-bold">{receipt ? `Receipt ${receipt.number}` : `${doc.kind === 'invoice' ? 'Invoice' : 'Quotation'} ${doc.number}`} · {money(receipt ? receipt.amount : t.total, cur)}</div>
+            <div className="font-bold">{receipt ? `${tx('receipt')} ${receipt.number}` : `${tx(doc.kind)} ${doc.number}`} · {money(receipt ? receipt.amount : t.total, cur, { bn: lang === 'bn' })}</div>
           </div>
           <button onClick={() => print(shown)} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-600/30">
-            <Download size={16} />Download PDF
+            <Download size={16} />{tx('pdf')}
           </button>
         </div>
         {doc.payments.length > 0 && (
           <div className="mx-auto flex max-w-[860px] flex-wrap gap-2 px-4 pb-3">
-            <button onClick={() => setReceipt(null)} className={`rounded-full px-3 py-1 text-xs font-bold ${!receipt ? 'bg-purple-600 text-white' : 'bg-purple-100 text-purple-700'}`}>Invoice</button>
+            <button onClick={() => setReceipt(null)} className={`rounded-full px-3 py-1 text-xs font-bold ${!receipt ? 'bg-purple-600 text-white' : 'bg-purple-100 text-purple-700'}`}>{tx('invoice')}</button>
             {doc.payments.map(p => <button key={p.id} onClick={() => setReceipt(p)} className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${receipt?.id === p.id ? 'bg-purple-600 text-white' : 'bg-purple-100 text-purple-700'}`}><Receipt size={12} />{p.number}</button>)}
           </div>
         )}
       </header>
       <main className="mx-auto max-w-[860px] px-3 pt-5 sm:px-4">
+        {doc.kind === 'quotation' && doc.acceptance && !receipt && (
+          <div dir={lang === 'ar' ? 'rtl' : undefined} className="mx-auto mb-4 flex max-w-[794px] items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900"><CheckCircle2 size={18} />{tx('accepted')} <b>{doc.acceptance.name}</b> · {doc.acceptance.at.slice(0, 10)}</div>
+        )}
         <FitA4>{shown}</FitA4>
-        <p className="mt-4 text-center text-xs text-slate-500">“Download PDF” opens your device’s print screen — choose <b>Save as PDF</b>. Check that this document is genuine at <a className="font-semibold text-fuchsia-700" href="/verify">{verify}</a>.</p>
+        {canAccept && (expired
+          ? <p className="mx-auto mt-5 max-w-[794px] rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">{tx('expired')}</p>
+          : <AcceptPanel doc={doc} cfg={cfg} docKey={docKey} lang={lang} onDone={d => { setData({ doc: d, cfg }); setAccepted(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />)}
+        {accepted && <p className="mx-auto mt-4 max-w-[794px] text-center font-semibold text-emerald-700">{tx('thanks')}</p>}
+        <p className="mt-4 text-center text-xs text-slate-500" dir={lang === 'ar' ? 'rtl' : undefined}>{tx('pdfHelp')} {tx('genuine')} <a className="font-semibold text-fuchsia-700" href="/verify">{verify}</a></p>
       </main>
     </>
   );
