@@ -37,16 +37,17 @@ export const GreetingPill = ({ lang }: { lang: Lang }) => {
   );
 };
 
-/** Arabic salam — Arabic line is identical in every language; the line below follows the page language. */
+/** Salam in the page's own language (Arabic only on the Arabic site, so a Bangla page stays Bangla). */
 export const ArabicSalam = ({ lang }: { lang: Lang }) => (
   <div className="salam text-center">
-    <div dir="rtl" lang="ar" className="salam-ar text-2xl leading-[1.6] text-slate-900 dark:text-white sm:text-3xl md:text-[2.6rem]" style={{ textShadow: '0 0 30px rgba(217,70,239,0.45)' }}>
-      السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ
-    </div>
-    {lang === 'ar' ? null : lang === 'bn' ? (
-      <div className="salam-bn mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200 md:text-base">আসসালামু আলাইকুম ওয়া রাহমাতুল্লাহ</div>
+    {lang === 'ar' ? (
+      <div dir="rtl" lang="ar" className="salam-ar text-2xl leading-[1.6] text-slate-900 dark:text-white sm:text-3xl md:text-[2.6rem]" style={{ textShadow: '0 0 30px rgba(217,70,239,0.45)' }}>
+        السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ
+      </div>
     ) : (
-      <div className="salam-en mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200 md:text-base">Assalamu Alaikum Wa Rahmatullah</div>
+      <div lang={lang} className={`text-2xl font-bold leading-[1.5] text-slate-900 dark:text-white sm:text-3xl md:text-[2.3rem] ${lang === 'bn' ? 'salam-bn font-bengali' : 'salam-en font-display'}`} style={{ textShadow: '0 0 30px rgba(217,70,239,0.45)' }}>
+        {lang === 'bn' ? 'আসসালামু আলাইকুম ওয়া রাহমাতুল্লাহ' : 'Assalamu Alaikum wa Rahmatullah'}
+      </div>
     )}
   </div>
 );
