@@ -7,7 +7,9 @@ export type Integrations = {
 };
 
 const PATH = 'private/integrations.json';
-export const loadIntegrations = async (): Promise<Integrations> => (await getDoc<Integrations>(PATH))?.data ?? {};
+/** A test copy of the site (TEST_COPY=1, e.g. on Google Cloud) never emails clients or creates real meetings. */
+export const isTestCopy = () => process.env.TEST_COPY === '1';
+export const loadIntegrations = async (): Promise<Integrations> => (isTestCopy() ? {} : (await getDoc<Integrations>(PATH))?.data ?? {});
 export const saveIntegrations = async (i: Integrations) => putDoc(PATH, i);
 
 /** Safe-for-browser view: never returns secrets. */

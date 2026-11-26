@@ -117,8 +117,20 @@ const staticFile = (pathname) => {
 };
 
 /* ---------- server ---------- */
+// TEST_COPY=1: a test copy of the site (Google Cloud, a spare domain). Search engines are told to stay away,
+// and the API sends no emails and creates no meetings (api/_lib/integrations.ts).
+const testCopy = process.env.TEST_COPY === '1';
+
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (testCopy) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    if ((req.url || '').split('?')[0] === '/robots.txt') {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.end('# Test copy: not for search engines\nUser-agent: *\nDisallow: /\n');
+      return;
+    }
+  }
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     let { pathname } = url;
