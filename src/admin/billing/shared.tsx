@@ -29,7 +29,8 @@ export const billingApi = async <T = any,>(action: string, body?: unknown, query
 
 export const publicLink = (d: Pick<BillingDoc, 'id' | 'token'>) => `${window.location.origin}/i/${d.id}.${d.token}`;
 
-export const fmtDate = (ymd?: string | null) => (ymd ? new Intl.DateTimeFormat(dateLocale(), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ymd.slice(0, 10)}T00:00:00Z`)) : '—');
+/** Date for the dashboard (its language), or for a client message when a locale is given (the document's language). */
+export const fmtDate = (ymd?: string | null, locale?: string) => (ymd ? new Intl.DateTimeFormat(locale || dateLocale(), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ymd.slice(0, 10)}T00:00:00Z`)) : '—');
 export const today = () => new Date().toISOString().slice(0, 10);
 export const daysUntil = (ymd: string) => Math.round((Date.parse(`${ymd}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86_400_000);
 

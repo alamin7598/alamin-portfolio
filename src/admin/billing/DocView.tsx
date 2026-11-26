@@ -41,7 +41,8 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
   const proj = d.project?.title || '';
   /** The message to the client, written in the document's language only. */
   const msg = (() => {
-    const due = d.dueDate ? fmtDate(d.dueDate) : '';
+    // The client reads this, so the date follows the document's language, not the dashboard's
+    const due = d.dueDate ? fmtDate(d.dueDate, lang === 'bn' ? 'bn-BD' : lang === 'ar' ? 'ar-QA-u-nu-latn' : 'en-GB') : '';
     if (lang === 'bn') return d.kind === 'invoice'
       ? `আসসালামু আলাইকুম ${d.client.name},\nআপনার ইনভয়েস ${d.number}${proj ? ` (${proj})` : ''}: মোট ${m(tot.total)}${tot.paid > 0 ? `, বাকি ${m(Math.max(0, tot.balance))}` : ''}${plan.next ? `, এখন পরিশোধযোগ্য ${m(plan.next.remaining)}` : ''}${due ? `, শেষ তারিখ ${due}` : ''}।\nদেখুন ও PDF ডাউনলোড করুন: ${link}\nইনভয়েসের বাংলা QR স্ক্যান করে পরিশোধ করতে পারবেন।`
       : `আসসালামু আলাইকুম ${d.client.name},\nআমাদের কোটেশন ${d.number}${proj ? ` (${proj})` : ''}: মোট ${m(tot.total)}${due ? `, মেয়াদ ${due} পর্যন্ত` : ''}।\nদেখুন, প্যাকেজ বেছে নিন ও অনলাইনে গ্রহণ করুন: ${link}`;
