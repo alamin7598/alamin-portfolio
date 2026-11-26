@@ -119,8 +119,8 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
         <div className="flex min-w-0 items-center gap-3">
           <button className={btnGhost} onClick={() => onDone()} aria-label="Back"><ArrowLeft size={14} /><span className="hidden sm:inline">Back</span></button>
           <div className="min-w-0">
-            <h1 className="font-display text-xl font-bold text-white sm:text-2xl">{isNew ? `New ${noun}` : `Edit ${d.number || `draft ${noun}`}`}</h1>
-            <p className="text-xs text-slate-400 sm:text-sm">{d.status === 'draft' || isNew ? 'The number is given when you issue it, so there are never gaps.' : locked ? 'Payments are recorded, so amounts are locked. You can still change notes, terms and dates.' : 'Issued — changes update the client’s link.'}</p>
+            <h1 className="font-display text-xl font-bold text-a-ink sm:text-2xl">{isNew ? `New ${noun}` : `Edit ${d.number || `draft ${noun}`}`}</h1>
+            <p className="text-xs text-a-muted sm:text-sm">{d.status === 'draft' || isNew ? 'The number is given when you issue it, so there are never gaps.' : locked ? 'Payments are recorded, so amounts are locked. You can still change notes, terms and dates.' : 'Issued — changes update the client’s link.'}</p>
           </div>
         </div>
         <div className="hidden flex-wrap gap-2 sm:flex">{saveBtn()}{issueBtn}</div>
@@ -169,7 +169,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                 const calc = totals.lines[preview.lines.indexOf(l)];
                 const open = !!more[l.id];
                 return (
-                  <div key={l.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
+                  <div key={l.id} className="rounded-xl border border-a-line bg-a-soft p-3">
                     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
                       <div className="space-y-2">
                         <input className={input} placeholder="Item (English)" value={l.title} disabled={locked} onChange={e => setLine(i, { title: e.target.value })} />
@@ -185,14 +185,14 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                       </div>
                     </div>
                     {!locked && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                      {calc && <span className="text-xs text-slate-400">= <b className={calc.included ? 'text-slate-200' : 'text-slate-500 line-through'}>{money(calc.amount, cur)}</b>{calc.converted ? ' (converted)' : ''}{l.optional ? ' · optional' : ''}{!calc.included && !l.optional ? ' · not in this package' : ''}</span>}
-                      <button className="ml-auto inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-300 hover:bg-white/10" onClick={() => setMore({ ...more, [l.id]: !open })}>More<ChevronDown size={13} className={open ? 'rotate-180' : ''} /></button>
-                      <button className="rounded p-1.5 text-slate-400 hover:bg-white/10 disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Up"><ArrowUp size={14} /></button>
-                      <button className="rounded p-1.5 text-slate-400 hover:bg-white/10 disabled:opacity-30" disabled={i === d.lines.length - 1} onClick={() => move(i, 1)} aria-label="Down"><ArrowDown size={14} /></button>
-                      <button className="rounded p-1.5 text-slate-400 hover:bg-white/10" onClick={() => set({ lines: [...d.lines.slice(0, i + 1), { ...l, id: newLineId() }, ...d.lines.slice(i + 1)] })} aria-label="Duplicate"><Copy size={14} /></button>
-                      <button className="rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-red-300" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })} aria-label="Remove"><Trash2 size={14} /></button>
+                      {calc && <span className="text-xs text-a-muted">= <b className={calc.included ? 'text-a-ink-2' : 'text-a-faint line-through'}>{money(calc.amount, cur)}</b>{calc.converted ? ' (converted)' : ''}{l.optional ? ' · optional' : ''}{!calc.included && !l.optional ? ' · not in this package' : ''}</span>}
+                      <button className="ml-auto inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-a-ink-2 hover:bg-a-hover" onClick={() => setMore({ ...more, [l.id]: !open })}>More<ChevronDown size={13} className={open ? 'rotate-180' : ''} /></button>
+                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Up"><ArrowUp size={14} /></button>
+                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover disabled:opacity-30" disabled={i === d.lines.length - 1} onClick={() => move(i, 1)} aria-label="Down"><ArrowDown size={14} /></button>
+                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover" onClick={() => set({ lines: [...d.lines.slice(0, i + 1), { ...l, id: newLineId() }, ...d.lines.slice(i + 1)] })} aria-label="Duplicate"><Copy size={14} /></button>
+                      <button className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-red-300" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })} aria-label="Remove"><Trash2 size={14} /></button>
                     </div>}
-                    {!locked && open && <div className="mt-3 space-y-3 border-t border-white/10 pt-3">
+                    {!locked && open && <div className="mt-3 space-y-3 border-t border-a-line pt-3">
                       <div className="grid gap-3 md:grid-cols-2">
                         <input className={input} placeholder="Detail in English (optional)" value={l.detail || ''} onChange={e => setLine(i, { detail: e.target.value })} />
                         {altLang !== 'en' && <input className={input} dir={altLang === 'ar' ? 'rtl' : undefined} placeholder={altLang === 'ar' ? 'التفاصيل بالعربية' : 'বিস্তারিত (বাংলায়)'} value={l.detailAlt || ''} onChange={e => setLine(i, { detailAlt: e.target.value })} />}
@@ -201,11 +201,11 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                           <option value="">Priced in {cur.code}</option>
                           {cfg.currencies.filter(c => c.code !== cur.code).map(c => <option key={c.code} value={c.code}>Priced in {c.code} (converted)</option>)}
                         </select>
-                        <label className="flex items-center gap-2 text-xs text-slate-400">Renews on<input type="date" className={input} value={l.renewsOn || ''} onChange={e => setLine(i, { renewsOn: e.target.value || undefined })} /></label>
+                        <label className="flex items-center gap-2 text-xs text-a-muted">Renews on<input type="date" className={input} value={l.renewsOn || ''} onChange={e => setLine(i, { renewsOn: e.target.value || undefined })} /></label>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                         <Toggle checked={showList} onChange={on => setLine(i, { listPrice: on ? Math.max(l.price, 1) : undefined })}>Show original price (discount)</Toggle>
-                        {showList && <div className="flex items-center gap-2"><span className="text-slate-400">Original</span><MoneyInput className="w-36" value={l.listPrice} currency={lc} onChange={v => setLine(i, { listPrice: v })} /></div>}
+                        {showList && <div className="flex items-center gap-2"><span className="text-a-muted">Original</span><MoneyInput className="w-36" value={l.listPrice} currency={lc} onChange={v => setLine(i, { listPrice: v })} /></div>}
                         {l.priceCurrency && l.priceCurrency !== cur.code && <Toggle checked={!!l.cardPurchase} onChange={cardPurchase => setLine(i, { cardPurchase })}>Bought with my card (+ bank card fee)</Toggle>}
                         <Toggle checked={!!l.optional} onChange={optional => setLine(i, { optional: optional || undefined })}>Optional add-on (the client can choose it)</Toggle>
                         {l.optional && <Toggle checked={!!d.addons?.includes(l.id)} onChange={on => set({ addons: on ? [...(d.addons || []), l.id] : (d.addons || []).filter(x => x !== l.id) })}>Client chose it (counts in the total)</Toggle>}
@@ -246,7 +246,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                     {d.packages.map((p, i) => {
                       const tot = pkgTotals.find(x => x.pkg.id === p.id)?.total;
                       return (
-                        <div key={p.id} className={`rounded-xl border p-3 ${p.recommended ? 'border-fuchsia-500/50 bg-fuchsia-500/5' : 'border-white/10'}`}>
+                        <div key={p.id} className={`rounded-xl border p-3 ${p.recommended ? 'border-fuchsia-500/50 bg-fuchsia-500/5' : 'border-a-line'}`}>
                           <div className="grid grid-cols-2 gap-2">
                             <input className={input} value={p.name} onChange={e => setPkg(i, { name: e.target.value })} placeholder="Name" />
                             <input className={input} value={p.nameAlt || ''} onChange={e => setPkg(i, { nameAlt: e.target.value })} placeholder="বাংলা নাম" />
@@ -254,28 +254,28 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                           <input className={`${input} mt-2`} value={p.note || ''} onChange={e => setPkg(i, { note: e.target.value })} placeholder="One line, e.g. Best for most madrasas" />
                           <div className="mt-2 max-h-56 space-y-1 overflow-y-auto">
                             {d.lines.filter(l => l.title && !l.optional).map(l => (
-                              <label key={l.id} className="flex items-start gap-2 text-sm text-slate-300">
+                              <label key={l.id} className="flex items-start gap-2 text-sm text-a-ink-2">
                                 <input type="checkbox" className="mt-1" checked={p.lineIds.includes(l.id)} onChange={e => setPkg(i, { lineIds: e.target.checked ? [...p.lineIds, l.id] : p.lineIds.filter(x => x !== l.id) })} />{l.title}
                               </label>
                             ))}
                           </div>
                           <div className="mt-2 flex items-center justify-between text-sm">
-                            <label className="flex items-center gap-2 text-slate-300"><input type="radio" name="rec" checked={!!p.recommended} onChange={() => set({ packages: d.packages!.map((x, j) => ({ ...x, recommended: j === i || undefined })) })} />Recommended</label>
-                            <b className="text-white">{tot !== undefined && p.lineIds.length ? money(tot, cur) : '—'}</b>
+                            <label className="flex items-center gap-2 text-a-ink-2"><input type="radio" name="rec" checked={!!p.recommended} onChange={() => set({ packages: d.packages!.map((x, j) => ({ ...x, recommended: j === i || undefined })) })} />Recommended</label>
+                            <b className="text-a-ink">{tot !== undefined && p.lineIds.length ? money(tot, cur) : '—'}</b>
                           </div>
-                          <button className="mt-1 text-xs text-slate-400 hover:text-red-300" onClick={() => set({ packages: d.packages!.filter((_, j) => j !== i) })}>Remove package</button>
+                          <button className="mt-1 text-xs text-a-muted hover:text-red-300" onClick={() => set({ packages: d.packages!.filter((_, j) => j !== i) })}>Remove package</button>
                         </div>
                       );
                     })}
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-sm">
-                    <span className="text-slate-400">Total shown for</span>
+                    <span className="text-a-muted">Total shown for</span>
                     <select className={`${input} w-auto`} value={d.chosenPackage || ''} onChange={e => set({ chosenPackage: e.target.value || undefined })}>
                       <option value="">the recommended package</option>
                       {d.packages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
                     {d.packages.length < 4 && <button className={btnGhost} onClick={() => set({ packages: [...d.packages!, { id: `p${Date.now().toString(36)}`, name: 'Package', lineIds: [] }] })}><Plus size={14} />Package</button>}
-                    <button className="text-xs text-slate-400 hover:text-red-300" onClick={() => set({ packages: undefined, chosenPackage: undefined })}>No packages</button>
+                    <button className="text-xs text-a-muted hover:text-red-300" onClick={() => set({ packages: undefined, chosenPackage: undefined })}>No packages</button>
                   </div>
                 </div>
               )}
@@ -291,19 +291,19 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
             ) : (
               <div className="space-y-2">
                 {d.schedule.map((x, i) => (
-                  <div key={x.id} className="grid grid-cols-[minmax(0,1fr)_70px] gap-2 rounded-xl border border-white/10 p-2 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_70px_minmax(0,0.8fr)_120px_32px]">
+                  <div key={x.id} className="grid grid-cols-[minmax(0,1fr)_70px] gap-2 rounded-xl border border-a-line p-2 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_70px_minmax(0,0.8fr)_120px_32px]">
                     <input className={input} value={x.label} onChange={e => setStage(i, { label: e.target.value })} placeholder="Stage" />
                     <input className={`${input} text-right md:order-3`} inputMode="decimal" value={String(x.percent)} onChange={e => setStage(i, { percent: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} aria-label="Percent" />
                     <input className={`${input} md:order-2`} value={x.labelAlt || ''} onChange={e => setStage(i, { labelAlt: e.target.value })} placeholder="বাংলায়" />
                     <input className={`${input} md:order-4`} value={x.when || ''} onChange={e => setStage(i, { when: e.target.value })} placeholder="When" />
-                    <div className="self-center text-right text-sm text-slate-300 md:order-5">{money(stageAmt[i] || 0, cur)}</div>
-                    <button className="self-center rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-red-300 md:order-6" onClick={() => set({ schedule: d.schedule!.filter((_, j) => j !== i) })} aria-label="Remove"><Trash2 size={14} /></button>
+                    <div className="self-center text-right text-sm text-a-ink-2 md:order-5">{money(stageAmt[i] || 0, cur)}</div>
+                    <button className="self-center rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-red-300 md:order-6" onClick={() => set({ schedule: d.schedule!.filter((_, j) => j !== i) })} aria-label="Remove"><Trash2 size={14} /></button>
                   </div>
                 ))}
                 <div className="flex flex-wrap items-center gap-3">
                   <button className={btnGhost} onClick={() => set({ schedule: [...d.schedule!, { id: `s${Date.now().toString(36)}`, label: '', percent: Math.max(0, 100 - stageSum) }] })}><Plus size={14} />Stage</button>
                   <span className={`text-sm ${stageSum === 100 ? 'text-emerald-300' : 'text-amber-300'}`}>{stageSum}% of the total{stageSum !== 100 ? ' — should add up to 100%' : ''}</span>
-                  <button className="ml-auto text-xs text-slate-400 hover:text-red-300" onClick={() => set({ schedule: undefined })}>No schedule</button>
+                  <button className="ml-auto text-xs text-a-muted hover:text-red-300" onClick={() => set({ schedule: undefined })}>No schedule</button>
                 </div>
               </div>
             )}
@@ -350,16 +350,16 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
 
         <div className="hidden 2xl:sticky 2xl:top-20 2xl:block 2xl:self-start">
           <div className="mb-3 flex items-center justify-between text-sm">
-            <span className="text-slate-400">Live preview</span>
-            <b className="text-white">{money(totals.total, cur)}</b>
+            <span className="text-a-muted">Live preview</span>
+            <b className="text-a-ink">{money(totals.total, cur)}</b>
           </div>
           <div className="max-h-[calc(100vh-7rem)] overflow-y-auto rounded-xl bg-[#e9e4f5] p-3"><FitA4>{page}</FitA4></div>
         </div>
       </div>
 
       {/* Phones: total and the two actions stay at the bottom of the screen */}
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#0b0420]/95 px-4 py-3 backdrop-blur sm:hidden" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-        <div className="mb-2 flex items-center justify-between text-sm"><span className="text-slate-400">Total</span><b className="text-white">{money(totals.total, cur)}</b></div>
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-a-line bg-a-topbar px-4 py-3 backdrop-blur sm:hidden" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+        <div className="mb-2 flex items-center justify-between text-sm"><span className="text-a-muted">Total</span><b className="text-a-ink">{money(totals.total, cur)}</b></div>
         <div className="flex gap-2 [&>button]:flex-1 [&>button]:justify-center">{saveBtn()}{issueBtn}</div>
       </div>
     </div>

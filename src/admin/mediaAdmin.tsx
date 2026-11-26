@@ -8,7 +8,7 @@ import type { SiteDocT } from './pages';
 
 type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT>) => void; flash: (k: 'ok' | 'err', t: string) => void };
 const uid = (p: string) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const iconBtn = 'rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-30';
+const iconBtn = 'rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-a-ink disabled:opacity-30';
 
 /** Move `id` one step up/down among the items that share its category (other categories keep their slots). */
 const moveIn = <T extends { id: string; category: string }>(all: T[], id: string, dir: -1 | 1): T[] => {
@@ -66,12 +66,12 @@ function CategoryManager<T extends Item>({ kind, cats, items, setCats, setItems,
         const mine = items.filter(i => i.category === c.id);
         const isOpen = open === c.id;
         return (
-          <div key={c.id} className="rounded-xl border border-fuchsia-500/20 bg-[#090226]/70">
+          <div key={c.id} className="rounded-xl border border-fuchsia-500/20 bg-a-surface">
             <div className="flex items-center gap-2 px-3 py-2.5">
               <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : c.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                {isOpen ? <ChevronDown size={16} className="text-fuchsia-300" /> : <ChevronRight size={16} className="text-slate-400" />}
-                <span className="truncate text-sm font-bold text-white">{c.name.en || 'Untitled'}</span>
-                <span className="truncate text-xs text-slate-500">{c.name.bn}</span>
+                {isOpen ? <ChevronDown size={16} className="text-fuchsia-300" /> : <ChevronRight size={16} className="text-a-muted" />}
+                <span className="truncate text-sm font-bold text-a-ink">{c.name.en || 'Untitled'}</span>
+                <span className="truncate text-xs text-a-faint">{c.name.bn}</span>
                 <Pill tone={mine.length ? 'fuchsia' : 'slate'}>{mine.length}</Pill>
               </button>
               <button type="button" aria-label="Move category up" disabled={ci === 0} onClick={() => setCats(reorder(cats, ci, -1))} className={iconBtn}><ArrowUp size={14} /></button>
@@ -79,20 +79,20 @@ function CategoryManager<T extends Item>({ kind, cats, items, setCats, setItems,
               <button type="button" aria-label="Delete category" onClick={() => delCat(c)} className="rounded p-1.5 text-red-400 hover:bg-red-500/10"><Trash2 size={14} /></button>
             </div>
             {isOpen && (
-              <div className="space-y-3 border-t border-white/10 p-4">
+              <div className="space-y-3 border-t border-a-line p-4">
                 <BiField label="Category name" value={c.name} onChange={name => setCats(cats.map(x => (x.id === c.id ? { ...x, name } : x)))} />
-                {mine.length === 0 && <p className="rounded-lg border border-dashed border-white/15 p-4 text-center text-xs text-slate-500">No {noun}s here yet.</p>}
+                {mine.length === 0 && <p className="rounded-lg border border-dashed border-a-line p-4 text-center text-xs text-a-faint">No {noun}s here yet.</p>}
                 {mine.map((it, k) => {
                   const on = openItem === it.id;
                   return (
-                    <div key={it.id} className="rounded-lg border border-white/10 bg-[#0d0436]/60">
+                    <div key={it.id} className="rounded-lg border border-a-line bg-a-surface">
                       <div className="flex items-center gap-2 px-3 py-2">
-                        <button type="button" onClick={() => setOpenItem(on ? null : it.id)} className="min-w-0 flex-1 truncate text-left text-sm text-slate-100"><span className="mr-2 text-xs text-slate-500">{k + 1}.</span>{itemTitle(it)}</button>
+                        <button type="button" onClick={() => setOpenItem(on ? null : it.id)} className="min-w-0 flex-1 truncate text-left text-sm text-a-ink-2"><span className="mr-2 text-xs text-a-faint">{k + 1}.</span>{itemTitle(it)}</button>
                         <button type="button" aria-label="Move up" disabled={k === 0} onClick={() => setItems(moveIn(items, it.id, -1))} className={iconBtn}><ArrowUp size={14} /></button>
                         <button type="button" aria-label="Move down" disabled={k === mine.length - 1} onClick={() => setItems(moveIn(items, it.id, 1))} className={iconBtn}><ArrowDown size={14} /></button>
                         <button type="button" aria-label="Delete" onClick={() => { if (confirm(`Delete this ${noun}?`)) setItems(items.filter(x => x.id !== it.id)); }} className="rounded p-1.5 text-red-400 hover:bg-red-500/10"><Trash2 size={14} /></button>
                       </div>
-                      {on && <div className="space-y-4 border-t border-white/10 p-4">{renderItem(it, v => setItems(items.map(x => (x.id === it.id ? v : x))), cats)}</div>}
+                      {on && <div className="space-y-4 border-t border-a-line p-4">{renderItem(it, v => setItems(items.map(x => (x.id === it.id ? v : x))), cats)}</div>}
                     </div>
                   );
                 })}
@@ -153,7 +153,7 @@ export const MediaPage = ({ doc, update, flash }: P) => {
           <BiField label="Heading" value={m.heading} onChange={heading => setM({ heading })} />
           <BiField label="Intro" rows={2} value={m.text} onChange={text => setM({ text })} />
           <BiField label="Photo gallery heading" value={m.photoHeading} onChange={photoHeading => setM({ photoHeading })} />
-        </div><p className="mt-3 text-xs text-slate-500">The “YouTube channel” button uses the link in Hero &amp; contact → YouTube.</p></Card>
+        </div><p className="mt-3 text-xs text-a-faint">The “YouTube channel” button uses the link in Hero &amp; contact → YouTube.</p></Card>
 
         <Card title="Video categories" hint="Paste a YouTube link on each video; until then a demo cover is shown.">
           <CategoryManager<MediaItem> kind="video" cats={m.categories} items={m.items} setCats={categories => setM({ categories })} setItems={items => setM({ items })}
@@ -179,7 +179,7 @@ export const MediaPage = ({ doc, update, flash }: P) => {
             extraAdd={cat => <button type="button" disabled={busy} className={btnGhost} onClick={() => pick(cat)}><ImagePlus size={14} />Upload photos</button>}
             renderItem={(i, set, cats) => (<>
               <div className="flex gap-4">
-                {i.src && <img src={i.src} alt="" className="h-24 w-32 shrink-0 rounded-lg border border-white/10 object-cover" />}
+                {i.src && <img src={i.src} alt="" className="h-24 w-32 shrink-0 rounded-lg border border-a-line object-cover" />}
                 <div className="min-w-0 flex-1"><BiField label="Caption (optional)" value={i.title} onChange={title => set({ ...i, title })} /></div>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">

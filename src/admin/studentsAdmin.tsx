@@ -30,7 +30,7 @@ const Editor = ({ initial, plans, onClose, onSaved, flash }: { initial: Partial<
     try { await adminApi('student_delete', { id: s.id }); flash('ok', 'Removed.'); onSaved(); } catch (e: any) { flash('err', e.message); }
   };
   return (
-    <Card title={s.id ? `Edit ${s.name}` : 'Add student'} action={<button className="rounded p-1.5 text-slate-400 hover:bg-white/10" aria-label="Close" onClick={onClose}><X size={16} /></button>}>
+    <Card title={s.id ? `Edit ${s.name}` : 'Add student'} action={<button className="rounded p-1.5 text-a-muted hover:bg-a-hover" aria-label="Close" onClick={onClose}><X size={16} /></button>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name"><input className={input} value={s.name || ''} onChange={e => set({ name: e.target.value })} /></Field>
         <Field label="Status"><select className={input} value={s.status} onChange={e => set({ status: e.target.value as StudentStatus })}>{STATUS.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select></Field>
@@ -76,27 +76,27 @@ export const StudentsPage = ({ flash, plans }: { flash: Flash; plans: string[] }
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="flex flex-wrap gap-1">
               {(['all', ...STATUS.map(x => x.id)] as const).map(t => (
-                <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-3 py-1.5 text-xs font-bold ${tab === t ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'text-slate-400 hover:text-white'}`}>{t === 'all' ? 'All' : statusOf(t).label} ({count(t)})</button>
+                <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-3 py-1.5 text-xs font-bold ${tab === t ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'text-a-muted hover:text-a-ink'}`}>{t === 'all' ? 'All' : statusOf(t).label} ({count(t)})</button>
               ))}
             </div>
-            <label className="relative sm:ml-auto sm:w-64"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input className={`${input} !pl-9`} placeholder="Search students" value={q} onChange={e => setQ(e.target.value)} /></label>
+            <label className="relative sm:ml-auto sm:w-64"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-a-faint" /><input className={`${input} !pl-9`} placeholder="Search students" value={q} onChange={e => setQ(e.target.value)} /></label>
           </div>
           {!list ? <Loader2 className="animate-spin text-fuchsia-400" /> : !rows.length ? <Empty>{list.length ? 'Nobody here.' : 'No students yet — free trial bookings will appear here automatically.'}</Empty> : (
-            <ul className="divide-y divide-white/5">
+            <ul className="divide-y divide-a-line">
               {rows.map(st => {
                 const status = statusOf(st.status);
                 const wa = st.phone.replace(/[^\d]/g, '');
                 return (
                   <li key={st.id} className="flex flex-wrap items-center gap-3 py-3">
                     <button className="min-w-0 flex-1 text-left" onClick={() => setEditing(st)}>
-                      <div className="truncate text-sm font-semibold text-white">{st.name}{st.plan && <span className="ml-2 text-xs font-normal text-fuchsia-300">{st.plan}</span>}</div>
-                      <div className="mt-0.5 text-xs text-slate-500">{st.email || st.phone || '—'} · trial {fmt(st.trialAt)}{st.startedAt ? ` · started ${day(st.startedAt)}` : ''}</div>
+                      <div className="truncate text-sm font-semibold text-a-ink">{st.name}{st.plan && <span className="ml-2 text-xs font-normal text-fuchsia-300">{st.plan}</span>}</div>
+                      <div className="mt-0.5 text-xs text-a-faint">{st.email || st.phone || '—'} · trial {fmt(st.trialAt)}{st.startedAt ? ` · started ${day(st.startedAt)}` : ''}</div>
                     </button>
                     <Pill tone={status.tone}>{status.label}</Pill>
                     {st.status === 'new' && <button className={btnGhost} onClick={() => quick(st, 'trial_done')}>Trial done</button>}
                     {st.status === 'trial_done' && <button className={btnPrimary} onClick={() => quick(st, 'enrolled')}>Enrol</button>}
-                    {wa && <a className="rounded p-1.5 text-emerald-300 hover:bg-white/10" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" aria-label="WhatsApp"><MessageCircle size={15} /></a>}
-                    {st.email && <a className="rounded p-1.5 text-slate-300 hover:bg-white/10" href={`mailto:${st.email}`} aria-label="Email"><Mail size={15} /></a>}
+                    {wa && <a className="rounded p-1.5 text-emerald-300 hover:bg-a-hover" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" aria-label="WhatsApp"><MessageCircle size={15} /></a>}
+                    {st.email && <a className="rounded p-1.5 text-a-ink-2 hover:bg-a-hover" href={`mailto:${st.email}`} aria-label="Email"><Mail size={15} /></a>}
                   </li>
                 );
               })}

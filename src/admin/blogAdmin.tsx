@@ -67,18 +67,18 @@ const MarkdownEditor = ({ value, onChange, flash, lang }: { value: string; onCha
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   };
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-700">
-      <div className="flex flex-wrap items-center gap-1 border-b border-slate-700 bg-[#0a0330] px-2 py-1.5">
-        {tools.map(t => <button key={t.title} type="button" title={t.title} aria-label={t.title} disabled={preview} onClick={t.run} className="rounded p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-30">{t.icon}</button>)}
-        <button type="button" onClick={() => setPreview(p => !p)} className={`ml-auto inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-bold ${preview ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'text-slate-300 hover:bg-white/10'}`}><Eye size={14} />{preview ? 'Back to writing' : 'Preview'}</button>
+    <div className="overflow-hidden rounded-xl border border-a-input-line">
+      <div className="flex flex-wrap items-center gap-1 border-b border-a-input-line bg-a-surface px-2 py-1.5">
+        {tools.map(t => <button key={t.title} type="button" title={t.title} aria-label={t.title} disabled={preview} onClick={t.run} className="rounded p-1.5 text-a-ink-2 hover:bg-a-hover hover:text-a-ink disabled:opacity-30">{t.icon}</button>)}
+        <button type="button" onClick={() => setPreview(p => !p)} className={`ml-auto inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-bold ${preview ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'text-a-ink-2 hover:bg-a-hover'}`}><Eye size={14} />{preview ? 'Back to writing' : 'Preview'}</button>
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={e => onImage(e.target.files?.[0])} />
       </div>
       {preview
-        ? <div className="max-h-[36rem] min-h-[22rem] overflow-y-auto bg-[#12042b] p-6"><div className="prose-blog dark" dangerouslySetInnerHTML={{ __html: renderMarkdown(value) || '<p>Nothing to preview yet.</p>' }} /></div>
+        ? <div className="max-h-[36rem] min-h-[22rem] overflow-y-auto bg-a-surface p-6"><div className="prose-blog dark" dangerouslySetInnerHTML={{ __html: renderMarkdown(value) || '<p>Nothing to preview yet.</p>' }} /></div>
         : <textarea ref={ref} value={value} onChange={e => onChange(e.target.value)} dir="auto" lang={lang}
             placeholder={'Write with Markdown:\n## Heading\n**bold**, *italic*, [link](https://…)\n- list item\n> quote\nPaste a YouTube link on its own line to embed it.'}
-            className="block min-h-[22rem] w-full resize-y bg-[#0d0436] p-4 font-mono text-sm leading-relaxed text-white placeholder-slate-500 outline-none" />}
-      <div className="border-t border-slate-700 bg-[#0a0330] px-3 py-1.5 text-[0.72rem] text-slate-500">{value.trim() ? value.trim().split(/\s+/).length : 0} words · about {Math.max(1, Math.round((value.trim().split(/\s+/).length || 0) / 200))} min read</div>
+            className="block min-h-[22rem] w-full resize-y bg-a-input p-4 font-mono text-sm leading-relaxed text-a-ink placeholder-a-faint outline-none" />}
+      <div className="border-t border-a-input-line bg-a-surface px-3 py-1.5 text-[0.72rem] text-a-faint">{value.trim() ? value.trim().split(/\s+/).length : 0} words · about {Math.max(1, Math.round((value.trim().split(/\s+/).length || 0) / 200))} min read</div>
     </div>
   );
 };
@@ -120,8 +120,8 @@ const Editor = ({ initial, categories, onDone, flash }: { initial: Draft; catego
         action={<button className={btnGhost} onClick={() => onDone(false)}><ArrowLeft size={14} />All posts</button>} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-5">
-          <div className="inline-flex rounded-lg border border-slate-700 p-0.5">
-            {(['bn', 'en', 'ar'] as const).map(l => <button key={l} type="button" onClick={() => setLang(l)} className={`rounded-md px-4 py-1.5 text-xs font-bold ${lang === l ? 'bg-fuchsia-600 text-white' : 'text-slate-300'}`}>{l === 'en' ? 'English' : l === 'bn' ? 'বাংলা' : 'العربية'}{(d.body[l] || d.title[l]) ? ' •' : ''}</button>)}
+          <div className="inline-flex rounded-lg border border-a-input-line p-0.5">
+            {(['bn', 'en', 'ar'] as const).map(l => <button key={l} type="button" onClick={() => setLang(l)} className={`rounded-md px-4 py-1.5 text-xs font-bold ${lang === l ? 'bg-fuchsia-600 text-white' : 'text-a-ink-2'}`}>{l === 'en' ? 'English' : l === 'bn' ? 'বাংলা' : 'العربية'}{(d.body[l] || d.title[l]) ? ' •' : ''}</button>)}
           </div>
           <Field label="Title"><input className={`${input} !text-lg font-bold`} dir="auto" value={d.title[lang] || ''} onChange={e => setBi('title', e.target.value)} placeholder="A clear, inviting headline" /></Field>
           <Field label="Summary" hint="Shown on cards and when shared. Left empty, the first lines of the article are used."><textarea className={input} rows={2} dir="auto" value={d.excerpt[lang] || ''} onChange={e => setBi('excerpt', e.target.value)} /></Field>
@@ -131,7 +131,7 @@ const Editor = ({ initial, categories, onDone, flash }: { initial: Draft; catego
         <div className="space-y-5">
           <Card title="Publish">
             <div className="space-y-4">
-              <div className="flex items-center justify-between text-sm text-slate-300">Status {d.id ? <StatePill p={d} /> : <Pill>new</Pill>}</div>
+              <div className="flex items-center justify-between text-sm text-a-ink-2">Status {d.id ? <StatePill p={d} /> : <Pill>new</Pill>}</div>
               <Field label="Publish date & time" hint="Pick a future time to schedule the post."><input type="datetime-local" className={input} value={toLocal(d.publishAt)} onChange={e => set({ publishAt: fromLocal(e.target.value) })} /></Field>
               <div className="flex flex-wrap gap-2">
                 <button className={btnPrimary} disabled={!!saving} onClick={() => save('publish')}>{saving === 'publish' ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}{Date.parse(d.publishAt) > Date.now() ? 'Schedule' : d.status === 'published' ? 'Update' : 'Publish'}</button>
@@ -141,7 +141,7 @@ const Editor = ({ initial, categories, onDone, flash }: { initial: Draft; catego
             </div>
           </Card>
           <Card title="Cover image">
-            {d.cover && <img src={d.cover} alt="" className="mb-3 aspect-video w-full rounded-lg border border-white/10 object-cover" />}
+            {d.cover && <img src={d.cover} alt="" className="mb-3 aspect-video w-full rounded-lg border border-a-line object-cover" />}
             <input ref={coverRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={e => onCover(e.target.files?.[0])} />
             <div className="flex flex-wrap gap-2">
               <button className={btnGhost} onClick={() => coverRef.current?.click()} disabled={coverBusy}>{coverBusy ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}{d.cover ? 'Replace' : 'Upload'}</button>
@@ -192,8 +192,8 @@ const Automation = ({ info, flash, reload }: { info: { active: boolean; createdA
           <button className="mt-1.5 flex w-full items-center gap-2 break-all rounded bg-black/30 px-2 py-1.5 text-left font-mono text-[0.72rem]" onClick={() => navigator.clipboard.writeText(key).then(() => flash('ok', 'Copied'))}><Copy size={13} className="shrink-0" />{key}</button>
         </div>
       )}
-      <pre className="mt-3 overflow-x-auto rounded-lg bg-black/40 p-3 text-[0.72rem] leading-relaxed text-slate-300">{example}</pre>
-      <p className="mt-2 text-xs text-slate-500">Fields: title, body (Markdown), excerpt — each as {'{bn, en, ar}'} (Bangla first; write all three for every language to read it natively); cover (https image link), category, tags, featured, publishAt (ISO time), status (“draft” or “published”).</p>
+      <pre className="mt-3 overflow-x-auto rounded-lg bg-black/40 p-3 text-[0.72rem] leading-relaxed text-a-ink-2">{example}</pre>
+      <p className="mt-2 text-xs text-a-faint">Fields: title, body (Markdown), excerpt — each as {'{bn, en, ar}'} (Bangla first; write all three for every language to read it natively); cover (https image link), category, tags, featured, publishAt (ISO time), status (“draft” or “published”).</p>
     </Card>
   );
 };
@@ -227,22 +227,22 @@ export const BlogAdminPage = ({ flash }: { flash: Flash }) => {
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="flex flex-wrap gap-1">
               {(['all', 'live', 'scheduled', 'draft'] as const).map(t => (
-                <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-3 py-1.5 text-xs font-bold capitalize ${tab === t ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'text-slate-400 hover:text-white'}`}>{t === 'live' ? 'Published' : t} ({count(t)})</button>
+                <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-3 py-1.5 text-xs font-bold capitalize ${tab === t ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'text-a-muted hover:text-a-ink'}`}>{t === 'live' ? 'Published' : t} ({count(t)})</button>
               ))}
             </div>
-            <label className="relative sm:ml-auto sm:w-64"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input className={`${input} !pl-9`} placeholder="Search posts" value={q} onChange={e => setQ(e.target.value)} /></label>
+            <label className="relative sm:ml-auto sm:w-64"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-a-faint" /><input className={`${input} !pl-9`} placeholder="Search posts" value={q} onChange={e => setQ(e.target.value)} /></label>
           </div>
           {!list.length ? <Empty>{posts.length ? 'No posts match.' : 'No posts yet — press “New post” to write your first article.'}</Empty> : (
-            <ul className="divide-y divide-white/5">
+            <ul className="divide-y divide-a-line">
               {list.map(p => (
                 <li key={p.id} className="flex items-center gap-4 py-3">
-                  <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-white/5">{p.cover && <img src={p.cover} alt="" className="h-full w-full object-cover" />}</div>
+                  <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-a-soft">{p.cover && <img src={p.cover} alt="" className="h-full w-full object-cover" />}</div>
                   <button className="min-w-0 flex-1 text-left" onClick={() => open(p.id)}>
-                    <div className="flex items-center gap-2 truncate text-sm font-semibold text-white">{p.featured && <Star size={13} className="shrink-0 fill-amber-300 text-amber-300" />}{p.title.en || p.title.bn}</div>
-                    <div className="mt-0.5 text-xs text-slate-500">{fmt(p.publishAt)}{p.category ? ` · ${p.category}` : ''} · {p.readMin} min{p.source === 'api' ? ' · via automation' : ''}</div>
+                    <div className="flex items-center gap-2 truncate text-sm font-semibold text-a-ink">{p.featured && <Star size={13} className="shrink-0 fill-amber-300 text-amber-300" />}{p.title.en || p.title.bn}</div>
+                    <div className="mt-0.5 text-xs text-a-faint">{fmt(p.publishAt)}{p.category ? ` · ${p.category}` : ''} · {p.readMin} min{p.source === 'api' ? ' · via automation' : ''}</div>
                   </button>
                   <StatePill p={p} />
-                  <button className="rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-white" aria-label="Edit" onClick={() => open(p.id)}><Pencil size={14} /></button>
+                  <button className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-a-ink" aria-label="Edit" onClick={() => open(p.id)}><Pencil size={14} /></button>
                 </li>
               ))}
             </ul>

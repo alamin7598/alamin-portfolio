@@ -22,20 +22,20 @@ const CatalogEditor = ({ c, set }: { c: BillingConfig; set: (p: Partial<BillingC
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-1.5">
-        {['all', ...cats].map(x => <button key={x} onClick={() => setCat(x)} className={`rounded-full px-3 py-1 text-xs font-semibold ${cat === x ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-white'}`}>{x === 'all' ? `All (${list.length})` : x}</button>)}
+        {['all', ...cats].map(x => <button key={x} onClick={() => setCat(x)} className={`rounded-full px-3 py-1 text-xs font-semibold ${cat === x ? 'bg-a-hover text-a-ink' : 'text-a-muted hover:text-a-ink'}`}>{x === 'all' ? `All (${list.length})` : x}</button>)}
       </div>
       <datalist id="cat-groups">{cats.map(x => <option key={x} value={x} />)}</datalist>
-      <ul className="divide-y divide-white/10 rounded-xl border border-white/10">
+      <ul className="divide-y divide-a-line rounded-xl border border-a-line">
         {list.map((x, i) => (cat === 'all' || (x.category || 'Other') === cat) && (
           <li key={x.id} className="p-3">
             <div className="flex flex-wrap items-center gap-2">
               <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(open === x.id ? null : x.id)}>
-                <div className={`truncate text-sm font-semibold ${x.active ? 'text-white' : 'text-slate-500 line-through'}`}>{x.title || 'New item'}</div>
-                <div className="truncate text-xs text-slate-400">{x.category} · {x.price ? `${x.currency} ${(x.price / 100).toLocaleString('en-US')}` : 'price per job'}{x.unit ? ` / ${x.unit}` : ''}{x.yearly ? ' · renews yearly' : ''}</div>
+                <div className={`truncate text-sm font-semibold ${x.active ? 'text-a-ink' : 'text-a-faint line-through'}`}>{x.title || 'New item'}</div>
+                <div className="truncate text-xs text-a-muted">{x.category} · {x.price ? `${x.currency} ${(x.price / 100).toLocaleString('en-US')}` : 'price per job'}{x.unit ? ` / ${x.unit}` : ''}{x.yearly ? ' · renews yearly' : ''}</div>
               </button>
-              <button className="rounded p-1.5 text-slate-400 hover:bg-white/10 disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Up"><ArrowUp size={14} /></button>
-              <button className="rounded p-1.5 text-slate-400 hover:bg-white/10 disabled:opacity-30" disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label="Down"><ArrowDown size={14} /></button>
-              <button className="rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-red-300" onClick={() => confirm(`Remove “${x.title || 'this item'}” from the catalog? Documents that use it keep their lines.`) && set({ catalog: list.filter(y => y.id !== x.id) })} aria-label="Remove"><Trash2 size={14} /></button>
+              <button className="rounded p-1.5 text-a-muted hover:bg-a-hover disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Up"><ArrowUp size={14} /></button>
+              <button className="rounded p-1.5 text-a-muted hover:bg-a-hover disabled:opacity-30" disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label="Down"><ArrowDown size={14} /></button>
+              <button className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-red-300" onClick={() => confirm(`Remove “${x.title || 'this item'}” from the catalog? Documents that use it keep their lines.`) && set({ catalog: list.filter(y => y.id !== x.id) })} aria-label="Remove"><Trash2 size={14} /></button>
             </div>
             {open === x.id && (
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -127,16 +127,16 @@ export const BillingSettings = ({ cfg, onSaved, flash, site }: { cfg: BillingCon
       <Card title="Currencies & exchange rates" hint="Rates are BDT for 1 unit — use your bank’s card selling rate (Islami Bank dual-currency card: from the SMS or statement). Each document keeps the rate it was made with.">
         <div className="space-y-3">
           {c.currencies.map((x, i) => (
-            <div key={i} className="grid items-end gap-3 rounded-xl border border-white/10 p-3 sm:grid-cols-[80px_80px_1fr_1fr_1fr_130px_auto]">
+            <div key={i} className="grid items-end gap-3 rounded-xl border border-a-line p-3 sm:grid-cols-[80px_80px_1fr_1fr_1fr_130px_auto]">
               <Field label="Code"><input className={input} value={x.code} disabled={x.code === 'BDT'} onChange={e => setCur(i, { code: e.target.value.toUpperCase().slice(0, 3) })} /></Field>
               <Field label="Symbol"><input className={input} value={x.symbol} onChange={e => setCur(i, { symbol: e.target.value })} /></Field>
               <Field label="Name"><input className={input} value={x.name.en} onChange={e => setCur(i, { name: { ...x.name, en: e.target.value } })} /></Field>
               <Field label="In words (EN: major, minor)"><input className={input} value={x.words.en.join(', ')} onChange={e => { const [a = '', b = ''] = e.target.value.split(',').map(s => s.trim()); setCur(i, { words: { ...x.words, en: [a, b] } }); }} /></Field>
               <Field label="কথায় (BN: major, minor)"><input className={input} value={x.words.bn.join(', ')} onChange={e => { const [a = '', b = ''] = e.target.value.split(',').map(s => s.trim()); setCur(i, { words: { ...x.words, bn: [a, b] } }); }} /></Field>
-              {x.code === 'BDT' ? <div className="pb-2 text-sm text-slate-400">Base currency</div> : (
+              {x.code === 'BDT' ? <div className="pb-2 text-sm text-a-muted">Base currency</div> : (
                 <Field label={`1 ${x.code} = BDT`}><input className={`${input} text-right`} inputMode="decimal" value={String(c.fx.rates[x.code] ?? '')} onChange={e => set({ fx: { ...c.fx, rates: { ...c.fx.rates, [x.code]: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 } } })} /></Field>
               )}
-              {x.code !== 'BDT' ? <button className="mb-1 rounded p-2 text-slate-400 hover:bg-white/10 hover:text-red-300" onClick={() => set({ currencies: c.currencies.filter((_, j) => j !== i) })} aria-label="Remove"><Trash2 size={15} /></button> : <span />}
+              {x.code !== 'BDT' ? <button className="mb-1 rounded p-2 text-a-muted hover:bg-a-hover hover:text-red-300" onClick={() => set({ currencies: c.currencies.filter((_, j) => j !== i) })} aria-label="Remove"><Trash2 size={15} /></button> : <span />}
             </div>
           ))}
           <button className={btnGhost} onClick={() => set({ currencies: [...c.currencies, { code: '', symbol: '', decimals: 2, name: { en: '', bn: '' }, words: { en: ['', 'cents'], bn: ['', 'সেন্ট'] } }] })}><Plus size={14} />Add currency</button>

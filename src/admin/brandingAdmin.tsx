@@ -10,10 +10,10 @@ import { MOBILE_NAV_ITEMS, MOBILE_NAV_LABELS } from '../components/MobileNav';
 type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT>) => void; flash: (k: 'ok' | 'err', t: string) => void };
 
 const Seg = <T extends string>({ value, options, onChange }: { value: T; options: { v: T; label: string; icon?: React.ReactNode }[]; onChange: (v: T) => void }) => (
-  <div className="inline-flex flex-wrap gap-1 rounded-xl border border-white/10 bg-black/20 p-1">
+  <div className="inline-flex flex-wrap gap-1 rounded-xl border border-a-line bg-black/20 p-1">
     {options.map(o => (
       <button key={o.v} type="button" onClick={() => onChange(o.v)}
-        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${value === o.v ? 'bg-fuchsia-600 text-white shadow' : 'text-slate-300 hover:bg-white/10'}`}>
+        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${value === o.v ? 'bg-fuchsia-600 text-white shadow' : 'text-a-ink-2 hover:bg-a-hover'}`}>
         {o.icon}{o.label}
       </button>
     ))}
@@ -22,7 +22,7 @@ const Seg = <T extends string>({ value, options, onChange }: { value: T; options
 
 const Slider = ({ label: l, value, min, max, step = 1, unit = '', onChange }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void }) => (
   <label className="block">
-    <span className="mb-1 flex items-center justify-between text-xs font-bold text-slate-300">{l}<span className="tabular-nums text-fuchsia-300">{value}{unit}</span></span>
+    <span className="mb-1 flex items-center justify-between text-xs font-bold text-a-ink-2">{l}<span className="tabular-nums text-fuchsia-300">{value}{unit}</span></span>
     <input type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))} className="w-full accent-fuchsia-500" />
   </label>
 );
@@ -79,13 +79,13 @@ export const BrandingPage = ({ doc, update, flash }: P) => {
       <div className="space-y-6">
         <Card title="Live preview" hint="How the header looks on a phone and on a computer.">
           <div className="space-y-4">
-            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#0b0222] px-4 py-3">
-              <span className="flex items-center gap-3"><BrandMark b={b} size={Math.min(b.size, 44)} /><span className={`font-display text-lg font-bold text-white ${b.showName ? '' : 'opacity-30 line-through'}`}>আল আমিন</span></span>
-              <span className="text-[11px] font-semibold text-slate-500">Phone header</span>
+            <div className="flex items-center justify-between rounded-2xl border border-a-line bg-a-surface px-4 py-3">
+              <span className="flex items-center gap-3"><BrandMark b={b} size={Math.min(b.size, 44)} /><span className={`font-display text-lg font-bold text-a-ink ${b.showName ? '' : 'opacity-30 line-through'}`}>আল আমিন</span></span>
+              <span className="text-[11px] font-semibold text-a-faint">Phone header</span>
             </div>
-            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#0b0222] px-5 py-4">
-              <span className="flex items-center gap-3"><BrandMark b={b} /><span className={`font-display text-lg font-bold uppercase text-white ${b.showName ? '' : 'opacity-30 line-through'}`}>Al Amin</span></span>
-              <span className="text-[11px] font-semibold text-slate-500">Desktop header · {b.size}px</span>
+            <div className="flex items-center justify-between rounded-2xl border border-a-line bg-a-surface px-5 py-4">
+              <span className="flex items-center gap-3"><BrandMark b={b} /><span className={`font-display text-lg font-bold uppercase text-a-ink ${b.showName ? '' : 'opacity-30 line-through'}`}>Al Amin</span></span>
+              <span className="text-[11px] font-semibold text-a-faint">Desktop header · {b.size}px</span>
             </div>
           </div>
         </Card>
@@ -166,10 +166,10 @@ export const BrandingPage = ({ doc, update, flash }: P) => {
                 </Field>
               ))}
             </div>
-            <div className="mx-auto max-w-sm overflow-hidden rounded-2xl border border-white/10 bg-[#07011a]">
+            <div className="mx-auto max-w-sm overflow-hidden rounded-2xl border border-a-line bg-a-page">
               <div className="grid h-16 items-center" style={{ gridTemplateColumns: `repeat(${slots.length}, minmax(0,1fr))` }}>
                 {slots.map((k, i) => { const it = MOBILE_NAV_ITEMS[k]; const Icon = it.icon; const mid = i === Math.floor(slots.length / 2); return (
-                  <span key={k} className={`flex flex-col items-center gap-1 text-[10.5px] font-bold ${mid ? 'text-fuchsia-300' : 'text-slate-400'}`}>
+                  <span key={k} className={`flex flex-col items-center gap-1 text-[10.5px] font-bold ${mid ? 'text-fuchsia-300' : 'text-a-muted'}`}>
                     <span className={mid ? 'flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-purple-600 to-fuchsia-600 text-white' : ''}><Icon size={mid ? 20 : 18} /></span>{it.label()}
                   </span>
                 ); })}

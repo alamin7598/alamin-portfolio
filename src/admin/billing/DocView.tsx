@@ -98,8 +98,8 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
         <div className="flex min-w-0 items-center gap-3">
           <button className={btnGhost} onClick={onBack} aria-label="Back"><ArrowLeft size={14} /><span className="hidden sm:inline">Back</span></button>
           <div className="min-w-0">
-            <h1 className="flex flex-wrap items-center gap-2 font-display text-xl font-bold text-white sm:text-2xl">{d.number || `Draft ${kindWord}`} <Pill tone={isOverdue(d) ? 'red' : st.tone}>{isOverdue(d) ? 'Overdue' : st.label}</Pill></h1>
-            <p className="text-sm text-slate-400">{d.client.company || d.client.name} · {money(t.total, cur)}{d.kind === 'invoice' && d.status !== 'draft' ? ` · balance ${money(Math.max(0, t.balance), cur)}` : ''}</p>
+            <h1 className="flex flex-wrap items-center gap-2 font-display text-xl font-bold text-a-ink sm:text-2xl">{d.number || `Draft ${kindWord}`} <Pill tone={isOverdue(d) ? 'red' : st.tone}>{isOverdue(d) ? 'Overdue' : st.label}</Pill></h1>
+            <p className="text-sm text-a-muted">{d.client.company || d.client.name} · {money(t.total, cur)}{d.kind === 'invoice' && d.status !== 'draft' ? ` · balance ${money(Math.max(0, t.balance), cur)}` : ''}</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -155,15 +155,15 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
                 </div>
               ) : null; })()}
               {d.payments.length > 0 && (
-                <ul className="mb-4 divide-y divide-white/10">
+                <ul className="mb-4 divide-y divide-a-line">
                   {d.payments.map((p: Payment) => (
                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                      <div><b className={p.amount < 0 ? 'text-rose-300' : 'text-white'}>{money(p.amount, cur)}</b> <span className="text-slate-400">· {p.method} · {fmtDate(p.paidAt)}</span><div className="text-xs text-slate-500">{p.number}{p.reference ? ` · ${p.reference}` : ''}</div></div>
+                      <div><b className={p.amount < 0 ? 'text-rose-300' : 'text-a-ink'}>{money(p.amount, cur)}</b> <span className="text-a-muted">· {p.method} · {fmtDate(p.paidAt)}</span><div className="text-xs text-a-faint">{p.number}{p.reference ? ` · ${p.reference}` : ''}</div></div>
                       <div className="flex flex-wrap gap-1">
                         <button className={btnGhost} onClick={() => print(doc({ kind: 'receipt', payment: p }))}><Receipt size={14} />Receipt</button>
                         <a className={btnGhost} href={wa(receiptMsg(p))} target="_blank" rel="noopener" aria-label="Send on WhatsApp"><MessageCircle size={14} /></a>
                         {d.client.email && <button className={btnGhost} disabled={!!busy} onClick={() => emailOne(p)} aria-label="Email again"><Mail size={14} /></button>}
-                        <button className="rounded p-2 text-slate-400 hover:bg-white/10 hover:text-red-300" aria-label="Remove" onClick={() => confirm(`Remove ${p.number}? Use this only for a mistake — for money returned, record a refund.`) && act('unpay', () => call('unpay', { id: d.id, paymentId: p.id }), 'Removed.')}><Trash2 size={14} /></button>
+                        <button className="rounded p-2 text-a-muted hover:bg-a-hover hover:text-red-300" aria-label="Remove" onClick={() => confirm(`Remove ${p.number}? Use this only for a mistake — for money returned, record a refund.`) && act('unpay', () => call('unpay', { id: d.id, paymentId: p.id }), 'Removed.')}><Trash2 size={14} /></button>
                       </div>
                     </li>
                   ))}
@@ -173,8 +173,8 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
                 <ul className="mb-4 space-y-1.5 text-sm">
                   {plan.rows.map((r, i) => (
                     <li key={r.stage.id} className="flex flex-wrap items-center gap-2">
-                      <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${r.paid ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-slate-300'}`}>{i + 1}</span>
-                      <span className="text-slate-200">{r.stage.label}</span><span className="text-slate-500">{r.stage.percent}% · {money(r.amount, cur)}</span>
+                      <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${r.paid ? 'bg-emerald-500/20 text-emerald-300' : 'bg-a-hover text-a-ink-2'}`}>{i + 1}</span>
+                      <span className="text-a-ink-2">{r.stage.label}</span><span className="text-a-faint">{r.stage.percent}% · {money(r.amount, cur)}</span>
                       {r.paid ? <span className="ml-auto text-xs font-bold text-emerald-300">Paid ✓</span>
                         : d.status !== 'void' && <button className="ml-auto rounded-full bg-fuchsia-600/80 px-3 py-1 text-xs font-bold text-white hover:bg-fuchsia-600" onClick={() => setPay({ amount: r.remaining, method: cfg.methods.find(x => x.active)?.label || 'Bank transfer', reference: '', date: today(), note: r.stage.label, refund: false, notify: true })}>Record {money(r.remaining, cur)}</button>}
                     </li>
@@ -190,9 +190,9 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
                     <Field label="Reference / TrxID"><input className={input} value={pay.reference} onChange={e => setPay({ ...pay, reference: e.target.value })} /></Field>
                   </div>
                   <Field label="Note on the receipt (optional)"><input className={input} value={pay.note} onChange={e => setPay({ ...pay, note: e.target.value })} /></Field>
-                  <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={pay.refund} onChange={e => setPay({ ...pay, refund: e.target.checked })} />This is a refund (money returned)</label>
-                  {d.client.email ? <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={pay.notify} onChange={e => setPay({ ...pay, notify: e.target.checked })} />Email the receipt to {d.client.email}</label>
-                    : <p className="text-xs text-slate-400">No email on file — you can send the receipt on WhatsApp after saving.</p>}
+                  <label className="flex items-center gap-2 text-sm text-a-ink-2"><input type="checkbox" checked={pay.refund} onChange={e => setPay({ ...pay, refund: e.target.checked })} />This is a refund (money returned)</label>
+                  {d.client.email ? <label className="flex items-center gap-2 text-sm text-a-ink-2"><input type="checkbox" checked={pay.notify} onChange={e => setPay({ ...pay, notify: e.target.checked })} />Email the receipt to {d.client.email}</label>
+                    : <p className="text-xs text-a-muted">No email on file — you can send the receipt on WhatsApp after saving.</p>}
                   <div className="flex gap-2"><button className={btnPrimary} disabled={!!busy} onClick={savePayment}>{busy === 'pay' && <Loader2 size={14} className="animate-spin" />}Save payment</button><button className={btnGhost} onClick={() => setPay(null)}>Cancel</button></div>
                 </div>
               ) : t.balance > 0 || t.paid > 0 ? (
@@ -214,7 +214,7 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
               )}
             </Card>
           )}
-          {d.status === 'void' && d.voidReason && <Card title="Voided"><p className="text-sm text-slate-300">{d.voidReason}</p></Card>}
+          {d.status === 'void' && d.voidReason && <Card title="Voided"><p className="text-sm text-a-ink-2">{d.voidReason}</p></Card>}
 
           {d.status === 'draft' && (
             <Card title="Draft">
