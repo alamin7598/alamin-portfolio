@@ -60,6 +60,8 @@ export const BioStatement = ({ lang, stats }: { lang: Lang; stats: { years: numb
           >
             {bn
               ? <>হাফেজে কুরআন, ইসলামিক প্রশিক্ষক ও আইটি অপারেশনস ম্যানেজার — <span className="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-purple-400 to-amber-300">এআই-এর সাহায্যে</span> ক্লাসরুম থেকে কর্পোরেট সিস্টেম পর্যন্ত পরিচ্ছন্ন, দ্রুত ও অর্থবহ ডিজিটাল অভিজ্ঞতা গড়ছি।</>
+              : lang === 'ar'
+              ? <>حافظ للقرآن الكريم، ومعلّم للعلوم الإسلامية، ومدير لعمليات تقنية المعلومات — أبني تجارب رقمية أنيقة وسريعة وهادفة <span className="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-purple-400 to-amber-300">بالذكاء الاصطناعي</span>، من الفصول الدراسية إلى أنظمة الشركات.</>
               : <>Hafez of the Quran, Islamic instructor and IT operations manager — building clean, fast and meaningful digital experiences <span className="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-purple-400 to-amber-300">with AI</span>, from classrooms to corporate systems.</>}
           </motion.p>
         </div>
@@ -159,6 +161,8 @@ export const TechOrbit = ({ lang, photo, heading }: { lang: Lang; photo: React.R
         <p className="mx-auto -mt-6 mb-10 max-w-2xl text-center text-sm leading-relaxed text-slate-600 dark:text-slate-300 md:text-base">
           {bn
             ? <>আমি এমন টিম ও ক্লায়েন্টদের সাথে কাজ করতে আগ্রহী যারা <span className="font-bold text-purple-500">দ্রুত, সহজলভ্য ও এআই-সহায়ক</span> ডিজিটাল পণ্যকে গুরুত্ব দেন।</>
+            : lang === 'ar'
+            ? <>أستمتع بالعمل مع الفرق والعملاء الذين يقدّرون المنتجات الرقمية <span className="font-bold text-purple-500">السريعة وسهلة الوصول والمدعومة بالذكاء الاصطناعي</span>.</>
             : <>I enjoy working with teams and clients who value <span className="font-bold text-purple-500">fast, accessible, AI-assisted</span> digital products.</>}
         </p>
         <div className="relative mx-auto h-[360px] w-full max-w-[640px] sm:h-[640px]">
@@ -176,7 +180,7 @@ export const TechOrbit = ({ lang, photo, heading }: { lang: Lang; photo: React.R
                         <div className="orbit-counter" style={{ animationDuration: `${ring.dur}s`, animationDirection: ri % 2 ? 'normal' : 'reverse' }}>
                           <div className="group relative -ml-6 -mt-6 flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-[#1a0640]/90 shadow-lg backdrop-blur transition-transform hover:scale-125" style={{ color: it.color, boxShadow: `0 0 18px ${it.color}55` }}>
                             {Icon ? <Icon size={20} /> : <span className="text-[13px] font-extrabold">{it.text}</span>}
-                            <span className="pointer-events-none absolute -bottom-7 whitespace-nowrap rounded bg-black/80 px-2 py-0.5 text-[13px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">{it.label}</span>
+                            <span className="pointer-events-none absolute -bottom-7 whitespace-nowrap rounded bg-black/80 px-2 py-0.5 text-[13px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">{it.label === 'Cloud' ? tl('Cloud', 'ক্লাউড', 'السحابة') : it.label}</span>
                           </div>
                         </div>
                       </div>

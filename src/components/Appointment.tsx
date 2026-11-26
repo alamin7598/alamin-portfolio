@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getLang, localeOf, pickL, tl } from '../i18n';
+import { getLang, localeOf, pickL, toAr, tl } from '../i18n';
 import { motion } from 'motion/react';
 import { CalendarDays, CalendarPlus, CheckCircle2, Check, Star, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Globe2, Loader2, MessageCircle, Send, Video, XCircle } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
@@ -96,7 +96,9 @@ const Wrap = ({ bare, children }: { bare?: boolean; children: React.ReactNode })
 
 
 /* ---------- payment step (paid sessions) ---------- */
-export const priceTag = (t: AppointmentType, bn: boolean) => (t.priceText?.[tl('en', 'bn')] ? t.priceText[tl('en', 'bn')] : t.price ? `৳${num(t.price, bn)}` : (tl('Free', 'ফ্রি')));
+/** The price label in the page language (Arabic: stored Arabic, else the dictionary for the English label). */
+const priceLabel = (t: AppointmentType) => (!t.priceText ? '' : getLang() === 'ar' ? t.priceText.ar?.trim() || (t.priceText.en ? toAr(t.priceText.en) : '') : t.priceText[getLang() === 'bn' ? 'bn' : 'en']);
+export const priceTag = (t: AppointmentType, bn: boolean) => (priceLabel(t) ? priceLabel(t) : t.price ? `৳${num(t.price, bn)}` : (tl('Free', 'ফ্রি')));
 
 /** Brand colour for a payment method, guessed from its label (bKash, Nagad, Rocket, Upay, bank). */
 const brandOf = (label: string) =>

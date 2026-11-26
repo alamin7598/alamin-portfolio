@@ -576,6 +576,18 @@ const skillBars = [
   }
 ];
 
+/** Bangla for the skill names above; Arabic comes from the dictionary (src/i18n/ar.ts). */
+const SKILL_BN: Record<string, string> = {
+  'Quranic Studies': 'কুরআন অধ্যয়ন', 'Full-stack Dev': 'ফুল-স্ট্যাক ডেভেলপমেন্ট', 'IT Operations': 'আইটি অপারেশনস',
+  'Graphics Design': 'গ্রাফিক্স ডিজাইন', 'Teaching': 'শিক্ষকতা', 'Management': 'ব্যবস্থাপনা',
+  'Bangla': 'বাংলা', 'English': 'ইংরেজি', 'Arabic': 'আরবি',
+  'Automation AI Systems': 'এআই অটোমেশন সিস্টেম', 'Creative AI': 'ক্রিয়েটিভ এআই', 'AI Prompt Engineering': 'এআই প্রম্পট ইঞ্জিনিয়ারিং',
+  'Generative AI': 'জেনারেটিভ এআই', 'Vibe Coding, AI Strategy': 'ভাইব কোডিং ও এআই কৌশল', 'Productivity AI': 'প্রোডাক্টিভিটি এআই',
+  'LMS & eSkooly': 'LMS ও eSkooly', 'Office365': 'Office 365', 'System & Networking': 'সিস্টেম ও নেটওয়ার্কিং',
+  'Android & iOS': 'Android ও iOS', 'Windows & Mac OS': 'Windows ও macOS', 'Win & NAS Server': 'Windows ও NAS সার্ভার',
+};
+const skillL = (name: string) => tl(name, SKILL_BN[name] ?? name);
+
 const coreSkills = [
   "Quran Recitation", "Advance Tajweed", "Teaching Activity", 
   "Motivational Speech", "Institution Manage", "Social & Streaming", 
@@ -844,6 +856,11 @@ const WhatsAppWidget = ({ language, phoneNumber }: { language: string, phoneNumb
     "আমি আপনার সাথে একটি প্রজেক্ট নিয়ে আলোচনা করতে চাই।",
     "আপনার কনসালটেন্সি ফি কত?",
     "আমার আইটি সাপোর্ট প্রয়োজন।"
+  ] : language === "ar" ? [
+    "السلام عليكم، أودّ معرفة المزيد عن خدماتك.",
+    "أودّ مناقشة مشروع معك.",
+    "كم رسوم الاستشارة لديك؟",
+    "أحتاج إلى دعم تقني."
   ] : [
     "Assalamu Alaikum, I want to know about your services.",
     "I would like to discuss a project with you.",
@@ -869,7 +886,7 @@ const WhatsAppWidget = ({ language, phoneNumber }: { language: string, phoneNumb
             <div className="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
               <MessageCircle size={18} className="text-green-500" />
               <span className="font-bold text-slate-800 dark:text-white text-sm">
-                {language === "bn" ? "কিভাবে সাহায্য করতে পারি?" : "How can I help you?"}
+                {tl('How can I help you?', 'কিভাবে সাহায্য করতে পারি?', 'كيف يمكنني مساعدتك؟')}
               </span>
             </div>
             <div className="space-y-2">
@@ -1272,9 +1289,9 @@ export default function App() {
   const adminLabel = tl('Admin login', 'অ্যাডমিন লগইন');
   const toolsPill = (withAdmin: boolean) => (
     <div role="group" aria-label={tl('Display settings', 'প্রদর্শন সেটিংস')} className="flex items-center gap-1 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 p-1 backdrop-blur">
-      <button type="button" onClick={() => setLanguage(nextLang(language))} className={prefBtn} title={LANG_LABEL[nextLang(language)]} aria-label={`Language: ${LANG_LABEL[language]} (switch to ${LANG_LABEL[nextLang(language)]})`}><Languages size={15} className="text-amber-500 dark:text-amber-400" /></button>
-      <button type="button" onClick={() => setFontSizeIndex((prev) => (prev + 1) % 3)} className={prefBtn} title="Text size" aria-label="Change text size"><Type size={15} className="text-fuchsia-600 dark:text-fuchsia-300" /></button>
-      <button type="button" onClick={() => setIsDarkMode(!isDarkMode)} className={prefBtn} title={isDarkMode ? 'Light mode' : 'Dark mode'} aria-label="Toggle dark mode">{isDarkMode ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-fuchsia-600" />}</button>
+      <button type="button" onClick={() => setLanguage(nextLang(language))} className={prefBtn} title={LANG_LABEL[nextLang(language)]} aria-label={`${tl('Language', 'ভাষা', 'اللغة')}: ${LANG_LABEL[language]} → ${LANG_LABEL[nextLang(language)]}`}><Languages size={15} className="text-amber-500 dark:text-amber-400" /></button>
+      <button type="button" onClick={() => setFontSizeIndex((prev) => (prev + 1) % 3)} className={prefBtn} title={tl('Text size', 'লেখার আকার', 'حجم الخط')} aria-label={tl('Change text size', 'লেখার আকার বদলান', 'تغيير حجم الخط')}><Type size={15} className="text-fuchsia-600 dark:text-fuchsia-300" /></button>
+      <button type="button" onClick={() => setIsDarkMode(!isDarkMode)} className={prefBtn} title={isDarkMode ? tl('Light mode', 'লাইট মোড', 'الوضع الفاتح') : tl('Dark mode', 'ডার্ক মোড', 'الوضع الداكن')} aria-label={tl('Toggle dark mode', 'ডার্ক মোড চালু/বন্ধ', 'تبديل الوضع الداكن')}>{isDarkMode ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-fuchsia-600" />}</button>
       {withAdmin && (
         <>
           {/* Admin sits in the same pill on tablet/desktop; phones get it in the menu to keep the bar uncluttered */}
@@ -1477,7 +1494,7 @@ export default function App() {
                 <div className="w-10 h-10 rounded-lg bg-fuchsia-900/30 flex items-center justify-center">
                   <Briefcase className="text-fuchsia-500" size={20} />
                 </div>
-                <h3 className="font-display text-2xl font-bold text-slate-900 dark:text-white">{language === "bn" ? "অভিজ্ঞতা ও পদসমূহ" : "Experience & Positions"}</h3>
+                <h3 className="font-display text-2xl font-bold text-slate-900 dark:text-white">{tl('Experience & Positions', 'অভিজ্ঞতা ও পদসমূহ', 'الخبرات والمناصب')}</h3>
               </div>
               
               <div className="space-y-6 border-l-2 border-slate-200 dark:border-slate-200 dark:border-slate-800/50 ml-4 py-2">
@@ -1508,7 +1525,7 @@ export default function App() {
                 <div className="w-10 h-10 rounded-lg bg-fuchsia-900/30 flex items-center justify-center">
                   <GraduationCap className="text-fuchsia-500" size={20} />
                 </div>
-                <h3 className="font-display text-2xl font-bold text-slate-900 dark:text-white">{language === "bn" ? "শিক্ষাগত যোগ্যতা" : "Academic Background"}</h3>
+                <h3 className="font-display text-2xl font-bold text-slate-900 dark:text-white">{tl('Academic Background', 'শিক্ষাগত যোগ্যতা', 'المؤهلات العلمية')}</h3>
               </div>
               
               <div className="space-y-6 border-l-2 border-slate-200 dark:border-slate-200 dark:border-slate-800/50 ml-4 py-2">
@@ -1541,8 +1558,8 @@ export default function App() {
       <TrainingTimeline lang={language} list={currentLangData.trainings.list} heading={<SectionHeading subtitle={currentLangData.trainings.subtitle} title={currentLangData.trainings.title} />} />
 
       {/* ===== Skills ===== */}
-      <Suspense fallback={<section id="skills" className="section-pad min-h-[80vh]" />}><SkillsMatrix lang={language} radar={radarData} groups={skillBars} core={currentLangData.skills.coreSkills} domainTitle={currentLangData.skills.domain} coreTitle={currentLangData.skills.core} heading={<SectionHeading subtitle={currentLangData.skills.subtitle} title={currentLangData.skills.title} />} /></Suspense>
-      <ToolkitRings lang={language} items={skillBars[1].skills} heading={<SectionHeading subtitle={tl('AI & automation', 'এআই ও অটোমেশন')} title={tl('My AI Toolkit', 'আমার এআই টুলকিট')} />} />
+      <Suspense fallback={<section id="skills" className="section-pad min-h-[80vh]" />}><SkillsMatrix lang={language} radar={radarData.map(r => ({ ...r, subject: skillL(r.subject) }))} groups={skillBars.map(g => ({ ...g, skills: g.skills.map(x => ({ ...x, name: skillL(x.name) })) }))} core={currentLangData.skills.coreSkills} domainTitle={currentLangData.skills.domain} coreTitle={currentLangData.skills.core} heading={<SectionHeading subtitle={currentLangData.skills.subtitle} title={currentLangData.skills.title} />} /></Suspense>
+      <ToolkitRings lang={language} items={skillBars[1].skills.map(x => ({ ...x, name: skillL(x.name) }))} heading={<SectionHeading subtitle={tl('AI & automation', 'এআই ও অটোমেশন')} title={tl('My AI Toolkit', 'আমার এআই টুলকিট')} />} />
       <TechOrbit lang={language} photo={<CropImg src={brandPhoto(brand)} crop={brand.heroCrop} alt={currentLangData.hero.name} />} heading={<SectionHeading subtitle={tl('Technology', 'প্রযুক্তি')} title={tl('Tech Stack & Tools', 'টেক স্ট্যাক ও টুলস')} />} />
       </>)}
 

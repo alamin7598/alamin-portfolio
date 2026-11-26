@@ -64,6 +64,8 @@ export const JourneySection = ({ lang }: { lang: Lang }) => {
           <p className="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300 md:text-base">
             {bn
               ? <><span className="font-bold text-slate-900 dark:text-white">প্রোগ্রামিং হিরো</span>-এর বুটক্যাম্প এখন শেষ পর্যায়ে — আধুনিক ওয়েব ইঞ্জিনিয়ারিংয়ের প্রায় সবটাই শেখা হয়ে গেছে। এআই-চালিত ওয়ার্কফ্লো, Next.js, MongoDB ও রোল-বেসড অ্যাক্সেস কন্ট্রোল (RBAC) এখন আমার প্রতিদিনের টুল।</>
+              : lang === 'ar'
+              ? <>يقترب معسكر <span className="font-bold text-slate-900 dark:text-white">Programming Hero</span> الذي ألتحق به من نهايته — وقد أتممت معظم مهارات هندسة الويب الحديثة. وأصبحت سير العمل المدعومة بالذكاء الاصطناعي وNext.js وMongoDB والتحكم في الوصول القائم على الأدوار (RBAC) جزءًا من أدواتي اليومية.</>
               : <>My <span className="font-bold text-slate-900 dark:text-white">Programming Hero</span> bootcamp is in its final stretch — most of modern web engineering is already behind me. AI-assisted workflows, Next.js, MongoDB and role-based access control (RBAC) are now part of my daily toolkit.</>}
           </p>
         </div>

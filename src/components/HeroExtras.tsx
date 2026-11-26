@@ -8,9 +8,9 @@ const periodBn = (h: number) => (h < 5 ? 'রাত' : h < 12 ? 'সকাল' :
 const dhakaParts = (d: Date, lang: Lang) => {
   const loc = localeOf(lang);
   const hour24 = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', hour12: false }).format(d)) % 24;
-  const time = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit', hour12: true, numberingSystem: tl('latn', 'beng') })
+  const time = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit', hour12: true, numberingSystem: tl('latn', 'beng', 'latn') })
     .formatToParts(d).filter(p => p.type !== 'dayPeriod').map(p => p.value).join('').trim();
-  const sec = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', second: '2-digit', numberingSystem: tl('latn', 'beng') }).format(d);
+  const sec = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', second: '2-digit', numberingSystem: tl('latn', 'beng', 'latn') }).format(d);
   const date = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
   const period = lang === 'bn' ? periodBn(hour24) : lang === 'ar' ? (hour24 < 12 ? 'ص' : 'م') : hour24 < 12 ? 'AM' : 'PM';
   return { time, sec, date, period };
