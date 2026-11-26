@@ -15,10 +15,8 @@ export const useGoogleAnalytics = (gaId?: string) => {
     const id = (gaId || '').trim();
     if (!isGaId(id)) return;
     const flag = `ga-disable-${id}` as const;
-    const sync = () => { window[flag] = inAdmin(); };
-    sync();
-    window.addEventListener('hashchange', sync);
-    if (!inAdmin() && !document.querySelector(`script[data-ga="${id}"]`)) {
+    const load = () => {
+      if (inAdmin() || document.querySelector(`script[data-ga="${id}"]`)) return;
       window.dataLayer = window.dataLayer || [];
       window.gtag = function gtag() { window.dataLayer!.push(arguments); };
       window.gtag('js', new Date());
@@ -28,7 +26,11 @@ export const useGoogleAnalytics = (gaId?: string) => {
       s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
       s.dataset.ga = id;
       document.head.appendChild(s);
-    }
+    };
+    // Opened at #admin and then back to the site in the same tab: start counting from there.
+    const sync = () => { window[flag] = inAdmin(); load(); };
+    sync();
+    window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, [gaId]);
 };
