@@ -27,6 +27,7 @@ import { Background3D } from './components/Background3D';
 import { ToolkitRings, TechOrbit, Icon3D } from './components/Showcase';
 import { GreetingPill, ArabicSalam, WelcomePill, HeroStats, HeroCardFx } from './components/HeroExtras';
 import { ServicesSection, FaqSection } from './components/Services';
+import { useGoogleAnalytics } from './components/SiteAnalytics';
 import { AtAGlance, ServiceFinder, FloatingBook, FreeGuide } from './components/HomeExtras';
 import type { SiteSettings } from './data/siteData';
 import { motion, useScroll, useSpring, animate, useInView, AnimatePresence, useReducedMotion } from 'motion/react';
@@ -1086,6 +1087,7 @@ export default function App() {
   setLang(language);
   // Arabic: every { en, bn } value also gets its Arabic (stored, else the built-in dictionary, else English)
   const site = useMemo(() => (language === 'ar' ? { ...rawSite, data: fillAr(rawSite.data), ctx: fillAr(rawSite.ctx) } : rawSite), [rawSite, language]);
+  useGoogleAnalytics(rawSite.data.settings.gaId);
   const siteCtx = site.ctx;
   const page: PageKey = pageFromPath() ?? 'home';
   // A #section link whose section lives on another page goes to that page.

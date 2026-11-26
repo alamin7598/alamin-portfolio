@@ -12,7 +12,7 @@ import { loadPublicIndex, loadPublicPost } from './blog.js';
 import { ownerDateOf, slotsForDate } from './schedule.js';
 import { isLive, pick, type BlogPost, type PostSummary } from '../../shared/blog.js';
 import { applySeeds } from '../../shared/projectSeeds.js';
-import { PRIVACY, TERMS, UPDATED, type Section } from '../../shared/legal.js';
+import { TERMS, UPDATED, isGaId, privacySections, type Section } from '../../shared/legal.js';
 import { AGENT_TOOLS } from '../../shared/agentTools.js';
 import { mergeContent, withServiceExtras, type SiteContent } from '../../src/data/content.js';
 import { defaultSiteData, defaultSettings, type Project, type SiteSettings } from '../../src/data/siteData.js';
@@ -210,7 +210,7 @@ export const pageMarkdown = (origin: string, page: MdPage, d: AgentData, posts: 
       title: `Contact ${NAME}`,
       body: `Reach Al Amin for Quran classes, websites, AI automation or IT help. Replies in English, Bangla or Arabic.\n\n${contactLines(origin, s, d.sameAs).join('\n')}\n\n## Hours\n\nBangladesh time (UTC+6). Online sessions by appointment.`,
     };
-    case 'privacy': return { title: 'Privacy policy', body: `Last updated: ${UPDATED}\n\n${legalMd(PRIVACY)}\n\n## Contact\n\n${contactLines(origin, s, []).join('\n')}` };
+    case 'privacy': return { title: 'Privacy policy', body: `Last updated: ${UPDATED}\n\n${legalMd(privacySections({ ga: isGaId(s.gaId) }))}\n\n## Contact\n\n${contactLines(origin, s, []).join('\n')}` };
     case 'terms': return { title: 'Terms & conditions', body: `Last updated: ${UPDATED}\n\n${legalMd(TERMS)}\n\n## Contact\n\n${contactLines(origin, s, []).join('\n')}` };
   }
 };

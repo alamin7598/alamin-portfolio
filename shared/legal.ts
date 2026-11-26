@@ -6,8 +6,8 @@
 export type Section = { h: [string, string]; p: [string[], string[]] };
 export type LegalKind = 'terms' | 'privacy';
 
-export const UPDATED = '4 November 2026';
-export const UPDATED_BN = '৪ নভেম্বর ২০২৬';
+export const UPDATED = '26 November 2026';
+export const UPDATED_BN = '২৬ নভেম্বর ২০২৬';
 
 export const TERMS: Section[] = [
   { h: ['About this website', 'এই ওয়েবসাইট সম্পর্কে'], p: [
@@ -49,7 +49,7 @@ export const TERMS: Section[] = [
     ['এই শর্তাবলি সময়ে সময়ে হালনাগাদ হতে পারে; উপরের তারিখ সর্বশেষ সংস্করণ নির্দেশ করে। এগুলো বাংলাদেশের আইন দ্বারা পরিচালিত।'] ] },
 ];
 
-export const PRIVACY: Section[] = [
+const PRIVACY_BASE: Section[] = [
   { h: ['Who I am', 'আমি কে'], p: [
     ['This website is run by Al Amin, Dhaka, Bangladesh. I am the person responsible for the personal information described below. You can reach me using the contact details at the bottom of this page.'],
     ['এই ওয়েবসাইট পরিচালনা করেন আল আমিন, ঢাকা, বাংলাদেশ। নিচে বর্ণিত ব্যক্তিগত তথ্যের দায়িত্বে আমি। এই পাতার শেষে দেওয়া যোগাযোগের মাধ্যমে আমাকে পাবেন।'] ] },
@@ -102,3 +102,44 @@ export const PRIVACY: Section[] = [
     ['If I change how I handle information, I will update this page and the date above.'],
     ['তথ্য পরিচালনার পদ্ধতি বদলালে এই পাতা ও উপরের তারিখ হালনাগাদ করব।'] ] },
 ];
+
+/** Paragraphs that apply only while Google Analytics 4 is switched on in the dashboard. */
+const GA_COLLECT: [string, string] = [
+  'Google Analytics: to learn which pages are useful, the public pages use Google Analytics 4 (never the owner area). It sets its own cookies (such as _ga) and sends Google the page address, browser, device type and approximate location; Google Analytics 4 does not log or store IP addresses, and I see only totals. You can block it with your browser’s cookie or tracking settings, or with Google’s opt-out add-on (tools.google.com/dlpage/gaoptout).',
+  'গুগল অ্যানালিটিক্স: কোন পাতাগুলো কাজে লাগছে বুঝতে পাবলিক পাতায় Google Analytics 4 ব্যবহার করি (মালিকের এলাকায় কখনো নয়)। এটি নিজের কুকি (যেমন _ga) সেট করে এবং গুগলকে পাতার ঠিকানা, ব্রাউজার, ডিভাইসের ধরন ও আনুমানিক অবস্থান পাঠায়; Google Analytics 4 IP ঠিকানা লগ বা সংরক্ষণ করে না, আর আমি শুধু মোট সংখ্যা দেখি। ব্রাউজারের কুকি/ট্র্যাকিং সেটিং বা গুগলের অপ্ট-আউট অ্যাড-অন (tools.google.com/dlpage/gaoptout) দিয়ে এটি বন্ধ রাখতে পারেন।',
+];
+const GA_NOTHING_ELSE: [string, string] = [
+  'Nothing else: the public pages have no advertising cookies, and the quick-help chat assistant answers from fixed built-in replies inside your browser — your questions are not sent anywhere.',
+  'এর বাইরে কিছু নয়: পাবলিক পাতায় বিজ্ঞাপনের কুকি নেই, এবং দ্রুত-সহায়তা চ্যাট সহকারী আপনার ব্রাউজারের ভেতরের নির্ধারিত উত্তর দেয় — আপনার প্রশ্ন কোথাও পাঠানো হয় না।',
+];
+const GA_PROVIDER: [string, string] = ['• Google (Analytics 4) — visit statistics on the public pages.', '• গুগল (Analytics 4) — পাবলিক পাতার ভিজিট পরিসংখ্যান।'];
+const GA_COOKIES: [string, string] = [
+  'Visitors: the site sets no advertising cookies. Google Analytics sets its own cookies only to count visits (see “What I collect”). Your language, theme and text-size choices live only in your browser and are not sent to me.',
+  'ভিজিটর: সাইট কোনো বিজ্ঞাপনের কুকি সেট করে না। Google Analytics শুধু ভিজিট গোনার জন্য নিজের কুকি সেট করে (“যা সংগ্রহ করি” দেখুন)। আপনার ভাষা, থিম ও লেখার আকারের পছন্দ শুধু আপনার ব্রাউজারে থাকে, আমার কাছে পাঠানো হয় না।',
+];
+
+/** The privacy policy as it applies right now: with or without Google Analytics. */
+export const privacySections = (opts: { ga?: boolean } = {}): Section[] => {
+  if (!opts.ga) return PRIVACY_BASE;
+  return PRIVACY_BASE.map(sec => {
+    const [en, bn] = sec.p;
+    if (sec.h[0] === 'What I collect') {
+      // "Nothing else" is the last line of each language; with Analytics on it no longer mentions tracking cookies.
+      const fix = (arr: string[], v: string, nothing: string) => [...arr.slice(0, -1), v, nothing];
+      return { ...sec, p: [fix(en, GA_COLLECT[0], GA_NOTHING_ELSE[0]), fix(bn, GA_COLLECT[1], GA_NOTHING_ELSE[1])] };
+    }
+    if (sec.h[0] === 'Services that process data for me') {
+      const at = en.findIndex(x => x.includes('WhatsApp'));
+      const ins = (arr: string[], v: string) => (at < 0 ? [...arr, v] : [...arr.slice(0, at), v, ...arr.slice(at)]);
+      return { ...sec, p: [ins(en, GA_PROVIDER[0]), ins(bn, GA_PROVIDER[1])] };
+    }
+    if (sec.h[0] === 'Cookies & local storage') {
+      return { ...sec, p: [[GA_COOKIES[0], ...en.slice(1)], [GA_COOKIES[1], ...bn.slice(1)]] };
+    }
+    return sec;
+  });
+};
+export const PRIVACY: Section[] = PRIVACY_BASE;
+
+/** A Google Analytics 4 measurement ID, e.g. G-AB12CD34EF. */
+export const isGaId = (v: unknown): v is string => typeof v === 'string' && /^G-[A-Z0-9]{4,16}$/.test(v.trim());

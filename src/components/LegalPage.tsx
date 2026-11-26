@@ -3,12 +3,12 @@ import { fontClass, tl } from '../i18n';
 import { ArrowLeft, FileText, ShieldCheck } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
 
-import { PRIVACY, TERMS, UPDATED, UPDATED_BN, type LegalKind, type Section } from '../../shared/legal';
+import { TERMS, UPDATED, UPDATED_BN, isGaId, privacySections, type LegalKind, type Section } from '../../shared/legal';
 export type { LegalKind };
 
 export const LegalPage = ({ kind, lang, settings, exit, other }: { kind: LegalKind; lang: Lang; settings: SiteSettings; exit: () => void; other: () => void }) => {
   const bn = lang === 'bn';
-  const sections = kind === 'terms' ? TERMS : PRIVACY;
+  const sections = kind === 'terms' ? TERMS : privacySections({ ga: isGaId(settings.gaId) });
   const Icon = kind === 'terms' ? FileText : ShieldCheck;
   const title = kind === 'terms' ? (tl('Terms & Conditions', 'শর্তাবলি')) : (tl('Privacy Policy', 'গোপনীয়তা নীতি'));
   const otherTitle = kind === 'terms' ? (tl('Privacy Policy', 'গোপনীয়তা নীতি')) : (tl('Terms & Conditions', 'শর্তাবলি'));

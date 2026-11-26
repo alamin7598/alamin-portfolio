@@ -9,6 +9,7 @@ import { iconOptions, defaultContent, defaultGlance, mergeContent, withServiceEx
 import { defaultSiteData, type Project, type ProjectCategory, type SiteSettings, type Testimonial } from '../data/siteData';
 import type { AppointmentSettings, AppointmentType, Booking, Provider } from '../../shared/appointments';
 import { SERVICE_LABEL, type ReviewService } from '../../shared/reviews';
+import { isGaId } from '../../shared/legal';
 
 export type SiteDocT = {
   version: 1;
@@ -640,6 +641,18 @@ export const HeroContactPage = ({ doc, update }: P) => {
         <Card title="Social links"><div className="grid gap-4 sm:grid-cols-2">
           {f('facebook', 'Facebook', 'https://…')}{f('linkedin', 'LinkedIn', 'https://…')}{f('github', 'GitHub', 'https://…')}{f('youtube', 'YouTube', 'https://…')}{f('instagram', 'Instagram', 'https://…')}{f('twitter', 'X / Twitter', 'https://…')}
         </div></Card>
+        <Card title="Visitor statistics (Google Analytics 4)" hint="Counts visits on every host (Hostinger, Vercel, Google Cloud). Empty = off. Your private dashboard is never counted, and the Privacy Policy updates itself when this is on.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Measurement ID" hint="Google Analytics → Admin → Data streams → your website → Measurement ID.">
+              <input className={input} placeholder="G-XXXXXXXXXX" value={s.gaId || ''} onChange={e => update({ settings: { ...s, gaId: e.target.value.trim().toUpperCase() } })} />
+            </Field>
+            <div className="self-end pb-2 text-sm">
+              {!s.gaId ? <span className="text-slate-400">Off</span>
+                : isGaId(s.gaId) ? <span className="text-emerald-300">✓ On after you save</span>
+                : <span className="text-amber-300">This does not look like a GA4 ID (it starts with G-).</span>}
+            </div>
+          </div>
+        </Card>
       </div>
     </>
   );

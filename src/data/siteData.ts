@@ -52,6 +52,8 @@ export type SiteSettings = {
   youtube: string;
   instagram: string;
   twitter: string;
+  /** Google Analytics 4 measurement ID (G-…). Empty = no Google Analytics. */
+  gaId?: string;
 };
 
 export type Testimonial = {

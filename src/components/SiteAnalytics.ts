@@ -1,0 +1,34 @@
+import { useEffect } from 'react';
+import { isGaId } from '../../shared/legal';
+
+declare global { interface Window { dataLayer?: unknown[]; gtag?: (...a: unknown[]) => void; [k: `ga-disable-${string}`]: boolean } }
+
+const inAdmin = () => window.location.hash.startsWith('#admin');
+
+/**
+ * Google Analytics 4, switched on by a measurement ID in the dashboard (Hero & contact → Visitor statistics).
+ * Works the same on every host. Never loads in the private dashboard, and stops counting if the owner
+ * opens the dashboard in the same tab.
+ */
+export const useGoogleAnalytics = (gaId?: string) => {
+  useEffect(() => {
+    const id = (gaId || '').trim();
+    if (!isGaId(id)) return;
+    const flag = `ga-disable-${id}` as const;
+    const sync = () => { window[flag] = inAdmin(); };
+    sync();
+    window.addEventListener('hashchange', sync);
+    if (!inAdmin() && !document.querySelector(`script[data-ga="${id}"]`)) {
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function gtag() { window.dataLayer!.push(arguments); };
+      window.gtag('js', new Date());
+      window.gtag('config', id);
+      const s = document.createElement('script');
+      s.async = true;
+      s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
+      s.dataset.ga = id;
+      document.head.appendChild(s);
+    }
+    return () => window.removeEventListener('hashchange', sync);
+  }, [gaId]);
+};

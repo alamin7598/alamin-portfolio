@@ -1,6 +1,5 @@
-import {StrictMode} from 'react';
+import {StrictMode, Suspense, lazy} from 'react';
 import {createRoot} from 'react-dom/client';
-import { Analytics } from '@vercel/analytics/react';
 import App from './App.tsx';
 import './index.css';
 import { registerWebMcp } from './agent/webmcp';
@@ -8,10 +7,13 @@ import { registerWebMcp } from './agent/webmcp';
 // Read-only tools for in-browser AI agents (no effect without navigator.modelContext)
 registerWebMcp();
 
+// Vercel Web Analytics exists only on Vercel, so it is only built in there. On Hostinger (and any other host)
+// visitor statistics come from Google Analytics, switched on in the dashboard.
+const VercelAnalytics = __ON_VERCEL__ ? lazy(() => import('./components/VercelAnalytics')) : null;
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
-    {/* Visitor counts (Vercel → Analytics). The private dashboard is never counted. */}
-    <Analytics beforeSend={e => (window.location.hash.startsWith('#admin') || new URL(e.url).hash.startsWith('#admin') ? null : e)} />
+    {VercelAnalytics && <Suspense fallback={null}><VercelAnalytics /></Suspense>}
   </StrictMode>,
 );
