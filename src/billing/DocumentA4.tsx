@@ -1,5 +1,4 @@
-import React, { useMemo } from 'react';
-import qrcode from 'qrcode-generator';
+import React from 'react';
 import {
   amountInWords, computeTotals, currencyOf, formatAmount, money,
   type BillingConfig, type BillingDoc, type Currency, type LangAlt, type Payment,
@@ -72,11 +71,6 @@ const STAMP: Record<string, { cls: string; key: { en: string; bn: string; ar: st
 const bnDigits = (s: string) => s.replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)]);
 const fmtDate = (ymd?: string | null) => (ymd ? new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ymd.slice(0, 10)}T00:00:00Z`)) : '—');
 
-/** Inline SVG QR code for a link (no network, prints sharply). */
-const QrSvg = ({ text }: { text: string }) => {
-  const svg = useMemo(() => { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }, [text]);
-  return <span dangerouslySetInnerHTML={{ __html: svg }} />;
-};
 
 const Waves = () => (
   <svg className="waves" viewBox="0 0 800 60" preserveAspectRatio="none" aria-hidden>
@@ -108,11 +102,23 @@ export const DocumentA4 = ({ doc, cfg, view, viewUrl, verifyUrl }: { doc: Billin
   const wordsAmount = receipt ? receipt.amount : t.total;
   const wordsEn = amountInWords(wordsAmount, cur, 'en');
   const wordsAlt = alt ? amountInWords(wordsAmount, cur, alt) : '';
-  const methods = cfg.methods.filter(m => m.active);
+  // One way to pay: a single Bangla QR, with the bank account printed beside it ("Label: value" lines become a table)
+  const qr = cfg.qrs[0];
+  const acct = (cfg.bankDetails || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = /^([^:]{1,28}):\s*(.+)$/.exec(l); return m ? { k: m[1], v: m[2] } : { k: '', v: l }; });
   // Paid up to and including this receipt, by its place in the payment history (same-day payments stay apart)
   const upTo = receipt ? doc.payments.findIndex(p => p.id === receipt.id) : -1;
   const paidBefore = receipt ? doc.payments.slice(0, upTo < 0 ? doc.payments.length : upTo + 1).reduce((s, p) => s + p.amount, 0) : 0;
   const fmt = (n: number, cc: Currency = cur) => money(n, cc, { bn: false });
+
+  const termsBlock = (doc.terms || doc.notes) ? (
+    <div className="terms-text">
+      <h5>{E('terms')} {A('terms')}</h5>
+      {doc.terms && <p>{doc.terms}</p>}
+      {doc.notes && <p style={{ marginTop: '1.2mm' }}>{doc.notes}</p>}
+      {doc.fx.note && t.lines.some(l => l.converted) && <p style={{ marginTop: '1.2mm' }}>Exchange rate: {doc.fx.note}</p>}
+    </div>
+  ) : null;
+  const signBlock = <div className="sign">{c.signature && <img src={c.signature} alt="" />}{E('sign')}{alt && <><br />{alt === 'bn' ? L.sign.bn : L.sign.ar}</>}</div>;
 
   return (
     <article className="ab-doc">
@@ -246,20 +252,7 @@ export const DocumentA4 = ({ doc, cfg, view, viewUrl, verifyUrl }: { doc: Billin
                   <div className="label">{E('words')} {A('words')}</div>
                   <div>{wordsEn}</div>{wordsAlt && <div className={alt}>{wordsAlt}</div>}
                 </div>
-                {doc.kind === 'invoice' && (
-                  <div className="pay">
-                    <div className="qrs">
-                      {cfg.qrs.slice(0, 2).map(q => <div className="qr" key={q.id}><img src={q.image} alt={q.label} /><b>{q.label}</b>{q.caption}</div>)}
-                      {viewUrl && cfg.qrs.length < 2 && <div className="qr"><QrSvg text={viewUrl} /><b>{E('scan')}</b></div>}
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <div className="label">{E('payment')} {A('payment')}</div>
-                      <div className="methods">{methods.map(m => <span key={m.id}>{m.label}{alt === 'bn' && m.labelAlt ? <span className="bn"> · {m.labelAlt}</span> : null}</span>)}</div>
-                      {cfg.bankDetails && <div className="acct" style={{ whiteSpace: 'pre-line' }}>{cfg.bankDetails}</div>}
-                      {verifyUrl && <div className="note">Check it is genuine: <b>{verifyUrl}</b></div>}
-                    </div>
-                  </div>
-                )}
+                {termsBlock}
               </div>
               <div className="totals">
                 <div><span>{E('subtotal')}{A('subtotal')}</span><span className="num">{fmt(t.subtotal)}</span></div>
@@ -274,20 +267,35 @@ export const DocumentA4 = ({ doc, cfg, view, viewUrl, verifyUrl }: { doc: Billin
                 </>}
               </div>
             </div>
+
+            {doc.kind === 'invoice' && (
+              <div className="pay">
+                {qr && <div className="qr"><img src={qr.image} alt="Bangla QR" />{qr.caption && <span>{qr.caption}</span>}</div>}
+                <div className="pay-acct">
+                  <div className="label">{E('payment')} {A('payment')}</div>
+                  <div className="pay-title">Pay with Bangla QR{alt === 'bn' ? <span className="bn alt"> · বাংলা কিউআর দিয়ে পরিশোধ</span> : alt === 'ar' ? <span className="ar alt"> · الدفع عبر رمز QR</span> : null}</div>
+                  {acct.length > 0 && <div className="acct-grid">{acct.map((r, i) => r.k ? <React.Fragment key={i}><span>{r.k}</span><b>{r.v}</b></React.Fragment> : <b key={i} style={{ gridColumn: '1 / -1' }}>{r.v}</b>)}</div>}
+                </div>
+                <div className="pay-side">
+                  <ol className="steps">
+                    <li>Scan with any bank or MFS app{isBn ? <span className="bn"> · যেকোনো ব্যাংক/মোবাইল অ্যাপে স্ক্যান করুন</span> : null}</li>
+                    <li>Pay <b className="num">{fmt(Math.max(0, t.balance))}</b>{isBn ? <span className="bn"> · অঙ্ক লিখুন</span> : null}</li>
+                    <li>Reference: <b>{doc.number || 'invoice no.'}</b>{isBn ? <span className="bn"> · রেফারেন্সে ইনভয়েস নম্বর</span> : null}</li>
+                  </ol>
+                  {verifyUrl && <div className="note">Check it is genuine: <b>{verifyUrl}</b></div>}
+                  {signBlock}
+                </div>
+              </div>
+            )}
           </>
         )}
 
-        <div className="terms">
-          <div>
-            {!receipt && (doc.terms || doc.notes) && <>
-              <h5>{E('terms')} {A('terms')}</h5>
-              {doc.terms && <p>{doc.terms}</p>}
-              {doc.notes && <p style={{ marginTop: '1.5mm' }}>{doc.notes}</p>}
-              {doc.fx.note && t.lines.some(l => l.converted) && <p style={{ marginTop: '1.5mm' }}>Exchange rate: {doc.fx.note}</p>}
-            </>}
+        {(receipt || doc.kind === 'quotation') && (
+          <div className="terms">
+            <div>{!receipt && termsBlock}</div>
+            {signBlock}
           </div>
-          <div className="sign">{c.signature && <img src={c.signature} alt="" />}{E('sign')}{alt && <><br />{alt === 'bn' ? L.sign.bn : L.sign.ar}</>}</div>
-        </div>
+        )}
       </div>
 
       <footer className="foot">

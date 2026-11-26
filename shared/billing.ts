@@ -351,12 +351,7 @@ export const DEFAULT_BILLING: BillingConfig = {
   defaultCurrency: 'BDT',
   fx: { rates: { USD: 0, QAR: 0 }, cardFeePct: 0, note: '' },
   prefixes: { ...DEFAULT_PREFIX },
-  methods: [
-    { id: 'bangla-qr', label: 'Bangla QR', labelAlt: 'বাংলা কিউআর', active: true },
-    { id: 'bank', label: 'Bank transfer', labelAlt: 'ব্যাংক ট্রান্সফার', active: true },
-    { id: 'cash', label: 'Cash', labelAlt: 'নগদ', active: false },
-    { id: 'card', label: 'Card', labelAlt: 'কার্ড', active: false },
-  ],
+  methods: [{ id: 'bangla-qr', label: 'Bangla QR', labelAlt: 'বাংলা কিউআর', active: true }],
   qrs: [],
   bankDetails: '',
   terms: {

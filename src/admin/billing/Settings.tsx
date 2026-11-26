@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ImagePlus, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import type { BillingConfig, Currency } from '../../../shared/billing';
 import { uploadPhoto } from '../mediaAdmin';
-import { Card, Field, Toggle, btnGhost, btnPrimary, input, label } from '../ui';
+import { Card, Field, btnGhost, btnPrimary, input, label } from '../ui';
 import { billingApi, type Flash } from './shared';
 
 const Upload = ({ value, onChange, flash, labelText }: { value?: string; onChange: (url: string) => void; flash: Flash; labelText: string }) => {
@@ -73,39 +73,18 @@ export const BillingSettings = ({ cfg, onSaved, flash, site }: { cfg: BillingCon
         </div>
       </Card>
 
-      <Card title="How clients pay" hint="Up to 2 Bangla QR codes (from your bank app) print on every invoice. No gateway fee is added.">
-        <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {[0, 1].map(i => {
-              const q = c.qrs[i];
-              const setQ = (p: Partial<BillingConfig['qrs'][number]>) => { const list = [...c.qrs]; list[i] = { id: q?.id || `qr${i}`, label: q?.label || 'Bangla QR', image: q?.image || '', caption: q?.caption || '', ...p }; set({ qrs: list.filter(x => x && (x.image || x === list[i])) }); };
-              return (
-                <div key={i} className="space-y-2 rounded-xl border border-white/10 p-3">
-                  <div className={label}>QR {i + 1}</div>
-                  <Upload value={q?.image} onChange={image => (image ? setQ({ image }) : set({ qrs: c.qrs.filter((_, j) => j !== i) }))} flash={flash} labelText="Upload QR image" />
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <input className={input} placeholder="Label (Bangla QR)" value={q?.label || ''} onChange={e => setQ({ label: e.target.value })} />
-                    <input className={input} placeholder="Bank / account (Islami Bank)" value={q?.caption || ''} onChange={e => setQ({ caption: e.target.value })} />
-                  </div>
-                </div>
-              );
-            })}
+      <Card title="How clients pay: Bangla QR" hint="One way to pay. The QR from your bank app prints on every invoice, with the account details beside it. No gateway fee is added.">
+        <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          <div className="space-y-2">
+            <div className={label}>Bangla QR image</div>
+            <Upload value={c.qrs[0]?.image} flash={flash} labelText="Upload QR image"
+              onChange={image => set({ qrs: image ? [{ id: c.qrs[0]?.id || 'qr1', label: c.qrs[0]?.label || 'Bangla QR', image, caption: c.qrs[0]?.caption || '' }] : [] })} />
+            {c.qrs[0] && <input className={input} placeholder="Under the QR, e.g. Islami Bank" value={c.qrs[0].caption || ''} onChange={e => set({ qrs: [{ ...c.qrs[0], caption: e.target.value }] })} />}
           </div>
-          <Field label="Bank account details (printed)"><textarea rows={3} className={input} value={c.bankDetails} onChange={e => set({ bankDetails: e.target.value })} placeholder={'Islami Bank Bangladesh PLC · A/C …\nAccount name · Branch · Routing no.'} /></Field>
-          <div>
-            <div className={label}>Payment methods (shown as chips and in “record payment”)</div>
-            <div className="space-y-2">
-              {c.methods.map((m, i) => (
-                <div key={m.id} className="flex flex-wrap items-center gap-2">
-                  <Toggle checked={m.active} onChange={active => set({ methods: c.methods.map((x, j) => (j === i ? { ...x, active } : x)) })} />
-                  <input className={`${input} max-w-[200px]`} value={m.label} onChange={e => set({ methods: c.methods.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
-                  <input className={`${input} max-w-[200px]`} placeholder="বাংলায়" value={m.labelAlt || ''} onChange={e => set({ methods: c.methods.map((x, j) => (j === i ? { ...x, labelAlt: e.target.value } : x)) })} />
-                  <button className="rounded p-2 text-slate-400 hover:bg-white/10 hover:text-red-300" onClick={() => set({ methods: c.methods.filter((_, j) => j !== i) })} aria-label="Remove"><Trash2 size={14} /></button>
-                </div>
-              ))}
-              <button className={btnGhost} onClick={() => set({ methods: [...c.methods, { id: `m${Date.now().toString(36)}`, label: '', labelAlt: '', active: true }] })}><Plus size={14} />Add method</button>
-            </div>
-          </div>
+          <Field label="Bank account (printed next to the QR)" hint="One line each. “Label: value” lines print as a neat table.">
+            <textarea rows={5} className={input} value={c.bankDetails} onChange={e => set({ bankDetails: e.target.value })}
+              placeholder={'Bank: Islami Bank Bangladesh PLC\nAccount name: …\nAccount no: …\nBranch: …\nRouting no: …'} />
+          </Field>
         </div>
       </Card>
 

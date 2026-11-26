@@ -103,7 +103,7 @@ export const saveConfig = async (input: any): Promise<BillingConfig> => {
       receipt: clean(body?.prefixes?.receipt, 8).toUpperCase().replace(/[^A-Z0-9]/g, '') || d.prefixes.receipt,
     },
     methods: (Array.isArray(body?.methods) ? body.methods : d.methods).slice(0, 12).map((m: any) => ({ id: clean(m?.id, 30) || newId(), label: clean(m?.label, 40), labelAlt: clean(m?.labelAlt, 40), active: m?.active !== false })).filter((m: any) => m.label),
-    qrs: (Array.isArray(body?.qrs) ? body.qrs : []).slice(0, 2).map((q: any) => ({ id: clean(q?.id, 30) || newId(), label: clean(q?.label, 40) || 'Bangla QR', image: url(q?.image), caption: clean(q?.caption, 60) })).filter((q: any) => q.image),
+    qrs: (Array.isArray(body?.qrs) ? body.qrs : []).slice(0, 1).map((q: any) => ({ id: clean(q?.id, 30) || newId(), label: clean(q?.label, 40) || 'Bangla QR', image: url(q?.image), caption: clean(q?.caption, 60) })).filter((q: any) => q.image),
     bankDetails: clean(body?.bankDetails, 400, true),
     terms: { quotation: clean(body?.terms?.quotation, 1200, true), invoice: clean(body?.terms?.invoice, 1200, true) },
     footer: clean(body?.footer, 160),
