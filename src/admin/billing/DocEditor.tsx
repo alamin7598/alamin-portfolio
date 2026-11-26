@@ -197,7 +197,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                         <input className={input} placeholder="Detail in English (optional)" value={l.detail || ''} onChange={e => setLine(i, { detail: e.target.value })} />
                         {altLang !== 'en' && <input className={input} dir={altLang === 'ar' ? 'rtl' : undefined} placeholder={altLang === 'ar' ? 'التفاصيل بالعربية' : 'বিস্তারিত (বাংলায়)'} value={l.detailAlt || ''} onChange={e => setLine(i, { detailAlt: e.target.value })} />}
                         <input className={input} placeholder="Tag: Website, Hosting…" value={l.category || ''} onChange={e => setLine(i, { category: e.target.value })} />
-                        <select className={input} value={l.priceCurrency || ''} onChange={e => setLine(i, { priceCurrency: e.target.value || undefined, cardPurchase: e.target.value ? l.cardPurchase : false })}>
+                        <select className={input} value={l.priceCurrency && l.priceCurrency !== cur.code ? l.priceCurrency : ''} onChange={e => setLine(i, { priceCurrency: e.target.value || undefined, cardPurchase: e.target.value ? l.cardPurchase : false })}>
                           <option value="">Priced in {cur.code}</option>
                           {cfg.currencies.filter(c => c.code !== cur.code).map(c => <option key={c.code} value={c.code}>Priced in {c.code} (converted)</option>)}
                         </select>
@@ -206,7 +206,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                         <Toggle checked={showList} onChange={on => setLine(i, { listPrice: on ? Math.max(l.price, 1) : undefined })}>Show original price (discount)</Toggle>
                         {showList && <div className="flex items-center gap-2"><span className="text-slate-400">Original</span><MoneyInput className="w-36" value={l.listPrice} currency={lc} onChange={v => setLine(i, { listPrice: v })} /></div>}
-                        {l.priceCurrency && <Toggle checked={!!l.cardPurchase} onChange={cardPurchase => setLine(i, { cardPurchase })}>Bought with my card (+ bank card fee)</Toggle>}
+                        {l.priceCurrency && l.priceCurrency !== cur.code && <Toggle checked={!!l.cardPurchase} onChange={cardPurchase => setLine(i, { cardPurchase })}>Bought with my card (+ bank card fee)</Toggle>}
                         <Toggle checked={!!l.optional} onChange={optional => setLine(i, { optional: optional || undefined })}>Optional add-on (the client can choose it)</Toggle>
                         {l.optional && <Toggle checked={!!d.addons?.includes(l.id)} onChange={on => set({ addons: on ? [...(d.addons || []), l.id] : (d.addons || []).filter(x => x !== l.id) })}>Client chose it (counts in the total)</Toggle>}
                       </div>

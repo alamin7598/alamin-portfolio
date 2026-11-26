@@ -515,8 +515,10 @@ export const lineFromCatalog = (c: CatalogItem, docCurrency: string, id: string,
   // The catalog's second texts are Bangla: they go on Bangla documents only
   id, title: c.title, titleAlt: lang === 'bn' ? c.titleAlt || undefined : undefined, detail: c.detail || undefined, detailAlt: lang === 'bn' ? c.detailAlt || undefined : undefined, category: c.category || undefined,
   qty: 1, price: c.price, unit: c.unit || undefined,
-  priceCurrency: c.currency && c.currency !== docCurrency ? c.currency : undefined,
-  cardPurchase: c.cardPurchase && c.currency !== docCurrency ? true : undefined,
+  // Always keep the catalog's currency on the line: if the document's currency changes later (another
+  // client is picked), the price is converted instead of being read as an amount in the new currency.
+  priceCurrency: c.currency || docCurrency,
+  cardPurchase: c.cardPurchase ? true : undefined,
 });
 
 /** "Label: value" lines → rows (used for the bank account and the timeline). */
