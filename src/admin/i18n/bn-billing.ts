@@ -258,7 +258,7 @@ export const bn: Record<string, string> = {
   'Add from service catalog…': 'সার্ভিস ক্যাটালগ থেকে যোগ করুন…',
   'Added: {title}': 'যোগ হয়েছে: {title}',
   '{number} is ready to share.': '{number} পাঠানোর জন্য প্রস্তুত।',
-  'Saved.': 'সংরক্ষিত।',
+  'Saved.': 'সংরক্ষিত হয়েছে।',
   'Save': 'সংরক্ষণ করুন',
   'Save draft': 'খসড়া সংরক্ষণ করুন',
   'Send quotation': 'কোটেশন পাঠান',

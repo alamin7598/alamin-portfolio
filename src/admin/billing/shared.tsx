@@ -32,6 +32,7 @@ export const fmtDate = (ymd?: string | null) => (ymd ? new Intl.DateTimeFormat('
 export const today = () => new Date().toISOString().slice(0, 10);
 export const daysUntil = (ymd: string) => Math.round((Date.parse(`${ymd}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86_400_000);
 
+/** Labels are English dictionary keys: render them as t(st.label) (Bangla in admin/i18n/bn-billing.ts). */
 export const STATUS_LABEL: Record<string, { label: string; tone: 'slate' | 'green' | 'red' | 'amber' | 'fuchsia' }> = {
   draft: { label: 'Draft', tone: 'slate' },
   issued: { label: 'Unpaid', tone: 'amber' },
