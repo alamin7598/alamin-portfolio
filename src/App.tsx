@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import profileImg from './profile.jpg';
 import { useSiteData } from './data/store';
-import { LANG_LABEL, arabize, fillAr, fontClass, isRtl, nextLang, pickL, setLang, type Lang, tl } from './i18n';
+import { LANG_LABEL, arabize, fillAr, fontClass, isRtl, nextLang, pickL, setLang, toAr, type Lang, tl } from './i18n';
 import { ProjectsGallery } from './components/ProjectsSection';
 const AdminApp = lazy(() => import('./admin/AdminApp').then(m => ({ default: m.AdminApp })));
 import { AppointmentSection, BookingPage, startBooking } from './components/Appointment';
@@ -1270,7 +1270,8 @@ export default function App() {
         
     }
   };
-  const t = language === 'ar' ? arabize(content.en) : content[language];
+  // Arabic: only the link names are translated (the addresses stay as they are)
+  const t = language === 'ar' ? { ...content.en, nav: content.en.nav.map(l => ({ ...l, name: toAr(l.name) })) } : content[language];
 
 
   const navLinks = [

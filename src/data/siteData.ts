@@ -273,7 +273,7 @@ export const defaultProjects: Project[] = [
     visible: true,
     featured: true,
     category: 'print-ecommerce',
-    title: bi('স্বপ্নের সোপান', 'স্বপ্নের সোপান'),
+    title: bi('Shopner Shopan', 'স্বপ্নের সোপান'),
     tagline: bi('A personalised career-roadmap gift diary', 'ব্যক্তিগতকৃত ক্যারিয়ার রোডম্যাপ উপহার ডায়েরি'),
     desc: bi(
       'Shopner Shopan is a Bangla storefront for a personalised career-roadmap gift diary — a gift of love and dreams from parents to their children, tailored for each child.',
