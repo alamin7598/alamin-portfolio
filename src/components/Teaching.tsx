@@ -15,7 +15,7 @@ const bnDigits = (n: number | string) => String(n).replace(/\d/g, d => '০১�
 const stats: { icon: React.ReactNode; value: string; label: Bi; hint?: Bi }[] = [
   { icon: <Star size={20} />, value: '8', label: { en: 'Years teaching', bn: 'বছর শিক্ষকতা' }, hint: { en: 'Professional experience', bn: 'পেশাদার অভিজ্ঞতা' } },
   { icon: <Users size={20} />, value: '1100+', label: { en: 'Online lessons', bn: 'অনলাইন ক্লাস' }, hint: { en: 'Since 2019', bn: '২০১৯ সাল থেকে' } },
-  { icon: <Globe2 size={20} />, value: '9', label: { en: 'Countries', bn: 'দেশের ছাত্র' }, hint: { en: 'UK, Finland, Japan, UAE, Saudi Arabia, Germany, Switzerland, Canada, Bangladesh', bn: 'যুক্তরাজ্য, ফিনল্যান্ড, জাপান, UAE, সৌদি আরব, জার্মানি, সুইজারল্যান্ড, কানাডা, বাংলাদেশ' } },
+  { icon: <Globe2 size={20} />, value: '9', label: { en: 'Countries', bn: 'দেশের ছাত্র' }, hint: { en: 'UK, Finland, Japan, UAE, Saudi Arabia, Germany, Switzerland, Canada, Bangladesh', bn: 'যুক্তরাজ্য, ফিনল্যান্ড, জাপান, সংযুক্ত আরব আমিরাত, সৌদি আরব, জার্মানি, সুইজারল্যান্ড, কানাডা, বাংলাদেশ' } },
   { icon: <GraduationCap size={20} />, value: '', label: { en: 'Hafez · Master’s (Kamil)', bn: 'হাফেজ · মাস্টার্স (কামিল)' }, hint: { en: 'Islamic Arabic University, Dhaka', bn: 'ইসলামিক আরবি বিশ্ববিদ্যালয়, ঢাকা' } },
 ];
 
@@ -25,8 +25,12 @@ const subjects: { icon: LucideIcon; title: Bi; text: Bi; tags: Bi[] }[] = [
   { icon: GraduationCap, title: { en: 'Islamic Studies', bn: 'দ্বীনিয়াত' }, text: { en: 'Salat step-by-step, Dua & Hadith, 99 Names, etiquette', bn: 'নামাজ শেখা, দোয়া-হাদিস, ৯৯ নাম, আদব ও ইতিহাস' }, tags: [{ en: 'Bangla', bn: 'বাংলা' }, { en: 'All ages', bn: 'সব বয়স' }] },
 ];
 
+/** The default plan names in Bangla (Arabic comes from the dictionary); other names show as written. */
+const PLAN_BN: Record<string, string> = { Silver: 'সিলভার', Gold: 'গোল্ড', Diamond: 'ডায়মন্ড' };
+const planName = (name: string) => (PLAN_BN[name] ? tl(name, PLAN_BN[name]) : name);
+
 const timeline: { role: Bi; org: string; period: Bi }[] = [
-  { role: { en: 'Founder & CEO', bn: 'প্রতিষ্ঠাতা ও CEO' }, org: 'Alamin Institute', period: { en: '2020 – Present · Online Quran-Sunnah & IT education', bn: '২০২০ – বর্তমান · অনলাইন কুরআন-সুন্নাহ ও আইটি শিক্ষা' } },
+  { role: { en: 'Founder & CEO', bn: 'প্রতিষ্ঠাতা ও প্রধান নির্বাহী' }, org: 'Alamin Institute', period: { en: '2020 – Present · Online Quran-Sunnah & IT education', bn: '২০২০ – বর্তমান · অনলাইন কুরআন-সুন্নাহ ও আইটি শিক্ষা' } },
   { role: { en: 'Director & Senior Teacher', bn: 'পরিচালক ও সিনিয়র শিক্ষক' }, org: 'Iqra Madrasah, Dhaka', period: { en: '2020 – 2023', bn: '২০২০ – ২০২৩' } },
   { role: { en: 'Admin & Head Teacher', bn: 'অ্যাডমিন ও হেড টিচার' }, org: 'Alquran Academy', period: { en: '2018 – 2020', bn: '২০১৮ – ২০২০' } },
   { role: { en: 'Assistant Teacher', bn: 'সহকারী শিক্ষক' }, org: 'Talimul Quran Institute, Dhaka', period: { en: '2016 – 2018', bn: '২০১৬ – ২০১৮' } },
@@ -41,7 +45,7 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
   const cur = ts.currency;
   const courses = teaching.courses.filter(c => c.visible);
   const plans = teaching.plans.filter(p => p.visible);
-  const planLabel = (p: { name: string; lessons: number; price: number }) => `${p.name} — ${tl(`${p.lessons} lessons/month`, `মাসে ${bnDigits(p.lessons)} ক্লাস`, `${p.lessons} دروس شهريًا`)} (${cur}${p.price})`;
+  const planLabel = (p: { name: string; lessons: number; price: number }) => `${planName(p.name)} — ${tl(`${p.lessons} lessons/month`, `মাসে ${bnDigits(p.lessons)} ক্লাস`, `${p.lessons} دروس شهريًا`)} (${cur}${p.price})`;
   const t = (b: Bi) => pickL(b, lang);
   // Every plan / course starts the same way: a free trial class booked in the Contact section.
   const trial = useSite().appointments.types.find(x => x.trial && x.active);
@@ -139,7 +143,7 @@ export const TeachingSection = ({ lang, settings, heading }: { lang: Lang; setti
           {plans.map(p => (
             <div key={p.name} className={`${card} ${p.popular ? 'border-fuchsia-500/60 shadow-lg shadow-fuchsia-900/20' : ''}`}>
               {p.popular && <span className="rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-400 px-2.5 py-0.5 text-[13px] font-bold text-slate-900">{tl('Popular', 'জনপ্রিয়')}</span>}
-              <h4 className="mt-1 font-display text-xl font-bold text-slate-900 dark:text-white">{p.name}</h4>
+              <h4 className="mt-1 font-display text-xl font-bold text-slate-900 dark:text-white">{planName(p.name)}</h4>
               <p className="text-sm text-slate-600 dark:text-slate-300">{tl(`${p.days} day${p.days > 1 ? 's' : ''}/week · ${p.lessons} lessons/month`, `সপ্তাহে ${bnDigits(p.days)} দিন · মাসে ${bnDigits(p.lessons)} ক্লাস`, `${p.days} ${p.days > 1 ? 'أيام' : 'يوم'} أسبوعيًا · ${p.lessons} دروس شهريًا`)}</p>
               <div className="my-3 font-display text-3xl font-bold text-slate-900 dark:text-white">{cur}{bn ? bnDigits(p.price) : p.price}<span className="ml-1 text-sm font-normal text-slate-500">{tl('/month', '/মাস')}</span></div>
               <button type="button" onClick={() => start(planLabel(p))} className={`${cta} ${p.popular ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white' : 'border border-slate-300 dark:border-white/15 text-slate-800 dark:text-white'}`}>{reqLabel}</button>

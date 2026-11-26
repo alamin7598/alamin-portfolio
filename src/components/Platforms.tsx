@@ -63,7 +63,7 @@ const WorkflowDiagram = () => (
     <Node x={15} y={18}><span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-slate-100 shadow-lg backdrop-blur"><Globe size={22} /></span></Node>
     <Node x={37} y={18}><span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-slate-100 shadow-lg backdrop-blur"><Network size={22} /></span></Node>
     <Node x={55} y={36}>
-      <span className="flex items-center gap-2 rounded-2xl border border-white/15 bg-[#1a1536]/90 px-4 py-3 text-sm font-bold tracking-wide text-slate-200 shadow-xl backdrop-blur"><Cpu size={18} className="text-fuchsia-300" />AI Agent</span>
+      <span className="flex items-center gap-2 rounded-2xl border border-white/15 bg-[#1a1536]/90 px-4 py-3 text-sm font-bold tracking-wide text-slate-200 shadow-xl backdrop-blur"><Cpu size={18} className="text-fuchsia-300" />{tl('AI Agent', 'এআই এজেন্ট', 'وكيل الذكاء الاصطناعي')}</span>
     </Node>
     <Node x={38} y={58}><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-rose-500 shadow-xl"><MessageCircle size={26} /></span></Node>
     <Node x={66} y={58}><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-violet-600 shadow-xl"><FileText size={26} /></span></Node>

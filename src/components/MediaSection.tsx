@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { tl } from '../i18n';
+import { pickL, tl } from '../i18n';
 import { AnimatePresence, motion } from 'motion/react';
 import { BookOpen, Clock, GraduationCap, Headphones, Images, Play, X, Youtube } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
@@ -14,7 +14,7 @@ export const youtubeId = (url: string): string => {
 
 const TONES: [string, string][] = [['#10b981', '#0d9488'], ['#d946ef', '#7c3aed'], ['#f59e0b', '#ea580c'], ['#38bdf8', '#2563eb'], ['#f43f5e', '#be123c'], ['#a3e635', '#16a34a']];
 const ICONS = [BookOpen, Headphones, GraduationCap, Play, Images, Clock];
-type Cat = { id: string; icon: React.ReactNode; label: { en: string; bn: string }; tone: [string, string] };
+type Cat = { id: string; icon: React.ReactNode; label: { en: string; bn: string; ar?: string }; tone: [string, string] };
 const toCats = (cats: MediaCategory[]): Cat[] => cats.map((c, i) => {
   const Icon = ICONS[i % ICONS.length];
   return { id: c.id, icon: <Icon size={16} />, label: c.name, tone: TONES[i % TONES.length] };
@@ -33,7 +33,7 @@ const Cover = ({ item, cats, big = false }: { item: MediaItem; cats: Cat[]; big?
         })}
       </svg>
       <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full blur-3xl" style={{ background: c, opacity: 0.35 }} />
-      {big && <span className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-black/40 px-3 py-1 text-[12.5px] font-bold uppercase tracking-widest text-white backdrop-blur">{cat.icon}{cat.label.en}</span>}
+      {big && <span className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-black/40 px-3 py-1 text-[12.5px] font-bold uppercase tracking-widest text-white backdrop-blur">{cat.icon}{pickL(cat.label)}</span>}
     </div>
   );
 };

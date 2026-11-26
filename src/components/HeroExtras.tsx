@@ -8,9 +8,9 @@ const periodBn = (h: number) => (h < 5 ? 'রাত' : h < 12 ? 'সকাল' :
 const dhakaParts = (d: Date, lang: Lang) => {
   const loc = localeOf(lang);
   const hour24 = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', hour12: false }).format(d)) % 24;
-  const time = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit', hour12: true, numberingSystem: tl('latn', 'beng') })
+  const time = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit', hour12: true, numberingSystem: tl('latn', 'beng', 'latn') })
     .formatToParts(d).filter(p => p.type !== 'dayPeriod').map(p => p.value).join('').trim();
-  const sec = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', second: '2-digit', numberingSystem: tl('latn', 'beng') }).format(d);
+  const sec = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', second: '2-digit', numberingSystem: tl('latn', 'beng', 'latn') }).format(d);
   const date = new Intl.DateTimeFormat(loc, { timeZone: 'Asia/Dhaka', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
   const period = lang === 'bn' ? periodBn(hour24) : lang === 'ar' ? (hour24 < 12 ? 'ص' : 'م') : hour24 < 12 ? 'AM' : 'PM';
   return { time, sec, date, period };
@@ -37,16 +37,17 @@ export const GreetingPill = ({ lang }: { lang: Lang }) => {
   );
 };
 
-/** Arabic salam — Arabic line is identical in every language; the line below follows the page language. */
+/** Salam in the page's own language (Arabic only on the Arabic site, so a Bangla page stays Bangla). */
 export const ArabicSalam = ({ lang }: { lang: Lang }) => (
   <div className="salam text-center">
-    <div dir="rtl" lang="ar" className="salam-ar text-2xl leading-[1.6] text-slate-900 dark:text-white sm:text-3xl md:text-[2.6rem]" style={{ textShadow: '0 0 30px rgba(217,70,239,0.45)' }}>
-      السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ
-    </div>
-    {lang === 'ar' ? null : lang === 'bn' ? (
-      <div className="salam-bn mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200 md:text-base">আসসালামু আলাইকুম ওয়া রাহমাতুল্লাহ</div>
+    {lang === 'ar' ? (
+      <div dir="rtl" lang="ar" className="salam-ar text-2xl leading-[1.6] text-slate-900 dark:text-white sm:text-3xl md:text-[2.6rem]" style={{ textShadow: '0 0 30px rgba(217,70,239,0.45)' }}>
+        السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ
+      </div>
     ) : (
-      <div className="salam-en mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200 md:text-base">Assalamu Alaikum Wa Rahmatullah</div>
+      <div lang={lang} className={`text-2xl font-bold leading-[1.5] text-slate-900 dark:text-white sm:text-3xl md:text-[2.3rem] ${lang === 'bn' ? 'salam-bn font-bengali' : 'salam-en font-display'}`} style={{ textShadow: '0 0 30px rgba(217,70,239,0.45)' }}>
+        {lang === 'bn' ? 'আসসালামু আলাইকুম ওয়া রাহমাতুল্লাহ' : 'Assalamu Alaikum wa Rahmatullah'}
+      </div>
     )}
   </div>
 );

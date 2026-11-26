@@ -298,7 +298,7 @@ const Archive = ({ lang }: { lang: Lang }) => {
         <div>
           <h1 className="font-display text-[clamp(2rem,1.5rem+2vw,3rem)] font-bold leading-tight text-slate-900 dark:text-white">{heading}</h1>
           <p className="mt-2 max-w-2xl text-slate-600 dark:text-slate-300">{filtering
-            ? tl(`${filtered.length} article${filtered.length === 1 ? '' : 's'}`, `${bnDigits(String(filtered.length))}টি লেখা`)
+            ? tl(`${filtered.length} article${filtered.length === 1 ? '' : 's'}`, `${bnDigits(String(filtered.length))}টি লেখা`, `عدد المقالات: ${filtered.length}`)
             : tl('Practical writing on Quran and Tajweed, Islamic teaching, AI, web development, marketing and office operations.', 'কুরআন ও তাজবীদ, ইসলামী শিক্ষা, এআই, ওয়েব ডেভেলপমেন্ট, মার্কেটিং আর অফিস পরিচালনা নিয়ে কাজের লেখা।')}</p>
         </div>
         <div className="w-full lg:w-80"><SearchBox initial={query.get('q') || ''} /></div>

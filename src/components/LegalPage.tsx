@@ -3,11 +3,14 @@ import { fontClass, tl } from '../i18n';
 import { ArrowLeft, FileText, ShieldCheck } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
 
-import { TERMS, UPDATED, UPDATED_BN, isGaId, privacySections, type LegalKind, type Section } from '../../shared/legal';
+import { TERMS, UPDATED, UPDATED_AR, UPDATED_BN, isGaId, privacySections, type LegalKind, type Section } from '../../shared/legal';
 export type { LegalKind };
 
 export const LegalPage = ({ kind, lang, settings, exit, other }: { kind: LegalKind; lang: Lang; settings: SiteSettings; exit: () => void; other: () => void }) => {
   const bn = lang === 'bn';
+  // Each section in the visitor's language: Arabic has its own text, English and Bangla come in pairs.
+  const head = (s: Section) => (lang === 'ar' ? s.ar?.h ?? s.h[0] : bn ? s.h[1] : s.h[0]);
+  const paras = (s: Section) => (lang === 'ar' ? s.ar?.p ?? s.p[0] : bn ? s.p[1] : s.p[0]);
   const sections = kind === 'terms' ? TERMS : privacySections({ ga: isGaId(settings.gaId) });
   const Icon = kind === 'terms' ? FileText : ShieldCheck;
   const title = kind === 'terms' ? (tl('Terms & Conditions', 'শর্তাবলি')) : (tl('Privacy Policy', 'গোপনীয়তা নীতি'));
@@ -27,12 +30,12 @@ export const LegalPage = ({ kind, lang, settings, exit, other }: { kind: LegalKi
         <div className="rounded-3xl border border-slate-200 bg-white/80 p-6 shadow-xl backdrop-blur dark:border-fuchsia-500/20 dark:bg-[#12042b]/80 sm:p-10">
           <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-900/40"><Icon size={22} /></span>
           <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white sm:text-4xl">{title}</h1>
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{tl(`Last updated: ${UPDATED}`, `সর্বশেষ হালনাগাদ: ${UPDATED_BN}`, `آخر تحديث: ${UPDATED}`)}</p>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{tl(`Last updated: ${UPDATED}`, `সর্বশেষ হালনাগাদ: ${UPDATED_BN}`, `آخر تحديث: ${UPDATED_AR}`)}</p>
 
           <nav aria-label="Contents" className="mt-6 rounded-2xl border border-slate-200 p-4 dark:border-white/10">
             <ol className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
               {sections.map((s, i) => (
-                <li key={i}><a href={`#${kind}-${i}`} onClick={e => { e.preventDefault(); document.getElementById(`${kind}-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="text-slate-700 hover:text-fuchsia-500 dark:text-slate-300">{i + 1}. {bn ? s.h[1] : tl(s.h[0], s.h[1])}</a></li>
+                <li key={i}><a href={`#${kind}-${i}`} onClick={e => { e.preventDefault(); document.getElementById(`${kind}-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="text-slate-700 hover:text-fuchsia-500 dark:text-slate-300">{i + 1}. {head(s)}</a></li>
               ))}
             </ol>
           </nav>
@@ -40,9 +43,9 @@ export const LegalPage = ({ kind, lang, settings, exit, other }: { kind: LegalKi
           <div className="mt-8 space-y-8">
             {sections.map((s, i) => (
               <section key={i} id={`${kind}-${i}`} className="scroll-mt-24">
-                <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white"><span className="mr-2 text-fuchsia-500">{i + 1}.</span>{bn ? s.h[1] : tl(s.h[0], s.h[1])}</h2>
+                <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white"><span className="mr-2 text-fuchsia-500">{i + 1}.</span>{head(s)}</h2>
                 <div className="mt-3 space-y-3 text-base leading-[1.8] text-slate-700 dark:text-slate-200">
-                  {(bn ? s.p[1] : s.p[0].map(x => tl(x, x))).map((t, k) => <p key={k}>{t}</p>)}
+                  {paras(s).map((t, k) => <p key={k}>{t}</p>)}
                 </div>
               </section>
             ))}

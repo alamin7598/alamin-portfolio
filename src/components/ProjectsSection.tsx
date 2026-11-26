@@ -25,6 +25,12 @@ const hostOf = (url: string) => {
 };
 
 const hasLink = (u: string) => !!u && u !== '#';
+/** Descriptive "tech" chips in the page language; product names (React, Vercel …) stay as written. Arabic: src/i18n/ar.ts. */
+const TECH_BN: Record<string, string> = {
+  'Admin Dashboard': 'অ্যাডমিন ড্যাশবোর্ড', 'Email Notifications': 'ইমেইল নোটিফিকেশন', 'PDF Generation': 'PDF তৈরি',
+  'Multi-page Portal': 'মাল্টি-পেজ পোর্টাল', 'Bangla Typography': 'বাংলা টাইপোগ্রাফি', 'Presentation Design': 'প্রেজেন্টেশন ডিজাইন',
+};
+const techL = (x: string) => (TECH_BN[x] ? tl(x, TECH_BN[x]) : x);
 
 /* ---------- 3D tilt wrapper ---------- */
 const Tilt3D = ({ children, className = '', max = 9 }: { children: React.ReactNode; className?: string; max?: number }) => {
@@ -173,7 +179,7 @@ const ProjectCard = ({ p, lang, onOpen, t, index }: { p: Project; lang: Lang; on
 
             <div className="mt-4 flex flex-wrap gap-1.5">
               {p.tech.slice(0, 4).map(x => (
-                <span key={x} className="px-2 py-0.5 text-[13px] font-bold uppercase tracking-wider rounded bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">{x}</span>
+                <span key={x} className="px-2 py-0.5 text-[13px] font-bold uppercase tracking-wider rounded bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">{techL(x)}</span>
               ))}
               {p.tech.length > 4 && <span className="px-2 py-0.5 text-[13px] font-bold text-slate-500">+{p.tech.length - 4}</span>}
             </div>
@@ -298,7 +304,7 @@ const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[
             <div>
               <h5 className="text-[12.5px] font-bold uppercase tracking-widest text-slate-500 mb-3">{t.stack}</h5>
               <div className="flex flex-wrap gap-2">
-                {p.tech.map(x => <span key={x} className="px-2.5 py-1 text-[12.5px] font-bold uppercase tracking-wider rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">{x}</span>)}
+                {p.tech.map(x => <span key={x} className="px-2.5 py-1 text-[12.5px] font-bold uppercase tracking-wider rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">{techL(x)}</span>)}
               </div>
               {hasLink(p.live) && (
                 <div className="mt-5 flex items-center gap-2 text-xs text-slate-500"><Globe size={14} /> <span className="truncate">{hostOf(p.live)}</span></div>
