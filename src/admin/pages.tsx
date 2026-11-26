@@ -928,20 +928,20 @@ export const BackupPage = ({ doc, update, flash }: P) => {
     if (!f) return;
     try {
       const j = JSON.parse(await f.text());
-      if (j?.version !== 1 || !Array.isArray(j.projects)) throw new Error('Not a valid backup');
+      if (j?.version !== 1 || !Array.isArray(j.projects)) throw new Error(t('Not a valid backup'));
       update({ settings: { ...defaultSiteData.settings, ...j.settings }, projects: j.projects, testimonials: j.testimonials || [], categories: Array.isArray(j.categories) && j.categories.length ? j.categories : doc.categories, content: mergeContent(j.content), appointments: j.appointments || doc.appointments });
-      flash('ok', 'Backup loaded and saved.');
+      flash('ok', t('Backup loaded and saved.'));
     } catch (e: any) { flash('err', e.message); }
   };
   return (
     <>
-      <PageHead title="Backup" sub="Keep a copy of your data on your own computer, and restore it if anything goes wrong." />
+      <PageHead title={t('Backup')} sub={t('Keep a copy of your data on your own computer, and restore it if anything goes wrong.')} />
       <div className="space-y-6">
         <FullBackupCard flash={flash} />
-        <Card title="Site content only" hint="Projects, reviews, texts, contact links and booking settings (what the editor pages above change). Restoring it is saved like a normal edit.">
+        <Card title={t('Site content only')} hint={t('Projects, reviews, texts, contact links and booking settings (what the editor pages above change). Restoring it is saved like a normal edit.')}>
           <div className="flex flex-wrap gap-3">
-            <button className={btnGhost} onClick={download}><Download size={14} />Download content</button>
-            <label className={`${btnGhost} cursor-pointer`}><Upload size={14} />Restore content<input type="file" accept="application/json" hidden onChange={e => restore(e.target.files?.[0])} /></label>
+            <button className={btnGhost} onClick={download}><Download size={14} />{t('Download content')}</button>
+            <label className={`${btnGhost} cursor-pointer`}><Upload size={14} />{t('Restore content')}<input type="file" accept="application/json" hidden onChange={e => restore(e.target.files?.[0])} /></label>
           </div>
         </Card>
       </div>
@@ -967,11 +967,12 @@ export const useBackupAge = () => {
 export const BACKUP_EVERY_DAYS = 7;
 
 const FullBackupCard = ({ flash }: Flash) => {
+  const t = useT();
   const [busy, setBusy] = useState('');
   const age = useBackupAge();
 
   const download = async () => {
-    setBusy('Reading the list…');
+    setBusy(t('Reading the list…'));
     try {
       const { paths } = await adminApi<{ paths: string[] }>('backup_list');
       const docs: Record<string, unknown> = {};
@@ -985,7 +986,7 @@ const FullBackupCard = ({ flash }: Flash) => {
       }
       if (cur.length) batches.push(cur);
       for (let i = 0; i < batches.length; i++) {
-        setBusy(`Downloading ${i + 1} / ${batches.length}…`);
+        setBusy(t('Downloading {i} / {n}…', { i: i + 1, n: batches.length }));
         Object.assign(docs, (await adminApi<{ docs: Record<string, unknown> }>('backup_read', { paths: batches[i] })).docs);
       }
       const file: FullBackup = { format: 'portfolio-full-backup', version: 1, createdAt: new Date().toISOString(), docs };
@@ -995,10 +996,10 @@ const FullBackupCard = ({ flash }: Flash) => {
       a.download = `portfolio-full-backup-${file.createdAt.slice(0, 10)}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
-      flash('ok', `Backup saved: ${Object.keys(docs).length} items.`);
+      flash('ok', t('Backup saved: {n} items.', { n: Object.keys(docs).length }));
       await adminApi('backup_done', { items: Object.keys(docs).length }).catch(() => undefined);
       age.reload();
-    } catch (e: any) { flash('err', `Backup failed: ${e.message}`); }
+    } catch (e: any) { flash('err', t('Backup failed: {error}', { error: e.message })); }
     setBusy('');
   };
 
@@ -1006,11 +1007,11 @@ const FullBackupCard = ({ flash }: Flash) => {
     if (!f) return;
     try {
       const j = JSON.parse(await f.text()) as FullBackup;
-      if (j?.format !== 'portfolio-full-backup' || j.version !== 1 || !j.docs || typeof j.docs !== 'object') throw new Error('This is not a full backup file.');
+      if (j?.format !== 'portfolio-full-backup' || j.version !== 1 || !j.docs || typeof j.docs !== 'object') throw new Error(t('This is not a full backup file.'));
       const paths = Object.keys(j.docs);
       const count = (pre: string) => paths.filter(p => p.startsWith(pre)).length;
-      const summary = `${count('bookings/')} bookings, ${count('blog/posts/')} blog posts, ${count('gallery/')} photos, ${paths.length} items in total, from ${new Date(j.createdAt).toLocaleString()}`;
-      const typed = window.prompt(`Restore ${summary}?\n\nItems with the same name are replaced by the copy in the file. Your password becomes the one you had when this backup was made.\n\nType RESTORE to continue.`);
+      const summary = t('{bookings} bookings, {posts} blog posts, {photos} photos, {total} items in total, from {date}', { bookings: count('bookings/'), posts: count('blog/posts/'), photos: count('gallery/'), total: paths.length, date: new Date(j.createdAt).toLocaleString() });
+      const typed = window.prompt(`${t('Restore {summary}?', { summary })}\n\n${t('Items with the same name are replaced by the copy in the file. Your password becomes the one you had when this backup was made.')}\n\n${t('Type RESTORE to continue.')}`);
       if (typed?.trim().toUpperCase() !== 'RESTORE') return;
       // Batches of up to ~800 KB as sent (UTF-8 bytes: a Bangla or Arabic letter is 2-3 bytes); the login goes
       // last, on its own. Every size is checked before anything is written, so a restore never stops half-way.
@@ -1018,8 +1019,8 @@ const FullBackupCard = ({ flash }: Flash) => {
       const utf8 = new TextEncoder();
       const bytesOf = (p: string) => utf8.encode(JSON.stringify({ [p]: j.docs[p] })).length;
       const tooBig = order.find(p => bytesOf(p) > RESTORE_MAX_BYTES - 1_000);
-      if (tooBig) throw new Error(`"${tooBig}" is larger than one upload can carry (${Math.round(RESTORE_MAX_BYTES / 1e6)} MB). Nothing was restored.`);
-      setBusy('Restoring…');
+      if (tooBig) throw new Error(t('"{name}" is larger than one upload can carry ({mb} MB). Nothing was restored.', { name: tooBig, mb: Math.round(RESTORE_MAX_BYTES / 1e6) }));
+      setBusy(t('Restoring…'));
       const batches: Record<string, unknown>[] = [];
       let cur: Record<string, unknown> = {}; let size = 0;
       for (const p of order) {
@@ -1029,30 +1030,31 @@ const FullBackupCard = ({ flash }: Flash) => {
       }
       if (Object.keys(cur).length) batches.push(cur);
       for (let i = 0; i < batches.length; i++) {
-        setBusy(`Restoring ${i + 1} / ${batches.length}…`);
+        setBusy(t('Restoring {i} / {n}…', { i: i + 1, n: batches.length }));
         await adminApi('backup_write', { docs: batches[i] });
       }
-      flash('ok', 'Restore finished. Reloading…');
+      flash('ok', t('Restore finished. Reloading…'));
       setTimeout(() => window.location.reload(), 1200);
     } catch (e: any) {
       // A restored login can end this session: that is expected, sign in again with the backup's password.
-      if (e?.status === 401) { flash('ok', 'Restore finished. Sign in with the password from the backup.'); setTimeout(() => window.location.reload(), 1500); }
-      else flash('err', `Restore failed: ${e.message}`);
+      if (e?.status === 401) { flash('ok', t('Restore finished. Sign in with the password from the backup.')); setTimeout(() => window.location.reload(), 1500); }
+      else flash('err', t('Restore failed: {error}', { error: e.message }));
     }
     setBusy('');
   };
+  const ago = age.days === 0 ? t('today') : age.days === 1 ? t('{n} day ago', { n: 1 }) : t('{n} days ago', { n: age.days ?? 0 });
 
   return (
-    <Card title="Full backup (recommended)" hint="Everything: site content, blog posts, bookings, students, leads, pending reviews, uploaded photos, your login and integration keys. Download one regularly and keep it somewhere safe. The file contains your API keys and password hash, so do not share it.">
+    <Card title={t('Full backup (recommended)')} hint={t('Everything: site content, blog posts, bookings, students, leads, pending reviews, uploaded photos, your login and integration keys. Download one regularly and keep it somewhere safe. The file contains your API keys and password hash, so do not share it.')}>
       <div className="flex flex-wrap items-center gap-3">
-        <button className={btnPrimary} onClick={download} disabled={!!busy}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}Download full backup</button>
-        <label className={`${btnGhost} cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}><Upload size={14} />Restore full backup<input type="file" accept="application/json" hidden onChange={e => { restore(e.target.files?.[0]); e.target.value = ''; }} /></label>
+        <button className={btnPrimary} onClick={download} disabled={!!busy}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}{t('Download full backup')}</button>
+        <label className={`${btnGhost} cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}><Upload size={14} />{t('Restore full backup')}<input type="file" accept="application/json" hidden onChange={e => { restore(e.target.files?.[0]); e.target.value = ''; }} /></label>
         {busy && <span className="text-xs text-a-muted">{busy}</span>}
       </div>
       {age.meta !== undefined && (
         <p className={`mt-4 text-sm ${age.days === null || age.days > BACKUP_EVERY_DAYS ? 'text-amber-300' : 'text-emerald-300'}`}>
-          {age.meta ? `Last full backup: ${new Date(age.meta.lastAt).toLocaleString()} (${age.days === 0 ? 'today' : `${age.days} day${age.days === 1 ? '' : 's'} ago`}, ${age.meta.items} items).` : 'No full backup has been downloaded from this site yet.'}
-          {(age.days === null || age.days > BACKUP_EVERY_DAYS) && ' Please download one now and keep it in a safe place (Google Drive, a USB drive).'}
+          {age.meta ? t('Last full backup: {date} ({ago}, {n} items).', { date: new Date(age.meta.lastAt).toLocaleString(), ago, n: age.meta.items }) : t('No full backup has been downloaded from this site yet.')}
+          {(age.days === null || age.days > BACKUP_EVERY_DAYS) && ' ' + t('Please download one now and keep it in a safe place (Google Drive, a USB drive).')}
         </p>
       )}
     </Card>
