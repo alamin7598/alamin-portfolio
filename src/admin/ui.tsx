@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { btnGhost, input, label } from './editors';
+import { useT } from './i18n';
 
 export { input, label, btnGhost, btnPrimary, btn } from './editors';
 
@@ -107,10 +108,11 @@ export const BiField = ({ label: l, value, onChange, rows }: { label: string; va
 type BiList = { en: string[]; bn: string[]; ar?: string[] };
 /** One item per line, per language. */
 export const BiLines = ({ label: l, value, onChange }: { label: string; value: BiList; onChange: (v: BiList) => void }) => {
+  const t = useT();
   const lines = (s: string) => s.split('\n');
   return (
     <div>
-      <label className={label}>{l} <span className="normal-case tracking-normal text-a-faint">— one per line</span></label>
+      <label className={label}>{l} <span className="normal-case tracking-normal text-a-faint">— {t('one per line')}</span></label>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         <textarea rows={3} className={input} placeholder="English" value={value.en.join('\n')} onChange={e => onChange({ ...value, en: lines(e.target.value) })} />
         <textarea rows={3} className={input} placeholder="বাংলা" value={value.bn.join('\n')} onChange={e => onChange({ ...value, bn: lines(e.target.value) })} />
@@ -121,9 +123,10 @@ export const BiLines = ({ label: l, value, onChange }: { label: string; value: B
 };
 
 /** Reorderable list with add / remove. */
-export function ListEditor<T>({ items, onChange, render, blank, addLabel = 'Add item', title }: {
+export function ListEditor<T>({ items, onChange, render, blank, addLabel, title }: {
   items: T[]; onChange: (v: T[]) => void; render: (item: T, set: (v: T) => void, i: number) => React.ReactNode; blank: () => T; addLabel?: string; title?: (item: T, i: number) => string;
 }) {
+  const t = useT();
   const [open, setOpen] = useState<number | null>(null);
   const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= items.length) return; const c = [...items]; [c[i], c[j]] = [c[j], c[i]]; onChange(c); setOpen(j); };
   return (
@@ -132,16 +135,16 @@ export function ListEditor<T>({ items, onChange, render, blank, addLabel = 'Add 
         <div key={i} className="rounded-xl border border-a-line bg-a-surface">
           <div className="flex items-center gap-2 px-3 py-2">
             <button type="button" onClick={() => setOpen(open === i ? null : i)} className="min-w-0 flex-1 truncate text-left text-sm font-semibold text-a-ink-2">
-              <span className="mr-2 text-xs text-a-faint">{i + 1}.</span>{title?.(it, i) || `Item ${i + 1}`}
+              <span className="mr-2 text-xs text-a-faint">{i + 1}.</span>{title?.(it, i) || t('Item {n}', { n: i + 1 })}
             </button>
-            <button type="button" aria-label="Move up" onClick={() => move(i, -1)} className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-a-ink"><ArrowUp size={14} /></button>
-            <button type="button" aria-label="Move down" onClick={() => move(i, 1)} className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-a-ink"><ArrowDown size={14} /></button>
-            <button type="button" aria-label="Delete" onClick={() => { if (confirm('Delete this item?')) { onChange(items.filter((_, k) => k !== i)); setOpen(null); } }} className="rounded p-1.5 text-red-400 hover:bg-red-500/10"><Trash2 size={14} /></button>
+            <button type="button" aria-label={t('Move up')} onClick={() => move(i, -1)} className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-a-ink"><ArrowUp size={14} /></button>
+            <button type="button" aria-label={t('Move down')} onClick={() => move(i, 1)} className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-a-ink"><ArrowDown size={14} /></button>
+            <button type="button" aria-label={t('Delete')} onClick={() => { if (confirm(t('Delete this item?'))) { onChange(items.filter((_, k) => k !== i)); setOpen(null); } }} className="rounded p-1.5 text-red-400 hover:bg-red-500/10"><Trash2 size={14} /></button>
           </div>
           {open === i && <div className="space-y-4 border-t border-a-line p-4">{render(it, v => onChange(items.map((x, k) => (k === i ? v : x))), i)}</div>}
         </div>
       ))}
-      <button type="button" className={btnGhost} onClick={() => { onChange([...items, blank()]); setOpen(items.length); }}><Plus size={14} />{addLabel}</button>
+      <button type="button" className={btnGhost} onClick={() => { onChange([...items, blank()]); setOpen(items.length); }}><Plus size={14} />{addLabel ?? t('Add item')}</button>
     </div>
   );
 }

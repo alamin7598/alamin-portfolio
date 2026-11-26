@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { BiField, BiLines } from './ui';
+import { useT } from './i18n';
 import { ImageIcon, Save, Upload, X } from 'lucide-react';
 import { categories as defaultCategories, type CategoryId, type Project, type ProjectCategory, type Testimonial } from '../data/siteData';
 import { REVIEW_SERVICES, SERVICE_LABEL } from '../../shared/reviews';
@@ -48,6 +49,7 @@ export const fileToDataUrl = (file: File, maxW = 1200): Promise<string> =>
 
 /* ---------- project editor ---------- */
 export const ProjectEditor = ({ initial, categories = defaultCategories, onSave, onCancel }: { initial: Project; categories?: ProjectCategory[]; onSave: (p: Project) => void; onCancel: () => void }) => {
+  const t = useT();
   const [p, setP] = useState<Project>(initial);
   const [techText, setTechText] = useState(initial.tech.join(', '));
   const [err, setErr] = useState('');
@@ -59,9 +61,9 @@ export const ProjectEditor = ({ initial, categories = defaultCategories, onSave,
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!p.title.en.trim()) { setErr('English title is required.'); return; }
-    if (p.live && p.live !== '#' && !/^https?:\/\//i.test(p.live)) { setErr('Live link must start with http:// or https://'); return; }
-    if (p.github && p.github !== '#' && !/^https?:\/\//i.test(p.github)) { setErr('Source link must start with http:// or https://'); return; }
+    if (!p.title.en.trim()) { setErr(t('English title is required.')); return; }
+    if (p.live && p.live !== '#' && !/^https?:\/\//i.test(p.live)) { setErr(t('Live link must start with http:// or https://')); return; }
+    if (p.github && p.github !== '#' && !/^https?:\/\//i.test(p.github)) { setErr(t('Source link must start with http:// or https://')); return; }
     const tri = (b: { en: string; bn: string; ar?: string }) => ({ en: b.en.trim(), bn: b.bn.trim() || b.en.trim(), ...(b.ar?.trim() ? { ar: b.ar.trim() } : {}) });
     const clean = (a: string[] = []) => a.map(x => x.trim()).filter(Boolean);
     const h = p.highlights;
@@ -80,64 +82,64 @@ export const ProjectEditor = ({ initial, categories = defaultCategories, onSave,
 
   const upload = async (f?: File) => {
     if (!f) return;
-    try { set('image', await fileToDataUrl(f)); setErr(''); } catch { setErr('Could not read that image.'); }
+    try { set('image', await fileToDataUrl(f)); setErr(''); } catch { setErr(t('Could not read that image.')); }
   };
 
   return (
     <div className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
       <form onSubmit={submit} className="w-full max-w-3xl rounded-2xl border border-fuchsia-900/40 bg-a-surface p-6 sm:p-8 shadow-2xl">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="font-display text-xl font-bold text-a-ink">{initial.title.en ? 'Edit project' : 'New project'}</h2>
-          <button type="button" onClick={onCancel} aria-label="Close" className="text-a-muted hover:text-a-ink"><X size={20} /></button>
+          <h2 className="font-display text-xl font-bold text-a-ink">{initial.title.en ? t('Edit project') : t('New project')}</h2>
+          <button type="button" onClick={onCancel} aria-label={t('Close')} className="text-a-muted hover:text-a-ink"><X size={20} /></button>
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2 space-y-4">
-            <BiField label="Title * (English required)" value={p.title} onChange={title => set('title', title)} />
-            <BiField label="Tagline" value={p.tagline} onChange={tagline => set('tagline', tagline)} />
-            <BiField label="Description" rows={4} value={p.desc} onChange={desc => set('desc', desc)} />
-            <BiLines label="Highlights" value={p.highlights} onChange={highlights => set('highlights', highlights)} />
+            <BiField label={t('Title * (English required)')} value={p.title} onChange={title => set('title', title)} />
+            <BiField label={t('Tagline')} value={p.tagline} onChange={tagline => set('tagline', tagline)} />
+            <BiField label={t('Description')} rows={4} value={p.desc} onChange={desc => set('desc', desc)} />
+            <BiLines label={t('Highlights')} value={p.highlights} onChange={highlights => set('highlights', highlights)} />
             <div className="space-y-4 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.03] p-4">
               <div>
-                <div className="text-xs font-bold uppercase tracking-widest text-emerald-300">Case story (optional)</div>
-                <p className="mt-1 text-xs text-a-muted">Write only what really happened. Filled parts appear in the project window with a “Case story” badge; leave all three empty to hide it.</p>
+                <div className="text-xs font-bold uppercase tracking-widest text-emerald-300">{t('Case story (optional)')}</div>
+                <p className="mt-1 text-xs text-a-muted">{t('Write only what really happened. Filled parts appear in the project window with a “Case story” badge; leave all three empty to hide it.')}</p>
               </div>
-              <BiField label="1 · The problem (what the client needed)" rows={2} value={story.problem} onChange={problem => set('story', { ...story, problem })} />
-              <BiField label="2 · What I did (the solution)" rows={2} value={story.solution} onChange={solution => set('story', { ...story, solution })} />
-              <BiField label="3 · The result (real numbers or feedback)" rows={2} value={story.result} onChange={result => set('story', { ...story, result })} />
+              <BiField label={t('1 · The problem (what the client needed)')} rows={2} value={story.problem} onChange={problem => set('story', { ...story, problem })} />
+              <BiField label={t('2 · What I did (the solution)')} rows={2} value={story.solution} onChange={solution => set('story', { ...story, solution })} />
+              <BiField label={t('3 · The result (real numbers or feedback)')} rows={2} value={story.result} onChange={result => set('story', { ...story, result })} />
             </div>
           </div>
           <div>
-            <label className={label}>Category</label>
+            <label className={label}>{t('Category')}</label>
             <select className={input} value={p.category} onChange={e => set('category', e.target.value as CategoryId)}>
-              {!categories.some(c => c.id === p.category) && <option value={p.category}>{p.category || '— choose —'}</option>}
-              {categories.map(c => <option key={c.id} value={c.id}>{c.label.en}</option>)}
+              {!categories.some(c => c.id === p.category) && <option value={p.category}>{p.category || t('— choose —')}</option>}
+              {categories.map(c => <option key={c.id} value={c.id}>{c.label[t.lang] || c.label.en}</option>)}
             </select>
           </div>
-          <div><label className={label}>Tech stack — comma separated</label><input className={input} value={techText} onChange={e => setTechText(e.target.value)} placeholder="React, Tailwind CSS, Vercel" /></div>
-          <div><label className={label}>Live demo link</label><input className={input} value={p.live} onChange={e => set('live', e.target.value)} placeholder="https://…" /></div>
-          <div><label className={label}>Source code link (optional)</label><input className={input} value={p.github} onChange={e => set('github', e.target.value)} placeholder="https://github.com/…" /></div>
+          <div><label className={label}>{t('Tech stack — comma separated')}</label><input className={input} value={techText} onChange={e => setTechText(e.target.value)} placeholder="React, Tailwind CSS, Vercel" /></div>
+          <div><label className={label}>{t('Live demo link')}</label><input className={input} value={p.live} onChange={e => set('live', e.target.value)} placeholder="https://…" /></div>
+          <div><label className={label}>{t('Source code link (optional)')}</label><input className={input} value={p.github} onChange={e => set('github', e.target.value)} placeholder="https://github.com/…" /></div>
           <div className="sm:col-span-2">
-            <label className={label}>Cover image (optional — leave empty for the generated 3D mockup)</label>
+            <label className={label}>{t('Cover image (optional — leave empty for the generated 3D mockup)')}</label>
             <div className="flex flex-wrap items-center gap-2">
-              <input className={`${input} flex-1 min-w-[200px]`} value={p.image.startsWith('data:') ? '(uploaded image)' : p.image} readOnly={p.image.startsWith('data:')} onChange={e => set('image', e.target.value)} placeholder="https://… or upload" />
+              <input className={`${input} flex-1 min-w-[200px]`} value={p.image.startsWith('data:') ? t('(uploaded image)') : p.image} readOnly={p.image.startsWith('data:')} onChange={e => set('image', e.target.value)} placeholder={t('https://… or upload')} />
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} />
-              <button type="button" className={btnGhost} onClick={() => fileRef.current?.click()}><Upload size={14} /> Upload</button>
-              <button type="button" className={btnGhost} disabled={!p.live} onClick={() => set('image', `https://s0.wp.com/mshots/v1/${encodeURIComponent(p.live)}?w=1200&h=750`)} title="Uses a public screenshot service"><ImageIcon size={14} /> Live screenshot</button>
-              {p.image && <button type="button" className={btnGhost} onClick={() => set('image', '')}><X size={14} /> Clear</button>}
+              <button type="button" className={btnGhost} onClick={() => fileRef.current?.click()}><Upload size={14} /> {t('Upload')}</button>
+              <button type="button" className={btnGhost} disabled={!p.live} onClick={() => set('image', `https://s0.wp.com/mshots/v1/${encodeURIComponent(p.live)}?w=1200&h=750`)} title={t('Uses a public screenshot service')}><ImageIcon size={14} /> {t('Live screenshot')}</button>
+              {p.image && <button type="button" className={btnGhost} onClick={() => set('image', '')}><X size={14} /> {t('Clear')}</button>}
             </div>
-            {p.image && <img src={p.image} alt="cover preview" className="mt-3 h-32 rounded-lg border border-a-input-line object-cover object-top" onError={e => ((e.target as HTMLImageElement).style.display = 'none')} />}
+            {p.image && <img src={p.image} alt={t('cover preview')} className="mt-3 h-32 rounded-lg border border-a-input-line object-cover object-top" onError={e => ((e.target as HTMLImageElement).style.display = 'none')} />}
           </div>
-          <div><label className={label}>Accent colour 1</label><input type="color" value={p.accent[0]} onChange={e => set('accent', [e.target.value, p.accent[1]])} className="h-10 w-full rounded-lg bg-transparent" /></div>
-          <div><label className={label}>Accent colour 2</label><input type="color" value={p.accent[1]} onChange={e => set('accent', [p.accent[0], e.target.value])} className="h-10 w-full rounded-lg bg-transparent" /></div>
-          <label className="flex items-center gap-2 text-sm text-a-ink-2"><input type="checkbox" checked={p.visible} onChange={e => set('visible', e.target.checked)} /> Visible on the site</label>
-          <label className="flex items-center gap-2 text-sm text-a-ink-2"><input type="checkbox" checked={p.featured} onChange={e => set('featured', e.target.checked)} /> Mark as featured</label>
+          <div><label className={label}>{t('Accent colour 1')}</label><input type="color" value={p.accent[0]} onChange={e => set('accent', [e.target.value, p.accent[1]])} className="h-10 w-full rounded-lg bg-transparent" /></div>
+          <div><label className={label}>{t('Accent colour 2')}</label><input type="color" value={p.accent[1]} onChange={e => set('accent', [p.accent[0], e.target.value])} className="h-10 w-full rounded-lg bg-transparent" /></div>
+          <label className="flex items-center gap-2 text-sm text-a-ink-2"><input type="checkbox" checked={p.visible} onChange={e => set('visible', e.target.checked)} /> {t('Visible on the site')}</label>
+          <label className="flex items-center gap-2 text-sm text-a-ink-2"><input type="checkbox" checked={p.featured} onChange={e => set('featured', e.target.checked)} /> {t('Mark as featured')}</label>
         </div>
 
         {err && <p role="alert" className="mt-4 text-xs text-red-400">{err}</p>}
         <div className="mt-6 flex justify-end gap-3">
-          <button type="button" onClick={onCancel} className={btnGhost}>Cancel</button>
-          <button type="submit" className={btnPrimary}><Save size={14} /> Save project</button>
+          <button type="button" onClick={onCancel} className={btnGhost}>{t('Cancel')}</button>
+          <button type="submit" className={btnPrimary}><Save size={14} /> {t('Save project')}</button>
         </div>
       </form>
     </div>
@@ -148,32 +150,33 @@ export const ProjectEditor = ({ initial, categories = defaultCategories, onSave,
 export const blankReview = (): Testimonial => ({ id: 'r' + Date.now().toString(36), visible: true, rating: 5, name: { en: '', bn: '' }, role: { en: '', bn: '' }, quote: { en: '', bn: '' } });
 
 export const ReviewEditor = ({ initial, onSave, onCancel }: { initial: Testimonial; onSave: (t: Testimonial) => void; onCancel: () => void }) => {
-  const [t, setT] = useState<Testimonial>(initial);
+  const t = useT();
+  const [rv, setRv] = useState<Testimonial>(initial);
   const [err, setErr] = useState('');
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!t.name.en.trim() || !t.quote.en.trim()) { setErr('English name and review text are required.'); return; }
+    if (!rv.name.en.trim() || !rv.quote.en.trim()) { setErr(t('English name and review text are required.')); return; }
     const tri = (b: { en: string; bn: string; ar?: string }) => ({ en: b.en.trim(), bn: b.bn.trim() || b.en.trim(), ...(b.ar?.trim() ? { ar: b.ar.trim() } : {}) });
-    onSave({ ...t, name: tri(t.name), role: tri(t.role), quote: tri(t.quote) });
+    onSave({ ...rv, name: tri(rv.name), role: tri(rv.role), quote: tri(rv.quote) });
   };
   return (
     <div className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
       <form onSubmit={submit} className="w-full max-w-2xl rounded-2xl border border-fuchsia-900/40 bg-a-surface p-6 sm:p-8 shadow-2xl">
-        <div className="mb-6 flex items-center justify-between"><h2 className="font-display text-xl font-bold text-a-ink">{initial.name.en ? 'Edit review' : 'New review'}</h2><button type="button" onClick={onCancel} aria-label="Close" className="text-a-muted hover:text-a-ink"><X size={20} /></button></div>
+        <div className="mb-6 flex items-center justify-between"><h2 className="font-display text-xl font-bold text-a-ink">{initial.name.en ? t('Edit review') : t('New review')}</h2><button type="button" onClick={onCancel} aria-label={t('Close')} className="text-a-muted hover:text-a-ink"><X size={20} /></button></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2 space-y-4">
-            <BiField label="Name * (English required)" value={t.name} onChange={name => setT({ ...t, name })} />
-            <BiField label="Role (Client, Student, Parent…)" value={t.role} onChange={role => setT({ ...t, role })} />
-            <BiField label="Review * (English required)" rows={3} value={t.quote} onChange={quote => setT({ ...t, quote })} />
+            <BiField label={t('Name * (English required)')} value={rv.name} onChange={name => setRv({ ...rv, name })} />
+            <BiField label={t('Role (Client, Student, Parent…)')} value={rv.role} onChange={role => setRv({ ...rv, role })} />
+            <BiField label={t('Review * (English required)')} rows={3} value={rv.quote} onChange={quote => setRv({ ...rv, quote })} />
           </div>
-          <div><label className={label}>Rating</label><select className={input} value={t.rating} onChange={e => setT({ ...t, rating: Number(e.target.value) })}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} ★</option>)}</select></div>
-          <div><label className={label}>Service</label><select className={input} value={t.service || ''} onChange={e => setT({ ...t, service: e.target.value || undefined })}><option value="">—</option>{REVIEW_SERVICES.map(sv => <option key={sv} value={sv}>{SERVICE_LABEL[sv].en}</option>)}</select></div>
-          <label className="flex items-center gap-2 self-end pb-2 text-sm text-a-ink-2"><input type="checkbox" checked={t.visible} onChange={e => setT({ ...t, visible: e.target.checked })} /> Visible on the site</label>
-          <label className="flex items-center gap-2 self-end pb-2 text-sm text-a-ink-2"><input type="checkbox" checked={!!t.sample} onChange={e => setT({ ...t, sample: e.target.checked || undefined })} /> Sample (shows a "Sample" tag)</label>
-          {t.photo && <div className="flex items-center gap-3 sm:col-span-2"><img src={t.photo} alt="" className="h-12 w-12 rounded-full object-cover" /><button type="button" className="text-xs text-red-300 hover:underline" onClick={() => setT({ ...t, photo: undefined })}>Remove photo</button></div>}
+          <div><label className={label}>{t('Rating')}</label><select className={input} value={rv.rating} onChange={e => setRv({ ...rv, rating: Number(e.target.value) })}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} ★</option>)}</select></div>
+          <div><label className={label}>{t('Service')}</label><select className={input} value={rv.service || ''} onChange={e => setRv({ ...rv, service: e.target.value || undefined })}><option value="">—</option>{REVIEW_SERVICES.map(sv => <option key={sv} value={sv}>{SERVICE_LABEL[sv][t.lang] || SERVICE_LABEL[sv].en}</option>)}</select></div>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-a-ink-2"><input type="checkbox" checked={rv.visible} onChange={e => setRv({ ...rv, visible: e.target.checked })} /> {t('Visible on the site')}</label>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-a-ink-2"><input type="checkbox" checked={!!rv.sample} onChange={e => setRv({ ...rv, sample: e.target.checked || undefined })} /> {t('Sample (shows a "Sample" tag)')}</label>
+          {rv.photo && <div className="flex items-center gap-3 sm:col-span-2"><img src={rv.photo} alt="" className="h-12 w-12 rounded-full object-cover" /><button type="button" className="text-xs text-red-300 hover:underline" onClick={() => setRv({ ...rv, photo: undefined })}>{t('Remove photo')}</button></div>}
         </div>
         {err && <p role="alert" className="mt-4 text-xs text-red-400">{err}</p>}
-        <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={onCancel} className={btnGhost}>Cancel</button><button type="submit" className={btnPrimary}><Save size={14} /> Save review</button></div>
+        <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={onCancel} className={btnGhost}>{t('Cancel')}</button><button type="submit" className={btnPrimary}><Save size={14} /> {t('Save review')}</button></div>
       </form>
     </div>
   );
