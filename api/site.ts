@@ -2,6 +2,7 @@ import { handle, json, type Req, type Res } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
 import { loadSiteDoc, normalizeSettings } from './_lib/booking.js';
 import { applySeeds } from '../shared/projectSeeds.js';
+import { isTestCopy } from './_lib/integrations.js';
 
 /**
  * Browsers always re-check (so a reload after saving never shows an old copy); only Vercel's CDN keeps
@@ -15,6 +16,8 @@ export default handle(async (req: Req, res: Res) => {
   const doc = await loadSiteDoc();
   if (!doc) return json(res, 200, { configured: true, site: null }, CACHE);
   const { rev: _rev, savedAt: _savedAt, seeds: _seeds, ...site } = applySeeds({ ...doc.data });
+  // A test copy never reports visits into the live site's Google Analytics
+  if (isTestCopy() && site.settings) site.settings = { ...site.settings, gaId: '' };
   const a = normalizeSettings(site.appointments);
   site.appointments = { ...a, types: a.types.map(t => ({ ...t, staticLink: '' })) };
   // Shown only once it has a file; the file itself is only handed out after the visitor fills in the form (api/leads.ts)

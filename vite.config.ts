@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
+    // True only for builds on Vercel (it sets VERCEL=1); host-specific extras stay out of other builds.
+    define: { __ON_VERCEL__: JSON.stringify(!!process.env.VERCEL) },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

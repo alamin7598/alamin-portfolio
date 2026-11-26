@@ -9,6 +9,7 @@ import { iconOptions, defaultContent, defaultGlance, mergeContent, withServiceEx
 import { defaultSiteData, type Project, type ProjectCategory, type SiteSettings, type Testimonial } from '../data/siteData';
 import type { AppointmentSettings, AppointmentType, Booking, Provider } from '../../shared/appointments';
 import { SERVICE_LABEL, type ReviewService } from '../../shared/reviews';
+import { isGaId } from '../../shared/legal';
 
 export type SiteDocT = {
   version: 1;
@@ -42,6 +43,8 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
     adminApi<{ bookings: Booking[] }>('bookings').then(r => setBookings(r.bookings)).catch(() => setBookings([]));
     adminApi<{ integrations: any }>('integrations').then(r => setInteg(r.integrations)).catch(() => undefined);
   }, []);
+  const backup = useBackupAge();
+  const backupLate = backup.meta !== undefined && (backup.days === null || backup.days > BACKUP_EVERY_DAYS);
   const now = Date.now();
   const upcoming = (bookings || []).filter(b => b.status === 'confirmed' && new Date(b.end).getTime() > now).sort((a, b) => a.start.localeCompare(b.start));
   const tz = doc.appointments.timezone;
@@ -50,10 +53,17 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
     { ok: !!integ?.google?.connected, text: integ?.google?.connected ? `Google Meet connected (${integ.google.email || 'account'})` : 'Google Meet not connected — bookings use Jitsi links', to: 'integrations' },
     { ok: !!integ?.zoom?.hasSecret, text: integ?.zoom?.hasSecret ? 'Zoom credentials saved' : 'Zoom not connected (optional)', to: 'integrations' },
     { ok: !!integ?.resend?.hasKey, text: integ?.resend?.hasKey ? 'Confirmation emails on' : 'Email notifications off — guests see the link on screen only', to: 'integrations' },
+    ...(backup.meta === undefined ? [] : [{ ok: !backupLate, text: backup.meta ? `Last full backup ${backup.days === 0 ? 'today' : `${backup.days} day${backup.days === 1 ? '' : 's'} ago`}` : 'No full backup downloaded yet', to: 'backup' }]),
   ];
   return (
     <>
       <PageHead title="Welcome back" sub="Everything on your website is managed from here. Changes save automatically a moment after you make them." />
+      {backupLate && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+          <span>⚠️ {backup.meta ? `Your last full backup was ${backup.days} days ago.` : 'You have not downloaded a full backup yet.'} Download one every week so nothing is ever lost.</span>
+          <button className={btnPrimary} onClick={() => go('backup')}><Download size={14} />Back up now</button>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat icon={<CalendarCheck size={16} />} label="Upcoming" value={bookings ? upcoming.length : '…'} sub="confirmed appointments" />
         <Stat icon={<CalendarX2 size={16} />} label="All bookings" value={bookings ? bookings.length : '…'} sub="including past & cancelled" />
@@ -631,6 +641,18 @@ export const HeroContactPage = ({ doc, update }: P) => {
         <Card title="Social links"><div className="grid gap-4 sm:grid-cols-2">
           {f('facebook', 'Facebook', 'https://…')}{f('linkedin', 'LinkedIn', 'https://…')}{f('github', 'GitHub', 'https://…')}{f('youtube', 'YouTube', 'https://…')}{f('instagram', 'Instagram', 'https://…')}{f('twitter', 'X / Twitter', 'https://…')}
         </div></Card>
+        <Card title="Visitor statistics (Google Analytics 4)" hint="Counts visits on every host (Hostinger, Vercel, Google Cloud). Empty = off. Your private dashboard is never counted, and the Privacy Policy updates itself when this is on.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Measurement ID" hint="Google Analytics → Admin → Data streams → your website → Measurement ID.">
+              <input className={input} placeholder="G-XXXXXXXXXX" value={s.gaId || ''} onChange={e => update({ settings: { ...s, gaId: e.target.value.trim().toUpperCase() } })} />
+            </Field>
+            <div className="self-end pb-2 text-sm">
+              {!s.gaId ? <span className="text-slate-400">Off</span>
+                : isGaId(s.gaId) ? <span className="text-emerald-300">✓ On after you save</span>
+                : <span className="text-amber-300">This does not look like a GA4 ID (it starts with G-).</span>}
+            </div>
+          </div>
+        </Card>
       </div>
     </>
   );
@@ -785,8 +807,19 @@ const AUTH_DOC = 'private/auth.json';
 const RESTORE_MAX_BYTES = 4_000_000;
 const heavy = (p: string) => p.startsWith('gallery/') || p.startsWith('reviews/');
 
+/** Days since the last full backup the owner downloaded (null = never). */
+export const useBackupAge = () => {
+  const [meta, setMeta] = useState<{ lastAt: string; items: number } | null | undefined>(undefined);
+  const load = useCallback(() => { adminApi<{ meta: { lastAt: string; items: number } | null }>('backup_meta').then(r => setMeta(r.meta)).catch(() => setMeta(undefined)); }, []);
+  useEffect(() => { load(); }, [load]);
+  const days = meta ? Math.floor((Date.now() - Date.parse(meta.lastAt)) / 86_400_000) : null;
+  return { meta, days, reload: load };
+};
+export const BACKUP_EVERY_DAYS = 7;
+
 const FullBackupCard = ({ flash }: Flash) => {
   const [busy, setBusy] = useState('');
+  const age = useBackupAge();
 
   const download = async () => {
     setBusy('Reading the list…');
@@ -814,6 +847,8 @@ const FullBackupCard = ({ flash }: Flash) => {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
       flash('ok', `Backup saved: ${Object.keys(docs).length} items.`);
+      await adminApi('backup_done', { items: Object.keys(docs).length }).catch(() => undefined);
+      age.reload();
     } catch (e: any) { flash('err', `Backup failed: ${e.message}`); }
     setBusy('');
   };
@@ -865,6 +900,12 @@ const FullBackupCard = ({ flash }: Flash) => {
         <label className={`${btnGhost} cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}><Upload size={14} />Restore full backup<input type="file" accept="application/json" hidden onChange={e => { restore(e.target.files?.[0]); e.target.value = ''; }} /></label>
         {busy && <span className="text-xs text-slate-400">{busy}</span>}
       </div>
+      {age.meta !== undefined && (
+        <p className={`mt-4 text-sm ${age.days === null || age.days > BACKUP_EVERY_DAYS ? 'text-amber-300' : 'text-emerald-300'}`}>
+          {age.meta ? `Last full backup: ${new Date(age.meta.lastAt).toLocaleString()} (${age.days === 0 ? 'today' : `${age.days} day${age.days === 1 ? '' : 's'} ago`}, ${age.meta.items} items).` : 'No full backup has been downloaded from this site yet.'}
+          {(age.days === null || age.days > BACKUP_EVERY_DAYS) && ' Please download one now and keep it in a safe place (Google Drive, a USB drive).'}
+        </p>
+      )}
     </Card>
   );
 };

@@ -1,0 +1,10 @@
+node_modules
+dist
+server/build
+.git
+.env*
+!.env.example
+.local-store
+.mockups
+coverage
+*.log
