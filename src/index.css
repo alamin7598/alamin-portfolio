@@ -277,3 +277,8 @@ body {
     linear-gradient(120deg, #6d28d9 0%, #a21caf 45%, #2e1065 100%);
   box-shadow: 0 24px 60px -30px rgb(46 16 101 / .8);
 }
+
+/* Dashboard in Bangla: Bangla font first, and no letter-spacing / capitals (they break Bangla conjuncts) */
+.admin-ui.admin-bn { font-family: 'Hind Siliguri', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; }
+.admin-ui.admin-bn .font-display { font-family: 'Hind Siliguri', 'Outfit', ui-sans-serif, sans-serif; }
+.admin-ui.admin-bn :is(.uppercase, [class*="tracking-"]) { text-transform: none; letter-spacing: 0; }
