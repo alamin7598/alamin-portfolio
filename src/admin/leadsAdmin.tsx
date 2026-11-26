@@ -3,6 +3,7 @@ import { Download, ExternalLink, ImagePlus, Loader2, Mail, MessageCircle, Search
 import { adminApi } from './api';
 import { uploadPhoto } from './mediaAdmin';
 import { BiField, BiLines, Card, Empty, Field, PageHead, Toggle, btnGhost, input } from './ui';
+import { useT } from './i18n';
 import type { LeadMagnet } from '../data/content';
 import type { SiteDocT } from './pages';
 
@@ -14,6 +15,7 @@ const csvCell = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 /** Free guide settings (saved with the site) and the list of people who downloaded it. */
 export const LeadsPage = ({ doc, update, flash }: P) => {
+  const t = useT();
   const g = doc.content.leadMagnet;
   const set = (patch: Partial<LeadMagnet>) => update({ content: { ...doc.content, leadMagnet: { ...g, ...patch } } });
   const [leads, setLeads] = useState<Lead[] | null>(null);
@@ -24,13 +26,13 @@ export const LeadsPage = ({ doc, update, flash }: P) => {
   useEffect(() => { load(); }, [load]);
 
   const shown = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    return (leads || []).filter(l => !t || `${l.name} ${l.email} ${l.whatsapp}`.toLowerCase().includes(t));
+    const needle = q.trim().toLowerCase();
+    return (leads || []).filter(l => !needle || `${l.name} ${l.email} ${l.whatsapp}`.toLowerCase().includes(needle));
   }, [leads, q]);
 
   const del = async (l: Lead) => {
-    if (!confirm(`Delete ${l.name} (${l.email}) from the list?`)) return;
-    try { await adminApi('lead_delete', { id: l.id }); flash('ok', 'Deleted.'); load(); } catch (e: any) { flash('err', e.message); }
+    if (!confirm(t('Delete {name} ({email}) from the list?', { name: l.name, email: l.email }))) return;
+    try { await adminApi('lead_delete', { id: l.id }); flash('ok', t('Deleted.')); load(); } catch (e: any) { flash('err', e.message); }
   };
 
   const exportCsv = () => {
@@ -49,45 +51,45 @@ export const LeadsPage = ({ doc, update, flash }: P) => {
   const ready = !!g.fileUrl.trim();
   return (
     <>
-      <PageHead title="Free guide" sub="Offer a free PDF on the home page. Visitors give their name, email and WhatsApp, then the download opens." />
+      <PageHead title={t('Free guide')} sub={t('Offer a free PDF on the home page. Visitors give their name, email and WhatsApp, then the download opens.')} />
       <div className="space-y-6">
-        <Card title="Guide settings" hint="Save with the button at the bottom after changing anything here.">
+        <Card title={t('Guide settings')} hint={t('Save with the button at the bottom after changing anything here.')}>
           <div className="space-y-4">
-            <Toggle checked={g.enabled} onChange={enabled => set({ enabled })}>Show the free guide on the home page</Toggle>
-            {g.enabled && !ready && <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">Add the PDF link below — the section stays hidden from visitors until it has a file.</p>}
-            <Field label="PDF link" hint="Upload the PDF to Google Drive (Anyone with the link → Viewer) or any file host, and paste the share link. It is only shown after someone fills in the form.">
+            <Toggle checked={g.enabled} onChange={enabled => set({ enabled })}>{t('Show the free guide on the home page')}</Toggle>
+            {g.enabled && !ready && <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">{t('Add the PDF link below — the section stays hidden from visitors until it has a file.')}</p>}
+            <Field label={t('PDF link')} hint={t('Upload the PDF to Google Drive (Anyone with the link → Viewer) or any file host, and paste the share link. It is only shown after someone fills in the form.')}>
               <div className="flex gap-2">
                 <input className={input} value={g.fileUrl} onChange={e => set({ fileUrl: e.target.value.trim() })} placeholder="https://drive.google.com/…" />
-                {ready && <a href={g.fileUrl} target="_blank" rel="noopener" className={btnGhost} title="Open"><ExternalLink size={14} /></a>}
+                {ready && <a href={g.fileUrl} target="_blank" rel="noopener" className={btnGhost} title={t('Open')}><ExternalLink size={14} /></a>}
               </div>
             </Field>
-            <BiField label="Title" value={g.title} onChange={title => set({ title })} />
-            <BiField label="Short description" rows={2} value={g.desc} onChange={desc => set({ desc })} />
-            <BiLines label="What's inside (optional)" value={g.points} onChange={points => set({ points })} />
-            <BiField label="Button text" value={g.button} onChange={button => set({ button })} />
-            <Field label="Cover image (optional)">
+            <BiField label={t('Title')} value={g.title} onChange={title => set({ title })} />
+            <BiField label={t('Short description')} rows={2} value={g.desc} onChange={desc => set({ desc })} />
+            <BiLines label={t("What's inside (optional)")} value={g.points} onChange={points => set({ points })} />
+            <BiField label={t('Button text')} value={g.button} onChange={button => set({ button })} />
+            <Field label={t('Cover image (optional)')}>
               <div className="flex flex-wrap items-center gap-3">
                 {g.cover && <img src={g.cover} alt="" className="h-20 w-16 rounded object-cover" />}
-                <label className={`${btnGhost} cursor-pointer`}>{uploading ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}Upload
+                <label className={`${btnGhost} cursor-pointer`}>{uploading ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}{t('Upload')}
                   <input type="file" accept="image/*" className="hidden" onChange={e => pickCover(e.target.files?.[0])} /></label>
-                {g.cover && <button type="button" className={btnGhost} onClick={() => set({ cover: '' })}>Remove</button>}
+                {g.cover && <button type="button" className={btnGhost} onClick={() => set({ cover: '' })}>{t('Remove')}</button>}
               </div>
             </Field>
           </div>
         </Card>
 
-        <Card title={`People who downloaded${leads ? ` (${leads.length})` : ''}`}
-          action={<button type="button" className={btnGhost} disabled={!leads?.length} onClick={exportCsv}><Download size={14} />Export CSV</button>}>
+        <Card title={`${t('People who downloaded')}${leads ? ` (${leads.length})` : ''}`}
+          action={<button type="button" className={btnGhost} disabled={!leads?.length} onClick={exportCsv}><Download size={14} />{t('Export CSV')}</button>}>
           {!leads ? <div className="flex justify-center py-10"><Loader2 className="animate-spin text-fuchsia-400" /></div>
-            : !leads.length ? <Empty>No downloads yet. They will appear here as soon as someone requests the guide.</Empty>
+            : !leads.length ? <Empty>{t('No downloads yet. They will appear here as soon as someone requests the guide.')}</Empty>
             : (<>
               <div className="relative mb-4 max-w-sm">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-a-faint" />
-                <input className={`${input} pl-9`} placeholder="Search name, email or number" value={q} onChange={e => setQ(e.target.value)} />
+                <input className={`${input} pl-9`} placeholder={t('Search name, email or number')} value={q} onChange={e => setQ(e.target.value)} />
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead className="text-xs uppercase tracking-wider text-a-faint"><tr><th className="py-2 pr-3">Name</th><th className="py-2 pr-3">Contact</th><th className="py-2 pr-3">Guide</th><th className="py-2 pr-3">Date</th><th /></tr></thead>
+                  <thead className="text-xs uppercase tracking-wider text-a-faint"><tr><th className="py-2 pr-3">{t('Name')}</th><th className="py-2 pr-3">{t('Contact')}</th><th className="py-2 pr-3">{t('Guide')}</th><th className="py-2 pr-3">{t('Date')}</th><th /></tr></thead>
                   <tbody className="divide-y divide-a-line">
                     {shown.map(l => (
                       <tr key={l.id}>
@@ -100,7 +102,7 @@ export const LeadsPage = ({ doc, update, flash }: P) => {
                         </td>
                         <td className="py-2.5 pr-3 text-a-muted">{l.guide}</td>
                         <td className="py-2.5 pr-3 whitespace-nowrap text-a-muted">{fmt(l.createdAt)}</td>
-                        <td className="py-2.5 text-right"><button type="button" aria-label="Delete" onClick={() => del(l)} className="rounded p-1.5 text-a-faint hover:bg-a-hover hover:text-red-300"><Trash2 size={15} /></button></td>
+                        <td className="py-2.5 text-right"><button type="button" aria-label={t('Delete')} onClick={() => del(l)} className="rounded p-1.5 text-a-faint hover:bg-a-hover hover:text-red-300"><Trash2 size={15} /></button></td>
                       </tr>
                     ))}
                   </tbody>
