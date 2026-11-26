@@ -1,0 +1,144 @@
+/*
+ * A4 billing document (invoice · quotation · receipt). Layout follows the approved Forid AC template,
+ * restyled in this site's purple → fuchsia brand. Sizes are in mm for exact print output.
+ * Everything is scoped under .ab-doc so it never leaks into the site or the dashboard.
+ */
+.ab-doc {
+  --ink: #1b0b3a;
+  --deep: #12042b;
+  --purple: #6d28d9;
+  --fuchsia: #c026d3;
+  --pink: #db2777;
+  --amber: #f59e0b;
+  --line: #e7e0f5;
+  --muted: #6b6185;
+  --mist: #faf7ff;
+  font-family: 'Plus Jakarta Sans', 'Hind Siliguri', 'Noto Kufi Arabic', system-ui, sans-serif;
+  color: var(--ink);
+  font-size: 9.4pt;
+  line-height: 1.38;
+  width: 210mm;
+  min-height: 297mm;
+  background: #fff;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  direction: ltr;
+  text-align: left;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.ab-doc *, .ab-doc *::before, .ab-doc *::after { box-sizing: border-box; margin: 0; padding: 0; }
+.ab-doc .bn { font-family: 'Hind Siliguri', sans-serif; }
+.ab-doc .ar { font-family: 'Noto Kufi Arabic', sans-serif; direction: rtl; }
+.ab-doc .alt { color: var(--fuchsia); font-weight: 500; }
+.ab-doc .num { font-variant-numeric: tabular-nums; }
+
+/* header */
+.ab-doc .hdr { position: relative; height: 46mm; padding: 9mm 12mm 0; color: #fff; overflow: hidden;
+  background: linear-gradient(118deg, #7c3aed 0%, #c026d3 38%, #3b0764 72%, #12042b 100%); }
+.ab-doc .hdr::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(60mm 40mm at 12% 0%, rgba(255,255,255,.18), transparent 70%), radial-gradient(70mm 50mm at 100% 120%, rgba(245,158,11,.22), transparent 70%); }
+.ab-doc .hdr svg.waves { position: absolute; left: 0; bottom: 0; width: 100%; height: 16mm; opacity: .5; }
+.ab-doc .brand { position: relative; z-index: 1; display: flex; align-items: center; gap: 4mm; }
+.ab-doc .brand .mark { width: 21mm; height: 21mm; border-radius: 5mm; overflow: hidden; background: rgba(255,255,255,.12); border: .6mm solid rgba(255,255,255,.55); display: flex; align-items: center; justify-content: center; font: 700 15pt 'Outfit', sans-serif; flex: none; }
+.ab-doc .brand .mark img { width: 100%; height: 100%; object-fit: cover; }
+.ab-doc .brand .name { font: 700 17pt/1.05 'Outfit', sans-serif; letter-spacing: .3px; }
+.ab-doc .brand .tag { font-size: 7.6pt; letter-spacing: 1.6px; text-transform: uppercase; color: #f5d0fe; margin-top: 1mm; }
+.ab-doc .brand .tag-alt { font-size: 8.4pt; color: #fde68a; margin-top: .5mm; }
+.ab-doc .title { position: absolute; z-index: 1; right: 12mm; top: 8mm; text-align: right; }
+.ab-doc .title .doc-title { font: 800 30pt/1 'Outfit', sans-serif; letter-spacing: 4px; }
+.ab-doc .title .doc-alt { font-size: 15pt; font-weight: 700; color: #fde68a; margin-top: 1mm; }
+.ab-doc .meta { position: absolute; z-index: 1; right: 12mm; bottom: 8mm; display: flex; gap: 7mm; text-align: left; }
+.ab-doc .meta span { display: block; color: #e9d5ff; font-size: 6.8pt; letter-spacing: .7px; text-transform: uppercase; }
+.ab-doc .meta b { font: 700 10.5pt 'Outfit', sans-serif; white-space: nowrap; }
+.ab-doc .band { height: 2.2mm; background: linear-gradient(90deg, var(--amber), #fb7185 55%, var(--fuchsia)); }
+
+.ab-doc .wrap { padding: 10mm 12mm 0; flex: 1; position: relative; }
+
+/* status stamp */
+.ab-doc .stamp { position: absolute; right: 14mm; top: 1.2mm; transform: rotate(-8deg); border: .7mm solid; border-radius: 2.2mm; padding: 1mm 3.5mm; font: 800 10.5pt 'Outfit', sans-serif; letter-spacing: 1.5px; background: #fff; display: flex; gap: 2.5mm; align-items: baseline; z-index: 2; }
+.ab-doc .stamp .alt { color: inherit; font-size: 9pt; letter-spacing: 0; }
+.ab-doc .stamp.paid { color: #059669; } .ab-doc .stamp.partial { color: #0284c7; } .ab-doc .stamp.unpaid { color: #d97706; }
+.ab-doc .stamp.neutral { color: #64748b; } .ab-doc .stamp.info { color: var(--purple); } .ab-doc .stamp.refund { color: #e11d48; }
+
+/* cards */
+.ab-doc .row { display: flex; gap: 5mm; }
+.ab-doc .card { flex: 1; border: 1px solid var(--line); border-radius: 3mm; padding: 3.5mm 4mm; background: #fff; }
+.ab-doc .card h4 { font-size: 7.3pt; letter-spacing: 1.2px; text-transform: uppercase; color: var(--purple); display: flex; justify-content: space-between; margin-bottom: 2mm; }
+.ab-doc .card h4 .alt { font-size: 8.6pt; letter-spacing: 0; text-transform: none; }
+.ab-doc .kv { display: grid; grid-template-columns: 22mm 1fr; row-gap: 1.3mm; font-size: 8.8pt; }
+.ab-doc .kv > span { color: var(--muted); }
+
+.ab-doc .strip { margin-top: 4mm; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 3mm; overflow: hidden; }
+.ab-doc .strip > div { padding: 2.4mm 3.5mm; border-right: 1px solid var(--line); font-size: 8.8pt; }
+.ab-doc .strip > div:last-child { border-right: 0; }
+.ab-doc .strip span { display: block; font-size: 6.8pt; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+.ab-doc .strip span .alt { text-transform: none; letter-spacing: 0; font-size: 7.6pt; }
+
+/* items */
+.ab-doc table.items { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 4.5mm; border: 1px solid var(--line); border-radius: 3mm; overflow: hidden; }
+.ab-doc table.items thead th { background: linear-gradient(90deg, #1e0b4b, #3b0764); color: #fff; font-size: 8.2pt; font-weight: 700; text-align: left; padding: 2.6mm 3mm; vertical-align: bottom; }
+.ab-doc table.items thead th .alt { display: block; color: #f0abfc; font-weight: 500; font-size: 7.8pt; }
+.ab-doc table.items th.r, .ab-doc table.items td.r { text-align: right; }
+.ab-doc table.items tbody td { padding: 3mm; vertical-align: top; border-top: 1px solid var(--line); }
+.ab-doc table.items tbody tr:nth-child(even) td { background: var(--mist); }
+.ab-doc .idx { color: var(--muted); font-variant-numeric: tabular-nums; width: 9mm; }
+.ab-doc .ititle { font-weight: 700; font-size: 9.4pt; }
+.ab-doc .ialt { color: var(--muted); font-size: 8.8pt; margin-top: .3mm; }
+.ab-doc .idetail { color: var(--muted); font-size: 8pt; margin-top: .6mm; }
+.ab-doc .chips { display: flex; flex-wrap: wrap; gap: 1.2mm; margin-top: 1.4mm; }
+.ab-doc .chip { font-size: 6.9pt; font-weight: 700; border-radius: 99px; padding: .5mm 2.2mm; background: #f3e8ff; color: var(--purple); }
+.ab-doc .chip.fx { background: #e0f2fe; color: #0369a1; }
+.ab-doc .chip.renew { background: #fef3c7; color: #b45309; }
+.ab-doc .chip.save { background: #dcfce7; color: #15803d; }
+.ab-doc .strike { color: #94a3b8; text-decoration: line-through; font-size: 8pt; display: block; }
+.ab-doc .amt { font-weight: 800; }
+.ab-doc .free { color: #15803d; font-weight: 800; font-size: 8.8pt; }
+
+/* bottom */
+.ab-doc .bottom { display: grid; grid-template-columns: 1fr 76mm; gap: 5mm; margin-top: 5mm; align-items: start; }
+.ab-doc .words { border: 1px dashed #d8b4fe; border-radius: 3mm; padding: 3mm 4mm; background: #fdfaff; }
+.ab-doc .label { font-size: 6.9pt; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin-bottom: 1mm; }
+.ab-doc .label .alt { text-transform: none; letter-spacing: 0; font-size: 7.6pt; }
+.ab-doc .pay { margin-top: 4mm; border: 1px solid var(--line); border-radius: 3mm; padding: 3.5mm 4mm; display: flex; gap: 4mm; }
+.ab-doc .qrs { display: flex; gap: 3mm; flex: none; }
+.ab-doc .qr { text-align: center; font-size: 6.8pt; color: var(--muted); width: 25mm; }
+.ab-doc .qr img, .ab-doc .qr svg { width: 25mm; height: 25mm; display: block; border-radius: 1.5mm; border: 1px solid var(--line); background: #fff; object-fit: contain; }
+.ab-doc .qr b { display: block; color: var(--ink); font-size: 7.2pt; margin-top: .8mm; }
+.ab-doc .methods { display: flex; flex-wrap: wrap; gap: 1.5mm; margin: 1.2mm 0 2mm; }
+.ab-doc .methods > span { border: 1px solid var(--line); border-radius: 99px; padding: .6mm 2.4mm; font-size: 7.6pt; }
+.ab-doc .acct { font-size: 7.8pt; color: var(--ink); line-height: 1.45; }
+.ab-doc .note { font-size: 7.2pt; color: var(--muted); margin-top: 1.5mm; }
+
+.ab-doc .totals { border: 1px solid var(--line); border-radius: 3mm; overflow: hidden; }
+.ab-doc .totals > div { display: flex; justify-content: space-between; align-items: baseline; gap: 3mm; padding: 2.4mm 4mm; border-top: 1px solid var(--line); font-size: 9pt; }
+.ab-doc .totals > div:first-child { border-top: 0; }
+.ab-doc .totals .alt { font-size: 8pt; margin-left: 1.5mm; }
+.ab-doc .totals .save { color: #15803d; }
+.ab-doc .totals .grand { background: linear-gradient(100deg, #7c3aed, #c026d3); color: #fff; padding: 3.2mm 4mm; font: 800 12pt 'Outfit', sans-serif; white-space: nowrap; }
+.ab-doc .totals .grand .alt { color: #fde68a; font: 600 9pt 'Hind Siliguri', sans-serif; }
+.ab-doc .totals .equiv { background: #fffbeb; font-size: 8pt; color: #92400e; }
+.ab-doc .totals .due { background: #fff1f2; color: #be123c; font-weight: 800; }
+.ab-doc .totals .due.zero { background: #f0fdf4; color: #15803d; }
+
+.ab-doc .terms { margin-top: 5mm; display: grid; grid-template-columns: 1fr 56mm; gap: 8mm; align-items: end; }
+.ab-doc .terms h5 { font-size: 8.4pt; margin-bottom: 1mm; }
+.ab-doc .terms p { font-size: 7.8pt; color: var(--muted); white-space: pre-line; }
+.ab-doc .sign { text-align: center; font-size: 7.6pt; color: var(--muted); border-top: .4mm solid var(--ink); padding-top: 1.2mm; }
+.ab-doc .sign img { display: block; height: 13mm; margin: 0 auto -1mm; object-fit: contain; }
+
+.ab-doc .foot { margin-top: 6mm; background: linear-gradient(90deg, #12042b, #2e1065); color: #e9d5ff; padding: 3.2mm 12mm; display: flex; justify-content: space-between; align-items: center; font-size: 7.8pt; gap: 4mm; }
+.ab-doc .foot b { color: #fff; }
+.ab-doc .foot .thanks { color: #fde68a; font-size: 9pt; }
+
+/* receipt body */
+.ab-doc .rcpt-grid { margin-top: 5mm; display: grid; grid-template-columns: 1fr 76mm; gap: 5mm; align-items: start; }
+.ab-doc .thanks-box { margin-top: 5mm; border-radius: 3mm; padding: 4mm 5mm; background: linear-gradient(100deg, #faf5ff, #fdf4ff); border: 1px solid var(--line); font-size: 9pt; }
+.ab-doc .big-amt { font: 800 20pt 'Outfit', sans-serif; color: var(--purple); }
+
+@media print {
+  @page { size: A4; margin: 0; }
+  .ab-doc { box-shadow: none !important; }
+}
