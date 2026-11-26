@@ -5,7 +5,7 @@ import {
 import { adminApi } from './api';
 import { Card, Empty, Field, PageHead, Pill, Toggle, btnGhost, btnPrimary, input } from './ui';
 import { uploadPhoto } from './mediaAdmin';
-import { useT } from './i18n';
+import { useT, dateLocale } from './i18n';
 import { renderMarkdown } from '../components/Blog';
 import type { BlogPost, PostSummary } from '../../shared/blog';
 
@@ -24,7 +24,7 @@ const StatePill = ({ p }: { p: Pick<PostSummary, 'status' | 'publishAt'> }) => {
   const s = stateOf(p);
   return s === 'live' ? <Pill tone="green">{t('published')}</Pill> : s === 'scheduled' ? <Pill tone="amber">{t('scheduled')}</Pill> : <Pill>{t('draft')}</Pill>;
 };
-const fmt = (iso: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+const fmt = (iso: string) => new Intl.DateTimeFormat(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 /** ISO <-> value for <input type="datetime-local"> in the browser's own timezone. */
 const toLocal = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 const fromLocal = (v: string) => (v ? new Date(v).toISOString() : new Date().toISOString());

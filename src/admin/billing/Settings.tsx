@@ -24,7 +24,7 @@ const CatalogEditor = ({ c, set }: { c: BillingConfig; set: (p: Partial<BillingC
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-1.5">
-        {['all', ...cats].map(x => <button key={x} onClick={() => setCat(x)} className={`rounded-full px-3 py-1 text-xs font-semibold ${cat === x ? 'bg-a-hover text-a-ink' : 'text-a-muted hover:text-a-ink'}`}>{x === 'all' ? t('All ({n})', { n: list.length }) : x === 'Other' ? t('Other') : x}</button>)}
+        {['all', ...cats].map(x => <button key={x} onClick={() => setCat(x)} className={`rounded-full px-3 py-1 text-xs font-semibold ${cat === x ? 'bg-a-hover text-a-ink' : 'text-a-muted hover:text-a-ink'}`}>{x === 'all' ? t('All ({n})', { n: list.length }) : t(x)}</button>)}
       </div>
       <datalist id="cat-groups">{cats.map(x => <option key={x} value={x} />)}</datalist>
       <ul className="divide-y divide-a-line rounded-xl border border-a-line">
@@ -32,8 +32,8 @@ const CatalogEditor = ({ c, set }: { c: BillingConfig; set: (p: Partial<BillingC
           <li key={x.id} className="p-3">
             <div className="flex flex-wrap items-center gap-2">
               <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(open === x.id ? null : x.id)}>
-                <div className={`truncate text-sm font-semibold ${x.active ? 'text-a-ink' : 'text-a-faint line-through'}`}>{x.title || t('New item')}</div>
-                <div className="truncate text-xs text-a-muted">{x.category === 'Other' ? t('Other') : x.category} · {x.price ? `${x.currency} ${(x.price / 100).toLocaleString('en-US')}` : t('price per job')}{x.unit ? ` / ${x.unit}` : ''}{x.yearly ? ` · ${t('renews yearly')}` : ''}</div>
+                <div className={`truncate text-sm font-semibold ${x.active ? 'text-a-ink' : 'text-a-faint line-through'}`}>{(t.lang === 'bn' && x.titleAlt) || x.title || t('New item')}</div>
+                <div className="truncate text-xs text-a-muted">{t(x.category || 'Other')} · {x.price ? `${x.currency} ${(x.price / 100).toLocaleString('en-US')}` : t('price per job')}{x.unit ? ` / ${t(x.unit)}` : ''}{x.yearly ? ` · ${t('renews yearly')}` : ''}</div>
               </button>
               <button className="rounded p-1.5 text-a-muted hover:bg-a-hover disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('Up')}><ArrowUp size={14} /></button>
               <button className="rounded p-1.5 text-a-muted hover:bg-a-hover disabled:opacity-30" disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label={t('Down')}><ArrowDown size={14} /></button>

@@ -28,3 +28,6 @@ export const useT = () => {
   return Object.assign(t, { lang });
 };
 export type T = ReturnType<typeof useT>;
+
+/** Locale for dates in the dashboard: Bangla month and day names with Latin digits, or English. */
+export const dateLocale = () => (typeof document !== 'undefined' && document.documentElement.lang === 'bn' ? 'bn-BD-u-nu-latn' : 'en-GB');

@@ -3,14 +3,14 @@ import { Download, ExternalLink, ImagePlus, Loader2, Mail, MessageCircle, Search
 import { adminApi } from './api';
 import { uploadPhoto } from './mediaAdmin';
 import { BiField, BiLines, Card, Empty, Field, PageHead, Toggle, btnGhost, input } from './ui';
-import { useT } from './i18n';
+import { useT, dateLocale } from './i18n';
 import type { LeadMagnet } from '../data/content';
 import type { SiteDocT } from './pages';
 
 type Lead = { id: string; name: string; email: string; whatsapp: string; guide: string; lang: string; createdAt: string; count: number };
 type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT>) => void; flash: (k: 'ok' | 'err', t: string) => void };
 
-const fmt = (iso: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+const fmt = (iso: string) => new Intl.DateTimeFormat(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 const csvCell = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 /** Free guide settings (saved with the site) and the list of people who downloaded it. */

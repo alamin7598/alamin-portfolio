@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Mail, MessageCircle, Plus, Search, Trash2, X } from 'lucide-react';
 import { adminApi } from './api';
 import { Card, Empty, Field, PageHead, Pill, btnGhost, btnPrimary, input } from './ui';
-import { useT, type T } from './i18n';
+import { useT, type T, dateLocale } from './i18n';
 import type { Student, StudentStatus } from '../../shared/appointments';
 
 type Flash = (k: 'ok' | 'err', t: string) => void;
@@ -17,7 +17,7 @@ const statusOf = (s: StudentStatus) => STATUS.find(x => x.id === s) || STATUS[0]
 /** Shown label for a stored status value (the value itself stays English in the database). */
 const statusLabel = (t: T, s: StudentStatus) =>
   s === 'trial_done' ? t('Trial done') : s === 'enrolled' ? t('Enrolled') : s === 'dropped' ? t('Dropped') : t('New (trial booked)');
-const fmt = (iso: string) => (iso ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '—');
+const fmt = (iso: string) => (iso ? new Intl.DateTimeFormat(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '—');
 const day = (iso: string) => (iso ? iso.slice(0, 10) : '');
 const blank = (): Partial<Student> => ({ name: '', email: '', phone: '', plan: '', status: 'enrolled', notes: '', startedAt: '' });
 

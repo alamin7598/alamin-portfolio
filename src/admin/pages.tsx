@@ -13,7 +13,7 @@ import { isGaId } from '../../shared/legal';
 import { currencyOf, money } from '../../shared/billing';
 import { billingApi, isOverdue, type Summary as BillingSummary } from './billing/shared';
 import { openBilling } from './billing/BillingPage';
-import { useT, type T } from './i18n';
+import { useT, type T, dateLocale } from './i18n';
 
 export type SiteDocT = {
   version: 1;
@@ -37,8 +37,8 @@ const providers = (t: T): { id: Provider; label: string; note: string }[] => [
   { id: 'static', label: t('My own fixed link'), note: t('Same link for everyone (e.g. a personal Zoom room).') },
 ];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const fmtDT = (iso: string, tz: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: tz }).format(new Date(iso));
-/** Puts JSX into a translated sentence: rich(t('Press {btn} now.'), { btn: <b>…</b> }) keeps each language's word order. */
+const fmtDT = (iso: string, tz: string) => new Intl.DateTimeFormat(dateLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: tz }).format(new Date(iso));
+/** Puts JSX into a translated sentence: rich(t(…'Press {btn} now.'), { btn: <b>…</b> }) keeps each language's word order. */
 const rich = (s: string, parts: Record<string, React.ReactNode>) =>
   s.split(/(\{\w+\})/).map((p, i) => { const m = /^\{(\w+)\}$/.exec(p); return m && m[1] in parts ? <React.Fragment key={i}>{parts[m[1]]}</React.Fragment> : p; });
 
@@ -54,7 +54,7 @@ const OverviewHero = ({ go, docs, upcoming }: { go: (id: string) => void; docs: 
   const to = (intent: Parameters<typeof openBilling>[0], page: string) => { openBilling(intent); go(page); };
   const accepted = (docs || []).filter(d => d.kind === 'quotation' && d.status === 'accepted').length;
   const unpaid = (docs || []).filter(d => d.kind === 'invoice' && (d.status === 'issued' || d.status === 'partially_paid')).length;
-  const date = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Dhaka' }).format(new Date());
+  const date = new Intl.DateTimeFormat(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Dhaka' }).format(new Date());
   const summary = [
     upcoming === 1 ? t('{n} upcoming booking', { n: upcoming }) : t('{n} upcoming bookings', { n: upcoming }),
     unpaid === 1 ? t('{n} unpaid invoice', { n: unpaid }) : t('{n} unpaid invoices', { n: unpaid }),

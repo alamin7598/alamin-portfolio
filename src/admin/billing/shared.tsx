@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { dateLocale } from '../i18n';
 import { AdminError } from '../api';
 import { currencyOf, toMajor, toMinor, type BillingConfig, type BillingDoc, type Currency } from '../../../shared/billing';
 import { input } from '../ui';
@@ -28,7 +29,7 @@ export const billingApi = async <T = any,>(action: string, body?: unknown, query
 
 export const publicLink = (d: Pick<BillingDoc, 'id' | 'token'>) => `${window.location.origin}/i/${d.id}.${d.token}`;
 
-export const fmtDate = (ymd?: string | null) => (ymd ? new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ymd.slice(0, 10)}T00:00:00Z`)) : '—');
+export const fmtDate = (ymd?: string | null) => (ymd ? new Intl.DateTimeFormat(dateLocale(), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ymd.slice(0, 10)}T00:00:00Z`)) : '—');
 export const today = () => new Date().toISOString().slice(0, 10);
 export const daysUntil = (ymd: string) => Math.round((Date.parse(`${ymd}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86_400_000);
 

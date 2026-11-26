@@ -331,6 +331,8 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
   const noSave = !!BILLING[page] || page === 'students' || page === 'blog' || page === 'appointments' || page === 'integrations' || page === 'security' || page === 'overview';
   const iconBtn = 'flex h-9 w-9 items-center justify-center rounded-full border border-a-line bg-a-surface text-a-muted transition hover:text-fuchsia-600';
 
+  // Dates read the page language while rendering, so set it before the children render (not in an effect)
+  if (typeof document !== 'undefined') document.documentElement.lang = prefs.lang;
   return (
     <AdminLangProvider value={prefs.lang}>
     <div lang={prefs.lang} className={`admin-ui min-h-screen bg-a-page text-a-ink ${prefs.theme === 'light' ? 'a-light' : ''} ${prefs.lang === 'bn' ? 'admin-bn' : ''}`}>
