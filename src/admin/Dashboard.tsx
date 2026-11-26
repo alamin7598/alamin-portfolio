@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BarChart3, PlayCircle, Bot, CalendarCheck, CalendarClock, CircleHelp, Download, FolderGit2, Layers, ListChecks, LogOut, Menu, MessageSquareQuote,
   GraduationCap, Plug, Route, Save, ChevronDown, RefreshCw, Settings2, ShieldCheck, Newspaper, Users, Sparkles, Type, Languages, Sun, Moon, Upload, X, CheckCircle2, AlertTriangle, Loader2, ExternalLink,
-  Palette, Gift,
+  Palette, Gift, Receipt,
 } from 'lucide-react';
 import { adminApi } from './api';
 import { BlogAdminPage } from './blogAdmin';
 import { StudentsPage } from './studentsAdmin';
 import { LeadsPage } from './leadsAdmin';
+import { BillingPage } from './billing/BillingPage';
 import { btnGhost, btnPrimary } from './ui';
 import { defaultSiteData } from '../data/siteData';
 import { defaultContent, mergeContent } from '../data/content';
@@ -21,10 +22,13 @@ import {
   PlatformsPage, AutomationsPage, MediaPage, JourneyPage, TeachingPage, HeroContactPage, IntegrationsPage, SecurityPage, BackupPage,
 } from './pages';
 
-type PageId = 'leads' | 'students' | 'blog' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'branding' | 'integrations' | 'security' | 'backup';
+type PageId = 'billing' | 'leads' | 'students' | 'blog' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'branding' | 'integrations' | 'security' | 'backup';
 
 const NAV: { group: string; items: { id: PageId; label: string; icon: React.ReactNode }[] }[] = [
   { group: '', items: [{ id: 'overview', label: 'Overview', icon: <BarChart3 size={16} /> }] },
+  { group: 'Money', items: [
+    { id: 'billing', label: 'Billing', icon: <Receipt size={16} /> },
+  ] },
   { group: 'Bookings & students', items: [
     { id: 'appointments', label: 'Bookings', icon: <CalendarCheck size={16} /> },
     { id: 'students', label: 'Students', icon: <Users size={16} /> },
@@ -59,7 +63,7 @@ const NAV: { group: string; items: { id: PageId; label: string; icon: React.Reac
 
 /** Bangla labels for the dashboard chrome (sidebar, header, buttons). Page bodies stay in English. */
 const BN: Record<string, string> = {
-  Dashboard: 'ড্যাশবোর্ড', Overview: 'ওভারভিউ', Appointments: 'অ্যাপয়েন্টমেন্ট', Bookings: 'বুকিং', Students: 'ছাত্র তালিকা', 'Free guide & leads': 'ফ্রি গাইড ও লিড', Availability: 'সময়সূচি', 'Session types': 'সেশনের ধরন',
+  Dashboard: 'ড্যাশবোর্ড', Overview: 'ওভারভিউ', Appointments: 'অ্যাপয়েন্টমেন্ট', Bookings: 'বুকিং', Students: 'ছাত্র তালিকা', 'Free guide & leads': 'ফ্রি গাইড ও লিড', Billing: 'ইনভয়েস ও বিলিং', Money: 'টাকা-পয়সা', Availability: 'সময়সূচি', 'Session types': 'সেশনের ধরন',
   'Meet / Zoom / Email': 'মিট / জুম / ইমেইল', 'Website content': 'ওয়েবসাইট কনটেন্ট', 'Hero & contact': 'হিরো ও যোগাযোগ', 'Branding & logo': 'ব্র্যান্ডিং ও লোগো', Projects: 'প্রজেক্ট', Reviews: 'রিভিউ',
   'Videos & Photos': 'ভিডিও ও ছবি', Blog: 'ব্লগ', Services: 'সার্ভিস', Teaching: 'শিক্ষাদান', 'Current focus': 'বর্তমান ফোকাস', Platforms: 'প্ল্যাটফর্ম', Automations: 'অটোমেশন',
   FAQ: 'প্রশ্নোত্তর', Account: 'অ্যাকাউন্ট', 'Bookings & students': 'বুকিং ও ছাত্র', 'Homepage sections': 'হোমপেজের সেকশন', Portfolio: 'পোর্টফোলিও',
@@ -268,6 +272,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       case 'reviews': return <ReviewsPage {...p} />;
       case 'media': return <MediaPage {...p} />;
       case 'blog': return <BlogAdminPage flash={flash} />;
+      case 'billing': return <BillingPage flash={flash} site={{ email: doc.settings.email, phone: doc.settings.phone, address: doc.settings.address, website: doc.settings.website }} />;
       case 'leads': return <LeadsPage {...p} />;
       case 'students': return <StudentsPage flash={flash} plans={[...doc.content.teaching.plans.map(x => x.name), ...doc.content.teaching.courses.map(x => x.name)]} />;
       case 'services': return <ServicesPage {...p} />;
@@ -284,7 +289,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
     }
   };
 
-  const noSave = page === 'students' || page === 'blog' || page === 'appointments' || page === 'integrations' || page === 'security';
+  const noSave = page === 'billing' || page === 'students' || page === 'blog' || page === 'appointments' || page === 'integrations' || page === 'security';
 
   return (
     <div className="admin-ui min-h-screen bg-[#07011a] text-slate-200">

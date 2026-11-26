@@ -21,6 +21,8 @@ const SkillsMatrix = React.lazy(() => import('./components/SkillsMatrix').then(m
 import { TrainingTimeline } from './components/Training';
 import { TeachingSection } from './components/Teaching';
 import { ReviewsCarousel } from './components/Reviews';
+const PublicDoc = lazy(() => import('./billing/PublicDoc').then(m => ({ default: m.PublicDoc })));
+const VerifyPage = lazy(() => import('./billing/PublicDoc').then(m => ({ default: m.VerifyPage })));
 const ReviewFormPage = lazy(() => import('./components/ReviewForm').then(m => ({ default: m.ReviewFormPage })));
 import { ContactSection } from './components/ContactSection';
 import { Background3D } from './components/Background3D';
@@ -1286,6 +1288,10 @@ export default function App() {
   const headerTools = toolsPill(true);
 
   const leave = () => { if (legalPath()) { window.location.href = '/'; return; } window.location.hash = ''; window.scrollTo(0, 0); };
+  // Client links to invoices / quotations, and the public "is this genuine?" check
+  const billingKey = /^\/i\/([A-Za-z0-9._-]+)\/?$/.exec(window.location.pathname)?.[1];
+  if (billingKey) return <Suspense fallback={null}><PublicDoc docKey={billingKey} /></Suspense>;
+  if (window.location.pathname.replace(/\/+$/, '') === '/verify') return <Suspense fallback={null}><VerifyPage /></Suspense>;
   if (route === '#admin') return <Suspense fallback={null}><AdminApp exit={leave} /></Suspense>;
   if (route === '#terms' || route === '#privacy') {
     const kind = route === '#terms' ? 'terms' : 'privacy';

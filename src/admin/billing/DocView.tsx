@@ -1,0 +1,173 @@
+import React, { useState } from 'react';
+import { ArrowLeft, Ban, Check, Copy, CopyPlus, FileText, Link2, Loader2, Mail, MessageCircle, Pencil, Printer, Receipt, Trash2, X } from 'lucide-react';
+import { computeTotals, money, type BillingConfig, type BillingDoc, type Payment } from '../../../shared/billing';
+import { DocumentA4 } from '../../billing/DocumentA4';
+import { usePrint } from '../../billing/print';
+import { FitA4 } from '../../billing/PublicDoc';
+import { Card, Field, Pill, btnGhost, btnPrimary, input } from '../ui';
+import { MoneyInput, STATUS_LABEL, billingApi, curOf, fmtDate, isOverdue, publicLink, today, type Flash } from './shared';
+
+export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
+  doc: BillingDoc; cfg: BillingConfig; onBack: () => void; onEdit: (d: BillingDoc) => void; onOpen: (d: BillingDoc) => void; flash: Flash;
+}) => {
+  const [d, setD] = useState(initial);
+  const [busy, setBusy] = useState('');
+  const [pay, setPay] = useState<{ amount?: number; method: string; reference: string; date: string; note: string; refund: boolean; notify: boolean } | null>(null);
+  const [sent, setSent] = useState<{ paymentId: string; emailed: boolean } | null>(null);
+  const [voiding, setVoiding] = useState<string | null>(null);
+  const { print, portal } = usePrint();
+  const cur = curOf(d.currency, cfg);
+  const t = computeTotals(d, cfg.currencies);
+  const st = STATUS_LABEL[d.status] || STATUS_LABEL.draft;
+  const link = d.status !== 'draft' ? publicLink(d) : '';
+  const verify = `${window.location.host}/verify`;
+  const doc = (view?: Parameters<typeof DocumentA4>[0]['view']) => <DocumentA4 doc={d} cfg={cfg} view={view} viewUrl={link || undefined} verifyUrl={d.status !== 'draft' ? verify : undefined} />;
+
+  const act = async (label: string, fn: () => Promise<BillingDoc | void>, ok?: string) => {
+    setBusy(label);
+    try { const r = await fn(); if (r) setD(r); if (ok) flash('ok', ok); } catch (e: any) { flash('err', e.message); }
+    setBusy('');
+  };
+  const call = (action: string, body: object) => billingApi<{ doc: BillingDoc }>(action, body).then(r => r.doc);
+
+  const phone = (d.client.phone || '').replace(/\D/g, '');
+  const kindWord = d.kind === 'invoice' ? 'invoice' : 'quotation';
+  const msg = `Assalamu alaikum ${d.client.name}, here is your ${kindWord} ${d.number} for ${money(t.total, cur)}: ${link}`;
+
+  const savePayment = () => pay && act('pay', async () => {
+    if (!pay.amount) throw new Error('Enter the amount.');
+    const r = await billingApi<{ doc: BillingDoc; paymentId: string; emailed: boolean }>('pay', { id: d.id, notify: pay.notify, payment: { amount: pay.refund ? -pay.amount : pay.amount, method: pay.method, reference: pay.reference, note: pay.note, paidAt: new Date(`${pay.date}T12:00:00`).toISOString() } });
+    setPay(null);
+    setSent({ paymentId: r.paymentId, emailed: r.emailed });
+    return r.doc;
+  }, pay.refund ? 'Refund recorded.' : 'Payment recorded — the receipt is ready.');
+
+  /** WhatsApp message for one receipt: amount, what is still due, and the link that opens that receipt. */
+  const receiptMsg = (p: Payment) => {
+    const upTo = d.payments.findIndex(x => x.id === p.id);
+    const paid = d.payments.slice(0, upTo + 1).reduce((s2, x) => s2 + x.amount, 0);
+    const due = Math.max(0, t.total - paid);
+    const rl = `${link}?r=${encodeURIComponent(p.id)}`;
+    return p.amount < 0
+      ? `Assalamu alaikum ${d.client.name}, we have refunded ${money(-p.amount, cur)} for invoice ${d.number}. Receipt ${p.number}: ${rl}`
+      : `Assalamu alaikum ${d.client.name}, thank you — we received ${money(p.amount, cur)} for invoice ${d.number}. ${due > 0 ? `Remaining: ${money(due, cur)}.` : 'The invoice is now paid in full.'} Receipt ${p.number}: ${rl}`;
+  };
+  const emailOne = (p: Payment) => act('mail', async () => {
+    const r = await billingApi<{ emailed: boolean }>('email_receipt', { id: d.id, paymentId: p.id });
+    if (!r.emailed) throw new Error('Not sent: the email service (Meet / Zoom / Email page) is not set up, or the client has no email.');
+  }, `Receipt ${p.number} emailed to ${d.client.email}.`);
+
+  return (
+    <div>
+      {portal}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button className={btnGhost} onClick={onBack}><ArrowLeft size={14} />Back</button>
+          <div>
+            <h1 className="flex flex-wrap items-center gap-2 font-display text-2xl font-bold text-white">{d.number || `Draft ${kindWord}`} <Pill tone={isOverdue(d) ? 'red' : st.tone}>{isOverdue(d) ? 'Overdue' : st.label}</Pill></h1>
+            <p className="text-sm text-slate-400">{d.client.company || d.client.name} · {money(t.total, cur)}{d.kind === 'invoice' && d.status !== 'draft' ? ` · balance ${money(Math.max(0, t.balance), cur)}` : ''}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button className={btnGhost} onClick={() => print(doc())}><Printer size={14} />Print / PDF</button>
+          {d.status !== 'void' && d.status !== 'converted' && <button className={btnGhost} onClick={() => onEdit(d)}><Pencil size={14} />Edit</button>}
+          <button className={btnGhost} disabled={!!busy} onClick={() => act('dup', async () => { const n = await call('duplicate', { id: d.id }); onOpen(n); }, 'Copied as a new draft.')}><CopyPlus size={14} />Duplicate</button>
+          {d.status === 'draft' && <button className={btnPrimary} disabled={!!busy} onClick={() => act('issue', () => call('issue', { id: d.id }), d.kind === 'invoice' ? 'Invoice issued.' : 'Quotation sent.')}>{busy === 'issue' && <Loader2 size={14} className="animate-spin" />}<Check size={14} />{d.kind === 'invoice' ? 'Issue invoice' : 'Mark as sent'}</button>}
+        </div>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="rounded-xl bg-[#e9e4f5] p-3 sm:p-5"><FitA4>{doc()}</FitA4></div>
+
+        <div className="space-y-5">
+          {link && (
+            <Card title="Share with the client" hint="The link shows this document with a Download PDF button. It is private: only people with the link can open it.">
+              <div className="flex gap-2"><input className={`${input} text-xs`} readOnly value={link} onFocus={e => e.target.select()} /><button className={btnGhost} onClick={() => { navigator.clipboard?.writeText(link); flash('ok', 'Link copied.'); }}><Copy size={14} /></button></div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a className={btnPrimary} href={`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener"><MessageCircle size={14} />WhatsApp</a>
+                {d.client.email && <a className={btnGhost} href={`mailto:${d.client.email}?subject=${encodeURIComponent(`${d.kind === 'invoice' ? 'Invoice' : 'Quotation'} ${d.number}`)}&body=${encodeURIComponent(msg)}`}><Mail size={14} />Email</a>}
+                <a className={btnGhost} href={link} target="_blank" rel="noopener"><Link2 size={14} />Open</a>
+              </div>
+            </Card>
+          )}
+
+          {d.kind === 'quotation' && d.status !== 'draft' && (
+            <Card title="Client's answer">
+              {d.status === 'converted' ? <p className="text-sm text-emerald-300">Turned into an invoice.</p> : (
+                <div className="flex flex-wrap gap-2">
+                  <button className={btnPrimary} disabled={!!busy} onClick={() => act('convert', async () => { const inv = await call('convert', { id: d.id }); onOpen(inv); }, 'Draft invoice created from the quotation.')}><FileText size={14} />Accepted → make invoice</button>
+                  {d.status !== 'rejected' && <button className={btnGhost} disabled={!!busy} onClick={() => act('rej', () => call('quote_status', { id: d.id, status: 'rejected' }), 'Marked as declined.')}><X size={14} />Declined</button>}
+                  {d.status === 'rejected' && <button className={btnGhost} disabled={!!busy} onClick={() => act('sent', () => call('quote_status', { id: d.id, status: 'sent' }))}>Reopen</button>}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {d.kind === 'invoice' && d.status !== 'draft' && (
+            <Card title="Payments & receipts" hint={`Paid ${money(t.paid, cur)} of ${money(t.total, cur)}.`}>
+              {sent && (() => { const p = d.payments.find(x => x.id === sent.paymentId); return p ? (
+                <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
+                  <b>{p.number}</b> saved. {sent.emailed ? <>Emailed to {d.client.email} ✓</> : d.client.email ? 'Not emailed (set up email under Meet / Zoom / Email).' : 'No email on file for this client.'}
+                  {phone && <a className={`${btnPrimary} mt-2`} href={`https://wa.me/${phone}?text=${encodeURIComponent(receiptMsg(p))}`} target="_blank" rel="noopener"><MessageCircle size={14} />Send on WhatsApp</a>}
+                </div>
+              ) : null; })()}
+              {d.payments.length > 0 && (
+                <ul className="mb-4 divide-y divide-white/10">
+                  {d.payments.map((p: Payment) => (
+                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                      <div><b className={p.amount < 0 ? 'text-rose-300' : 'text-white'}>{money(p.amount, cur)}</b> <span className="text-slate-400">· {p.method} · {fmtDate(p.paidAt)}</span><div className="text-xs text-slate-500">{p.number}{p.reference ? ` · ${p.reference}` : ''}</div></div>
+                      <div className="flex flex-wrap gap-1">
+                        <button className={btnGhost} onClick={() => print(doc({ kind: 'receipt', payment: p }))}><Receipt size={14} />Receipt</button>
+                        {phone && <a className={btnGhost} href={`https://wa.me/${phone}?text=${encodeURIComponent(receiptMsg(p))}`} target="_blank" rel="noopener" aria-label="Send on WhatsApp"><MessageCircle size={14} /></a>}
+                        {d.client.email && <button className={btnGhost} disabled={!!busy} onClick={() => emailOne(p)} aria-label="Email again"><Mail size={14} /></button>}
+                        <button className="rounded p-2 text-slate-400 hover:bg-white/10 hover:text-red-300" aria-label="Remove" onClick={() => confirm(`Remove ${p.number}? Use this only for a mistake — for money returned, record a refund.`) && act('unpay', () => call('unpay', { id: d.id, paymentId: p.id }), 'Removed.')}><Trash2 size={14} /></button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {d.status !== 'void' && (pay ? (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label={`Amount (${cur.code})`}><MoneyInput value={pay.amount} currency={cur} onChange={amount => setPay({ ...pay, amount })} /></Field>
+                    <Field label="Date"><input type="date" className={input} value={pay.date} onChange={e => setPay({ ...pay, date: e.target.value })} /></Field>
+                    <Field label="Method"><select className={input} value={pay.method} onChange={e => setPay({ ...pay, method: e.target.value })}>{cfg.methods.map(m => <option key={m.id}>{m.label}</option>)}</select></Field>
+                    <Field label="Reference / TrxID"><input className={input} value={pay.reference} onChange={e => setPay({ ...pay, reference: e.target.value })} /></Field>
+                  </div>
+                  <Field label="Note on the receipt (optional)"><input className={input} value={pay.note} onChange={e => setPay({ ...pay, note: e.target.value })} /></Field>
+                  <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={pay.refund} onChange={e => setPay({ ...pay, refund: e.target.checked })} />This is a refund (money returned)</label>
+                  {d.client.email ? <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={pay.notify} onChange={e => setPay({ ...pay, notify: e.target.checked })} />Email the receipt to {d.client.email}</label>
+                    : <p className="text-xs text-slate-400">No email on file — you can send the receipt on WhatsApp after saving.</p>}
+                  <div className="flex gap-2"><button className={btnPrimary} disabled={!!busy} onClick={savePayment}>{busy === 'pay' && <Loader2 size={14} className="animate-spin" />}Save payment</button><button className={btnGhost} onClick={() => setPay(null)}>Cancel</button></div>
+                </div>
+              ) : t.balance > 0 || t.paid > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {t.balance > 0 && <button className={btnPrimary} onClick={() => setPay({ amount: t.balance, method: cfg.methods.find(m => m.active)?.label || 'Bank transfer', reference: '', date: today(), note: '', refund: false, notify: true })}><Receipt size={14} />Record payment</button>}
+                  {t.paid > 0 && <button className={btnGhost} onClick={() => setPay({ amount: undefined, method: cfg.methods.find(m => m.active)?.label || 'Bank transfer', reference: '', date: today(), note: '', refund: true, notify: true })}>Refund</button>}
+                </div>
+              ) : null)}
+            </Card>
+          )}
+
+          {d.kind === 'invoice' && d.status !== 'draft' && d.status !== 'void' && (
+            <Card title="Cancel this invoice">
+              {voiding === null ? <button className={btnGhost} onClick={() => setVoiding('')}><Ban size={14} />Void invoice</button> : (
+                <div className="space-y-2">
+                  <input className={input} placeholder="Reason (kept with the invoice)" value={voiding} onChange={e => setVoiding(e.target.value)} />
+                  <div className="flex gap-2"><button className={btnPrimary} disabled={!!busy} onClick={() => act('void', () => call('void', { id: d.id, reason: voiding }), 'Invoice voided.').then(() => setVoiding(null))}>Void</button><button className={btnGhost} onClick={() => setVoiding(null)}>Cancel</button></div>
+                </div>
+              )}
+            </Card>
+          )}
+          {d.status === 'void' && d.voidReason && <Card title="Voided"><p className="text-sm text-slate-300">{d.voidReason}</p></Card>}
+
+          {d.status === 'draft' && (
+            <Card title="Draft">
+              <button className={btnGhost} disabled={!!busy} onClick={() => confirm('Delete this draft?') && act('del', async () => { await billingApi('delete', { id: d.id }); onBack(); }, 'Draft deleted.')}><Trash2 size={14} />Delete draft</button>
+            </Card>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
