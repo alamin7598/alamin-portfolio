@@ -5,7 +5,7 @@ import { isTestCopy, loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
 import { ownerDateOf } from './schedule.js';
 import { bnNum, docLink, escHtml, listIndex, loadConfig, loadDoc, mailFrame, mutateDoc } from './billing.js';
-import { computeTotals, currencyOf, money, waNumber, type BillingConfig, type BillingDoc, type ReminderLog } from '../../shared/billing.js';
+import { computeTotals, currencyOf, lineIncluded, money, waNumber, type BillingConfig, type BillingDoc, type ReminderLog } from '../../shared/billing.js';
 
 /**
  * Automatic reminders:
@@ -103,7 +103,7 @@ const plan = (d: BillingDoc, cfg: BillingConfig, day: string, tz: string) => {
   }
   if (d.kind === 'invoice' && d.status !== 'draft' && d.status !== 'void' && r.renewalToClient) {
     for (const l of d.lines) {
-      if (!l.renewsOn) continue;
+      if (!l.renewsOn || !lineIncluded(d, l)) continue; // an optional line the client did not take is not theirs to renew
       const left = daysBetween(day, l.renewsOn);
       // The nearest threshold reached (e.g. 7 days, not 30, when the run catches up late)
       const th = [...r.renewalDays].sort((a, b) => a - b).find(x => left >= 0 && left <= x); // the smallest window reached (stored ascending; sorted again for older saved settings)
@@ -140,7 +140,8 @@ export const runReminders = async (opts: { origin: string; dryRun?: boolean; now
         // so a failed write never sends an email that the next run would send again.
         const nonce = randomBytes(6).toString('hex');
         const saved = await io.mutateDoc(d.id, cur => {
-          if ((cur.reminders || []).some(x => x.key === p.key && x.ok !== false)) return cur;
+          // Decide again on the latest copy: a payment, a pause or a void saved since planning cancels it.
+          if (cur.remindersOff || !cur.client.email || !plan(cur, cfg, day, tz).some(x => x.key === p.key)) return cur;
           // Keep every key that can still matter; drop only entries older than any reminder window (2 years).
           const keep = (cur.reminders || []).filter(x => x.key !== p.key && Date.parse(x.at) > (opts.now ?? Date.now()) - 730 * DAY);
           cur.reminders = [...keep, { key: p.key, kind: p.kind, at: new Date(opts.now ?? Date.now()).toISOString(), to: d.client.email, ok: true, id: nonce }];
@@ -148,8 +149,9 @@ export const runReminders = async (opts: { origin: string; dryRun?: boolean; now
         }, cfg).catch(() => null);
         const stored = saved || (await loadDoc(d.id).catch(() => null)); // the write may have landed before a later step failed
         if (!stored?.reminders?.some(x => x.key === p.key && x.id === nonce)) continue;
-        const mail = clientMail(d, cfg, opts.origin, p.kind, p.item);
-        const ok = await io.sendMail(integrations, d.client.email, mail.subject, mail.html).catch(() => false);
+        // Write the email from the document as claimed (its latest balance and address)
+        const mail = clientMail(stored, cfg, opts.origin, p.kind, p.item);
+        const ok = await io.sendMail(integrations, stored.client.email, mail.subject, mail.html).catch(() => false);
         if (!ok) {
           // Mark it failed so the next run tries again
           await io.mutateDoc(d.id, cur => { cur.reminders = (cur.reminders || []).map(x => (x.key === p.key && x.id === nonce ? { ...x, ok: false, note: 'send failed' } : x)); return cur; }, cfg).catch(() => null);

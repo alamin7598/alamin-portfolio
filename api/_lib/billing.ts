@@ -202,7 +202,7 @@ const summarize = (d: BillingDoc, cfg: BillingConfig): Summary => {
     id: d.id, kind: d.kind, number: d.number, status: d.status, clientId: d.clientId, clientName: d.client.company || d.client.name,
     currency: d.currency, total: t.total, paid: t.paid, issueDate: d.issueDate, dueDate: d.dueDate,
     title: d.project?.title || d.lines[0]?.title || '', updatedAt: d.updatedAt, receipts: d.payments.length,
-    renewals: d.status === 'void' ? [] : d.lines.filter(l => l.renewsOn).map(l => ({ title: l.title, date: l.renewsOn! })),
+    renewals: d.status === 'void' ? [] : d.lines.filter(l => l.renewsOn && lineIncluded(d, l)).map(l => ({ title: l.title, date: l.renewsOn! })),
   };
 };
 
