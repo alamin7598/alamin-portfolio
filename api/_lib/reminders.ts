@@ -22,7 +22,7 @@ export const io = { mutateDoc, sendMail, run: (o: Parameters<typeof runReminders
 const DAY = 86_400_000;
 type Lang = 'en' | 'bn' | 'ar';
 export type RunItem = { docId: string; number: string; client: string; kind: ReminderLog['kind']; to: string; ok: boolean; note?: string };
-export type RunResult = { day: string; dryRun: boolean; sent: RunItem[]; digest: 'sent' | 'nothing' | 'off' | 'no_email' | 'failed' | 'already' | 'dry'; emailReady: boolean };
+export type RunResult = { day: string; dryRun: boolean; sent: RunItem[]; digest: 'sent' | 'nothing' | 'off' | 'no_email' | 'not_set_up' | 'failed' | 'already' | 'dry'; emailReady: boolean };
 type State = { lastDay?: string; lastRunAt?: string; lastDigestDay?: string; last?: { sent: number; failed: number; digest: RunResult['digest'] } };
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
@@ -237,7 +237,7 @@ const ownerDigest = async (cfg: BillingConfig, index: Awaited<ReturnType<typeof 
   if (!lines.length) return 'nothing';
   if (opts.dryRun) return 'dry';
   if (!to) return 'no_email';
-  if (!emailReady) return 'failed';
+  if (!emailReady) return 'not_set_up'; // not a delivery failure: nothing to retry until email is set up
   // Claim the day first, so two runs never send two summaries
   let claimed = false;
   const st = await saveState(s => { claimed = false; if (s.lastDigestDay === day) return s; claimed = true; return { ...s, lastDigestDay: day }; }).catch(() => null);
@@ -291,7 +291,10 @@ export const maybeRunDaily = (host: string, test?: { skipThrottle?: boolean; now
     const st = await saveState(s => { claimed = false; if (s.lastDay === day) return s; claimed = true; return { ...s, lastDay: day }; });
     if (!st || !claimed) return;
     try {
-      await io.run({ origin: liveOrigin(), now });
+      const r = await io.run({ origin: liveOrigin(), now });
+      // A delivery failure (the email service refused or timed out) is retried by a later visit the same day;
+      // reminders already sent are recorded on their documents and never go twice.
+      if ((r?.sent || []).some(x => !x.ok) || r?.digest === 'failed') await saveState(s => (s.lastDay === day ? { ...s, lastDay: undefined } : s)).catch(() => null);
     } catch (e) {
       // Give the day back, so the next visit tries again instead of skipping the whole day
       await saveState(s => (s.lastDay === day ? { ...s, lastDay: undefined } : s)).catch(() => null);
