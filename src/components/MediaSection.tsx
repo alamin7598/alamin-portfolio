@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { useModalFocus } from './useModalFocus';
 import { pickL, tl } from '../i18n';
 import { AnimatePresence, motion } from 'motion/react';
 import { BookOpen, Clock, GraduationCap, Headphones, Images, Play, X, Youtube } from 'lucide-react';
@@ -166,6 +167,8 @@ const PhotoGallery = ({ lang }: { lang: Lang }) => {
   const active = cat && present.some(c => c.id === cat) ? cat : present[0]?.id;
   const list = media.photos.filter(p => p.category === active);
   const [open, setOpen] = useState<number | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useModalFocus(boxRef, open !== null);
   const step = (d: number) => setOpen(o => (o === null ? o : (o + d + list.length) % list.length));
 
   React.useEffect(() => {
@@ -202,7 +205,7 @@ const PhotoGallery = ({ lang }: { lang: Lang }) => {
       </div>
       <AnimatePresence>
         {cur && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="dialog" aria-modal="true" aria-label={cur.title[lang] || 'Photo'}
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} ref={boxRef} role="dialog" aria-modal="true" aria-label={cur.title[lang] || tl('Photo', 'ছবি', 'صورة')}
             className="fixed inset-0 z-[300] flex items-center justify-center bg-black/90 p-4" onClick={() => setOpen(null)}>
             <button type="button" aria-label={tl('Close', 'বন্ধ করুন', 'إغلاق')} onClick={() => setOpen(null)} className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"><X size={20} /></button>
             {list.length > 1 && <button type="button" aria-label={tl('Previous', 'আগেরটি', 'السابق')} onClick={e => { e.stopPropagation(); step(-1); }} className="absolute left-3 rounded-full bg-white/10 px-3 py-2 text-xl text-white hover:bg-white/20">‹</button>}

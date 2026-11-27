@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useModalFocus } from './useModalFocus';
 import { arabize, fontClass, pickL, tl } from '../i18n';
 import { bookService } from './HomeExtras';
 import { createPortal } from 'react-dom';
@@ -236,6 +237,8 @@ const CopyLinkButton = ({ id, t }: { id: string; t: Record<string, string> }) =>
 const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[]; index: number; lang: Lang; t: Record<string, string>; onClose: () => void; onNav: (i: number) => void }) => {
   const p = list[index];
   const cat = useCat(p.category);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(dialogRef, true, undefined, false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -250,7 +253,7 @@ const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[
   }, [index, list.length, onClose, onNav]);
 
   return createPortal(
-    <div className={`fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-6 ${fontClass(lang)} ${document.documentElement.classList.contains('dark') ? 'dark' : ''}`} role="dialog" aria-modal="true" aria-label={p.title[lang]}>
+    <div ref={dialogRef} className={`fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-6 ${fontClass(lang)} ${document.documentElement.classList.contains('dark') ? 'dark' : ''}`} role="dialog" aria-modal="true" aria-label={p.title[lang]}>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <motion.div
         key={p.id}

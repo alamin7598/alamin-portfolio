@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useModalFocus } from './useModalFocus';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, CalendarCheck, Download, MessageCircle, Sparkles, X } from 'lucide-react';
 import { pickL, tl, type Lang } from '../i18n';
@@ -77,6 +78,8 @@ const Choice = ({ on, onClick, children }: { on?: boolean; onClick: () => void; 
 );
 
 const FinderModal = ({ lang, whatsapp, start, onClose }: { lang: Lang; whatsapp: string; start?: string; onClose: () => void }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(dialogRef, true);
   const services = useFinderServices();
   const { appointments } = useSite();
   const options = services.filter(s => s.finder.show);
@@ -105,7 +108,7 @@ const FinderModal = ({ lang, whatsapp, start, onClose }: { lang: Lang; whatsapp:
   const waText = tl(`Assalamu alaikum. I'm interested in ${svcName}${details ? ` (${details})` : ''}.`, `আসসালামু আলাইকুম। আমি ${svcName} বিষয়ে আগ্রহী${details ? ` (${details})` : ''}।`, `السلام عليكم. أنا مهتم بـ${svcName}${details ? ` (${details})` : ''}.`);
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[120] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-6" onClick={onClose} role="dialog" aria-modal="true" aria-label={tl('Find the right service', 'সঠিক সার্ভিস খুঁজুন', 'ابحث عن الخدمة المناسبة')}>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} ref={dialogRef} className="fixed inset-0 z-[120] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-6" onClick={onClose} role="dialog" aria-modal="true" aria-label={tl('Find the right service', 'সঠিক সার্ভিস খুঁজুন', 'ابحث عن الخدمة المناسبة')}>
       <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} onClick={e => e.stopPropagation()}
         className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl dark:bg-[#12042b] sm:rounded-3xl sm:p-7">
         <div className="flex items-center justify-between gap-3">
