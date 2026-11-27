@@ -1,5 +1,6 @@
 import { handle, json, origin, readBody, HttpError, type Req, type Res } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
+import { loadSiteDoc } from './_lib/booking.js';
 import { checkApiKey, loadPublicIndex, loadPublicPost, loadPublicPost as loadPost, savePost } from './_lib/blog.js';
 import { isLive } from '../shared/blog.js';
 import { SITE_PAGES, archivePage, articlePage, homePage, loadShell, notFoundPage, pageLang, rss, sitemap, sitePage } from './_lib/seo.js';
@@ -71,7 +72,11 @@ export default handle(async (req: Req, res: Res) => {
   if ((action === 'page' || action === 'sitemap' || action === 'rss') && read) {
     const now = Date.now();
     const posts = isConfigured() ? (await loadPublicIndex()).filter(p => isLive(p, now)) : [];
-    if (action === 'sitemap') return send(res, 200, 'application/xml; charset=utf-8', sitemap(site, posts));
+    if (action === 'sitemap') {
+      // When the dashboard content was last saved: the date of the pages built from it.
+      const contentAt = isConfigured() ? (await loadSiteDoc().catch(() => null))?.data.savedAt : undefined;
+      return send(res, 200, 'application/xml; charset=utf-8', sitemap(site, posts, contentAt));
+    }
     if (action === 'rss') return send(res, 200, 'application/rss+xml; charset=utf-8', rss(site, posts));
     const [html, data] = await Promise.all([loadShell(site), loadAgentData()]);
     const lang = pageLang(req.query.lang);

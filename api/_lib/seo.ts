@@ -2,6 +2,7 @@ import { renderMarkdown } from '../../shared/markdown.js';
 import { pick, type BlogPost, type PostSummary } from '../../shared/blog.js';
 import { homeJsonLd, pageMarkdown, type AgentData, type MdPage } from './agent.js';
 import { addressIn, cleanVerify, seoDescription, seoImage, seoTitle } from '../../shared/seo.js';
+import { UPDATED_ISO } from '../../shared/legal.js';
 
 /**
  * Server-rendered blog pages for search engines and link previews.
@@ -256,21 +257,21 @@ const bodyHtml = (md: string) => renderMarkdown(md.replace(/^(#{2,4}) /gm, (_, h
 export const sitePage = (html: string, origin: string, key: string, d: AgentData, lang: PageLang = 'en') => {
   const m = pageMeta(key, lang);
   const url = `${origin}/${key}`;
-  const page = pageMarkdown(origin, key as MdPage, d);
+  const page = pageMarkdown(origin, key as MdPage, d, [], lang);
   const ld = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'WebPage', name: m.title, url: withLang(url, lang), inLanguage: lang, description: m.description, isPartOf: { '@id': `${origin}/#website` }, about: { '@id': `${origin}/#person` } },
     crumbs(origin, [{ name: HOME_BLOG[lang].home, url: withLang(origin, lang) }, { name: m.name, url: withLang(url, lang) }]),
   ] };
   return withBody(
     withHead(html, { title: m.title, description: clipWords(m.description), url, image: seoImage(d.settings.seo, origin), type: 'website', lang, extra: `<link rel="alternate" type="text/markdown" href="${esc(url)}.md" />\n    <script type="application/ld+json">${jsonLd(ld)}</script>` }),
-    // The readable text stays English (the app shows the page's language once it starts); the contact block, now with a tel: link, is on every page.
-    `${navHtmlIn(lang)}<main><h1>${esc(lang === 'en' ? page.title : m.name)}</h1>${bodyHtml(page.body)}</main>${key === 'contact' ? '' : contactHtml(d, lang)}`,
+    // The whole page in its language (?lang=bn|ar); the contact block, with a tel: link, is on every page but /contact.
+    `${navHtmlIn(lang)}<main><h1>${esc(page.title)}</h1>${bodyHtml(page.body)}</main>${key === 'contact' ? '' : contactHtml(d, lang)}`,
   );
 };
 
 /** The home page for crawlers and agents: one h1, links to every page, contact details and full structured data. */
 export const homePage = (html: string, origin: string, d: AgentData, posts: PostSummary[], lang: PageLang = 'en') => {
-  const page = pageMarkdown(origin, 'home', d, posts);
+  const page = pageMarkdown(origin, 'home', d, posts, lang);
   const seo = d.settings.seo;
   const title = seoTitle(seo, lang);
   const description = clipWords(seoDescription(seo, lang));
@@ -292,19 +293,32 @@ export const notFoundPage = (html: string, origin: string) =>
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
-export const sitemap = (origin: string, posts: PostSummary[]) => {
-  const newest = posts[0]?.updatedAt || new Date().toISOString();
+/** Latest of several ISO dates ('' when none is known). */
+const latest = (...ds: (string | undefined)[]) => ds.filter((x): x is string => !!x && !Number.isNaN(Date.parse(x))).sort().pop() || '';
+
+/**
+ * Each address with the date its own content last changed: a post its own date, the blog list its newest post,
+ * the pages built from the dashboard content the last time it was saved (contentAt), the legal pages the date
+ * their text was revised. An unknown date is left out rather than guessed.
+ */
+export const sitemap = (origin: string, posts: PostSummary[], contentAt?: string) => {
+  const newestPost = latest(...posts.map(p => p.updatedAt || p.publishAt));
+  const content = latest(contentAt);
   const urls: { loc: string; lastmod: string; pri: string; img?: string; title?: string }[] = [
-    { loc: `${origin}/`, lastmod: newest, pri: '1.0' },
-    { loc: `${origin}/blog`, lastmod: newest, pri: '0.9' },
-    ...Object.keys(SITE_PAGES).map(k => ({ loc: `${origin}/${k}`, lastmod: newest, pri: k === 'teaching' || k === 'services' ? '0.9' : k === 'privacy' || k === 'terms' ? '0.3' : '0.8' })),
-    ...posts.map(p => ({ loc: `${origin}/blog/${p.slug}`, lastmod: p.updatedAt || p.publishAt, pri: p.featured ? '0.8' : '0.7', img: abs(origin, p.cover), title: en(p.title) })),
+    { loc: `${origin}/`, lastmod: latest(content, newestPost), pri: '1.0' },
+    { loc: `${origin}/blog`, lastmod: newestPost, pri: '0.9' },
+    ...Object.keys(SITE_PAGES).map(k => ({
+      loc: `${origin}/${k}`,
+      lastmod: k === 'privacy' || k === 'terms' ? latest(UPDATED_ISO, content) : content,
+      pri: k === 'teaching' || k === 'services' ? '0.9' : k === 'privacy' || k === 'terms' ? '0.3' : '0.8',
+    })),
+    ...posts.map(p => ({ loc: `${origin}/blog/${p.slug}`, lastmod: latest(p.updatedAt, p.publishAt), pri: p.featured ? '0.8' : '0.7', img: abs(origin, p.cover), title: en(p.title) })),
   ];
   // Each page in its three language versions, every entry listing the others (hreflang in the sitemap)
   const alts = (loc: string) => [...LANGS.map(l => `<xhtml:link rel="alternate" hreflang="${l}" href="${xml(withLang(loc, l))}"/>`), `<xhtml:link rel="alternate" hreflang="x-default" href="${xml(loc)}"/>`].join('');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${urls.flatMap(u => LANGS.map(l => `  <url><loc>${xml(withLang(u.loc, l))}</loc><lastmod>${xml(u.lastmod)}</lastmod><priority>${u.pri}</priority>${alts(u.loc)}${l === 'en' && u.img ? `<image:image><image:loc>${xml(u.img)}</image:loc><image:title>${xml(u.title || '')}</image:title></image:image>` : ''}</url>`)).join('\n')}
+${urls.flatMap(u => LANGS.map(l => `  <url><loc>${xml(withLang(u.loc, l))}</loc>${u.lastmod ? `<lastmod>${xml(u.lastmod)}</lastmod>` : ''}<priority>${u.pri}</priority>${alts(u.loc)}${l === 'en' && u.img ? `<image:image><image:loc>${xml(u.img)}</image:loc><image:title>${xml(u.title || '')}</image:title></image:image>` : ''}</url>`)).join('\n')}
 </urlset>`;
 };
 

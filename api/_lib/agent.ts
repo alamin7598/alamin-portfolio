@@ -12,11 +12,12 @@ import { loadPublicIndex, loadPublicPost } from './blog.js';
 import { ownerDateOf, slotsForDate } from './schedule.js';
 import { isLive, pick, type BlogPost, type PostSummary } from '../../shared/blog.js';
 import { applySeeds } from '../../shared/projectSeeds.js';
-import { TERMS, UPDATED, isGaId, privacySections, type Section } from '../../shared/legal.js';
+import { TERMS, UPDATED, UPDATED_AR, UPDATED_BN, isGaId, privacySections, type Section } from '../../shared/legal.js';
+import { AR } from '../../src/i18n/ar.js';
 import { AGENT_TOOLS } from '../../shared/agentTools.js';
 import { mergeContent, withServiceExtras, type SiteContent } from '../../src/data/content.js';
 import { defaultSiteData, defaultSettings, type Project, type SiteSettings } from '../../src/data/siteData.js';
-import { hasOwnDescription, seoDescription, seoImage, seoTitle } from '../../shared/seo.js';
+import { addressIn, hasOwnDescription, seoDescription, seoImage, seoTitle } from '../../shared/seo.js';
 
 const NAME = 'Al Amin';
 const TAGLINE = 'Hafez, Quran & Tajweed instructor and AI technologist';
@@ -117,104 +118,242 @@ export const MD_PAGES = ['home', 'about', 'teaching', 'services', 'projects', 'm
 export type MdPage = (typeof MD_PAGES)[number];
 
 const abs = (origin: string, u: string) => (/^https?:\/\//i.test(u) ? u : `${origin}${u.startsWith('/') ? u : '/' + u}`);
-const PAGE_LINKS: [string, string, string][] = [
-  ['Home', '/', 'overview, services and contact'],
-  ['About', '/about', 'profile, experience, training and skills'],
-  ['Teaching', '/teaching', 'online Quran & Tajweed courses and plans'],
-  ['Services', '/services', 'web, AI automation and IT services'],
-  ['Projects', '/projects', 'live websites and tools'],
-  ['Videos & photos', '/media', 'recitations, Salah teaching and classes'],
-  ['Blog', '/blog', 'articles in English and Bangla'],
-  ['Contact', '/contact', 'email, phone, WhatsApp and booking'],
-  ['Privacy policy', '/privacy', 'what personal data is collected and why'],
-  ['Terms & conditions', '/terms', 'terms for using the site and booking sessions'],
-];
-const mdPath = (path: string) => (path === '/' ? '/index.md' : `${path}.md`);
-
-const contactLines = (origin: string, s: SiteSettings, sameAs: string[]) => [
-  s.email && `- Email: [${s.email}](mailto:${s.email})`,
-  s.phone && `- Phone: [${s.phone}](tel:${s.phone.replace(/[^\d+]/g, '')})`,
-  waLink(s) && `- WhatsApp: [${s.phone || s.whatsapp}](${waLink(s)})`,
-  s.address && `- Address: ${s.address}, Bangladesh`,
-  `- Book an appointment: [${origin}/#appointment](${origin}/#appointment)`,
-  ...sameAs.map(u => `- Profile: [${u.replace(/^https:\/\/(www\.)?/, '')}](${u})`),
-].filter(Boolean) as string[];
-
-const servicesMd = (origin: string, d: AgentData) => d.content.services.map(withServiceExtras).map(sv =>
-  `### ${en(sv.title)}\n\n${en(sv.desc)}\n\n${sv.points.en.map(p => `- ${p}`).join('\n')}\n\nMore: [${abs(origin, sv.link || '/services')}](${abs(origin, sv.link || '/services')})`).join('\n\n');
-
-const coursesMd = (d: AgentData) => {
-  const t = d.content.teaching;
-  const courses = t.courses.filter(c => c.visible).map(c => `### ${c.name} (${en(c.level)})\n\n${c.points.en.map(p => `- ${p}`).join('\n')}`);
-  const plans = t.plans.filter(p => p.visible).map(p => `- **${p.name}**: ${t.settings.currency}${p.price} per month, ${p.days} days a week, ${p.lessons} lessons`);
-  return [
-    `Enrolment: ${t.settings.open ? 'open' : 'paused (you can still request a slot)'}. A free trial class can be booked on the website.`,
-    en(t.settings.courseNote) && `\n${en(t.settings.courseNote)}`,
-    courses.length ? `\n## Courses\n\n${courses.join('\n\n')}` : '',
-    plans.length ? `\n## Monthly plans\n\n${plans.join('\n')}${en(t.settings.planSubNote) ? `\n\n${en(t.settings.planSubNote)}` : ''}${en(t.settings.planNote) ? `\n\n${en(t.settings.planNote)}` : ''}` : '',
-    t.settings.profileUrl ? `\nTutor profile: [${t.settings.profileUrl}](${t.settings.profileUrl})` : '',
-  ].filter(Boolean).join('\n');
+/* The Markdown pages in three languages. English is what /<page>.md and llms.txt serve; the HTML pages for
+ * ?lang=bn and ?lang=ar use the same builder, so crawlers and agents read the page in the language it is in. */
+export type MdLang = 'en' | 'bn' | 'ar';
+/** Arabic for built-in English text: the same dictionary the app uses (src/i18n/ar.ts), else the English. */
+const toAr = (s: string) => (s ? AR[s] ?? AR[s.trim()] ?? s : s);
+/** Stored text in a language: its own, else (Arabic) the dictionary for the English, else English, else Bangla. */
+const tx = (b: { en: string; bn: string; ar?: string } | undefined, l: MdLang): string => {
+  if (!b) return '';
+  if (l === 'ar') return b.ar?.trim() || toAr(b.en || '') || b.bn || '';
+  return b[l]?.trim() ? b[l] : b.en?.trim() ? b.en : b.bn || '';
+};
+const txs = (b: { en: string[]; bn: string[]; ar?: string[] } | undefined, l: MdLang): string[] => {
+  if (!b) return [];
+  if (l === 'ar') return b.ar?.length ? b.ar : (b.en?.length ? b.en : b.bn || []).map(toAr);
+  return b[l]?.length ? b[l] : b.en?.length ? b.en : b.bn || [];
+};
+/** The same page in another language (?lang=bn|ar); English keeps the plain address. */
+const inLang = (url: string, l: MdLang) => {
+  if (l === 'en') return url;
+  const [base, hash] = url.split('#');
+  return `${base}${base.includes('?') ? '&' : '?'}lang=${l}${hash !== undefined ? `#${hash}` : ''}`;
 };
 
-const legalMd = (sections: Section[]) => sections.map(sec => `## ${sec.h[0]}\n\n${sec.p[0].join('\n\n')}`).join('\n\n');
+const NAME_L: Record<MdLang, string> = { en: NAME, bn: 'আল আমিন', ar: 'الأمين' };
+const SUMMARY_L: Record<MdLang, string> = {
+  en: SUMMARY_DEFAULT,
+  bn: 'কুরআনের হাফেজ, কুরআন ও তাজবীদ শিক্ষক এবং ঢাকা, বাংলাদেশের এআই-চালিত ওয়েব ডেভেলপার। অনলাইনে কুরআন ক্লাস, এআই-চালিত ওয়েবসাইট, এআই এজেন্ট ও অটোমেশন, এবং আইটি ও অফিস পরিচালনা। বাংলা, ইংরেজি ও আরবিতে কাজ করেন।',
+  ar: 'حافظ للقرآن الكريم، ومعلّم للقرآن والتجويد، ومطوّر مواقع بالذكاء الاصطناعي في دكا، بنغلاديش. دروس قرآن عبر الإنترنت، ومواقع مدعومة بالذكاء الاصطناعي، ووكلاء ذكاء اصطناعي وأتمتة، وعمليات تقنية وإدارية. يعمل بالعربية والإنجليزية والبنغالية.',
+};
+/** The page summary: the owner's own description (Site settings & SEO) in that language, else the built-in one. */
+const summaryIn = (s: SiteSettings, l: MdLang) => (hasOwnDescription(s.seo) ? seoDescription(s.seo, l) : SUMMARY_L[l]);
 
-/** Title (h1 text) and Markdown body (sections start at ##) of a page. */
-export const pageMarkdown = (origin: string, page: MdPage, d: AgentData, posts: PostSummary[] = []): { title: string; body: string } => {
+/** Fixed text of the Markdown pages. */
+const MT = {
+  en: {
+    tagline: TAGLINE, services: 'Services', classes: 'Online Quran classes',
+    classesText: 'Live one-to-one and small-group Quran, Tajweed and Islamic studies classes for children and adults, with a free trial class. Details:',
+    latest: 'Latest articles', contact: 'Contact', pages: 'Pages', faq: 'Frequently asked questions',
+    about: `About ${NAME}`, roles: 'Roles', skills: 'Skills', languages: 'Languages', languagesText: 'Bangla (native), English and Arabic.',
+    location: 'Location', locationText: 'Uttara, Dhaka, Bangladesh (UTC+6). Works with clients and students online worldwide.',
+    teaching: 'Online Quran & Tajweed classes', book: 'Book a consultation', bookText: 'Pick a time on the website:', more: 'More',
+    projects: 'Projects', noProjects: 'Projects are listed on the website.', tech: 'Technology', live: 'Live site',
+    media: 'Quran recitations, Salah teaching and class videos',
+    contactTitle: `Contact ${NAME}`, contactText: 'Reach Al Amin for Quran classes, websites, AI automation or IT help. Replies in English, Bangla or Arabic.',
+    hours: 'Hours', hoursText: 'Bangladesh time (UTC+6). Online sessions by appointment.',
+    privacy: 'Privacy policy', terms: 'Terms & conditions', updated: `Last updated: ${UPDATED}`,
+    email: 'Email', phone: 'Phone', wa: 'WhatsApp', address: 'Address', country: 'Bangladesh', bookLine: 'Book an appointment', profile: 'Profile',
+    enrolOpen: 'Enrolment: open. A free trial class can be booked on the website.',
+    enrolPaused: 'Enrolment: paused (you can still request a slot). A free trial class can be booked on the website.',
+    courses: 'Courses', plans: 'Monthly plans', tutor: 'Tutor profile',
+    plan: (cur: string, price: number | string, days: number | string, lessons: number | string) => `${cur}${price} per month, ${days} days a week, ${lessons} lessons`,
+  },
+  bn: {
+    tagline: 'হাফেজ, কুরআন ও তাজবীদ শিক্ষক এবং এআই প্রযুক্তিবিদ', services: 'সার্ভিস', classes: 'অনলাইন কুরআন ক্লাস',
+    classesText: 'শিশু ও বড়দের জন্য একক ও ছোট দলে লাইভ কুরআন, তাজবীদ ও ইসলামি শিক্ষার ক্লাস, সাথে একটি ফ্রি ট্রায়াল ক্লাস। বিস্তারিত:',
+    latest: 'সাম্প্রতিক লেখা', contact: 'যোগাযোগ', pages: 'পাতাসমূহ', faq: 'সচরাচর জিজ্ঞাসা',
+    about: 'আল আমিনের পরিচিতি', roles: 'ভূমিকা', skills: 'দক্ষতা', languages: 'ভাষা', languagesText: 'বাংলা (মাতৃভাষা), ইংরেজি ও আরবি।',
+    location: 'অবস্থান', locationText: 'উত্তরা, ঢাকা, বাংলাদেশ (UTC+6)। অনলাইনে বিশ্বের যেকোনো জায়গার ক্লায়েন্ট ও শিক্ষার্থীর সাথে কাজ করেন।',
+    teaching: 'অনলাইন কুরআন ও তাজবীদ ক্লাস', book: 'পরামর্শের জন্য বুক করুন', bookText: 'ওয়েবসাইটে একটি সময় বেছে নিন:', more: 'আরও',
+    projects: 'প্রজেক্ট', noProjects: 'প্রজেক্টগুলো ওয়েবসাইটে দেখানো আছে।', tech: 'প্রযুক্তি', live: 'লাইভ সাইট',
+    media: 'কুরআন তিলাওয়াত, সালাত শিক্ষা ও ক্লাসের ভিডিও',
+    contactTitle: 'আল আমিনের সাথে যোগাযোগ', contactText: 'কুরআন ক্লাস, ওয়েবসাইট, এআই অটোমেশন বা আইটি সহায়তার জন্য আল আমিনের সাথে যোগাযোগ করুন। উত্তর পাবেন বাংলা, ইংরেজি বা আরবিতে।',
+    hours: 'সময়', hoursText: 'বাংলাদেশ সময় (UTC+6)। অনলাইন সেশন অ্যাপয়েন্টমেন্ট নিয়ে।',
+    privacy: 'গোপনীয়তা নীতি', terms: 'শর্তাবলি', updated: `সর্বশেষ হালনাগাদ: ${UPDATED_BN}`,
+    email: 'ইমেইল', phone: 'ফোন', wa: 'WhatsApp', address: 'ঠিকানা', country: 'বাংলাদেশ', bookLine: 'অ্যাপয়েন্টমেন্ট বুক করুন', profile: 'প্রোফাইল',
+    enrolOpen: 'ভর্তি: চলছে। ওয়েবসাইট থেকে একটি ফ্রি ট্রায়াল ক্লাস বুক করা যায়।',
+    enrolPaused: 'ভর্তি: আপাতত বন্ধ (তবু সময়ের অনুরোধ করতে পারেন)। ওয়েবসাইট থেকে একটি ফ্রি ট্রায়াল ক্লাস বুক করা যায়।',
+    courses: 'কোর্স', plans: 'মাসিক প্ল্যান', tutor: 'শিক্ষকের প্রোফাইল',
+    plan: (cur: string, price: number | string, days: number | string, lessons: number | string) => `মাসে ${cur}${price}, সপ্তাহে ${days} দিন, ${lessons}টি পাঠ`,
+  },
+  ar: {
+    tagline: 'حافظ ومعلّم للقرآن والتجويد وتقني ذكاء اصطناعي', services: 'الخدمات', classes: 'دروس القرآن عبر الإنترنت',
+    classesText: 'دروس مباشرة فردية وفي مجموعات صغيرة في القرآن والتجويد والدراسات الإسلامية للأطفال والكبار، مع حصة تجريبية مجانية. التفاصيل:',
+    latest: 'أحدث المقالات', contact: 'تواصل', pages: 'الصفحات', faq: 'الأسئلة الشائعة',
+    about: 'نبذة عن الأمين', roles: 'الأدوار', skills: 'المهارات', languages: 'اللغات', languagesText: 'البنغالية (اللغة الأم) والإنجليزية والعربية.',
+    location: 'الموقع', locationText: 'أوتارا، دكا، بنغلاديش (UTC+6). يعمل عبر الإنترنت مع العملاء والطلاب في كل مكان.',
+    teaching: 'دروس القرآن والتجويد عبر الإنترنت', book: 'احجز استشارة', bookText: 'اختر موعدًا على الموقع:', more: 'المزيد',
+    projects: 'المشاريع', noProjects: 'المشاريع معروضة على الموقع.', tech: 'التقنيات', live: 'الموقع المباشر',
+    media: 'تلاوات القرآن وتعليم الصلاة وفيديوهات الدروس',
+    contactTitle: 'تواصل مع الأمين', contactText: 'تواصل مع الأمين لدروس القرآن أو المواقع أو أتمتة الذكاء الاصطناعي أو الدعم التقني. يردّ بالعربية أو الإنجليزية أو البنغالية.',
+    hours: 'الأوقات', hoursText: 'بتوقيت بنغلاديش (UTC+6). الجلسات عبر الإنترنت بموعد مسبق.',
+    privacy: 'سياسة الخصوصية', terms: 'الشروط والأحكام', updated: `آخر تحديث: ${UPDATED_AR}`,
+    email: 'البريد الإلكتروني', phone: 'الهاتف', wa: 'واتساب', address: 'العنوان', country: 'بنغلاديش', bookLine: 'احجز موعدًا', profile: 'الملف الشخصي',
+    enrolOpen: 'التسجيل: مفتوح. يمكن حجز حصة تجريبية مجانية على الموقع.',
+    enrolPaused: 'التسجيل: متوقف مؤقتًا (يمكنك مع ذلك طلب موعد). يمكن حجز حصة تجريبية مجانية على الموقع.',
+    courses: 'الدورات', plans: 'الخطط الشهرية', tutor: 'ملف المعلّم',
+    plan: (cur: string, price: number | string, days: number | string, lessons: number | string) => `${cur}${price} شهريًا، ${days} أيام في الأسبوع، ${lessons} درسًا`,
+  },
+} satisfies Record<MdLang, Record<string, unknown>>;
+
+const PAGE_LINKS_L: Record<MdLang, [string, string, string][]> = {
+  en: [
+    ['Home', '/', 'overview, services and contact'],
+    ['About', '/about', 'profile, experience, training and skills'],
+    ['Teaching', '/teaching', 'online Quran & Tajweed courses and plans'],
+    ['Services', '/services', 'web, AI automation and IT services'],
+    ['Projects', '/projects', 'live websites and tools'],
+    ['Videos & photos', '/media', 'recitations, Salah teaching and classes'],
+    ['Blog', '/blog', 'articles in English and Bangla'],
+    ['Contact', '/contact', 'email, phone, WhatsApp and booking'],
+    ['Privacy policy', '/privacy', 'what personal data is collected and why'],
+    ['Terms & conditions', '/terms', 'terms for using the site and booking sessions'],
+  ],
+  bn: [
+    ['হোম', '/', 'সারসংক্ষেপ, সার্ভিস ও যোগাযোগ'],
+    ['পরিচিতি', '/about', 'প্রোফাইল, অভিজ্ঞতা, প্রশিক্ষণ ও দক্ষতা'],
+    ['শিক্ষাদান', '/teaching', 'অনলাইন কুরআন ও তাজবীদ কোর্স ও প্ল্যান'],
+    ['সার্ভিস', '/services', 'ওয়েব, এআই অটোমেশন ও আইটি সার্ভিস'],
+    ['প্রজেক্ট', '/projects', 'লাইভ ওয়েবসাইট ও টুল'],
+    ['ভিডিও ও ছবি', '/media', 'তিলাওয়াত, সালাত শিক্ষা ও ক্লাস'],
+    ['ব্লগ', '/blog', 'বাংলা ও ইংরেজিতে লেখা'],
+    ['যোগাযোগ', '/contact', 'ইমেইল, ফোন, WhatsApp ও বুকিং'],
+    ['গোপনীয়তা নীতি', '/privacy', 'কী ব্যক্তিগত তথ্য নেওয়া হয় এবং কেন'],
+    ['শর্তাবলি', '/terms', 'সাইট ব্যবহার ও সেশন বুকিংয়ের শর্ত'],
+  ],
+  ar: [
+    ['الرئيسية', '/', 'نظرة عامة والخدمات والتواصل'],
+    ['نبذة عني', '/about', 'الملف الشخصي والخبرة والتدريب والمهارات'],
+    ['التعليم', '/teaching', 'دورات وخطط القرآن والتجويد عبر الإنترنت'],
+    ['الخدمات', '/services', 'خدمات الويب وأتمتة الذكاء الاصطناعي وتقنية المعلومات'],
+    ['المشاريع', '/projects', 'مواقع وأدوات حيّة'],
+    ['فيديوهات وصور', '/media', 'التلاوات وتعليم الصلاة والدروس'],
+    ['المدونة', '/blog', 'مقالات بالإنجليزية والبنغالية'],
+    ['تواصل', '/contact', 'البريد والهاتف وواتساب والحجز'],
+    ['سياسة الخصوصية', '/privacy', 'ما البيانات الشخصية التي تُجمع ولماذا'],
+    ['الشروط والأحكام', '/terms', 'شروط استخدام الموقع وحجز الجلسات'],
+  ],
+};
+const PAGE_LINKS = PAGE_LINKS_L.en;
+const mdPath = (path: string) => (path === '/' ? '/index.md' : `${path}.md`);
+
+const contactLines = (origin: string, s: SiteSettings, sameAs: string[], l: MdLang = 'en') => {
+  const t = MT[l];
+  const address = addressIn(s, l);
+  const book = inLang(`${origin}/#appointment`, l);
+  return [
+    s.email && `- ${t.email}: [${s.email}](mailto:${s.email})`,
+    s.phone && `- ${t.phone}: [${s.phone}](tel:${s.phone.replace(/[^\d+]/g, '')})`,
+    waLink(s) && `- ${t.wa}: [${s.phone || s.whatsapp}](${waLink(s)})`,
+    address && `- ${t.address}: ${address}, ${t.country}`,
+    `- ${t.bookLine}: [${book}](${book})`,
+    ...sameAs.map(u => `- ${t.profile}: [${u.replace(/^https:\/\/(www\.)?/, '')}](${u})`),
+  ].filter(Boolean) as string[];
+};
+const servicesMd = (origin: string, d: AgentData, l: MdLang = 'en') => d.content.services.map(withServiceExtras).map(sv => {
+  const more = abs(origin, sv.link || '/services');
+  const link = /^https?:\/\//i.test(sv.link || '') ? more : inLang(more, l);
+  return `### ${tx(sv.title, l)}\n\n${tx(sv.desc, l)}\n\n${txs(sv.points, l).map(p => `- ${p}`).join('\n')}\n\n${MT[l].more}: [${link}](${link})`;
+}).join('\n\n');
+const coursesMd = (d: AgentData, l: MdLang = 'en') => {
+  const t = d.content.teaching;
+  const m = MT[l];
+  const courses = t.courses.filter(c => c.visible).map(c => `### ${c.name} (${tx(c.level, l)})\n\n${txs(c.points, l).map(p => `- ${p}`).join('\n')}`);
+  const plans = t.plans.filter(p => p.visible).map(p => `- **${p.name}**: ${m.plan(t.settings.currency, p.price, p.days, p.lessons)}`);
+  const sub = tx(t.settings.planSubNote, l), note = tx(t.settings.planNote, l), cnote = tx(t.settings.courseNote, l);
+  return [
+    t.settings.open ? m.enrolOpen : m.enrolPaused,
+    cnote && `\n${cnote}`,
+    courses.length ? `\n## ${m.courses}\n\n${courses.join('\n\n')}` : '',
+    plans.length ? `\n## ${m.plans}\n\n${plans.join('\n')}${sub ? `\n\n${sub}` : ''}${note ? `\n\n${note}` : ''}` : '',
+    t.settings.profileUrl ? `\n${m.tutor}: [${t.settings.profileUrl}](${t.settings.profileUrl})` : '',
+  ].filter(Boolean).join('\n');
+};
+const legalMd = (sections: Section[], l: MdLang = 'en') => sections.map(sec => {
+  const h = l === 'ar' ? sec.ar?.h || sec.h[0] : l === 'bn' ? sec.h[1] || sec.h[0] : sec.h[0];
+  const p = l === 'ar' ? (sec.ar?.p?.length ? sec.ar.p : sec.p[0]) : l === 'bn' ? (sec.p[1]?.length ? sec.p[1] : sec.p[0]) : sec.p[0];
+  return `## ${h}\n\n${p.join('\n\n')}`;
+}).join('\n\n');
+
+export const pageMarkdown = (origin: string, page: MdPage, d: AgentData, posts: PostSummary[] = [], l: MdLang = 'en'): { title: string; body: string } => {
   const s = d.settings;
+  const m = MT[l];
+  const contact = `## ${m.contact}\n\n${contactLines(origin, s, d.sameAs, l).join('\n')}`;
   switch (page) {
-    case 'home': return {
-      title: `${NAME} — ${TAGLINE}`,
-      body: [
-        summaryOf(s),
-        `## Services\n\n${d.content.services.map(withServiceExtras).map(sv => `- [${en(sv.title)}](${abs(origin, sv.link || '/services')}): ${en(sv.desc)}`).join('\n')}`,
-        `## Online Quran classes\n\nLive one-to-one and small-group Quran, Tajweed and Islamic studies classes for children and adults, with a free trial class. Details: [${origin}/teaching](${origin}/teaching)`,
-        posts.length ? `## Latest articles\n\n${posts.slice(0, 6).map(p => `- [${en(p.title)}](${origin}/blog/${p.slug})`).join('\n')}` : '',
-        `## Contact\n\n${contactLines(origin, s, d.sameAs).join('\n')}`,
-        `## Pages\n\n${PAGE_LINKS.map(([t, p, why]) => `- [${t}](${origin}${p === '/' ? '/' : p}): ${why}`).join('\n')}`,
-        d.content.faqs.length ? `## Frequently asked questions\n\n${d.content.faqs.map(f => `### ${en(f.q)}\n\n${en(f.a)}`).join('\n\n')}` : '',
-      ].filter(Boolean).join('\n\n'),
-    };
-    case 'about': return {
-      title: `About ${NAME}`,
-      body: [
-        summaryOf(s),
-        `## Roles\n\n${d.content.heroRoles.en.map(r => `- ${r}`).join('\n')}`,
-        d.content.journey.skills.length ? `## Skills\n\n${d.content.journey.skills.map(k => `- ${en(k.name)}${en(k.stack) ? ` (${en(k.stack)})` : ''}`).join('\n')}` : '',
-        `## Languages\n\nBangla (native), English and Arabic.`,
-        `## Location\n\nUttara, Dhaka, Bangladesh (UTC+6). Works with clients and students online worldwide.`,
-        `## Contact\n\n${contactLines(origin, s, d.sameAs).join('\n')}`,
-      ].filter(Boolean).join('\n\n'),
-    };
-    case 'teaching': return { title: 'Online Quran & Tajweed classes', body: coursesMd(d) };
-    case 'services': return {
-      title: 'Services',
-      body: `${servicesMd(origin, d)}\n\n## Book a consultation\n\nPick a time on the website: [${origin}/#appointment](${origin}/#appointment)`,
-    };
+    case 'home': {
+      const teaching = inLang(`${origin}/teaching`, l);
+      return {
+        title: `${NAME_L[l]} — ${m.tagline}`,
+        body: [
+          summaryIn(s, l),
+          `## ${m.services}\n\n${d.content.services.map(withServiceExtras).map(sv => {
+            const u = abs(origin, sv.link || '/services');
+            return `- [${tx(sv.title, l)}](${/^https?:\/\//i.test(sv.link || '') ? u : inLang(u, l)}): ${tx(sv.desc, l)}`;
+          }).join('\n')}`,
+          `## ${m.classes}\n\n${m.classesText} [${teaching}](${teaching})`,
+          posts.length ? `## ${m.latest}\n\n${posts.slice(0, 6).map(p => `- [${pick(p.title, l)}](${inLang(`${origin}/blog/${p.slug}`, l)})`).join('\n')}` : '',
+          contact,
+          `## ${m.pages}\n\n${PAGE_LINKS_L[l].map(([t, p, why]) => `- [${t}](${inLang(`${origin}${p}`, l)}): ${why}`).join('\n')}`,
+          d.content.faqs.length ? `## ${m.faq}\n\n${d.content.faqs.map(f => `### ${tx(f.q, l)}\n\n${tx(f.a, l)}`).join('\n\n')}` : '',
+        ].filter(Boolean).join('\n\n'),
+      };
+    }
+    case 'about': {
+      const roles = txs(d.content.heroRoles, l);
+      return {
+        title: m.about,
+        body: [
+          summaryIn(s, l),
+          roles.length ? `## ${m.roles}\n\n${roles.map(r => `- ${r}`).join('\n')}` : '',
+          d.content.journey.skills.length ? `## ${m.skills}\n\n${d.content.journey.skills.map(k => `- ${tx(k.name, l)}${tx(k.stack, l) ? ` (${tx(k.stack, l)})` : ''}`).join('\n')}` : '',
+          `## ${m.languages}\n\n${m.languagesText}`,
+          `## ${m.location}\n\n${m.locationText}`,
+          contact,
+        ].filter(Boolean).join('\n\n'),
+      };
+    }
+    case 'teaching': return { title: m.teaching, body: coursesMd(d, l) };
+    case 'services': {
+      const book = inLang(`${origin}/#appointment`, l);
+      return { title: m.services, body: `${servicesMd(origin, d, l)}\n\n## ${m.book}\n\n${m.bookText} [${book}](${book})` };
+    }
     case 'projects': return {
-      title: 'Projects',
-      body: d.projects.map(p => [
-        `## ${en(p.title)}`, en(p.tagline) && `*${en(p.tagline)}*`, en(p.desc),
-        p.highlights.en.length ? p.highlights.en.map(h => `- ${h}`).join('\n') : '',
-        p.tech.length ? `Technology: ${p.tech.join(', ')}` : '',
-        https(p.live) ? `Live site: [${p.live}](${p.live})` : '',
-      ].filter(Boolean).join('\n\n')).join('\n\n') || 'Projects are listed on the website.',
+      title: m.projects,
+      body: d.projects.map(p => {
+        const highlights = txs(p.highlights, l);
+        return [
+          `## ${tx(p.title, l)}`, tx(p.tagline, l) && `*${tx(p.tagline, l)}*`, tx(p.desc, l),
+          highlights.length ? highlights.map(h => `- ${h}`).join('\n') : '',
+          p.tech.length ? `${m.tech}: ${p.tech.join(', ')}` : '',
+          https(p.live) ? `${m.live}: [${p.live}](${p.live})` : '',
+        ].filter(Boolean).join('\n\n');
+      }).join('\n\n') || m.noProjects,
     };
     case 'media': {
-      const m = d.content.media;
+      const md = d.content.media;
       return {
-        title: 'Quran recitations, Salah teaching and class videos',
-        body: [en(m.text), ...m.categories.map(c => {
-          const items = m.items.filter(i => i.category === c.id);
-          return items.length ? `## ${en(c.name)}\n\n${items.map(i => `- ${https(i.url) ? `[${en(i.title)}](${i.url})` : en(i.title)}${i.duration ? ` (${i.duration})` : ''}: ${en(i.desc)}`).join('\n')}` : '';
+        title: m.media,
+        body: [tx(md.text, l), ...md.categories.map(c => {
+          const items = md.items.filter(i => i.category === c.id);
+          return items.length ? `## ${tx(c.name, l)}\n\n${items.map(i => `- ${https(i.url) ? `[${tx(i.title, l)}](${i.url})` : tx(i.title, l)}${i.duration ? ` (${i.duration})` : ''}: ${tx(i.desc, l)}`).join('\n')}` : '';
         })].filter(Boolean).join('\n\n'),
       };
     }
-    case 'contact': return {
-      title: `Contact ${NAME}`,
-      body: `Reach Al Amin for Quran classes, websites, AI automation or IT help. Replies in English, Bangla or Arabic.\n\n${contactLines(origin, s, d.sameAs).join('\n')}\n\n## Hours\n\nBangladesh time (UTC+6). Online sessions by appointment.`,
-    };
-    case 'privacy': return { title: 'Privacy policy', body: `Last updated: ${UPDATED}\n\n${legalMd(privacySections({ ga: isGaId(s.gaId) }))}\n\n## Contact\n\n${contactLines(origin, s, []).join('\n')}` };
-    case 'terms': return { title: 'Terms & conditions', body: `Last updated: ${UPDATED}\n\n${legalMd(TERMS)}\n\n## Contact\n\n${contactLines(origin, s, []).join('\n')}` };
+    case 'contact': return { title: m.contactTitle, body: `${m.contactText}\n\n${contactLines(origin, s, d.sameAs, l).join('\n')}\n\n## ${m.hours}\n\n${m.hoursText}` };
+    case 'privacy': return { title: m.privacy, body: `${m.updated}\n\n${legalMd(privacySections({ ga: isGaId(s.gaId) }), l)}\n\n## ${m.contact}\n\n${contactLines(origin, s, [], l).join('\n')}` };
+    case 'terms': return { title: m.terms, body: `${m.updated}\n\n${legalMd(TERMS, l)}\n\n## ${m.contact}\n\n${contactLines(origin, s, [], l).join('\n')}` };
   }
 };
 

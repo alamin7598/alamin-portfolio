@@ -136,6 +136,12 @@
   ],
   "redirects": [
     {
+      "source": "/:path(.*)",
+      "has": [{ "type": "host", "value": "www\\.(?<host>[a-z0-9.-]+)" }],
+      "destination": "https://:host/:path",
+      "permanent": true
+    },
+    {
       "source": "/blog/",
       "destination": "/blog",
       "permanent": true
