@@ -121,16 +121,20 @@ export const inviteGuest = async (b: Booking, i: Integrations) => {
   } catch (e: any) { console.error('inviteGuest failed:', e?.message); }
 };
 
-export const deleteMeeting = async (m: Booking['meeting'], i: Integrations) => {
+/** Removes the calendar event / Zoom meeting. true when it is gone (or there was none to remove). */
+export const deleteMeeting = async (m: Booking['meeting'], i: Integrations): Promise<boolean> => {
   try {
     if (m.provider === 'google_meet' && m.externalId && i.google?.refreshToken) {
       const token = await googleToken(i.google);
-      await f(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(m.externalId)}?sendUpdates=all`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const r = await f(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(m.externalId)}?sendUpdates=all`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error(`Google Calendar ${r.status}`); // already gone counts as removed
     } else if (m.provider === 'zoom' && m.externalId && i.zoom) {
       const token = await zoomToken(i.zoom);
-      await f(`https://api.zoom.us/v2/meetings/${encodeURIComponent(m.externalId)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const r = await f(`https://api.zoom.us/v2/meetings/${encodeURIComponent(m.externalId)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok && r.status !== 404) throw new Error(`Zoom ${r.status}`);
     }
-  } catch (e: any) { console.error('deleteMeeting failed:', e?.message); }
+    return true;
+  } catch (e: any) { console.error('deleteMeeting failed:', e?.message); return false; }
 };
 
 /** Used by the dashboard "Test connection" buttons. */

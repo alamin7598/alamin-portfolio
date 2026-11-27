@@ -159,7 +159,7 @@ export const articlePage = (html: string, origin: string, post: BlogPost, d: Age
   const order = [pl, ...langs.filter(l => l !== pl)].filter(has);
   const inner = `${navHtmlIn(lang)}<nav aria-label="Breadcrumb"><a href="${esc(withLang('/', lang))}" style="color:#f0abfc">${esc(BLOG_UI[lang].home)}</a> › <a href="${esc(withLang('/blog', lang))}" style="color:#f0abfc">${esc(BLOG_UI[lang].blog)}</a></nav>
 <article><h1>${esc(title)}</h1>${order.map(l => `<section lang="${l}"${DIR(l)}><h2>${esc(post.title[l] || title)}</h2>${post.excerpt[l] ? `<p><em>${esc(post.excerpt[l])}</em></p>` : ''}${renderMarkdown(post.body[l])}</section>`).join('<hr />')}</article>${contactHtml(d, lang)}`;
-  return withBody(withHead(html, { title: `${title} | ${lang === 'en' ? 'Al Amin' : lang === 'bn' ? 'আল আমিন' : 'الأمين'}`, description, url, image, type: 'article', extra, lang }), inner);
+  return withBody(withHead(html, { title: `${title} | ${pl === 'en' ? 'Al Amin' : pl === 'bn' ? 'আল আমিন' : 'الأمين'}`, description, url, image, type: 'article', extra, lang }), inner);
 };
 
 export const archivePage = (html: string, origin: string, posts: PostSummary[], category = '', d?: AgentData, lang: PageLang = 'en') => {

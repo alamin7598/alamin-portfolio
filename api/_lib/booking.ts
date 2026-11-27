@@ -169,7 +169,10 @@ export const listBookings = async (): Promise<Booking[]> => {
       }).catch(() => null);
       if (!saved) continue;
       Object.assign(b, saved);
-      await deleteMeeting(meeting, integrations);
+      // Removing it failed (Google/Zoom down): put the id back, so the next look at the list tries again.
+      if (!(await deleteMeeting(meeting, integrations))) {
+        await mutateBooking(b.id, cur => (cur.meeting.externalId ? cur : { ...cur, meeting: { ...cur.meeting, externalId: meeting.externalId } })).catch(() => null);
+      }
     }
   }
   return out.sort((a, b) => b.start.localeCompare(a.start));

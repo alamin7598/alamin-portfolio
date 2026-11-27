@@ -79,7 +79,9 @@ const postgresStore = async (): Promise<SqlStore> => {
   const ca = (process.env.DATABASE_CA_CERT || '').replace(/\\n/g, '\n').trim();
   const verify = !!ca || /sslmode=verify-full/.test(u);
   if (!local && !verify && !/sslmode=disable/.test(u)) console.warn('Postgres: TLS certificate not verified. Set DATABASE_CA_CERT to verify it.');
-  const pool = new pg.Pool({ connectionString: u.replace(/([?&])sslmode=[^&]*&?/, '$1').replace(/[?&]$/, ''), max: 3, ssl: local || /sslmode=disable/.test(u) ? false : verify ? { rejectUnauthorized: true, ...(ca ? { ca } : {}) } : { rejectUnauthorized: false } });
+  // pg's own sslmode handling would override the ssl option below, so the parameter is removed (all of them).
+  const plain = (() => { try { const x = new URL(u); x.searchParams.delete('sslmode'); return x.toString(); } catch { return u; } })();
+  const pool = new pg.Pool({ connectionString: plain, max: 3, ssl: local || /sslmode=disable/.test(u) ? false : verify ? { rejectUnauthorized: true, ...(ca ? { ca } : {}) } : { rejectUnauthorized: false } });
   await closeOnFailure(pool, () => pool.query(`CREATE SCHEMA IF NOT EXISTS portfolio;
     CREATE TABLE IF NOT EXISTS portfolio.documents (
       path TEXT PRIMARY KEY,
