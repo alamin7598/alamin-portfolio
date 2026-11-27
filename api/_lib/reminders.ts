@@ -234,7 +234,11 @@ const ownerDigest = async (cfg: BillingConfig, index: Awaited<ReturnType<typeof 
   for (const s of open) {
     const left = daysBetween(day, s.dueDate!);
     if (left > window) continue;
-    const d = await loadDoc(s.id).catch(() => null);
+    // A deleted invoice (404) is skipped. Any other read error: send no summary now (an incomplete one would be
+    // marked delivered); 'failed' keeps the day open, so a later run builds the full summary.
+    let readFailed = false;
+    const d = await io.loadDoc(s.id).catch(e => { if (!(e instanceof HttpError && e.status === 404)) readFailed = true; return null; });
+    if (readFailed) return 'failed';
     if (!d) continue;
     const cur = currencyOf(s.currency, cfg.currencies);
     const bal = money(s.total - s.paid, cur);
