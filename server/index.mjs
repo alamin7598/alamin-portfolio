@@ -51,15 +51,27 @@ const compile = (src) => {
 // before encoding it into the destination, or it would be encoded twice and never match.
 const decode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 const fill = (dest, groups) => dest.replace(/:([a-zA-Z_]\w*)/g, (_, n) => encodeURIComponent(decode(groups?.[n] ?? '')));
-/** Vercel "has" conditions (only header ones are used here): the value is a regular expression. */
-const hasOk = (req, has) => (has || []).every((h) => {
-  if (h.type !== 'header') return false;
-  const v = req.headers[String(h.key).toLowerCase()];
-  if (v === undefined) return false;
-  return h.value === undefined || new RegExp(`^${h.value}$`, 'i').test(String(v));
-});
+/**
+ * Vercel "has" conditions on a header or the host: the value is a regular expression and its named groups
+ * ("www\\.(?<host>[a-z0-9.-]+)" in vercel.json) can be used in the destination like the source's. Returns those groups, or null when a condition fails.
+ * The host is the request's own Host header, never X-Forwarded-Host: anyone can send that one, and a cached
+ * redirect built from it would send other visitors to a stranger's site.
+ */
+const hasGroups = (req, has) => {
+  const groups = {};
+  for (const h of has || []) {
+    const v = h.type === 'host' ? String(req.headers.host || '').trim().replace(/:\d+$/, '')
+      : h.type === 'header' ? req.headers[String(h.key).toLowerCase()] : undefined;
+    if (v === undefined || v === '') return null;
+    if (h.value === undefined) continue;
+    const m = new RegExp(`^${h.value}$`, 'i').exec(String(v));
+    if (!m) return null;
+    Object.assign(groups, m.groups);
+  }
+  return groups;
+};
 const rewrites = (vercel.rewrites || []).map((r) => ({ re: compile(r.source), dest: r.destination, has: r.has }));
-const redirects = (vercel.redirects || []).map((r) => ({ re: compile(r.source), dest: r.destination, code: r.permanent ? 308 : 307 }));
+const redirects = (vercel.redirects || []).map((r) => ({ re: compile(r.source), dest: r.destination, has: r.has, code: r.permanent ? 308 : 307 }));
 const headerRules = (vercel.headers || []).map((r) => ({ re: compile(r.source), headers: r.headers }));
 
 /* ---------- API handlers ---------- */
@@ -137,7 +149,10 @@ const server = http.createServer(async (req, res) => {
 
     for (const r of redirects) {
       const m = r.re.exec(pathname);
-      if (m) { res.statusCode = r.code; res.setHeader('Location', fill(r.dest, m.groups) + url.search); res.end(); return; }
+      const g = m && hasGroups(req, r.has);
+      if (!g) continue;
+      // A captured path keeps its slashes (/:path(.*) → /blog/some-post)
+      res.statusCode = r.code; res.setHeader('Location', fill(r.dest, { ...m.groups, ...g }).replace(/%2F/gi, '/') + url.search); res.end(); return;
     }
 
     // Response headers from vercel.json (Link, Vary …), matched on the address the visitor asked for
@@ -150,7 +165,7 @@ const server = http.createServer(async (req, res) => {
     let query = Object.fromEntries(url.searchParams.entries());
     for (const r of rewrites) {
       const m = r.re.exec(pathname);
-      if (!m || !hasOk(req, r.has)) continue;
+      if (!m || !hasGroups(req, r.has)) continue;
       const dest = new URL(fill(r.dest, m.groups), 'http://localhost');
       pathname = dest.pathname;
       query = { ...query, ...Object.fromEntries(dest.searchParams.entries()) };

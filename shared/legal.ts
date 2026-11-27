@@ -7,6 +7,8 @@ export type Section = { h: [string, string]; p: [string[], string[]]; ar?: { h: 
 export type LegalKind = 'terms' | 'privacy';
 
 export const UPDATED = '26 November 2026';
+/** The same date for machines (sitemap lastmod of /privacy and /terms). Change it together with UPDATED. */
+export const UPDATED_ISO = '2026-11-26';
 export const UPDATED_BN = '২৬ নভেম্বর ২০২৬';
 export const UPDATED_AR = '26 نوفمبر 2026';
 
