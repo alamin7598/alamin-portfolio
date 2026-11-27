@@ -131,6 +131,38 @@ export type BillingDoc = {
   createdAt: string;
   updatedAt: string;
   issuedAt?: string;
+  /** Automatic reminders already sent for this document (see api/_lib/reminders.ts). */
+  reminders?: ReminderLog[];
+  /** The owner paused automatic reminders for this document. */
+  remindersOff?: boolean;
+};
+
+/** One automatic reminder. `key` makes each reminder go out once (e.g. "before:2026-12-01", "overdue:2026-12-01:2"). */
+export type ReminderLog = { key: string; kind: 'before_due' | 'due' | 'overdue' | 'renewal'; at: string; to: string; ok: boolean; note?: string; /** Nonce of the run that claimed it. */ id?: string; /** Claimed, send not yet confirmed. */ pending?: boolean };
+
+/** When automatic reminders go out. Emails need the email service (Resend) set up in the dashboard. */
+export type ReminderSettings = {
+  /** Master switch for emails to clients. The owner's daily summary has its own switch. */
+  enabled: boolean;
+  /** Days before an invoice's due date (0 = no early reminder). */
+  beforeDue: number;
+  /** On the due date itself. */
+  onDue: boolean;
+  /** After the due date, every N days (0 = never)… */
+  overdueEvery: number;
+  /** …at most this many times. */
+  overdueMax: number;
+  /** Days before a renewal date (domains, hosting), ascending, e.g. [7, 30]. */
+  renewalDays: number[];
+  /** Also email the client about their renewal (the owner always sees it in the summary). */
+  renewalToClient: boolean;
+  /** A daily email to the owner when something needs attention. */
+  ownerDigest: boolean;
+  ownerLang: 'bn' | 'en';
+};
+export const DEFAULT_REMINDERS: ReminderSettings = {
+  enabled: true, beforeDue: 3, onDue: true, overdueEvery: 7, overdueMax: 3,
+  renewalDays: [7, 30], renewalToClient: true, ownerDigest: true, ownerLang: 'bn',
 };
 
 /* ------------------------------------------------------------------ currencies & money */
@@ -453,6 +485,7 @@ export type BillingConfig = {
   tax: { rate: number; label: string };
   dueDays: number;
   validDays: number;
+  reminders: ReminderSettings;
 };
 
 export const DEFAULT_BILLING: BillingConfig = {
@@ -488,6 +521,7 @@ export const DEFAULT_BILLING: BillingConfig = {
   tax: { rate: 0, label: 'VAT' },
   dueDays: 7,
   validDays: 15,
+  reminders: DEFAULT_REMINDERS,
 };
 
 /** Saved settings over the defaults (missing parts fall back). */
@@ -507,6 +541,7 @@ export const mergeBilling = (s?: Partial<BillingConfig> | null): BillingConfig =
     termsBn: { ...d.termsBn, ...(s.termsBn || {}) },
     termsAr: { ...d.termsAr, ...(s.termsAr || {}) },
     tax: { ...d.tax, ...(s.tax || {}) },
+    reminders: { ...d.reminders, ...(s.reminders || {}) },
   };
 };
 

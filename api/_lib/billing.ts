@@ -5,8 +5,8 @@ import { loadSiteDoc } from './booking.js';
 import { loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
 import {
-  DEFAULT_BILLING, DEFAULT_CURRENCIES, activePackage, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
-  type BillingConfig, type BillingDoc, type CatalogItem, type Pkg, type Stage, type Currency, type Line, type NumberScope, type Party, type Payment,
+  DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, activePackage, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
+  type BillingConfig, type BillingDoc, type CatalogItem, type Pkg, type Stage, type Currency, type Line, type NumberScope, type Party, type Payment, type ReminderSettings,
 } from '../../shared/billing.js';
 
 /**
@@ -91,6 +91,22 @@ const cleanCatalogItem = (x: any, currencies: Currency[]): CatalogItem | null =>
   };
 };
 
+const cleanReminders = (r: any): ReminderSettings => {
+  const d = DEFAULT_REMINDERS;
+  const days = (Array.isArray(r?.renewalDays) ? r.renewalDays : d.renewalDays).map((x: unknown) => int(x, 1, 120, 0)).filter((x: number) => x > 0);
+  return {
+    enabled: r?.enabled !== false,
+    beforeDue: int(r?.beforeDue, 0, 30, d.beforeDue),
+    onDue: r?.onDue !== false,
+    overdueEvery: int(r?.overdueEvery, 0, 60, d.overdueEvery),
+    overdueMax: int(r?.overdueMax, 0, 10, d.overdueMax),
+    renewalDays: [...new Set(days as number[])].sort((a, b) => a - b).slice(0, 4), // ascending, as reminders.ts reads them
+    renewalToClient: r?.renewalToClient !== false,
+    ownerDigest: r?.ownerDigest !== false,
+    ownerLang: r?.ownerLang === 'en' ? 'en' : 'bn',
+  };
+};
+
 export const saveConfig = async (input: any): Promise<BillingConfig> => {
   const d = DEFAULT_BILLING;
   // Parts the request leaves out keep their current values (only what is sent changes).
@@ -98,7 +114,7 @@ export const saveConfig = async (input: any): Promise<BillingConfig> => {
   const i = input && typeof input === 'object' ? input : {};
   const body = { ...cur, ...i, company: { ...cur.company, ...(i.company || {}) }, fx: { ...cur.fx, ...(i.fx || {}), rates: { ...cur.fx.rates, ...(i.fx?.rates || {}) } },
     prefixes: { ...cur.prefixes, ...(i.prefixes || {}) }, terms: { ...cur.terms, ...(i.terms || {}) }, tax: { ...cur.tax, ...(i.tax || {}) },
-    termsBn: { ...cur.termsBn, ...(i.termsBn || {}) }, termsAr: { ...cur.termsAr, ...(i.termsAr || {}) } };
+    termsBn: { ...cur.termsBn, ...(i.termsBn || {}) }, termsAr: { ...cur.termsAr, ...(i.termsAr || {}) }, reminders: { ...cur.reminders, ...(i.reminders || {}) } };
   const currencies = (Array.isArray(body?.currencies) ? body.currencies : d.currencies).map(cleanCurrency).filter(Boolean).slice(0, 20) as Currency[];
   if (!currencies.some(c => c.code === 'BDT')) currencies.unshift(d.currencies[0]);
   const rates: Record<string, number> = {};
@@ -133,6 +149,7 @@ export const saveConfig = async (input: any): Promise<BillingConfig> => {
     tax: { rate: num(body?.tax?.rate, 0, 50, 0), label: clean(body?.tax?.label, 20) || 'VAT' },
     dueDays: int(body?.dueDays, 0, 365, 7),
     validDays: int(body?.validDays, 0, 365, 15),
+    reminders: cleanReminders(body?.reminders),
   };
   await putDoc(CONFIG, cfg);
   return cfg;
@@ -185,7 +202,7 @@ const summarize = (d: BillingDoc, cfg: BillingConfig): Summary => {
     id: d.id, kind: d.kind, number: d.number, status: d.status, clientId: d.clientId, clientName: d.client.company || d.client.name,
     currency: d.currency, total: t.total, paid: t.paid, issueDate: d.issueDate, dueDate: d.dueDate,
     title: d.project?.title || d.lines[0]?.title || '', updatedAt: d.updatedAt, receipts: d.payments.length,
-    renewals: d.status === 'void' ? [] : d.lines.filter(l => l.renewsOn).map(l => ({ title: l.title, date: l.renewsOn! })),
+    renewals: d.status === 'void' ? [] : d.lines.filter(l => l.renewsOn && lineIncluded(d, l)).map(l => ({ title: l.title, date: l.renewsOn! })),
   };
 };
 
@@ -237,7 +254,7 @@ const createNewDoc = async (d: BillingDoc, cfg?: BillingConfig) => {
  * Change an existing document with compare-and-set: `fn` gets a fresh copy on every attempt and checks
  * its rules again, so two requests at once (two payments, a payment and an edit) never overwrite each other.
  */
-const mutateDoc = async (id: unknown, fn: (d: BillingDoc) => BillingDoc | Promise<BillingDoc>, cfg?: BillingConfig): Promise<BillingDoc> => {
+export const mutateDoc = async (id: unknown, fn: (d: BillingDoc) => BillingDoc | Promise<BillingDoc>, cfg?: BillingConfig): Promise<BillingDoc> => {
   if (!validId(id)) throw new HttpError(400, 'Unknown document', 'bad_id');
   for (let attempt = 0; attempt < 8; attempt++) {
     const cur = await getDocForUpdate<BillingDoc>(docPath(id));
@@ -369,6 +386,8 @@ const buildDoc = (body: any, existing: BillingDoc | null, cfg: BillingConfig, cl
     createdAt: existing?.createdAt || now,
     updatedAt: now,
     issuedAt: existing?.issuedAt,
+    reminders: existing?.reminders,
+    remindersOff: existing?.remindersOff,
   };
   if (!draft.lines.length) throw new HttpError(400, 'Add at least one line.', 'no_lines');
   const t = computeTotals(draft, cfg.currencies);
@@ -424,7 +443,7 @@ export const convertQuotation = async (id: unknown): Promise<BillingDoc> => {
     project: { ...q.project, ref: q.project?.ref || q.number || undefined, title: q.project?.title ? `${q.project.title}${pkg ? ` · ${pkg.name}` : ''}` : pkg?.name },
     token: randomBytes(18).toString('base64url'), quotationId: q.id, convertedInvoiceId: undefined,
     terms: cfg.terms.invoice || q.terms,
-    createdAt: now, updatedAt: now, issuedAt: undefined,
+    createdAt: now, updatedAt: now, issuedAt: undefined, reminders: undefined, remindersOff: undefined,
   };
   return createNewDoc(inv, cfg);
 };
@@ -435,6 +454,7 @@ export const duplicateDoc = async (id: unknown): Promise<BillingDoc> => {
   return createNewDoc({
     ...src, id: newId(), number: null, status: 'draft', issueDate: null, dueDate: null, payments: [], token: randomBytes(18).toString('base64url'),
     quotationId: undefined, convertedInvoiceId: undefined, voidReason: undefined, createdAt: now, updatedAt: now, issuedAt: undefined,
+    reminders: undefined, remindersOff: undefined,
     lines: src.lines.map(l => ({ ...l, id: newId() })),
   });
 };
@@ -578,7 +598,7 @@ export const verifyDocument = async (number: unknown, amount: unknown) => {
 
 /* ------------------------------------------------------------------ emails (in the document's language) */
 
-const escHtml = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+export const escHtml = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 /** Link that opens this receipt on the client's page (with its own PDF download). */
 export const receiptLink = (origin: string, d: BillingDoc, paymentId: string) => `${origin}/i/${d.id}.${d.token}?r=${encodeURIComponent(paymentId)}`;
@@ -617,10 +637,10 @@ const ML: Record<string, Record<Lang, string>> = {
   rest: { en: 'The remaining amount can be paid with the Bangla QR on the invoice.', bn: 'বাকি টাকা ইনভয়েসের বাংলা QR দিয়ে পরিশোধ করা যাবে।', ar: 'يمكن دفع المبلغ المتبقي عبر رمز QR في الفاتورة.' },
 };
 const langOf = (d: BillingDoc): Lang => (d.alt === 'bn' ? 'bn' : d.alt === 'ar' ? 'ar' : 'en');
-const bnNum = (s: string) => s.replace(/\d/g, x => '০১২৩৪৫৬৭৮৯'[Number(x)]);
+export const bnNum = (s: string) => s.replace(/\d/g, x => '০১২৩৪৫৬৭৮৯'[Number(x)]);
 
 /** The shared email frame: brand header, a table of facts, one button. */
-const mailFrame = (cfg: BillingConfig, lang: Lang, title: string, intro: string, rows: [string, string, boolean?][], button: [string, string], foot: string, badge?: [string, boolean]) => {
+export const mailFrame = (cfg: BillingConfig, lang: Lang, title: string, intro: string, rows: [string, string, boolean?][], button: [string, string], foot: string, badge?: [string, boolean]) => {
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
   const font = lang === 'bn' ? "'Hind Siliguri',Arial,sans-serif" : lang === 'ar' ? "'Noto Kufi Arabic',Tahoma,Arial,sans-serif" : 'Arial,Helvetica,sans-serif';
   const name = lang === 'bn' ? cfg.company.nameAlt || cfg.company.name : lang === 'ar' ? cfg.company.nameAr || cfg.company.name : cfg.company.name;

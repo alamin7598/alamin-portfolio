@@ -2,9 +2,13 @@ import { clientIp, handle, HttpError, json, origin, readBody, type Req, type Res
 import { isConfigured } from './_lib/store.js';
 import { requireAdmin } from './_lib/auth.js';
 import {
-  acceptQuotation, addPayment, convertQuotation, emailDocument, emailReceipt, deleteClient, deleteDraft, duplicateDoc, issueDoc, listClients, listIndex, loadConfig, loadDoc,
+  acceptQuotation, addPayment, mutateDoc, convertQuotation, emailDocument, emailReceipt, deleteClient, deleteDraft, duplicateDoc, issueDoc, listClients, listIndex, loadConfig, loadDoc,
   publicView, removePayment, saveClient, saveConfig, saveDoc, setQuotationStatus, verifyDocument, voidDoc,
 } from './_lib/billing.js';
+import { isLiveHost, liveOrigin, maybeRunDaily, reminderStatus, runReminders } from './_lib/reminders.js';
+import { safeEqual } from './_lib/auth.js';
+
+const hostOf = (req: Req) => String(req.headers['x-forwarded-host'] || req.headers.host || '');
 
 // small in-memory throttle (per warm instance) for the public endpoints
 const hits = new Map<string, number[]>();
@@ -38,6 +42,16 @@ export default handle(async (req: Req, res: Res) => {
     return json(res, 200, await acceptQuotation(await readBody(req, 20_000), origin(req)));
   }
 
+  if (action === 'run_reminders') {
+    // For a cron job (Hostinger hPanel → Cron Jobs, or any scheduler): Authorization: Bearer <CRON_SECRET>.
+    const secret = String(process.env.CRON_SECRET || '');
+    const given = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+    if (!secret || secret.length < 16 || !safeEqual(given, secret)) throw new HttpError(401, 'Unauthorized', 'unauthorized');
+    if (!isLiveHost(hostOf(req))) throw new HttpError(409, 'Reminders run only on the live address (SITE_URL).', 'not_live');
+    const r = await runReminders({ origin: liveOrigin() });
+    return json(res, 200, { day: r.day, sent: r.sent.filter(x => x.ok).length, failed: r.sent.filter(x => !x.ok).length, digest: r.digest });
+  }
+
   await requireAdmin(req);
   const body = get ? {} : await readBody(req);
   switch (action) {
@@ -46,7 +60,15 @@ export default handle(async (req: Req, res: Res) => {
     case 'clients': if (get) return json(res, 200, { clients: await listClients() }); break;
     case 'client_save': if (!get) return json(res, 200, { client: await saveClient(body?.client) }); break;
     case 'client_delete': if (!get) { await deleteClient(String(body?.id || '')); return json(res, 200, { ok: true }); } break;
-    case 'list': if (get) return json(res, 200, { docs: await listIndex() }); break;
+    case 'list': if (get) { maybeRunDaily(hostOf(req)); return json(res, 200, { docs: await listIndex() }); } break;
+    case 'reminders_status': if (get) return json(res, 200, { status: await reminderStatus(), live: isLiveHost(hostOf(req)), cron: String(process.env.CRON_SECRET || '').length >= 16 }); break;
+    case 'reminders_run': if (!get) {
+      const dryRun = body?.dryRun !== false;
+      // Real sends only from the live address, so a preview or a test copy never emails a client
+      if (!dryRun && !isLiveHost(hostOf(req))) throw new HttpError(409, 'Reminders run only on the live address (SITE_URL).', 'not_live');
+      return json(res, 200, { result: await runReminders({ origin: dryRun ? origin(req) : liveOrigin(), dryRun }) });
+    } break;
+    case 'reminders_pause': if (!get) return json(res, 200, { doc: await mutateDoc(body?.id, d => { d.remindersOff = body?.off === true || undefined; return d; }) }); break;
     case 'get': if (get) return json(res, 200, { doc: await loadDoc(req.query.id) }); break;
     case 'save': if (!get) return json(res, 200, { doc: await saveDoc(body?.doc) }); break;
     case 'issue': if (!get) return json(res, 200, { doc: await issueDoc(body?.id) }); break;

@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Ban, Check, Copy, CopyPlus, FileText, Link2, Loader2, Mail, MessageCircle, Pencil, Printer, Receipt, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Ban, BellRing, Check, Copy, CopyPlus, FileText, Link2, Loader2, Mail, MessageCircle, Pencil, Printer, Receipt, Trash2, X } from 'lucide-react';
 import { activePackage, computeTotals, docLang, money, stagePlan, waNumber, type BillingConfig, type BillingDoc, type Payment } from '../../../shared/billing';
 import { DocumentA4 } from '../../billing/DocumentA4';
 import { usePrint } from '../../billing/print';
 import { FitA4 } from '../../billing/PublicDoc';
 import { useT } from '../i18n';
-import { Card, Field, Pill, btnGhost, btnPrimary, input } from '../ui';
+import { Card, Field, Pill, Toggle, btnGhost, btnPrimary, input } from '../ui';
 import { MoneyInput, STATUS_LABEL, billingApi, curOf, fmtDate, isOverdue, publicLink, today, type Flash } from './shared';
 
 export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
@@ -209,6 +209,23 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
                   {tot.paid > 0 && <button className={btnGhost} onClick={() => setPay({ amount: undefined, method: cfg.methods.find(m => m.active)?.label || 'Bank transfer', reference: '', date: today(), note: '', refund: true, notify: true })}>{t('Refund')}</button>}
                 </div>
               ) : null)}
+            </Card>
+          )}
+
+          {d.kind === 'invoice' && d.status !== 'draft' && d.status !== 'void' && (
+            <Card title={<span className="flex items-center gap-2"><BellRing size={15} className="text-fuchsia-500" />{t('Automatic reminders')}</span>}
+              hint={!d.client.email ? t('This client has no email, so reminders cannot go out. They appear in your daily summary with a WhatsApp button.') : undefined}>
+              <Toggle checked={!d.remindersOff} onChange={on => act('rem', () => call('reminders_pause', { id: d.id, off: !on }), on ? t('Reminders on for this invoice.') : t('Reminders paused for this invoice.'))}>{t('Send automatic reminders for this invoice')}</Toggle>
+              {(d.reminders || []).length > 0 ? (
+                <ul className="mt-3 divide-y divide-a-line text-sm">
+                  {[...(d.reminders || [])].reverse().map(x => (
+                    <li key={x.key + x.at} className="flex flex-wrap justify-between gap-2 py-1.5">
+                      <span className="text-a-ink">{({ before_due: t('Before the due date'), due: t('Due today'), overdue: t('Overdue'), renewal: t('Renewal') } as Record<string, string>)[x.kind]}</span>
+                      <span className={x.ok ? 'text-a-muted' : 'text-rose-400'}>{fmtDate(x.at.slice(0, 10))} · {x.to}{x.pending ? ` … ${t('not confirmed yet')}` : x.ok ? ' ✓' : ` ✗ ${t('not sent, will retry')}`}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-2 text-xs text-a-muted">{t('No reminder sent yet.')}</p>}
             </Card>
           )}
 
