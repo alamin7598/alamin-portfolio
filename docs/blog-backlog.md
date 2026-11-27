@@ -1,6 +1,6 @@
 # Blog posts to rewrite (lost with the old Vercel Blob)
 
-**Status (27 Nov 2026):** all 26 are rewritten in English, Bangla and Arabic in `docs/blog-posts/<slug>.json`
+**Status (27 Nov 2026):** done — all 26 were sent to the live blog as drafts (`docs/blog-posts/published-portfolio.alamin.us.log`); the owner reviews and publishes them in Dashboard → Publishing → Blog. All 26 are rewritten in English, Bangla and Arabic in `docs/blog-posts/<slug>.json`
 (references checked, Quran and hadith verified with the Quran/hadith tools, covers in `public/blog/covers`).
 Send them as drafts with `BLOG_API_KEY=… node scripts/publish-blog-posts.mjs` (the key is from Dashboard → Publishing → Blog →
 Automatic posting). The script logs what it sent in `docs/blog-posts/published-<host>.log`, so a second run skips them.

@@ -5,6 +5,8 @@
 //   BLOG_API_KEY=… node scripts/publish-blog-posts.mjs [--site https://portfolio.alamin.us] [--only slug,slug] [--dry]
 //
 // The key comes from Dashboard → Publishing → Blog → Automatic posting → Create key. It is never printed or saved.
+// In a Claude cloud session the key is a network secret added by the proxy: leave BLOG_API_KEY unset and run with
+// NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt so Node's fetch goes through that proxy.
 import { readFileSync, readdirSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 
