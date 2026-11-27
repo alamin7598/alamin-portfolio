@@ -152,7 +152,7 @@ export type ReminderSettings = {
   overdueEvery: number;
   /** …at most this many times. */
   overdueMax: number;
-  /** Days before a renewal date (domains, hosting), e.g. [30, 7]. */
+  /** Days before a renewal date (domains, hosting), ascending, e.g. [7, 30]. */
   renewalDays: number[];
   /** Also email the client about their renewal (the owner always sees it in the summary). */
   renewalToClient: boolean;
@@ -162,7 +162,7 @@ export type ReminderSettings = {
 };
 export const DEFAULT_REMINDERS: ReminderSettings = {
   enabled: true, beforeDue: 3, onDue: true, overdueEvery: 7, overdueMax: 3,
-  renewalDays: [30, 7], renewalToClient: true, ownerDigest: true, ownerLang: 'bn',
+  renewalDays: [7, 30], renewalToClient: true, ownerDigest: true, ownerLang: 'bn',
 };
 
 /* ------------------------------------------------------------------ currencies & money */

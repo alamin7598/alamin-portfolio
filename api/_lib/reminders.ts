@@ -103,7 +103,7 @@ const plan = (d: BillingDoc, cfg: BillingConfig, day: string, tz: string) => {
       if (!l.renewsOn) continue;
       const left = daysBetween(day, l.renewsOn);
       // The nearest threshold reached (e.g. 7 days, not 30, when the run catches up late)
-      const th = [...r.renewalDays].sort((a, b) => a - b).find(x => left >= 0 && left <= x);
+      const th = [...r.renewalDays].sort((a, b) => a - b).find(x => left >= 0 && left <= x); // the smallest window reached (stored ascending; sorted again for older saved settings)
       if (th && !has(`renew:${l.id}:${l.renewsOn}:${th}`)) out.push({ kind: 'renewal', key: `renew:${l.id}:${l.renewsOn}:${th}`, item: { title: l.title, date: l.renewsOn } });
     }
   }
@@ -127,6 +127,7 @@ export const runReminders = async (opts: { origin: string; dryRun?: boolean; now
   if (cfg.reminders.enabled && emailReady) {
     for (const s of candidates) {
       const d = await loadDoc(s.id).catch(() => null);
+      // Client reminders go by email only. Clients without one are listed in the owner's summary with a WhatsApp link instead.
       if (!d || d.remindersOff || !d.client.email) continue;
       for (const p of plan(d, cfg, day, tz)) {
         const item: RunItem = { docId: d.id, number: d.number || '', client: d.client.company || d.client.name, kind: p.kind, to: d.client.email, ok: true };
@@ -153,7 +154,7 @@ export const runReminders = async (opts: { origin: string; dryRun?: boolean; now
   }
 
   result.digest = await ownerDigest(cfg, index, day, result, opts, emailReady, integrations);
-  if (!opts.dryRun) await saveState(s => ({ ...s, lastRunAt: new Date().toISOString(), last: { sent: result.sent.filter(x => x.ok).length, failed: result.sent.filter(x => !x.ok).length, digest: result.digest } }));
+  if (!opts.dryRun) await saveState(s => ({ ...s, lastRunAt: new Date(opts.now ?? Date.now()).toISOString(), last: { sent: result.sent.filter(x => x.ok).length, failed: result.sent.filter(x => !x.ok).length, digest: result.digest } }));
   return result;
 };
 
@@ -195,7 +196,8 @@ const ownerDigest = async (cfg: BillingConfig, index: Awaited<ReturnType<typeof 
   const L = r.ownerLang;
   const tx = (k: string, v: Record<string, string> = {}) => fill(O[k][L], v);
   const window = Math.max(r.beforeDue, 3);
-  const renewWindow = Math.max(...r.renewalDays, 7);
+  // The owner always sees renewals of the next 7 days (or the longest reminder window), even with client renewal emails off.
+  const renewWindow = r.renewalDays.length ? Math.max(...r.renewalDays, 7) : 7;
   const lines: { section: string; html: string }[] = [];
   const open = index.filter(s => s.kind === 'invoice' && (s.status === 'issued' || s.status === 'partially_paid') && s.total - s.paid > 0 && s.dueDate);
   for (const s of open) {
@@ -260,6 +262,8 @@ const saveState = async (fn: (s: State) => State) => {
 
 export const reminderStatus = async () => ((await getDoc<State>(STATE))?.data || {}) as State;
 
+// Per-process throttle only (it starts again after a restart or a serverless cold start); the stored `lastDay`
+// below is what keeps it to one run a day, so a lost throttle costs at most a cached read.
 let lastCheck = 0;
 /**
  * The fallback when no cron job is set up: the first request to the live site after 9:00 (owner's time)

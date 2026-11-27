@@ -100,7 +100,7 @@ const cleanReminders = (r: any): ReminderSettings => {
     onDue: r?.onDue !== false,
     overdueEvery: int(r?.overdueEvery, 0, 60, d.overdueEvery),
     overdueMax: int(r?.overdueMax, 0, 10, d.overdueMax),
-    renewalDays: [...new Set(days as number[])].sort((a, b) => b - a).slice(0, 4),
+    renewalDays: [...new Set(days as number[])].sort((a, b) => a - b).slice(0, 4), // ascending, as reminders.ts reads them
     renewalToClient: r?.renewalToClient !== false,
     ownerDigest: r?.ownerDigest !== false,
     ownerLang: r?.ownerLang === 'en' ? 'en' : 'bn',
