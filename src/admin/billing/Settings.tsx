@@ -92,6 +92,10 @@ const RemindersCard = ({ c, set, saveBtn, flash }: { c: BillingConfig; set: (p: 
   const t = useT();
   const r: ReminderSettings = { ...DEFAULT_REMINDERS, ...(c.reminders || {}) };
   const setR = (p: Partial<ReminderSettings>) => set({ reminders: { ...r, ...p } });
+  // The list is typed as text ("7, 30"): keep what is typed, store the parsed numbers, tidy the text on blur.
+  const parseDays = (txt: string) => [...new Set(txt.split(/[^\d]+/).map(x => Math.round(Number(x))).filter(x => x > 0 && x <= 120))].sort((a, b) => a - b).slice(0, 4);
+  const [daysText, setDaysTextRaw] = useState(() => r.renewalDays.join(', '));
+  const setDaysText = (txt: string) => { setDaysTextRaw(txt); setR({ renewalDays: parseDays(txt) }); };
   const [st, setSt] = useState<RemStatus | null>(null);
   const [res, setRes] = useState<RunResult | null>(null);
   const [busy, setBusy] = useState<'' | 'dry' | 'send'>('');
@@ -116,7 +120,7 @@ const RemindersCard = ({ c, set, saveBtn, flash }: { c: BillingConfig; set: (p: 
           <Field label={t('Days before the due date')} hint={t('0 = no early reminder')}><input className={input} inputMode="numeric" value={String(r.beforeDue)} onChange={e => setR({ beforeDue: num(e.target.value, 0, 30) })} /></Field>
           <Field label={t('After the due date, every (days)')} hint={t('0 = no overdue reminders')}><input className={input} inputMode="numeric" value={String(r.overdueEvery)} onChange={e => setR({ overdueEvery: num(e.target.value, 0, 60) })} /></Field>
           <Field label={t('At most (overdue reminders)')}><input className={input} inputMode="numeric" value={String(r.overdueMax)} onChange={e => setR({ overdueMax: num(e.target.value, 0, 10) })} /></Field>
-          <Field label={t('Renewal reminders (days before)')} hint={t('Comma separated, e.g. 30, 7')}><input className={input} value={r.renewalDays.join(', ')} onChange={e => setR({ renewalDays: e.target.value.split(/[,\s]+/).map(x => Math.round(Number(x))).filter(x => x > 0 && x <= 120).slice(0, 4) })} /></Field>
+          <Field label={t('Renewal reminders (days before)')} hint={t('Comma separated, e.g. 30, 7')}><input className={input} inputMode="numeric" value={daysText} onChange={e => setDaysText(e.target.value)} onBlur={() => setDaysText(parseDays(daysText).join(', '))} /></Field>
         </div>
         <div className="flex flex-wrap gap-x-8 gap-y-3">
           <Toggle checked={r.onDue} onChange={onDue => setR({ onDue })}>{t('Also on the due date')}</Toggle>

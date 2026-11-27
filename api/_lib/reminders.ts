@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { createDoc, getDoc, getDocForUpdate, putDoc, ConflictError } from './store.js';
 import { loadSiteDoc, normalizeSettings } from './booking.js';
 import { isTestCopy, loadIntegrations } from './integrations.js';
@@ -16,6 +17,8 @@ import { computeTotals, currencyOf, money, waNumber, type BillingConfig, type Bi
  */
 
 const STATE = 'billing/reminders-state.json';
+/** The writes and the mail sender, behind one object so a test can make them fail. */
+export const io = { mutateDoc, sendMail };
 const DAY = 86_400_000;
 type Lang = 'en' | 'bn' | 'ar';
 export type RunItem = { docId: string; number: string; client: string; kind: ReminderLog['kind']; to: string; ok: boolean; note?: string };
@@ -133,20 +136,23 @@ export const runReminders = async (opts: { origin: string; dryRun?: boolean; now
         const item: RunItem = { docId: d.id, number: d.number || '', client: d.client.company || d.client.name, kind: p.kind, to: d.client.email, ok: true };
         if (opts.dryRun) { result.sent.push(item); continue; }
         // Claim first (compare-and-set): a second run at the same moment sees the key and skips it.
-        let claimed = false;
-        await mutateDoc(d.id, cur => {
-          claimed = false; // the callback runs again when the save is retried: decide from this copy only
+        // The claim carries a nonce, and the email goes out only once the stored document shows that nonce,
+        // so a failed write never sends an email that the next run would send again.
+        const nonce = randomBytes(6).toString('hex');
+        const saved = await io.mutateDoc(d.id, cur => {
           if ((cur.reminders || []).some(x => x.key === p.key && x.ok !== false)) return cur;
-          claimed = true;
-          cur.reminders = [...(cur.reminders || []), { key: p.key, kind: p.kind, at: new Date(opts.now ?? Date.now()).toISOString(), to: d.client.email, ok: true }].slice(-40);
+          // Keep every key that can still matter; drop only entries older than any reminder window (2 years).
+          const keep = (cur.reminders || []).filter(x => x.key !== p.key && Date.parse(x.at) > (opts.now ?? Date.now()) - 730 * DAY);
+          cur.reminders = [...keep, { key: p.key, kind: p.kind, at: new Date(opts.now ?? Date.now()).toISOString(), to: d.client.email, ok: true, id: nonce }];
           return cur;
         }, cfg).catch(() => null);
-        if (!claimed) continue;
+        const stored = saved || (await loadDoc(d.id).catch(() => null)); // the write may have landed before a later step failed
+        if (!stored?.reminders?.some(x => x.key === p.key && x.id === nonce)) continue;
         const mail = clientMail(d, cfg, opts.origin, p.kind, p.item);
-        const ok = await sendMail(integrations, d.client.email, mail.subject, mail.html).catch(() => false);
+        const ok = await io.sendMail(integrations, d.client.email, mail.subject, mail.html).catch(() => false);
         if (!ok) {
           // Mark it failed so the next run tries again
-          await mutateDoc(d.id, cur => { cur.reminders = (cur.reminders || []).map(x => (x.key === p.key ? { ...x, ok: false, note: 'send failed' } : x)); return cur; }, cfg).catch(() => null);
+          await io.mutateDoc(d.id, cur => { cur.reminders = (cur.reminders || []).map(x => (x.key === p.key && x.id === nonce ? { ...x, ok: false, note: 'send failed' } : x)); return cur; }, cfg).catch(() => null);
         }
         result.sent.push({ ...item, ok, note: ok ? undefined : 'send failed' });
       }
@@ -232,8 +238,8 @@ const ownerDigest = async (cfg: BillingConfig, index: Awaited<ReturnType<typeof 
   if (!emailReady) return 'failed';
   // Claim the day first, so two runs never send two summaries
   let claimed = false;
-  await saveState(s => { claimed = false; if (s.lastDigestDay === day) return s; claimed = true; return { ...s, lastDigestDay: day }; });
-  if (!claimed) return 'already';
+  const st = await saveState(s => { claimed = false; if (s.lastDigestDay === day) return s; claimed = true; return { ...s, lastDigestDay: day }; }).catch(() => null);
+  if (!st || !claimed) return 'already'; // not claimed, or the claim was not stored: never send without it
   const sections = (['overdue', 'soon', 'renew', 'quotes', 'sent'] as const).map(k => {
     const items = lines.filter(l => l.section === k);
     return items.length ? `<h3 style="margin:18px 0 6px;font-size:15px;color:#3b0764">${escHtml(tx(k))} (${items.length})</h3><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6">${items.map(i => `<li>${i.html}</li>`).join('')}</ul>` : '';
@@ -242,7 +248,7 @@ const ownerDigest = async (cfg: BillingConfig, index: Awaited<ReturnType<typeof 
   <h2 style="margin:0 0 6px">${escHtml(tx('subject'))} · ${escHtml(L === 'bn' ? bnNum(day) : day)}</h2><p style="margin:0">${escHtml(tx('intro'))}</p>
   ${!emailReady || !cfg.reminders.enabled ? `<p style="color:#b45309">${escHtml(tx('emailOff'))}</p>` : ''}${sections}
   <p style="margin-top:20px"><a href="${escHtml(opts.origin)}/#admin">${escHtml(tx('open'))}</a></p></div>`;
-  const ok = await sendMail(integrations, to, `${tx('subject')} · ${day}`, html).catch(() => false);
+  const ok = await io.sendMail(integrations, to, `${tx('subject')} · ${day}`, html).catch(() => false);
   if (!ok) await saveState(s => ({ ...s, lastDigestDay: undefined }));
   return ok ? 'sent' : 'failed';
 };
@@ -280,7 +286,7 @@ export const maybeRunDaily = (host: string) => {
     const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)));
     if (hour < 9) return;
     let claimed = false;
-    await saveState(s => { claimed = false; if (s.lastDay === day) return s; claimed = true; return { ...s, lastDay: day }; });
-    if (claimed) await runReminders({ origin: liveOrigin() });
+    const st = await saveState(s => { claimed = false; if (s.lastDay === day) return s; claimed = true; return { ...s, lastDay: day }; });
+    if (st && claimed) await runReminders({ origin: liveOrigin() });
   })().catch(e => console.error('reminders:', e?.message || e));
 };
