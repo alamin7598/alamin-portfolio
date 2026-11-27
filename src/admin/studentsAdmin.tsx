@@ -3,6 +3,7 @@ import { Loader2, Mail, MessageCircle, Plus, Search, Trash2, X } from 'lucide-re
 import { adminApi } from './api';
 import { Card, Empty, Field, PageHead, Pill, btnGhost, btnPrimary, input } from './ui';
 import { useT, type T, dateLocale } from './i18n';
+import { takeIntent } from './leaveGuard';
 import type { Student, StudentStatus } from '../../shared/appointments';
 
 type Flash = (k: 'ok' | 'err', t: string) => void;
@@ -63,7 +64,7 @@ export const StudentsPage = ({ flash, plans }: { flash: Flash; plans: string[] }
   const [list, setList] = useState<Student[] | null>(null);
   const [tab, setTab] = useState<StudentStatus | 'all'>('all');
   const [q, setQ] = useState('');
-  const [editing, setEditing] = useState<Partial<Student> | null>(null);
+  const [editing, setEditing] = useState<Partial<Student> | null>(() => (takeIntent('new-student') ? blank() : null));
   const load = useCallback(() => adminApi<{ students: Student[] }>('students').then(r => setList(r.students)).catch(e => flash('err', e.message)), [flash]);
   useEffect(() => { load(); }, [load]);
   const count = (s: StudentStatus | 'all') => (list || []).filter(x => s === 'all' || x.status === s).length;

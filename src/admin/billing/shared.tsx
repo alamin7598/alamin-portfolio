@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { dateLocale } from '../i18n';
-import { AdminError } from '../api';
+import { AdminError, uiLang } from '../api';
+import { translate } from '../i18n';
 import { currencyOf, toMajor, toMinor, type BillingConfig, type BillingDoc, type Currency } from '../../../shared/billing';
 import { input } from '../ui';
 
@@ -23,7 +24,14 @@ export const billingApi = async <T = any,>(action: string, body?: unknown, query
     body: post ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new AdminError(j.error || `Request failed (${r.status})`, j.code, r.status);
+  if (!r.ok) {
+    const lang = uiLang();
+    // Server messages arrive in English: show them in the dashboard's language (one carries the currency codes).
+    const rate = /^Add the exchange rate for (.+) \(BDT per 1 unit\)\.$/.exec(j.error || '');
+    const msg = rate ? translate(lang, 'Add the exchange rate for {codes} (BDT per 1 unit).', { codes: rate[1] })
+      : j.error ? translate(lang, j.error) : translate(lang, 'Request failed ({status})', { status: r.status });
+    throw new AdminError(msg, j.code, r.status);
+  }
   return j as T;
 };
 

@@ -88,11 +88,11 @@ export const AdminApp = ({ exit }: { exit: () => void }) => {
       return shell(<>
         <Icon><DatabaseZap size={22} /></Icon>
         <h1 className="font-display text-xl font-bold text-a-ink">{t('Storage is not connected')}</h1>
-        <p className="mt-2 text-sm leading-relaxed text-a-muted">{t('The dashboard keeps its data in a private Vercel Blob store. Create one and connect it to this project, then reload this page.')}</p>
+        <p className="mt-2 text-sm leading-relaxed text-a-muted">{t('The dashboard keeps its data in the storage chosen by DB_DRIVER: a folder on the server, MySQL, Postgres or Vercel Blob. Set it in the host’s environment variables, then restart the app.')}</p>
         <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-sm text-a-ink-2">
-          <li>Vercel → <b>Storage</b> → <b>Create Database</b> → <b>Blob</b></li>
-          <li>{fill(t('Choose {private} access and connect it to {project}'), { private: <b>Private</b>, project: <b>alamin-portfolio</b> })}</li>
-          <li>{fill(t('Redeploy, then open {path} again'), { path: <code className="rounded bg-a-hover px-1">/#admin</code> })}</li>
+          <li>{fill(t('Hostinger: {path} → {vars}: DB_DRIVER = file (or mysql with DATABASE_URL)'), { path: <b>Websites → Node.js</b>, vars: <b>Environment variables</b> })}</li>
+          <li>{fill(t('Vercel: {path}: DB_DRIVER = postgres with DATABASE_URL'), { path: <b>Settings → Environment Variables</b> })}</li>
+          <li>{fill(t('Restart or redeploy, then open {path} again'), { path: <code className="rounded bg-a-hover px-1">/#admin</code> })}</li>
         </ol>
       </>);
     }
