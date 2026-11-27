@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createDoc, getDoc, getDocForUpdate, putDoc, ConflictError } from './store.js';
 import { HttpError } from './http.js';
+import { waitUntil } from '@vercel/functions';
 import { loadSiteDoc, normalizeSettings } from './booking.js';
 import { isTestCopy, loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
@@ -26,7 +27,7 @@ const SENDING_MS = 5 * 60_000;
 type Lang = 'en' | 'bn' | 'ar';
 export type RunItem = { docId: string; number: string; client: string; kind: ReminderLog['kind']; to: string; ok: boolean; note?: string };
 export type RunResult = { day: string; dryRun: boolean; sent: RunItem[]; digest: 'sent' | 'nothing' | 'off' | 'no_email' | 'not_set_up' | 'failed' | 'already' | 'dry'; emailReady: boolean; readErrors: number };
-type State = { lastDay?: string; lastRunAt?: string; lastDigestDay?: string; lastDigestId?: string; last?: { sent: number; failed: number; digest: RunResult['digest'] } };
+type State = { lastDay?: string; /** A run in progress: it holds the day only for RUN_MS, so a run that was stopped part-way is taken over. */ dayClaim?: { day: string; at: number; id: string }; lastRunAt?: string; lastDigestDay?: string; lastDigestId?: string; last?: { sent: number; failed: number; digest: RunResult['digest'] } };
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
 const ownerTz = async () => normalizeSettings((await loadSiteDoc().catch(() => null))?.data.appointments).timezone || 'Asia/Dhaka';
@@ -292,35 +293,48 @@ const saveState = async (fn: (s: State) => State) => {
 
 export const reminderStatus = async () => ((await getDoc<State>(STATE))?.data || {}) as State;
 
-// Per-process throttle only (it starts again after a restart or a serverless cold start); the stored `lastDay`
+// Per-process throttle only (it starts again after a restart or a serverless cold start); the stored day claim
 // below is what keeps it to one run a day, so a lost throttle costs at most a cached read.
 let lastCheck = 0;
+/** How long a run in progress holds the day. A run takes seconds; one stopped part-way (a serverless freeze, a restart) is taken over after this. */
+const RUN_MS = 15 * 60_000;
 /**
  * The fallback when no cron job is set up: the first request to the live site after 9:00 (owner's time)
  * starts the day's run in the background, once a day. Never blocks or fails the request that started it.
+ * On Vercel the run is registered with waitUntil, so the function stays alive until it finishes.
  */
 export const maybeRunDaily = (host: string, test?: { skipThrottle?: boolean; now?: number }) => {
   const now = test?.now ?? Date.now();
   if (!test?.skipThrottle && now - lastCheck < 10 * 60_000) return; // look at most every 10 minutes per server process
   lastCheck = now;
   if (!isLiveHost(host)) return;
-  return (async () => {
+  const task = (async () => {
     const tz = await ownerTz();
     const day = ownerDateOf(now, tz);
     const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)));
     if (hour < 9) return;
+    // Claim the day as "running"; it is marked done only when the run finishes cleanly.
+    const id = randomBytes(6).toString('hex');
     let claimed = false;
-    const st = await saveState(s => { claimed = false; if (s.lastDay === day) return s; claimed = true; return { ...s, lastDay: day }; });
+    const st = await saveState(s => {
+      claimed = false;
+      if (s.lastDay === day || (s.dayClaim?.day === day && now - s.dayClaim.at < RUN_MS)) return s;
+      claimed = true;
+      return { ...s, dayClaim: { day, at: now, id } };
+    });
     if (!st || !claimed) return;
+    const mine = (s: State) => s.dayClaim?.id === id;
+    let done = false;
     try {
       const r = await io.run({ origin: liveOrigin(), now });
-      // A delivery failure (the email service refused or timed out) is retried by a later visit the same day;
-      // reminders already sent are recorded on their documents and never go twice.
-      if ((r?.sent || []).some(x => !x.ok) || r?.readErrors || r?.digest === 'failed') await saveState(s => (s.lastDay === day ? { ...s, lastDay: undefined } : s)).catch(() => null);
-    } catch (e) {
-      // Give the day back, so the next visit tries again instead of skipping the whole day
-      await saveState(s => (s.lastDay === day ? { ...s, lastDay: undefined } : s)).catch(() => null);
-      throw e;
+      // A delivery failure (the email service refused or timed out), a failed claim or a failed read is retried by
+      // a later visit the same day; reminders already sent are recorded on their documents and never go twice.
+      done = !((r?.sent || []).some(x => !x.ok) || r?.readErrors || r?.digest === 'failed');
+    } finally {
+      // Done: mark the day. Otherwise (a failure, or an error thrown): give the day back, so the next visit tries again.
+      await saveState(s => (mine(s) ? { ...s, dayClaim: undefined, ...(done ? { lastDay: day } : {}) } : s)).catch(() => null);
     }
   })().catch(e => console.error('reminders:', e?.message || e));
+  waitUntil(task); // no-op outside Vercel (on Node the process keeps running)
+  return task;
 };
