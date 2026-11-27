@@ -18,12 +18,12 @@ import { computeTotals, currencyOf, lineIncluded, money, waNumber, type BillingC
 
 const STATE = 'billing/reminders-state.json';
 /** The writes and the mail sender, behind one object so a test can make them fail. */
-export const io = { mutateDoc, sendMail, run: (o: Parameters<typeof runReminders>[0]) => runReminders(o) };
+export const io = { mutateDoc, sendMail, run: (o: Parameters<typeof runReminders>[0]) => runReminders(o), saveState: (fn: (s: State) => State) => saveState(fn) };
 const DAY = 86_400_000;
 type Lang = 'en' | 'bn' | 'ar';
 export type RunItem = { docId: string; number: string; client: string; kind: ReminderLog['kind']; to: string; ok: boolean; note?: string };
 export type RunResult = { day: string; dryRun: boolean; sent: RunItem[]; digest: 'sent' | 'nothing' | 'off' | 'no_email' | 'not_set_up' | 'failed' | 'already' | 'dry'; emailReady: boolean };
-type State = { lastDay?: string; lastRunAt?: string; lastDigestDay?: string; last?: { sent: number; failed: number; digest: RunResult['digest'] } };
+type State = { lastDay?: string; lastRunAt?: string; lastDigestDay?: string; lastDigestId?: string; last?: { sent: number; failed: number; digest: RunResult['digest'] } };
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
 const ownerTz = async () => normalizeSettings((await loadSiteDoc().catch(() => null))?.data.appointments).timezone || 'Asia/Dhaka';
@@ -245,9 +245,14 @@ const ownerDigest = async (cfg: BillingConfig, index: Awaited<ReturnType<typeof 
   if (!to) return 'no_email';
   if (!emailReady) return 'not_set_up'; // not a delivery failure: nothing to retry until email is set up
   // Claim the day first, so two runs never send two summaries
+  // The claim carries a nonce. If storing it fails, report 'failed' (the daily fallback then retries) and release
+  // the claim in case the write landed anyway; 'already' means only that another run stored its claim first.
+  const nonce = randomBytes(6).toString('hex');
+  const release = () => io.saveState(s => (s.lastDigestId === nonce ? { ...s, lastDigestDay: undefined, lastDigestId: undefined } : s)).catch(() => null);
   let claimed = false;
-  const st = await saveState(s => { claimed = false; if (s.lastDigestDay === day) return s; claimed = true; return { ...s, lastDigestDay: day }; }).catch(() => null);
-  if (!st || !claimed) return 'already'; // not claimed, or the claim was not stored: never send without it
+  const st = await io.saveState(s => { claimed = false; if (s.lastDigestDay === day) return s; claimed = true; return { ...s, lastDigestDay: day, lastDigestId: nonce }; }).catch(() => null);
+  if (!st) { await release(); return 'failed'; }
+  if (!claimed) return 'already';
   const sections = (['overdue', 'soon', 'renew', 'quotes', 'sent'] as const).map(k => {
     const items = lines.filter(l => l.section === k);
     return items.length ? `<h3 style="margin:18px 0 6px;font-size:15px;color:#3b0764">${escHtml(tx(k))} (${items.length})</h3><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6">${items.map(i => `<li>${i.html}</li>`).join('')}</ul>` : '';
@@ -257,7 +262,7 @@ const ownerDigest = async (cfg: BillingConfig, index: Awaited<ReturnType<typeof 
   ${!emailReady || !cfg.reminders.enabled ? `<p style="color:#b45309">${escHtml(tx('emailOff'))}</p>` : ''}${sections}
   <p style="margin-top:20px"><a href="${escHtml(opts.origin)}/#admin">${escHtml(tx('open'))}</a></p></div>`;
   const ok = await io.sendMail(integrations, to, `${tx('subject')} · ${day}`, html).catch(() => false);
-  if (!ok) await saveState(s => ({ ...s, lastDigestDay: undefined }));
+  if (!ok) await release();
   return ok ? 'sent' : 'failed';
 };
 
