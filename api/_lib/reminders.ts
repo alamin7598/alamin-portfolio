@@ -18,7 +18,7 @@ import { computeTotals, currencyOf, lineIncluded, money, waNumber, type BillingC
 
 const STATE = 'billing/reminders-state.json';
 /** The writes and the mail sender, behind one object so a test can make them fail. */
-export const io = { mutateDoc, sendMail };
+export const io = { mutateDoc, sendMail, run: (o: Parameters<typeof runReminders>[0]) => runReminders(o) };
 const DAY = 86_400_000;
 type Lang = 'en' | 'bn' | 'ar';
 export type RunItem = { docId: string; number: string; client: string; kind: ReminderLog['kind']; to: string; ok: boolean; note?: string };
@@ -277,18 +277,25 @@ let lastCheck = 0;
  * The fallback when no cron job is set up: the first request to the live site after 9:00 (owner's time)
  * starts the day's run in the background, once a day. Never blocks or fails the request that started it.
  */
-export const maybeRunDaily = (host: string) => {
-  if (Date.now() - lastCheck < 10 * 60_000) return; // look at most every 10 minutes per server process
-  lastCheck = Date.now();
+export const maybeRunDaily = (host: string, test?: { skipThrottle?: boolean; now?: number }) => {
+  const now = test?.now ?? Date.now();
+  if (!test?.skipThrottle && now - lastCheck < 10 * 60_000) return; // look at most every 10 minutes per server process
+  lastCheck = now;
   if (!isLiveHost(host)) return;
-  void (async () => {
+  return (async () => {
     const tz = await ownerTz();
-    const now = Date.now();
     const day = ownerDateOf(now, tz);
     const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)));
     if (hour < 9) return;
     let claimed = false;
     const st = await saveState(s => { claimed = false; if (s.lastDay === day) return s; claimed = true; return { ...s, lastDay: day }; });
-    if (st && claimed) await runReminders({ origin: liveOrigin() });
+    if (!st || !claimed) return;
+    try {
+      await io.run({ origin: liveOrigin(), now });
+    } catch (e) {
+      // Give the day back, so the next visit tries again instead of skipping the whole day
+      await saveState(s => (s.lastDay === day ? { ...s, lastDay: undefined } : s)).catch(() => null);
+      throw e;
+    }
   })().catch(e => console.error('reminders:', e?.message || e));
 };
