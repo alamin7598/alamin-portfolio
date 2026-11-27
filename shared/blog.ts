@@ -34,3 +34,17 @@ export const pick = (b: Bi, lang: 'en' | 'bn' | 'ar') =>
   b[lang]?.trim() ? (b[lang] as string) : lang === 'bn' ? b.en : lang === 'en' ? (b.bn?.trim() ? b.bn : b.ar || '') : (b.en?.trim() ? b.en : b.bn);
 
 export const isLive = (p: Pick<BlogPost, 'status' | 'publishAt'>, now = Date.now()) => p.status === 'published' && Date.parse(p.publishAt) <= now;
+
+/** Category names are stored in English (they are part of the URL); show them in the page's language. Unknown ones stay as typed. */
+const CATEGORY_LABEL: Record<string, { bn: string; ar: string }> = {
+  'Web Development': { bn: 'ওয়েব ডেভেলপমেন্ট', ar: 'تطوير المواقع' },
+  'Graphic Design': { bn: 'গ্রাফিক ডিজাইন', ar: 'التصميم الجرافيكي' },
+  'Digital Marketing': { bn: 'ডিজিটাল মার্কেটিং', ar: 'التسويق الرقمي' },
+  'AI': { bn: 'এআই', ar: 'الذكاء الاصطناعي' },
+  'Operations': { bn: 'অফিস পরিচালনা', ar: 'إدارة العمليات' },
+  'IT Support': { bn: 'আইটি সাপোর্ট', ar: 'الدعم التقني' },
+  'Islamic Teaching': { bn: 'ইসলামি শিক্ষা', ar: 'التعليم الإسلامي' },
+  'Quran & Tajweed': { bn: 'কুরআন ও তাজবীদ', ar: 'القرآن والتجويد' },
+  'Quran Recitation': { bn: 'কুরআন তিলাওয়াত', ar: 'تلاوة القرآن' },
+};
+export const categoryLabel = (c: string, lang: 'en' | 'bn' | 'ar') => (lang === 'en' ? c : CATEGORY_LABEL[c]?.[lang] || c);
