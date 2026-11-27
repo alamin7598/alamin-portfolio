@@ -86,7 +86,7 @@ const MockCover = ({ p, lang, big = false }: { p: Project; lang: Lang; big?: boo
       >
         <div className="flex items-center gap-1.5 px-3 h-6 bg-slate-100 dark:bg-[#130545] border-b border-slate-200 dark:border-white/10">
           <span className="w-2 h-2 rounded-full bg-red-400" /><span className="w-2 h-2 rounded-full bg-amber-400" /><span className="w-2 h-2 rounded-full bg-green-400" />
-          <span className="ml-2 flex-1 truncate rounded bg-white dark:bg-[#05011a] text-[8px] leading-4 px-2 text-slate-500">{hostOf(p.live)}</span>
+          <span className="ml-2 flex-1 truncate rounded bg-white dark:bg-[#05011a] text-[8px] leading-4 px-2 text-slate-500 dark:text-slate-400">{hostOf(p.live)}</span>
         </div>
         <div className="p-3 h-full" style={{ background: `linear-gradient(160deg, ${c1}, ${c2})` }}>
           <div className={`font-display font-bold text-white leading-tight drop-shadow ${big ? 'text-2xl' : 'text-sm'}`}>{p.title[lang]}</div>
@@ -181,7 +181,7 @@ const ProjectCard = ({ p, lang, onOpen, t, index }: { p: Project; lang: Lang; on
               {p.tech.slice(0, 4).map(x => (
                 <span key={x} className="px-2 py-0.5 text-[13px] font-bold uppercase tracking-wider rounded bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">{techL(x)}</span>
               ))}
-              {p.tech.length > 4 && <span className="px-2 py-0.5 text-[13px] font-bold text-slate-500">+{p.tech.length - 4}</span>}
+              {p.tech.length > 4 && <span className="px-2 py-0.5 text-[13px] font-bold text-slate-500 dark:text-slate-400">+{p.tech.length - 4}</span>}
             </div>
 
             <div className="mt-auto pt-5 flex items-center gap-3">
@@ -259,7 +259,7 @@ const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[
         transition={{ duration: 0.35 }}
         className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#090226] border border-slate-200 dark:border-fuchsia-900/40 shadow-2xl text-slate-800 dark:text-slate-200"
       >
-        <button onClick={onClose} aria-label="Close" className="absolute top-3 right-3 z-30 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80"><X size={18} /></button>
+        <button onClick={onClose} aria-label={tl('Close', 'বন্ধ করুন', 'إغلاق')} className="absolute top-3 right-3 z-30 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80"><X size={18} /></button>
 
         <div className="relative h-56 sm:h-72 w-full" style={{ perspective: 1000 }}>
           <Cover p={p} lang={lang} big />
@@ -294,7 +294,7 @@ const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[
 
           <div className="mt-6 grid sm:grid-cols-2 gap-6">
             <div>
-              <h5 className="text-[12.5px] font-bold uppercase tracking-widest text-slate-500 mb-3">{t.highlights}</h5>
+              <h5 className="text-[12.5px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-3">{t.highlights}</h5>
               <ul className="space-y-2.5">
                 {p.highlights[lang].map((h, i) => (
                   <li key={i} className="flex gap-2.5 text-sm"><CheckCircle2 size={16} className="text-fuchsia-500 shrink-0 mt-0.5" />{h}</li>
@@ -302,7 +302,7 @@ const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[
               </ul>
             </div>
             <div>
-              <h5 className="text-[12.5px] font-bold uppercase tracking-widest text-slate-500 mb-3">{t.stack}</h5>
+              <h5 className="text-[12.5px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-3">{t.stack}</h5>
               <div className="flex flex-wrap gap-2">
                 {p.tech.map(x => <span key={x} className="px-2.5 py-1 text-[12.5px] font-bold uppercase tracking-wider rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">{techL(x)}</span>)}
               </div>
@@ -326,9 +326,9 @@ const ProjectModal = ({ list, index, lang, t, onClose, onNav }: { list: Project[
               <Sparkles size={15} /> {tl('I want one like this', 'এমন একটা চাই', 'أريد مثله')}</button>
             <CopyLinkButton id={p.id} t={t} />
             <div className="ml-auto flex items-center gap-2">
-              <button onClick={() => onNav((index - 1 + list.length) % list.length)} aria-label="Previous" className="w-10 h-10 rounded-full border border-slate-300 dark:border-slate-700 flex items-center justify-center hover:border-fuchsia-500 hover:text-fuchsia-500"><ArrowLeft size={16} /></button>
+              <button onClick={() => onNav((index - 1 + list.length) % list.length)} aria-label={tl('Previous', 'আগেরটি', 'السابق')} className="w-10 h-10 rounded-full border border-slate-300 dark:border-slate-700 flex items-center justify-center hover:border-fuchsia-500 hover:text-fuchsia-500"><ArrowLeft size={16} /></button>
               <span className="text-xs font-bold text-slate-500 tabular-nums">{index + 1} / {list.length}</span>
-              <button onClick={() => onNav((index + 1) % list.length)} aria-label="Next" className="w-10 h-10 rounded-full border border-slate-300 dark:border-slate-700 flex items-center justify-center hover:border-fuchsia-500 hover:text-fuchsia-500"><ArrowRight size={16} /></button>
+              <button onClick={() => onNav((index + 1) % list.length)} aria-label={tl('Next', 'পরেরটি', 'التالي')} className="w-10 h-10 rounded-full border border-slate-300 dark:border-slate-700 flex items-center justify-center hover:border-fuchsia-500 hover:text-fuchsia-500"><ArrowRight size={16} /></button>
             </div>
           </div>
         </div>
@@ -405,7 +405,7 @@ export const ProjectsGallery = ({ projects, lang, categories = baseCategories, l
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-8" role="tablist" aria-label="Project categories">
+      <div className="flex flex-wrap gap-2 mb-8" role="tablist" aria-label={tl('Project categories', 'প্রজেক্টের ধরন', 'فئات المشاريع')}>
         {[{ id: 'all' as const, label: t.all, icon: <Layers size={14} />, count: visible.length }, ...usedCats.map(c => ({ id: c.id, label: labelOf(c, lang), icon: catIcon(c, 14), count: visible.filter(p => p.category === c.id).length }))].map(tab => (
           <button
             key={tab.id}

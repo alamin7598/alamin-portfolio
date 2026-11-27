@@ -50,7 +50,7 @@ export const AtAGlance = ({ lang, projects, onResume }: { lang: Lang; projects: 
               </ul>
             )}
             <div className="mt-6 flex flex-wrap gap-3">
-              <a href="/about" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/25 hover:brightness-110">{tl('My full profile', 'আমার সম্পূর্ণ পরিচিতি', 'ملفي الكامل')}<ArrowRight size={16} className="rtl:rotate-180" /></a>
+              <a href="/about" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/25 hover:brightness-110">{tl('My full profile', 'আমার সম্পূর্ণ পরিচিতি', 'ملفي الكامل')}<ArrowRight size={16}  /></a>
               <button type="button" onClick={onResume} className="inline-flex items-center gap-2 rounded-full border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 hover:border-fuchsia-400 dark:border-white/15 dark:text-slate-200"><Download size={16} />{tl('Download résumé', 'রিজিউম ডাউনলোড', 'تنزيل السيرة الذاتية')}</button>
             </div>
           </div>
@@ -99,7 +99,10 @@ const FinderModal = ({ lang, whatsapp, start, onClose }: { lang: Lang; whatsapp:
     : when === 'explore'
       ? tl('No pressure — a short call or a WhatsApp message is a good first step.', 'কোনো তাড়া নেই — একটা ছোট কল বা WhatsApp মেসেজ দিয়ে শুরু করতে পারেন।', 'لا عجلة — مكالمة قصيرة أو رسالة واتساب بداية جيدة.')
       : tl('Book a consultation and we will plan the work and timeline together.', 'একটা কনসালটেশন বুক করুন, কাজ আর সময়সূচি একসাথে ঠিক করব।', 'احجز استشارة وسنخطط للعمل والجدول معًا.');
-  const waText = `Assalamu alaikum. I'm interested in ${svc?.title.en || ''} (${who ? whoText[who as Who] : ''}, ${when ? whenText[when as When] : ''}).`;
+  // The WhatsApp text is wholly in the visitor's language (the service name too).
+  const svcName = svc ? pickL(svc.title) : '';
+  const details = [who ? whoText[who as Who] : '', when ? whenText[when as When] : ''].filter(Boolean).join(', ');
+  const waText = tl(`Assalamu alaikum. I'm interested in ${svcName}${details ? ` (${details})` : ''}.`, `আসসালামু আলাইকুম। আমি ${svcName} বিষয়ে আগ্রহী${details ? ` (${details})` : ''}।`, `السلام عليكم. أنا مهتم بـ${svcName}${details ? ` (${details})` : ''}.`);
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[120] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-6" onClick={onClose} role="dialog" aria-modal="true" aria-label={tl('Find the right service', 'সঠিক সার্ভিস খুঁজুন', 'ابحث عن الخدمة المناسبة')}>
@@ -135,10 +138,10 @@ const FinderModal = ({ lang, whatsapp, start, onClose }: { lang: Lang; whatsapp:
               <button type="button" onClick={() => { onClose(); bookService(bookId); }} className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/25 hover:brightness-110"><CalendarCheck size={16} />{tl('Book a session', 'সেশন বুক করুন', 'احجز جلسة')}</button>
               <a href={waLink(whatsapp, waText)} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 text-sm font-bold text-white hover:brightness-105"><MessageCircle size={16} />WhatsApp</a>
             </div>
-            <a href={svc.link} onClick={onClose} className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-fuchsia-600 hover:underline dark:text-fuchsia-300">{tl('See details', 'বিস্তারিত দেখুন', 'عرض التفاصيل')}<ArrowRight size={15} className="rtl:rotate-180" /></a>
+            <a href={svc.link} onClick={onClose} className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-fuchsia-600 hover:underline dark:text-fuchsia-300">{tl('See details', 'বিস্তারিত দেখুন', 'عرض التفاصيل')}<ArrowRight size={15}  /></a>
           </div>
         )}
-        {i > 0 && <button type="button" onClick={() => setI(n => n - 1)} className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-fuchsia-500"><ArrowLeft size={14} className="rtl:rotate-180" />{tl('Back', 'পেছনে', 'رجوع')}</button>}
+        {i > 0 && <button type="button" onClick={() => setI(n => n - 1)} className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-fuchsia-500"><ArrowLeft size={14}  />{tl('Back', 'পেছনে', 'رجوع')}</button>}
       </motion.div>
     </motion.div>
   );
@@ -162,7 +165,7 @@ export const ServiceFinder = ({ lang, whatsapp }: { lang: Lang; whatsapp: string
               <button key={s.id} type="button" onClick={() => setOpen(s.id)}
                 className="group flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3.5 py-3.5 text-left text-[14.5px] font-bold text-slate-800 transition hover:-translate-y-0.5 hover:border-fuchsia-400 hover:shadow-lg dark:border-white/10 dark:bg-white/5 dark:text-white sm:px-4 sm:text-base">
                 <span className="text-xl sm:text-2xl">{s.finder.emoji}</span><span className="min-w-0 flex-1 leading-snug">{pickL(s.finder.label, lang)}</span>
-                <ArrowRight size={16} className="shrink-0 text-fuchsia-500 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
+                <ArrowRight size={16} className="shrink-0 text-fuchsia-500 transition-transform group-hover:translate-x-0.5" />
               </button>
             ))}
           </div>
@@ -262,7 +265,7 @@ export const FreeGuide = ({ lang }: { lang: Lang }) => {
                 <span>{tl('I agree that Al Amin may contact me by email or WhatsApp about this guide and related lessons. ', 'আমি সম্মতি দিচ্ছি যে এই গাইড ও সংশ্লিষ্ট ক্লাস নিয়ে আল আমিন আমাকে ইমেইল বা হোয়াটসঅ্যাপে যোগাযোগ করতে পারেন। ', 'أوافق على أن يتواصل معي الأمين عبر البريد أو واتساب بخصوص هذا الدليل والدروس ذات الصلة. ')}
                   <a href="/privacy" className="font-semibold text-fuchsia-600 underline dark:text-fuchsia-300">{tl('Privacy Policy', 'প্রাইভেসি পলিসি', 'سياسة الخصوصية')}</a></span>
               </label>
-              {err && <p className="text-sm font-semibold text-rose-600 dark:text-rose-400">{err}</p>}
+              {err && <p role="alert" className="text-sm font-semibold text-rose-600 dark:text-rose-400">{err}</p>}
               <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/25 hover:brightness-110 disabled:opacity-60">
                 <Download size={16} />{busy ? tl('Please wait…', 'অপেক্ষা করুন…', 'يرجى الانتظار…') : pickL(g.button, lang)}</button>
             </form>

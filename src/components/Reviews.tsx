@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isRtl, tl } from '../i18n';
 import { useReducedMotion } from 'motion/react';
-import { ChevronLeft, ChevronRight, MessageSquarePlus, Quote, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MessageSquarePlus, Pause, Play, Quote, Star } from 'lucide-react';
 import type { Lang, Testimonial } from '../data/siteData';
 import { SERVICE_LABEL, type ReviewService } from '../../shared/reviews';
 
@@ -15,7 +15,7 @@ const ReviewCard = ({ t, lang, i }: { t: Testimonial; lang: Lang; i: number }) =
     <figure dir={isRtl(lang) ? 'rtl' : 'ltr'} className="relative flex w-[78vw] max-w-[340px] shrink-0 flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-colors hover:border-fuchsia-400/60 dark:border-white/10 dark:bg-[#12042b]/90 sm:w-[340px] sm:max-w-none sm:p-7 lg:w-[360px]">
       <Quote size={40} className="absolute end-5 top-5 text-fuchsia-500/15" aria-hidden="true" />
       <div className="flex items-center gap-2">
-        <div className="flex gap-0.5" aria-label={`${t.rating} / 5`}>
+        <div className="flex gap-0.5" role="img" aria-label={`${t.rating} / 5`}>
           {[1, 2, 3, 4, 5].map(n => <Star key={n} size={15} className={n <= t.rating ? 'text-amber-400' : 'text-slate-300 dark:text-white/20'} fill={n <= t.rating ? 'currentColor' : 'none'} />)}
         </div>
         {t.sample && <span className="rounded-full border border-slate-300 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-white/15 dark:text-slate-400">{tl('Sample', 'নমুনা', 'نموذج')}</span>}
@@ -46,7 +46,10 @@ export const ReviewsCarousel = ({ lang, items, heading }: { lang: Lang; items: T
   const setRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const [loop, setLoop] = useState(true);
-  const st = useRef({ offset: 0, pending: 0, setW: 0, hover: false, focus: false, drag: false, touchHold: 0, lastX: 0, moved: 0 });
+  const st = useRef({ offset: 0, pending: 0, setW: 0, hover: false, focus: false, drag: false, touchHold: 0, lastX: 0, moved: 0, stopped: false });
+  // A visible pause button (WCAG 2.2.2): touch users cannot hover to stop the moving reviews.
+  const [stopped, setStopped] = useState(false);
+  st.current.stopped = stopped;
 
   // Measure one copy: loop only when the cards are wider than the space available.
   useLayoutEffect(() => {
@@ -70,7 +73,7 @@ export const ReviewsCarousel = ({ lang, items, heading }: { lang: Lang; items: T
       const s = st.current;
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); // a frame's timestamp can precede the effect's start
       last = now;
-      const paused = s.hover || s.focus || s.drag || now < s.touchHold;
+      const paused = s.stopped || s.hover || s.focus || s.drag || now < s.touchHold;
       if (!paused && !reduce) s.offset += SPEED * dt;
       if (s.pending) {
         const step = s.pending * (1 - Math.exp(-dt * 9));
@@ -141,6 +144,11 @@ export const ReviewsCarousel = ({ lang, items, heading }: { lang: Lang; items: T
               <>
                 <button type="button" onClick={() => nudge(-1)} aria-label={tl('Previous review', 'আগের রিভিউ', 'المراجعة السابقة')} className={`${arrow} -left-1 sm:-left-5`}><ChevronLeft size={20} style={{ transform: 'none' }} /></button>
                 <button type="button" onClick={() => nudge(1)} aria-label={tl('Next review', 'পরের রিভিউ', 'المراجعة التالية')} className={`${arrow} -right-1 sm:-right-5`}><ChevronRight size={20} style={{ transform: 'none' }} /></button>
+                {!reduce && <button type="button" onClick={() => setStopped(v => !v)} aria-pressed={stopped}
+                  aria-label={stopped ? tl('Play the reviews', 'রিভিউ চালু করুন', 'تشغيل المراجعات') : tl('Pause the reviews', 'রিভিউ থামান', 'إيقاف المراجعات مؤقتًا')}
+                  className="absolute -bottom-12 end-1 inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-3.5 text-xs font-bold text-slate-600 backdrop-blur hover:border-fuchsia-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                  {stopped ? <Play size={14} /> : <Pause size={14} />}{stopped ? tl('Play', 'চালু', 'تشغيل') : tl('Pause', 'থামান', 'إيقاف')}
+                </button>}
               </>
             )}
           </div>

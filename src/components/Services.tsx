@@ -51,7 +51,7 @@ export const ServicesSection = ({ lang, heading, whatsapp = '' }: { lang: Lang; 
 
               {related.length > 0 && (
                 <div className="mt-5 border-t border-slate-100 pt-4 dark:border-white/10">
-                  <div className="mb-2 text-[11.5px] font-bold uppercase tracking-widest text-slate-400">{tl('Read more', 'আরও পড়ুন', 'اقرأ المزيد')}</div>
+                  <div className="mb-2 text-[11.5px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">{tl('Read more', 'আরও পড়ুন', 'اقرأ المزيد')}</div>
                   <ul className="space-y-1.5">
                     {related.map(p => (
                       <li key={p.slug}><a href={`/blog/${p.slug}`} className="flex items-start gap-2 text-[13px] font-semibold leading-snug text-slate-700 hover:text-fuchsia-600 dark:text-slate-200 dark:hover:text-fuchsia-300">
@@ -71,7 +71,7 @@ export const ServicesSection = ({ lang, heading, whatsapp = '' }: { lang: Lang; 
                     <MessageCircle size={15} />WhatsApp</a>}
                 </div>
                 {s.link && <a href={s.link} className="mt-3 inline-flex items-center gap-1 text-[13px] font-bold text-fuchsia-600 hover:underline dark:text-fuchsia-300">
-                  {tl('See details', 'বিস্তারিত দেখুন', 'عرض التفاصيل')}<ArrowRight size={14} className="rtl:rotate-180" /></a>}
+                  {tl('See details', 'বিস্তারিত দেখুন', 'عرض التفاصيل')}<ArrowRight size={14}  /></a>}
               </div>
             </motion.div>
           );})}

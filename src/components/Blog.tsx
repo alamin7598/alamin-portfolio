@@ -134,7 +134,7 @@ const Shell = ({ lang, exit, tools, children, nav }: { lang: Lang; exit: () => v
   <div className={`min-h-screen ${fontClass(lang)} ${nav ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0' : ''}`}>
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/85 backdrop-blur dark:border-white/10 dark:bg-[#07011a]/85">
       <div className="container-site gutter-x !max-w-[calc(var(--container)_+_2_*_var(--gutter))] flex h-16 items-center justify-between gap-3">
-        <button type="button" onClick={exit} className="inline-flex items-center gap-2 text-sm font-bold text-fuchsia-700 hover:underline dark:text-fuchsia-300"><ArrowLeft size={16} /><span className="hidden sm:inline">{tl('Back to home', 'হোমে ফিরুন')}</span></button>
+        <button type="button" onClick={exit} aria-label={tl('Back to home', 'হোমে ফিরুন', 'العودة إلى الرئيسية')} className="inline-flex h-10 items-center gap-2 text-sm font-bold text-fuchsia-700 hover:underline dark:text-fuchsia-300"><ArrowLeft size={16} /><span className="hidden sm:inline">{tl('Back to home', 'হোমে ফিরুন')}</span></button>
         <BlogLink href="/blog" className="font-display text-lg font-bold text-slate-900 dark:text-white">{tl('Al Amin · Blog', 'আল আমিন · ব্লগ')}</BlogLink>
         {tools}
       </div>
@@ -170,8 +170,8 @@ const AuthorCard = ({ compact = false }: { compact?: boolean }) => (
   <div className={`${card} overflow-hidden !p-0`}>
     <div className="h-16 bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500" />
     <div className="-mt-9 px-5 pb-5">
-      <img src={profileImg} alt="Al Amin" className="h-[4.5rem] w-[4.5rem] rounded-2xl border-4 border-white object-cover shadow-lg dark:border-[#12042b]" />
-      <p className="mt-3 font-display text-lg font-bold text-slate-900 dark:text-white">Al Amin</p>
+      <img src={profileImg} alt={tl('Al Amin', 'আল আমিন', 'الأمين')} className="h-[4.5rem] w-[4.5rem] rounded-2xl border-4 border-white object-cover shadow-lg dark:border-[#12042b]" />
+      <p className="mt-3 font-display text-lg font-bold text-slate-900 dark:text-white">{tl('Al Amin', 'আল আমিন', 'الأمين')}</p>
       <p className="text-[13px] font-semibold text-fuchsia-600 dark:text-fuchsia-300">{tl('Hafez · Quran & Tajweed instructor · AI technologist', 'হাফেজ · কুরআন ও তাজবীদ শিক্ষক · এআই টেকনোলজিস্ট')}</p>
       {!compact && <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{tl('I teach Quran and Tajweed, and build websites, AI assistants and office systems. Here I write about what I have learned doing both.', 'আমি কুরআন ও তাজবীদ শেখাই, আর ওয়েবসাইট, এআই সহকারী ও অফিস সিস্টেম তৈরি করি। দুই কাজ থেকে যা শিখেছি, এখানে সেটাই লিখি।')}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
@@ -275,7 +275,7 @@ const Archive = ({ lang }: { lang: Lang }) => {
   useEffect(() => setShown(PAGE), [cat, tag, q]);
   useEffect(() => {
     const prev = document.title;
-    document.title = `${cat || tag ? `${cat ? categoryLabel(cat, getLang()) : '#' + tag} · ` : ''}${tl('Blog', 'ব্লগ')} | Al Amin`;
+    document.title = `${cat || tag ? `${cat ? categoryLabel(cat, getLang()) : '#' + tag} · ` : ''}${tl('Blog', 'ব্লগ')} | ${tl('Al Amin', 'আল আমিন', 'الأمين')}`;
     return () => { document.title = prev; };
   }, [cat, tag, lang]);
   const all = posts || [];
@@ -289,7 +289,7 @@ const Archive = ({ lang }: { lang: Lang }) => {
 
   return (
     <div className="container-site">
-      <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 dark:text-slate-400">
+      <nav aria-label={tl('Breadcrumb', 'পথনির্দেশ', 'مسار التنقل')} className="mb-4 flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 dark:text-slate-400">
         <a href="/" className="hover:text-fuchsia-500">{tl('Home', 'হোম')}</a><ChevronRight size={13} />
         <BlogLink href="/blog" className="hover:text-fuchsia-500">{tl('Blog', 'ব্লগ')}</BlogLink>
         {filtering && <><ChevronRight size={13} /><span className="text-slate-700 dark:text-slate-200">{heading}</span></>}
@@ -388,7 +388,7 @@ const Article = ({ slug, lang }: { slug: string; lang: Lang }) => {
   useEffect(() => {
     if (!post || post === 'missing') return;
     const prev = document.title;
-    document.title = `${pick(post.title, lang)} | Al Amin`;
+    document.title = `${pick(post.title, lang)} | ${tl('Al Amin', 'আল আমিন', 'الأمين')}`;
     setMeta('description', pick(post.excerpt, lang));
     return () => { document.title = prev; };
   }, [post, lang]);
@@ -432,7 +432,7 @@ const Article = ({ slug, lang }: { slug: string; lang: Lang }) => {
     <>
       <Progress />
       <div className="container-site">
-        <nav aria-label="Breadcrumb" className="mb-6 flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-slate-500 dark:text-slate-400">
+        <nav aria-label={tl('Breadcrumb', 'পথনির্দেশ', 'مسار التنقل')} className="mb-6 flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-slate-500 dark:text-slate-400">
           <a href="/" className="hover:text-fuchsia-500">{tl('Home', 'হোম')}</a><ChevronRight size={13} />
           <BlogLink href="/blog" className="hover:text-fuchsia-500">{tl('Blog', 'ব্লগ')}</BlogLink>
           {post.category && <><ChevronRight size={13} /><BlogLink href={`/blog?category=${encodeURIComponent(post.category)}`} className="hover:text-fuchsia-500">{categoryLabel(post.category, getLang())}</BlogLink></>}

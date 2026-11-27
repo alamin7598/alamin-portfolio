@@ -204,13 +204,13 @@ const PhotoGallery = ({ lang }: { lang: Lang }) => {
         {cur && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="dialog" aria-modal="true" aria-label={cur.title[lang] || 'Photo'}
             className="fixed inset-0 z-[300] flex items-center justify-center bg-black/90 p-4" onClick={() => setOpen(null)}>
-            <button type="button" aria-label="Close" onClick={() => setOpen(null)} className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"><X size={20} /></button>
-            {list.length > 1 && <button type="button" aria-label="Previous" onClick={e => { e.stopPropagation(); step(-1); }} className="absolute left-3 rounded-full bg-white/10 px-3 py-2 text-xl text-white hover:bg-white/20">‹</button>}
+            <button type="button" aria-label={tl('Close', 'বন্ধ করুন', 'إغلاق')} onClick={() => setOpen(null)} className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"><X size={20} /></button>
+            {list.length > 1 && <button type="button" aria-label={tl('Previous', 'আগেরটি', 'السابق')} onClick={e => { e.stopPropagation(); step(-1); }} className="absolute left-3 rounded-full bg-white/10 px-3 py-2 text-xl text-white hover:bg-white/20">‹</button>}
             <figure className="max-h-full max-w-5xl" onClick={e => e.stopPropagation()}>
               <img src={cur.src} alt={cur.title[lang]} className="max-h-[80vh] w-auto rounded-xl object-contain" />
               {cur.title[lang] && <figcaption className="mt-3 text-center text-sm text-white/90">{cur.title[lang]}</figcaption>}
             </figure>
-            {list.length > 1 && <button type="button" aria-label="Next" onClick={e => { e.stopPropagation(); step(1); }} className="absolute right-3 rounded-full bg-white/10 px-3 py-2 text-xl text-white hover:bg-white/20">›</button>}
+            {list.length > 1 && <button type="button" aria-label={tl('Next', 'পরেরটি', 'التالي')} onClick={e => { e.stopPropagation(); step(1); }} className="absolute right-3 rounded-full bg-white/10 px-3 py-2 text-xl text-white hover:bg-white/20">›</button>}
           </motion.div>
         )}
       </AnimatePresence>

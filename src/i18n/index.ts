@@ -10,10 +10,13 @@ let arLoading: Promise<void> | null = null;
 export const loadAr = () => (arLoading ??= import('./ar').then(m => { AR = m.AR; }).catch(e => { arLoading = null; throw e; }));
 
 /** The language a visit starts in: ?lang= in the address (a shared or indexed language version), else the last choice. */
+// Read when this module loads, before any old-address redirect (/contact → /#contact) can drop the query.
+const URL_LANG: Lang | null = (() => {
+  try { const q = new URLSearchParams(window.location.search).get('lang'); return q === 'bn' || q === 'ar' || q === 'en' ? q : null; } catch { return null; }
+})();
 export const initialLang = (): Lang => {
   try {
-    const q = new URLSearchParams(window.location.search).get('lang');
-    if (q === 'bn' || q === 'ar' || q === 'en') return q;
+    if (URL_LANG) return URL_LANG;
     const l = localStorage.getItem('site-lang');
     return l === 'bn' || l === 'ar' ? l : 'en';
   } catch { return 'en'; }

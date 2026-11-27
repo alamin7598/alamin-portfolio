@@ -392,7 +392,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
       <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{!cfg.enabled ? (tl('Online booking is closed right now.', 'এই মুহূর্তে অনলাইন বুকিং বন্ধ আছে।')) : (tl('Online booking is opening soon. Please reach out directly in the meantime.', 'অনলাইন বুকিং শিগগিরই চালু হচ্ছে। এর মধ্যে সরাসরি যোগাযোগ করুন।'))}</p>
       <div className="mt-5 flex flex-wrap justify-center gap-3">
         <a href={`https://wa.me/${settings.whatsapp}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-sm font-bold text-white"><MessageCircle size={16} />WhatsApp</a>
-        <a href={`mailto:${settings.email}`} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 px-5 py-3 text-sm font-bold text-slate-700 dark:text-white hover:border-fuchsia-400"><Send size={16} />Email</a>
+        <a href={`mailto:${settings.email}`} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 px-5 py-3 text-sm font-bold text-slate-700 dark:text-white hover:border-fuchsia-400"><Send size={16} />{tl('Email', 'ইমেইল', 'البريد الإلكتروني')}</a>
       </div>
     </div>
   );
@@ -448,9 +448,9 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
               <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
                 <div className="rounded-2xl border border-slate-200 dark:border-white/10 p-4">
                   <div className="mb-3 flex items-center justify-between">
-                    <button type="button" disabled={!canPrev} onClick={() => stepMonth(-1)} aria-label="Previous month" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-30"><ChevronLeft size={18} /></button>
+                    <button type="button" disabled={!canPrev} onClick={() => stepMonth(-1)} aria-label={tl('Previous month', 'আগের মাস', 'الشهر السابق')} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-30"><ChevronLeft size={18} /></button>
                     <span className="text-sm font-bold text-slate-900 dark:text-white">{monthName}</span>
-                    <button type="button" disabled={!canNext} onClick={() => stepMonth(1)} aria-label="Next month" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-30"><ChevronRight size={18} /></button>
+                    <button type="button" disabled={!canNext} onClick={() => stepMonth(1)} aria-label={tl('Next month', 'পরের মাস', 'الشهر التالي')} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-30"><ChevronRight size={18} /></button>
                   </div>
                   <div className="grid grid-cols-7 gap-1 text-center text-[12px] font-bold uppercase text-slate-400">{wd.map(w => <span key={w}>{w}</span>)}</div>
                   <div className="relative">
@@ -526,10 +526,10 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
               </div>
 
               <form onSubmit={submit} className="space-y-3">
-                <input required className={inputCls} placeholder={tl('Your name', 'আপনার নাম')} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} maxLength={80} />
-                <input required type="email" className={inputCls} placeholder={tl('Email (the link is sent here)', 'ইমেইল (লিংক এখানে যাবে)')} value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} maxLength={120} />
-                <input type="tel" required={cfg.requirePhone || paid} className={inputCls} placeholder={tl(`Phone / WhatsApp${cfg.requirePhone || paid ? '' : ' (optional)'}`, `ফোন / হোয়াটসঅ্যাপ${cfg.requirePhone || paid ? '' : ' (ঐচ্ছিক)'}`, `الهاتف / واتساب${cfg.requirePhone || paid ? '' : ' (اختياري)'}`)} value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} maxLength={30} />
-                <textarea rows={3} className={inputCls} placeholder={tl('What would you like to discuss? (optional)', 'কী নিয়ে কথা বলতে চান? (ঐচ্ছিক)')} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} maxLength={1000} />
+                <input required autoComplete="name" aria-label={tl('Your name', 'আপনার নাম')} className={inputCls} placeholder={tl('Your name', 'আপনার নাম')} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} maxLength={80} />
+                <input required type="email" autoComplete="email" aria-label={tl('Email (the link is sent here)', 'ইমেইল (লিংক এখানে যাবে)')} className={inputCls} placeholder={tl('Email (the link is sent here)', 'ইমেইল (লিংক এখানে যাবে)')} value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} maxLength={120} />
+                <input type="tel" autoComplete="tel" aria-label={tl('Phone / WhatsApp', 'ফোন / হোয়াটসঅ্যাপ')} required={cfg.requirePhone || paid} className={inputCls} placeholder={tl(`Phone / WhatsApp${cfg.requirePhone || paid ? '' : ' (optional)'}`, `ফোন / হোয়াটসঅ্যাপ${cfg.requirePhone || paid ? '' : ' (ঐচ্ছিক)'}`, `الهاتف / واتساب${cfg.requirePhone || paid ? '' : ' (اختياري)'}`)} value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} maxLength={30} />
+                <textarea rows={3} aria-label={tl('What would you like to discuss? (optional)', 'কী নিয়ে কথা বলতে চান? (ঐচ্ছিক)')} className={inputCls} placeholder={tl('What would you like to discuss? (optional)', 'কী নিয়ে কথা বলতে চান? (ঐচ্ছিক)')} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} maxLength={1000} />
                 {err && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300"><XCircle size={14} className="mt-0.5 shrink-0" />{err}</div>}
                 <button type="submit" disabled={busy}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
