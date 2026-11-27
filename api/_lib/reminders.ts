@@ -148,7 +148,13 @@ export const runReminders = async (opts: { origin: string; dryRun?: boolean; now
           return cur;
         }, cfg).catch(() => null);
         const stored = saved || (await loadDoc(d.id).catch(() => null)); // the write may have landed before a later step failed
-        if (!stored?.reminders?.some(x => x.key === p.key && x.id === nonce)) continue;
+        if (!stored?.reminders?.some(x => x.key === p.key && x.id === nonce)) {
+          // Not claimed by us. Skip quietly only when the latest copy shows it is done (another run sent it) or no
+          // longer due (paid, paused, void). Otherwise the write failed: report it, so a later visit retries today.
+          const settled = stored && (stored.remindersOff || !stored.client.email || !plan(stored, cfg, day, tz).some(x => x.key === p.key));
+          if (!settled) result.sent.push({ ...item, ok: false, note: 'claim failed' });
+          continue;
+        }
         // Write the email from the document as claimed (its latest balance and address)
         const mail = clientMail(stored, cfg, opts.origin, p.kind, p.item);
         const ok = await io.sendMail(integrations, stored.client.email, mail.subject, mail.html).catch(() => false);
