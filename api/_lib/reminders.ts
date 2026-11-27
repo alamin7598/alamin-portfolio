@@ -1,0 +1,282 @@
+import { createDoc, getDoc, getDocForUpdate, putDoc, ConflictError } from './store.js';
+import { loadSiteDoc, normalizeSettings } from './booking.js';
+import { isTestCopy, loadIntegrations } from './integrations.js';
+import { sendMail } from './mail.js';
+import { ownerDateOf } from './schedule.js';
+import { bnNum, docLink, escHtml, listIndex, loadConfig, loadDoc, mailFrame, mutateDoc } from './billing.js';
+import { computeTotals, currencyOf, money, waNumber, type BillingConfig, type BillingDoc, type ReminderLog } from '../../shared/billing.js';
+
+/**
+ * Automatic reminders:
+ *  - to the client: an invoice is due soon, due today or overdue (repeated a few times), and a renewal is coming;
+ *  - to the owner: one short daily summary when something needs attention.
+ * Every client reminder is recorded on its document first (compare-and-set), so it goes out once, however
+ * often the run is started (a cron job, the daily fallback, the "Send now" button).
+ * Runs only on the live address in SITE_URL, never on a preview, a test copy or an old Vercel copy.
+ */
+
+const STATE = 'billing/reminders-state.json';
+const DAY = 86_400_000;
+type Lang = 'en' | 'bn' | 'ar';
+export type RunItem = { docId: string; number: string; client: string; kind: ReminderLog['kind']; to: string; ok: boolean; note?: string };
+export type RunResult = { day: string; dryRun: boolean; sent: RunItem[]; digest: 'sent' | 'nothing' | 'off' | 'no_email' | 'failed' | 'already' | 'dry'; emailReady: boolean };
+type State = { lastDay?: string; lastRunAt?: string; lastDigestDay?: string; last?: { sent: number; failed: number; digest: RunResult['digest'] } };
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
+const ownerTz = async () => normalizeSettings((await loadSiteDoc().catch(() => null))?.data.appointments).timezone || 'Asia/Dhaka';
+
+/** Reminders run only for the live site (SITE_URL), so previews and copies that share the data never email anyone. */
+export const isLiveHost = (host: string) => {
+  const site = String(process.env.SITE_URL || '').trim();
+  if (!/^https?:\/\/[^/\s]+/i.test(site) || isTestCopy()) return false;
+  try { return new URL(site).host.toLowerCase() === host.toLowerCase().split(',')[0].trim(); } catch { return false; }
+};
+export const liveOrigin = () => String(process.env.SITE_URL || '').trim().replace(/\/+$/, '');
+
+/* ------------------------------------------------------------------ texts (each language on its own) */
+const T: Record<string, Record<Lang, string>> = {
+  hello: { en: 'Assalamu alaikum', bn: 'আসসালামু আলাইকুম', ar: 'السلام عليكم' },
+  beforeTitle: { en: 'Payment reminder', bn: 'পেমেন্টের রিমাইন্ডার', ar: 'تذكير بالدفع' },
+  dueTitle: { en: 'Payment due today', bn: 'আজ পরিশোধের শেষ দিন', ar: 'موعد الدفع اليوم' },
+  overdueTitle: { en: 'Payment overdue', bn: 'পরিশোধের সময় পেরিয়ে গেছে', ar: 'تأخر الدفع' },
+  renewTitle: { en: 'Renewal coming up', bn: 'নবায়নের সময় আসছে', ar: 'موعد التجديد يقترب' },
+  beforeText: { en: 'This is a friendly reminder that invoice {n} is due on {d}.', bn: 'বিনীতভাবে মনে করিয়ে দিচ্ছি, ইনভয়েস {n}-এর পরিশোধের শেষ তারিখ {d}।', ar: 'نذكّركم بلطف بأن موعد سداد الفاتورة {n} هو {d}.' },
+  dueText: { en: 'Invoice {n} is due today ({d}).', bn: 'ইনভয়েস {n}-এর পরিশোধের শেষ তারিখ আজ ({d})।', ar: 'يستحق سداد الفاتورة {n} اليوم ({d}).' },
+  overdueText: { en: 'Invoice {n} was due on {d} and still has a balance. If you have already paid, please reply with the transaction ID and we will update it.', bn: 'ইনভয়েস {n}-এর শেষ তারিখ ছিল {d}, এখনো কিছু টাকা বাকি আছে। আপনি যদি ইতিমধ্যে পরিশোধ করে থাকেন, ট্রানজেকশন আইডি জানিয়ে এই ইমেইলের উত্তর দিন, আমরা হালনাগাদ করে দেব।', ar: 'كان موعد سداد الفاتورة {n} في {d} وما زال عليها مبلغ متبقٍ. إن كنتم قد دفعتم بالفعل، فيُرجى الرد برقم العملية وسنحدّثها.' },
+  renewText: { en: '{item} renews on {d}. Please let us know if you would like to keep it running, and we will send the invoice.', bn: '{item}-এর নবায়নের তারিখ {d}। চালু রাখতে চাইলে আমাদের জানান, আমরা ইনভয়েস পাঠিয়ে দেব।', ar: 'يتجدّد {item} في {d}. أخبرونا إن كنتم ترغبون في استمراره وسنرسل الفاتورة.' },
+  no: { en: 'Invoice', bn: 'ইনভয়েস', ar: 'الفاتورة' },
+  due: { en: 'Due date', bn: 'শেষ তারিখ', ar: 'تاريخ الاستحقاق' },
+  total: { en: 'Total', bn: 'সর্বমোট', ar: 'الإجمالي' },
+  balance: { en: 'Balance due', bn: 'বাকি', ar: 'المتبقي' },
+  item: { en: 'Service', bn: 'সেবা', ar: 'الخدمة' },
+  renews: { en: 'Renews on', bn: 'নবায়নের তারিখ', ar: 'تاريخ التجديد' },
+  view: { en: 'View & download PDF', bn: 'দেখুন ও PDF ডাউনলোড করুন', ar: 'عرض وتنزيل PDF' },
+  payHint: { en: 'You can pay with the Bangla QR on the invoice. Please write the invoice number as the reference.', bn: 'ইনভয়েসের বাংলা QR স্ক্যান করে পরিশোধ করুন, রেফারেন্সে ইনভয়েস নম্বর লিখুন।', ar: 'يمكنكم الدفع عبر رمز QR في الفاتورة مع كتابة رقم الفاتورة في المرجع.' },
+  ignore: { en: 'If you have already paid, please ignore this message. Thank you.', bn: 'ইতিমধ্যে পরিশোধ করে থাকলে এই বার্তাটি উপেক্ষা করুন। ধন্যবাদ।', ar: 'إن كنتم قد دفعتم بالفعل فتجاهلوا هذه الرسالة. شكراً لكم.' },
+};
+const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
+const langOf = (d: BillingDoc): Lang => (d.alt === 'bn' ? 'bn' : d.alt === 'ar' ? 'ar' : 'en');
+
+/** The client's reminder email, in the document's language. */
+const clientMail = (d: BillingDoc, cfg: BillingConfig, origin: string, kind: ReminderLog['kind'], item?: { title: string; date: string }) => {
+  const lang = langOf(d);
+  const tx = (k: string) => T[k][lang];
+  const cur = currencyOf(d.currency, cfg.currencies);
+  const t = computeTotals(d, cfg.currencies);
+  const m = (x: number) => escHtml(money(x, cur, { bn: lang === 'bn' }));
+  const n = (x: string) => escHtml(lang === 'bn' ? bnNum(x) : x);
+  const num = n(d.number || ''), due = n(d.dueDate || '');
+  if (kind === 'renewal' && item) {
+    const html = mailFrame(cfg, lang, tx('renewTitle'),
+      `${tx('hello')} ${escHtml(d.client.name)},<br>${fill(tx('renewText'), { item: `<b>${escHtml(item.title)}</b>`, d: `<b>${n(item.date)}</b>` })}`,
+      [[tx('item'), escHtml(item.title)], [tx('renews'), n(item.date), true]], [tx('view'), docLink(origin, d)], '');
+    return { subject: `${tx('renewTitle')} · ${item.title} · ${item.date}`, html };
+  }
+  const title = tx(kind === 'before_due' ? 'beforeTitle' : kind === 'due' ? 'dueTitle' : 'overdueTitle');
+  const text = fill(tx(kind === 'before_due' ? 'beforeText' : kind === 'due' ? 'dueText' : 'overdueText'), { n: `<b>${num}</b>`, d: `<b>${due}</b>` });
+  const html = mailFrame(cfg, lang, title, `${tx('hello')} ${escHtml(d.client.name)},<br>${text}`,
+    [[tx('no'), num], [tx('due'), due], [tx('total'), m(t.total)], [tx('balance'), m(Math.max(0, t.balance)), true]],
+    [tx('view'), docLink(origin, d)], `${tx('payHint')}${kind === 'overdue' ? '' : `<br>${tx('ignore')}`}`);
+  return { subject: `${title} · ${d.number} · ${money(Math.max(0, t.balance), cur)}`, html };
+};
+
+/** What a document needs today: at most one reminder (the most relevant), plus its renewals. */
+const plan = (d: BillingDoc, cfg: BillingConfig, day: string, tz: string) => {
+  const r = cfg.reminders;
+  const out: { kind: ReminderLog['kind']; key: string; item?: { title: string; date: string } }[] = [];
+  const log = d.reminders || [];
+  const has = (key: string) => log.some(x => x.key === key && x.ok !== false);
+  const t = computeTotals(d, cfg.currencies);
+  const open = d.kind === 'invoice' && (d.status === 'issued' || d.status === 'partially_paid') && t.balance > 0;
+  if (open && d.dueDate) {
+    const left = daysBetween(day, d.dueDate);
+    if (left > 0 && r.beforeDue > 0 && left <= r.beforeDue && !has(`before:${d.dueDate}`)) out.push({ kind: 'before_due', key: `before:${d.dueDate}` });
+    else if (left === 0 && r.onDue && !has(`due:${d.dueDate}`)) out.push({ kind: 'due', key: `due:${d.dueDate}` });
+    else if (left < 0 && r.overdueEvery > 0) {
+      const sent = log.filter(x => x.kind === 'overdue' && x.key.startsWith(`overdue:${d.dueDate}:`) && x.ok !== false);
+      const last = sent.map(x => ownerDateOf(Date.parse(x.at), tz)).sort().pop();
+      if (sent.length < r.overdueMax && (!last || daysBetween(last, day) >= r.overdueEvery)) out.push({ kind: 'overdue', key: `overdue:${d.dueDate}:${sent.length + 1}` });
+    }
+  }
+  if (d.kind === 'invoice' && d.status !== 'draft' && d.status !== 'void' && r.renewalToClient) {
+    for (const l of d.lines) {
+      if (!l.renewsOn) continue;
+      const left = daysBetween(day, l.renewsOn);
+      // The nearest threshold reached (e.g. 7 days, not 30, when the run catches up late)
+      const th = [...r.renewalDays].sort((a, b) => a - b).find(x => left >= 0 && left <= x);
+      if (th && !has(`renew:${l.id}:${l.renewsOn}:${th}`)) out.push({ kind: 'renewal', key: `renew:${l.id}:${l.renewsOn}:${th}`, item: { title: l.title, date: l.renewsOn } });
+    }
+  }
+  return out;
+};
+
+/**
+ * One run: client reminders for every open invoice and coming renewal, then the owner's summary (once a day).
+ * `dryRun` lists what would go out without sending or recording anything.
+ */
+export const runReminders = async (opts: { origin: string; dryRun?: boolean; now?: number }): Promise<RunResult> => {
+  const cfg = await loadConfig();
+  const tz = await ownerTz();
+  const day = ownerDateOf(opts.now ?? Date.now(), tz);
+  const integrations = await loadIntegrations();
+  const emailReady = !!(integrations.resend?.apiKey && integrations.resend.from);
+  const result: RunResult = { day, dryRun: !!opts.dryRun, sent: [], digest: 'off', emailReady };
+  const index = await listIndex();
+  const candidates = index.filter(s => s.kind === 'invoice' && s.status !== 'draft' && s.status !== 'void' && (s.dueDate || s.renewals.length));
+
+  if (cfg.reminders.enabled && emailReady) {
+    for (const s of candidates) {
+      const d = await loadDoc(s.id).catch(() => null);
+      if (!d || d.remindersOff || !d.client.email) continue;
+      for (const p of plan(d, cfg, day, tz)) {
+        const item: RunItem = { docId: d.id, number: d.number || '', client: d.client.company || d.client.name, kind: p.kind, to: d.client.email, ok: true };
+        if (opts.dryRun) { result.sent.push(item); continue; }
+        // Claim first (compare-and-set): a second run at the same moment sees the key and skips it.
+        let claimed = false;
+        await mutateDoc(d.id, cur => {
+          claimed = false; // the callback runs again when the save is retried: decide from this copy only
+          if ((cur.reminders || []).some(x => x.key === p.key && x.ok !== false)) return cur;
+          claimed = true;
+          cur.reminders = [...(cur.reminders || []), { key: p.key, kind: p.kind, at: new Date(opts.now ?? Date.now()).toISOString(), to: d.client.email, ok: true }].slice(-40);
+          return cur;
+        }, cfg).catch(() => null);
+        if (!claimed) continue;
+        const mail = clientMail(d, cfg, opts.origin, p.kind, p.item);
+        const ok = await sendMail(integrations, d.client.email, mail.subject, mail.html).catch(() => false);
+        if (!ok) {
+          // Mark it failed so the next run tries again
+          await mutateDoc(d.id, cur => { cur.reminders = (cur.reminders || []).map(x => (x.key === p.key ? { ...x, ok: false, note: 'send failed' } : x)); return cur; }, cfg).catch(() => null);
+        }
+        result.sent.push({ ...item, ok, note: ok ? undefined : 'send failed' });
+      }
+    }
+  }
+
+  result.digest = await ownerDigest(cfg, index, day, result, opts, emailReady, integrations);
+  if (!opts.dryRun) await saveState(s => ({ ...s, lastRunAt: new Date().toISOString(), last: { sent: result.sent.filter(x => x.ok).length, failed: result.sent.filter(x => !x.ok).length, digest: result.digest } }));
+  return result;
+};
+
+/* ------------------------------------------------------------------ the owner's daily summary */
+const O: Record<string, Record<'bn' | 'en', string>> = {
+  subject: { en: 'Billing summary', bn: 'বিলিংয়ের সারসংক্ষেপ' },
+  intro: { en: 'Here is what needs attention today.', bn: 'আজ যেগুলোতে নজর দেওয়া দরকার:' },
+  overdue: { en: 'Overdue invoices', bn: 'সময় পেরিয়ে যাওয়া ইনভয়েস' },
+  soon: { en: 'Due in the next days', bn: 'শিগগিরই পরিশোধের তারিখ' },
+  renew: { en: 'Renewals coming up', bn: 'আসন্ন নবায়ন' },
+  quotes: { en: 'Quotations expiring soon', bn: 'শিগগিরই মেয়াদ শেষ হওয়া কোটেশন' },
+  sent: { en: 'Reminders sent to clients today', bn: 'আজ ক্লায়েন্টদের পাঠানো রিমাইন্ডার' },
+  late: { en: '{n} days late', bn: '{n} দিন দেরি' },
+  inDays: { en: 'in {n} days', bn: '{n} দিন পরে' },
+  today: { en: 'today', bn: 'আজ' },
+  wa: { en: 'WhatsApp', bn: 'WhatsApp' },
+  open: { en: 'Open the dashboard', bn: 'ড্যাশবোর্ড খুলুন' },
+  noEmail: { en: 'No email address — remind by WhatsApp or phone.', bn: 'ইমেইল নেই — WhatsApp বা ফোনে মনে করিয়ে দিন।' },
+  paused: { en: 'reminders paused', bn: 'রিমাইন্ডার বন্ধ' },
+  emailOff: { en: 'Client reminders are not going out: the email service (Resend) is not set up yet. Dashboard → Setup → Meet / Zoom / Email.', bn: 'ক্লায়েন্টদের রিমাইন্ডার যাচ্ছে না: ইমেইল সার্ভিস (Resend) এখনো সেট করা হয়নি। ড্যাশবোর্ড → সেটআপ → মিট / জুম / ইমেইল।' },
+};
+const KIND: Record<ReminderLog['kind'], Record<'bn' | 'en', string>> = {
+  before_due: { en: 'before due date', bn: 'শেষ তারিখের আগে' }, due: { en: 'due today', bn: 'আজ শেষ তারিখ' },
+  overdue: { en: 'overdue', bn: 'সময় পেরিয়েছে' }, renewal: { en: 'renewal', bn: 'নবায়ন' },
+};
+/** WhatsApp text for one invoice, in the invoice's language (the owner sends it with one tap). */
+const waText = (d: { number: string; dueDate: string | null; balance: string }, lang: Lang) => ({
+  en: `Assalamu alaikum. A gentle reminder: invoice ${d.number} (due ${d.dueDate}) has ${d.balance} outstanding. Thank you.`,
+  bn: `আসসালামু আলাইকুম। বিনীতভাবে মনে করিয়ে দিচ্ছি: ইনভয়েস ${d.number}-এর (শেষ তারিখ ${d.dueDate}) ${d.balance} বাকি আছে। ধন্যবাদ।`,
+  ar: `السلام عليكم. تذكير لطيف: الفاتورة ${d.number} (تاريخ الاستحقاق ${d.dueDate}) عليها مبلغ متبقٍ ${d.balance}. شكراً لكم.`,
+})[lang];
+
+const ownerDigest = async (cfg: BillingConfig, index: Awaited<ReturnType<typeof listIndex>>, day: string, result: RunResult, opts: { origin: string; dryRun?: boolean }, emailReady: boolean, integrations: Awaited<ReturnType<typeof loadIntegrations>>): Promise<RunResult['digest']> => {
+  const r = cfg.reminders;
+  if (!r.ownerDigest) return 'off';
+  const to = cfg.company.email;
+  const state = (await getDoc<State>(STATE))?.data || {};
+  if (!opts.dryRun && state.lastDigestDay === day) return 'already';
+  const L = r.ownerLang;
+  const tx = (k: string, v: Record<string, string> = {}) => fill(O[k][L], v);
+  const window = Math.max(r.beforeDue, 3);
+  const renewWindow = Math.max(...r.renewalDays, 7);
+  const lines: { section: string; html: string }[] = [];
+  const open = index.filter(s => s.kind === 'invoice' && (s.status === 'issued' || s.status === 'partially_paid') && s.total - s.paid > 0 && s.dueDate);
+  for (const s of open) {
+    const left = daysBetween(day, s.dueDate!);
+    if (left > window) continue;
+    const d = await loadDoc(s.id).catch(() => null);
+    if (!d) continue;
+    const cur = currencyOf(s.currency, cfg.currencies);
+    const bal = money(s.total - s.paid, cur);
+    const phone = waNumber(d.client.phone);
+    const wa = phone ? ` · <a href="https://wa.me/${phone}?text=${encodeURIComponent(waText({ number: s.number || '', dueDate: s.dueDate, balance: bal }, langOf(d)))}">${tx('wa')}</a>` : '';
+    const when = left < 0 ? tx('late', { n: String(-left) }) : left === 0 ? tx('today') : tx('inDays', { n: String(left) });
+    const notes = [d.client.email ? '' : tx('noEmail'), d.remindersOff ? tx('paused') : ''].filter(Boolean).join(' · ');
+    lines.push({ section: left < 0 ? 'overdue' : 'soon', html: `<b>${escHtml(s.number || '')}</b> · ${escHtml(s.clientName)} · <b>${escHtml(bal)}</b> · ${escHtml(when)}${wa}${notes ? `<br><span style="color:#b45309">${escHtml(notes)}</span>` : ''}` });
+  }
+  for (const s of index.filter(x => x.kind === 'invoice' && x.status !== 'draft' && x.status !== 'void')) {
+    for (const rn of s.renewals) {
+      const left = daysBetween(day, rn.date);
+      if (left < 0 || left > renewWindow) continue;
+      lines.push({ section: 'renew', html: `${escHtml(rn.title)} · ${escHtml(s.clientName)} · ${escHtml(rn.date)} (${escHtml(left === 0 ? tx('today') : tx('inDays', { n: String(left) }))})` });
+    }
+  }
+  for (const s of index.filter(x => x.kind === 'quotation' && x.status === 'sent' && x.dueDate)) {
+    const left = daysBetween(day, s.dueDate!);
+    if (left < 0 || left > 3) continue;
+    lines.push({ section: 'quotes', html: `<b>${escHtml(s.number || '')}</b> · ${escHtml(s.clientName)} · ${escHtml(s.dueDate!)}` });
+  }
+  for (const x of result.sent) lines.push({ section: 'sent', html: `${escHtml(x.number)} · ${escHtml(x.client)} · ${escHtml(KIND[x.kind][L])}${x.ok ? ' ✓' : ' ✗'}` });
+  if (!lines.length) return 'nothing';
+  if (opts.dryRun) return 'dry';
+  if (!to) return 'no_email';
+  if (!emailReady) return 'failed';
+  // Claim the day first, so two runs never send two summaries
+  let claimed = false;
+  await saveState(s => { claimed = false; if (s.lastDigestDay === day) return s; claimed = true; return { ...s, lastDigestDay: day }; });
+  if (!claimed) return 'already';
+  const sections = (['overdue', 'soon', 'renew', 'quotes', 'sent'] as const).map(k => {
+    const items = lines.filter(l => l.section === k);
+    return items.length ? `<h3 style="margin:18px 0 6px;font-size:15px;color:#3b0764">${escHtml(tx(k))} (${items.length})</h3><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6">${items.map(i => `<li>${i.html}</li>`).join('')}</ul>` : '';
+  }).join('');
+  const html = `<div style="font-family:${L === 'bn' ? "'Hind Siliguri',Arial" : 'Arial'},sans-serif;max-width:600px;margin:auto;color:#1b0b3a">
+  <h2 style="margin:0 0 6px">${escHtml(tx('subject'))} · ${escHtml(L === 'bn' ? bnNum(day) : day)}</h2><p style="margin:0">${escHtml(tx('intro'))}</p>
+  ${!emailReady || !cfg.reminders.enabled ? `<p style="color:#b45309">${escHtml(tx('emailOff'))}</p>` : ''}${sections}
+  <p style="margin-top:20px"><a href="${escHtml(opts.origin)}/#admin">${escHtml(tx('open'))}</a></p></div>`;
+  const ok = await sendMail(integrations, to, `${tx('subject')} · ${day}`, html).catch(() => false);
+  if (!ok) await saveState(s => ({ ...s, lastDigestDay: undefined }));
+  return ok ? 'sent' : 'failed';
+};
+
+/* ------------------------------------------------------------------ state and the daily fallback */
+const saveState = async (fn: (s: State) => State) => {
+  for (let i = 0; i < 6; i++) {
+    const cur = await getDocForUpdate<State>(STATE);
+    const next = fn(structuredClone(cur?.data || {}));
+    try {
+      if (cur) await putDoc(STATE, next, { ifMatch: cur.etag }); else await createDoc(STATE, next);
+      return next;
+    } catch (e) { if (!(e instanceof ConflictError)) throw e; await new Promise(r => setTimeout(r, 30 + Math.random() * 90)); }
+  }
+  return null;
+};
+
+export const reminderStatus = async () => ((await getDoc<State>(STATE))?.data || {}) as State;
+
+let lastCheck = 0;
+/**
+ * The fallback when no cron job is set up: the first request to the live site after 9:00 (owner's time)
+ * starts the day's run in the background, once a day. Never blocks or fails the request that started it.
+ */
+export const maybeRunDaily = (host: string) => {
+  if (Date.now() - lastCheck < 10 * 60_000) return; // look at most every 10 minutes per server process
+  lastCheck = Date.now();
+  if (!isLiveHost(host)) return;
+  void (async () => {
+    const tz = await ownerTz();
+    const now = Date.now();
+    const day = ownerDateOf(now, tz);
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)));
+    if (hour < 9) return;
+    let claimed = false;
+    await saveState(s => { claimed = false; if (s.lastDay === day) return s; claimed = true; return { ...s, lastDay: day }; });
+    if (claimed) await runReminders({ origin: liveOrigin() });
+  })().catch(e => console.error('reminders:', e?.message || e));
+};

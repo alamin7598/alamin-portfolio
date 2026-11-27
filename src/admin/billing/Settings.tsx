@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, ImagePlus, Loader2, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
-import { DEFAULT_CATALOG, currencyOf, type BillingConfig, type CatalogItem, type Currency } from '../../../shared/billing';
+import React, { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, BellRing, Eye, ImagePlus, Loader2, Plus, RotateCcw, Save, Send, Trash2 } from 'lucide-react';
+import { DEFAULT_CATALOG, DEFAULT_REMINDERS, currencyOf, type ReminderSettings, type BillingConfig, type CatalogItem, type Currency } from '../../../shared/billing';
 import { uploadPhoto } from '../mediaAdmin';
-import { useT } from '../i18n';
+import { dateLocale, useT } from '../i18n';
 import { Card, Field, Toggle, btnGhost, btnPrimary, input, label } from '../ui';
 import { MoneyInput, billingApi, type Flash } from './shared';
 
@@ -80,6 +80,74 @@ const Upload = ({ value, onChange, flash, labelText }: { value?: string; onChang
       <label className={`${btnGhost} cursor-pointer`}>{busy ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}{labelText}<input type="file" accept="image/*" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
       {value && <button className={btnGhost} onClick={() => onChange('')}>{t('Remove')}</button>}
     </div>
+  );
+};
+
+type RunItem = { docId: string; number: string; client: string; kind: 'before_due' | 'due' | 'overdue' | 'renewal'; to: string; ok: boolean; note?: string };
+type RunResult = { day: string; dryRun: boolean; sent: RunItem[]; digest: string; emailReady: boolean };
+type RemStatus = { status: { lastRunAt?: string; last?: { sent: number; failed: number; digest: string } }; live: boolean; cron: boolean };
+
+/** Automatic reminders: when they go out, a preview of today's, and a button to send them now. */
+const RemindersCard = ({ c, set, saveBtn, flash }: { c: BillingConfig; set: (p: Partial<BillingConfig>) => void; saveBtn: React.ReactNode; flash: Flash }) => {
+  const t = useT();
+  const r: ReminderSettings = { ...DEFAULT_REMINDERS, ...(c.reminders || {}) };
+  const setR = (p: Partial<ReminderSettings>) => set({ reminders: { ...r, ...p } });
+  const [st, setSt] = useState<RemStatus | null>(null);
+  const [res, setRes] = useState<RunResult | null>(null);
+  const [busy, setBusy] = useState<'' | 'dry' | 'send'>('');
+  const load = () => billingApi<RemStatus>('reminders_status').then(setSt).catch(() => undefined);
+  useEffect(() => { load(); }, []);
+  const run = async (dryRun: boolean) => {
+    if (!dryRun && !confirm(t('Send the reminders that are due today now?'))) return;
+    setBusy(dryRun ? 'dry' : 'send');
+    try { const { result } = await billingApi<{ result: RunResult }>('reminders_run', { dryRun }); setRes(result); if (!dryRun) { flash('ok', t('Done.')); load(); } }
+    catch (e: any) { flash('err', e.message); }
+    setBusy('');
+  };
+  const KIND: Record<RunItem['kind'], string> = { before_due: t('Before the due date'), due: t('Due today'), overdue: t('Overdue'), renewal: t('Renewal') };
+  const num = (v: string, min: number, max: number) => Math.max(min, Math.min(max, Math.round(Number(v) || 0)));
+  const when = st?.status.lastRunAt ? new Date(st.status.lastRunAt).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : t('not yet');
+  return (
+    <Card title={<span className="flex items-center gap-2"><BellRing size={16} className="text-fuchsia-500" />{t('Automatic reminders')}</span>} action={saveBtn}
+      hint={t('Emails clients before an invoice is due, on the due date and while it stays unpaid, and before a renewal. You get one short summary a day. Each reminder goes out once; record a payment and they stop.')}>
+      <div className="space-y-4">
+        <Toggle checked={r.enabled} onChange={enabled => setR({ enabled })}>{t('Send reminders to clients')}</Toggle>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label={t('Days before the due date')} hint={t('0 = no early reminder')}><input className={input} inputMode="numeric" value={String(r.beforeDue)} onChange={e => setR({ beforeDue: num(e.target.value, 0, 30) })} /></Field>
+          <Field label={t('After the due date, every (days)')} hint={t('0 = no overdue reminders')}><input className={input} inputMode="numeric" value={String(r.overdueEvery)} onChange={e => setR({ overdueEvery: num(e.target.value, 0, 60) })} /></Field>
+          <Field label={t('At most (overdue reminders)')}><input className={input} inputMode="numeric" value={String(r.overdueMax)} onChange={e => setR({ overdueMax: num(e.target.value, 0, 10) })} /></Field>
+          <Field label={t('Renewal reminders (days before)')} hint={t('Comma separated, e.g. 30, 7')}><input className={input} value={r.renewalDays.join(', ')} onChange={e => setR({ renewalDays: e.target.value.split(/[,\s]+/).map(x => Math.round(Number(x))).filter(x => x > 0 && x <= 120).slice(0, 4) })} /></Field>
+        </div>
+        <div className="flex flex-wrap gap-x-8 gap-y-3">
+          <Toggle checked={r.onDue} onChange={onDue => setR({ onDue })}>{t('Also on the due date')}</Toggle>
+          <Toggle checked={r.renewalToClient} onChange={renewalToClient => setR({ renewalToClient })}>{t('Email clients about renewals')}</Toggle>
+          <Toggle checked={r.ownerDigest} onChange={ownerDigest => setR({ ownerDigest })}>{t('Daily summary to me')}</Toggle>
+          <label className="inline-flex items-center gap-2 text-sm text-a-ink-2">{t('Summary language')}
+            <select className={`${input} !min-h-9 w-auto`} value={r.ownerLang} onChange={e => setR({ ownerLang: e.target.value === 'en' ? 'en' : 'bn' })}><option value="bn">বাংলা</option><option value="en">English</option></select>
+          </label>
+        </div>
+        <p className="text-xs text-a-muted">{t('Reminders are written in each invoice’s language and go to the client’s email. Clients without an email appear in your summary with a WhatsApp button. Pause them for one invoice from that invoice’s page.')}</p>
+        <div className="rounded-xl border border-a-line bg-a-surface p-3 text-sm">
+          <p className="text-a-ink-2">{t('Last run: {when}', { when })}{st?.status.last ? ` · ${t('{n} sent', { n: st.status.last.sent })}${st.status.last.failed ? ` · ${t('{n} failed', { n: st.status.last.failed })}` : ''}` : ''}</p>
+          <p className="mt-1 text-xs text-a-muted">{st?.cron ? t('A cron job secret is set: reminders run when your cron job calls the site, and also once a day with the first visit after 9:00.') : t('They run once a day with the first visit to the site after 9:00 (your time). For an exact time, add a cron job (see the owner guide).')}</p>
+          {st && !st.live && <p className="mt-1 text-xs text-amber-500">{t('This is not the live address, so nothing is sent from here. Preview works.')}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className={btnGhost} disabled={!!busy} onClick={() => run(true)}>{busy === 'dry' ? <Loader2 size={14} className="animate-spin" /> : <Eye size={14} />}{t('Preview today’s reminders')}</button>
+            {st?.live && <button type="button" className={btnPrimary} disabled={!!busy} onClick={() => run(false)}>{busy === 'send' ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}{t('Send now')}</button>}
+          </div>
+          {res && (
+            <div className="mt-3">
+              {!res.emailReady && <p className="text-xs text-amber-500">{t('Email is not set up yet (Setup → Meet / Zoom / Email), so no client reminder can go out.')}</p>}
+              {res.sent.length === 0 ? <p className="text-xs text-a-muted">{t('Nothing is due for a reminder today.')}</p> : (
+                <ul className="mt-1 divide-y divide-a-line text-sm">
+                  {res.sent.map((x, i) => <li key={i} className="flex flex-wrap justify-between gap-2 py-1.5"><span><b>{x.number}</b> · {x.client}</span><span className="text-a-muted">{KIND[x.kind]} · {x.to}{res.dryRun ? '' : x.ok ? ' ✓' : ` ✗ ${x.note || ''}`}</span></li>)}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </Card>
   );
 };
 
@@ -172,6 +240,7 @@ export const BillingSettings = ({ cfg, onSaved, flash, site }: { cfg: BillingCon
         <CatalogEditor c={c} set={set} />
       </Card>
 
+      <RemindersCard c={c} set={set} saveBtn={saveBtn} flash={flash} />
       <Card title={t('Numbers, dates & default text')} action={saveBtn}>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label={t('Quotation prefix')} hint="QT-2026-0001"><input className={input} value={c.prefixes.quotation} onChange={e => set({ prefixes: { ...c.prefixes, quotation: e.target.value.toUpperCase() } })} /></Field>
