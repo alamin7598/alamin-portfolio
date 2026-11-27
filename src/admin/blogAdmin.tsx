@@ -6,6 +6,7 @@ import { adminApi } from './api';
 import { Card, Empty, Field, PageHead, Pill, Toggle, btnGhost, btnPrimary, input } from './ui';
 import { uploadPhoto } from './mediaAdmin';
 import { useT, dateLocale } from './i18n';
+import { confirmLeave, takeIntent, useLeaveGuard } from './leaveGuard';
 import { renderMarkdown } from '../components/Blog';
 import type { BlogPost, PostSummary } from '../../shared/blog';
 
@@ -95,8 +96,10 @@ const Editor = ({ initial, categories, onDone, flash }: { initial: Draft; catego
   const [saving, setSaving] = useState('');
   const [coverBusy, setCoverBusy] = useState(false);
   const coverRef = useRef<HTMLInputElement>(null);
-  const set = (patch: Partial<Draft>) => setD(x => ({ ...x, ...patch }));
-  const setBi = (k: 'title' | 'excerpt' | 'body', v: string) => setD(x => ({ ...x, [k]: { ...x[k], [lang]: v } }));
+  const [touched, setTouched] = useState(false);
+  useLeaveGuard(touched);
+  const set = (patch: Partial<Draft>) => { setTouched(true); setD(x => ({ ...x, ...patch })); };
+  const setBi = (k: 'title' | 'excerpt' | 'body', v: string) => { setTouched(true); setD(x => ({ ...x, [k]: { ...x[k], [lang]: v } })); };
 
   const save = async (mode: 'draft' | 'publish' | 'keep') => {
     setSaving(mode);
@@ -104,6 +107,7 @@ const Editor = ({ initial, categories, onDone, flash }: { initial: Draft; catego
     try {
       const r = await adminApi<{ post: BlogPost }>('blog_save', { post: { ...d, status } });
       setD({ ...r.post });
+      setTouched(false);
       flash('ok', status === 'draft' ? t('Draft saved.') : stateOf(r.post) === 'scheduled' ? t('Scheduled for {date}.', { date: fmt(r.post.publishAt) }) : t('Published — it is live on the website.'));
       if (mode !== 'keep') onDone(true);
     } catch (e: any) { flash('err', e.message); } finally { setSaving(''); }
@@ -121,7 +125,7 @@ const Editor = ({ initial, categories, onDone, flash }: { initial: Draft; catego
   return (
     <>
       <PageHead title={d.id ? t('Edit post') : t('New post')} sub={t('Write in English, Bangla or both — visitors see their language and fall back to the other.')}
-        action={<button className={btnGhost} onClick={() => onDone(false)}><ArrowLeft size={14} />{t('All posts')}</button>} />
+        action={<button className={btnGhost} onClick={() => { if (confirmLeave(touched)) onDone(false); }}><ArrowLeft size={14} />{t('All posts')}</button>} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-5">
           <div className="inline-flex rounded-lg border border-a-input-line p-0.5">
@@ -208,7 +212,7 @@ export const BlogAdminPage = ({ flash }: { flash: Flash }) => {
   const t = useT();
   const [posts, setPosts] = useState<PostSummary[] | null>(null);
   const [keyInfo, setKeyInfo] = useState({ active: false, createdAt: '' });
-  const [editing, setEditing] = useState<Draft | null>(null);
+  const [editing, setEditing] = useState<Draft | null>(() => (takeIntent('new-post') ? blank() : null));
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<'all' | 'live' | 'scheduled' | 'draft'>('all');
   const load = useCallback(() => adminApi<{ posts: PostSummary[]; apiKey: { active: boolean; createdAt: string } }>('blog_list')

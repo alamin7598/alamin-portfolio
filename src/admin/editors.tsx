@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { BiField, BiLines } from './ui';
+import { BiField, BiLines, useDialog } from './ui';
 import { translate, useT } from './i18n';
 import { uiLang } from './api';
 import { ImageIcon, Save, Upload, X } from 'lucide-react';
@@ -51,6 +51,8 @@ export const fileToDataUrl = (file: File, maxW = 1200): Promise<string> =>
 /* ---------- project editor ---------- */
 export const ProjectEditor = ({ initial, categories = defaultCategories, onSave, onCancel }: { initial: Project; categories?: ProjectCategory[]; onSave: (p: Project) => void; onCancel: () => void }) => {
   const t = useT();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialog(true, onCancel, dialogRef);
   const [p, setP] = useState<Project>(initial);
   const [techText, setTechText] = useState(initial.tech.join(', '));
   const [err, setErr] = useState('');
@@ -87,11 +89,11 @@ export const ProjectEditor = ({ initial, categories = defaultCategories, onSave,
   };
 
   return (
-    <div className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={initial.title.en ? t('Edit project') : t('New project')} className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
       <form onSubmit={submit} className="w-full max-w-3xl rounded-2xl border border-fuchsia-900/40 bg-a-surface p-6 sm:p-8 shadow-2xl">
         <div className="flex items-center justify-between mb-6">
           <h2 className="font-display text-xl font-bold text-a-ink">{initial.title.en ? t('Edit project') : t('New project')}</h2>
-          <button type="button" onClick={onCancel} aria-label={t('Close')} className="text-a-muted hover:text-a-ink"><X size={20} /></button>
+          <button type="button" onClick={onCancel} aria-label={t('Close')} className="-m-2 flex h-10 w-10 items-center justify-center rounded-full text-a-muted hover:bg-a-hover hover:text-a-ink"><X size={20} /></button>
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4">
@@ -152,6 +154,8 @@ export const blankReview = (): Testimonial => ({ id: 'r' + Date.now().toString(3
 
 export const ReviewEditor = ({ initial, onSave, onCancel }: { initial: Testimonial; onSave: (t: Testimonial) => void; onCancel: () => void }) => {
   const t = useT();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialog(true, onCancel, dialogRef);
   const [rv, setRv] = useState<Testimonial>(initial);
   const [err, setErr] = useState('');
   const submit = (e: React.FormEvent) => {
@@ -161,9 +165,9 @@ export const ReviewEditor = ({ initial, onSave, onCancel }: { initial: Testimoni
     onSave({ ...rv, name: tri(rv.name), role: tri(rv.role), quote: tri(rv.quote) });
   };
   return (
-    <div className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={initial.name.en ? t('Edit review') : t('New review')} className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8">
       <form onSubmit={submit} className="w-full max-w-2xl rounded-2xl border border-fuchsia-900/40 bg-a-surface p-6 sm:p-8 shadow-2xl">
-        <div className="mb-6 flex items-center justify-between"><h2 className="font-display text-xl font-bold text-a-ink">{initial.name.en ? t('Edit review') : t('New review')}</h2><button type="button" onClick={onCancel} aria-label={t('Close')} className="text-a-muted hover:text-a-ink"><X size={20} /></button></div>
+        <div className="mb-6 flex items-center justify-between"><h2 className="font-display text-xl font-bold text-a-ink">{initial.name.en ? t('Edit review') : t('New review')}</h2><button type="button" onClick={onCancel} aria-label={t('Close')} className="-m-2 flex h-10 w-10 items-center justify-center rounded-full text-a-muted hover:bg-a-hover hover:text-a-ink"><X size={20} /></button></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2 space-y-4">
             <BiField label={t('Name * (English required)')} value={rv.name} onChange={name => setRv({ ...rv, name })} />

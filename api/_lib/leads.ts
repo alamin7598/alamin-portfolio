@@ -30,7 +30,7 @@ export const parseLead = (body: any) => {
 const update = async (fn: (list: Lead[]) => Lead[]) => {
   for (let attempt = 0; attempt < 8; attempt++) {
     const cur = await getDocForUpdate<Index>(INDEX);
-    const leads = fn(cur?.data.leads || []).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, MAX);
+    const leads = fn(cur?.data.leads || []).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     try {
       if (cur) await putDoc(INDEX, { leads }, { ifMatch: cur.etag });
       else await createDoc(INDEX, { leads });
@@ -52,7 +52,10 @@ export const addLead = async (l: { name: string; email: string; whatsapp: string
   await update(list => {
     const old = list.find(x => x.email === l.email);
     repeat = !!old;
-    if (old) return list.map(x => (x === old ? { ...x, ...l, guide, createdAt: now, count: (x.count || 1) + 1 } : x));
+    // A repeat only counts: the name and WhatsApp number first given are kept (a form post cannot overwrite them).
+    if (old) return list.map(x => (x === old ? { ...x, guide, createdAt: now, count: (x.count || 1) + 1 } : x));
+    // A full list never drops older leads to make room (a flood of fake posts must not push real ones out).
+    if (list.length >= MAX) throw new HttpError(503, 'Not available right now. Please try again later.', 'leads_full');
     return [{ id: randomBytes(9).toString('hex'), ...l, guide, createdAt: now, count: 1 }, ...list];
   });
   if (!repeat) {
@@ -60,7 +63,7 @@ export const addLead = async (l: { name: string; email: string; whatsapp: string
     if (i?.resend?.from) void sendMail(i, i.resend.from.replace(/^.*<|>.*$/g, ''), `New guide download: ${l.name}`,
       `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px"><h2>New free-guide download</h2>
 <p><b>${esc(l.name)}</b> &lt;${esc(l.email)}&gt; · WhatsApp ${esc(l.whatsapp)}</p><p>Guide: ${esc(guide)}</p>
-<p><a href="${origin}/#admin">Open the dashboard</a></p></div>`);
+<p><a href="${esc(origin)}/#admin">Open the dashboard</a></p></div>`);
   }
 };
 

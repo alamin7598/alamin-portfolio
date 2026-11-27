@@ -30,12 +30,13 @@ const googleToken = async (g: NonNullable<Integrations['google']>) => {
   return j.access_token as string;
 };
 
-export const googleEventBody = (type: AppointmentType, b: Booking, lang = 'en') => ({
+/** A paid booking waiting for payment gets the event without the guest, so Google does not email them the Meet link yet. */
+export const googleEventBody = (type: AppointmentType, b: Booking, lang = 'en', withGuest = b.status !== 'pending_payment') => ({
   summary: `${type.title.en} — ${b.name}`,
   description: `Booked via portfolio.\n\nName: ${b.name}\nEmail: ${b.email}${b.phone ? `\nPhone: ${b.phone}` : ''}${b.notes ? `\n\nNotes: ${b.notes}` : ''}`,
   start: { dateTime: b.start, timeZone: 'UTC' },
   end: { dateTime: b.end, timeZone: 'UTC' },
-  attendees: [{ email: b.email, displayName: b.name }],
+  attendees: withGuest ? [{ email: b.email, displayName: b.name }] : [],
   conferenceData: { createRequest: { requestId: b.id, conferenceSolutionKey: { type: 'hangoutsMeet' } } },
   reminders: { useDefault: true },
   guestsCanSeeOtherGuests: false,
@@ -45,7 +46,8 @@ const googleMeet = async (type: AppointmentType, b: Booking, i: Integrations): P
   const g = i.google;
   if (!g?.clientId || !g.clientSecret || !g.refreshToken) throw new Error('Google is not connected');
   const token = await googleToken(g);
-  const r = await f('https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all', {
+  const guest = b.status !== 'pending_payment';
+  const r = await f(`https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=${guest ? 'all' : 'none'}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(googleEventBody(type, b)),
@@ -106,16 +108,33 @@ export const createMeeting = async (type: AppointmentType, b: Booking, i: Integr
   }
 };
 
-export const deleteMeeting = async (m: Booking['meeting'], i: Integrations) => {
+/** After the payment is verified: add the guest to the Google event, so Google sends them the invite with the link. */
+export const inviteGuest = async (b: Booking, i: Integrations) => {
+  try {
+    if (b.meeting.provider !== 'google_meet' || !b.meeting.externalId || !i.google?.refreshToken) return;
+    const token = await googleToken(i.google);
+    const r = await f(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(b.meeting.externalId)}?sendUpdates=all`, {
+      method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ attendees: [{ email: b.email, displayName: b.name }] }),
+    });
+    if (!r.ok) console.error('inviteGuest failed:', r.status);
+  } catch (e: any) { console.error('inviteGuest failed:', e?.message); }
+};
+
+/** Removes the calendar event / Zoom meeting. true when it is gone (or there was none to remove). */
+export const deleteMeeting = async (m: Booking['meeting'], i: Integrations): Promise<boolean> => {
   try {
     if (m.provider === 'google_meet' && m.externalId && i.google?.refreshToken) {
       const token = await googleToken(i.google);
-      await f(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(m.externalId)}?sendUpdates=all`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const r = await f(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(m.externalId)}?sendUpdates=all`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error(`Google Calendar ${r.status}`); // already gone counts as removed
     } else if (m.provider === 'zoom' && m.externalId && i.zoom) {
       const token = await zoomToken(i.zoom);
-      await f(`https://api.zoom.us/v2/meetings/${encodeURIComponent(m.externalId)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const r = await f(`https://api.zoom.us/v2/meetings/${encodeURIComponent(m.externalId)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok && r.status !== 404) throw new Error(`Zoom ${r.status}`);
     }
-  } catch (e: any) { console.error('deleteMeeting failed:', e?.message); }
+    return true;
+  } catch (e: any) { console.error('deleteMeeting failed:', e?.message); return false; }
 };
 
 /** Used by the dashboard "Test connection" buttons. */

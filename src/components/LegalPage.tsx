@@ -32,7 +32,7 @@ export const LegalPage = ({ kind, lang, settings, exit, other }: { kind: LegalKi
           <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white sm:text-4xl">{title}</h1>
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{tl(`Last updated: ${UPDATED}`, `সর্বশেষ হালনাগাদ: ${UPDATED_BN}`, `آخر تحديث: ${UPDATED_AR}`)}</p>
 
-          <nav aria-label="Contents" className="mt-6 rounded-2xl border border-slate-200 p-4 dark:border-white/10">
+          <nav aria-label={tl('Contents', 'সূচিপত্র', 'المحتويات')} className="mt-6 rounded-2xl border border-slate-200 p-4 dark:border-white/10">
             <ol className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
               {sections.map((s, i) => (
                 <li key={i}><a href={`#${kind}-${i}`} onClick={e => { e.preventDefault(); document.getElementById(`${kind}-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="text-slate-700 hover:text-fuchsia-500 dark:text-slate-300">{i + 1}. {head(s)}</a></li>

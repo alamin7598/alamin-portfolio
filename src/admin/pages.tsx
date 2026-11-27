@@ -100,8 +100,10 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
     return Object.entries(by).map(([c, v]) => money(v, currencyOf(c))).join(' · ') || money(0, currencyOf('BDT'));
   };
   const [integ, setInteg] = useState<any>(null);
+  const [pendingReviews, setPendingReviews] = useState(0);
   useEffect(() => {
     adminApi<{ bookings: Booking[] }>('bookings').then(r => setBookings(r.bookings)).catch(() => setBookings([]));
+    adminApi<{ reviews: unknown[] }>('reviews_pending').then(r => setPendingReviews(r.reviews.length)).catch(() => undefined);
     adminApi<{ integrations: any }>('integrations').then(r => setInteg(r.integrations)).catch(() => undefined);
   }, []);
   const backup = useBackupAge();
@@ -110,7 +112,10 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
   const upcoming = (bookings || []).filter(b => b.status === 'confirmed' && new Date(b.end).getTime() > now).sort((a, b) => a.start.localeCompare(b.start));
   const tz = doc.appointments.timezone;
   const liveProjects = doc.projects.filter(p => p.visible).length;
+  const toVerify = (bookings || []).filter(b => b.status === 'pending_payment' && b.payment?.txId).length;
   const checks = [
+    ...(toVerify ? [{ ok: false, text: t('{n} booking payment(s) to check', { n: toVerify }), to: 'appointments' }] : []),
+    ...(pendingReviews ? [{ ok: false, text: t('{n} new review(s) to approve', { n: pendingReviews }), to: 'reviews' }] : []),
     ...(acceptedQ.length ? [{ ok: false, text: acceptedQ.length === 1 ? t('{n} accepted quotation: make the invoice', { n: acceptedQ.length }) : t('{n} accepted quotations: make the invoice', { n: acceptedQ.length }), to: 'quotations' }] : []),
     ...(overdueInv.length ? [{ ok: false, text: overdueInv.length === 1 ? t('{n} invoice overdue', { n: overdueInv.length }) : t('{n} invoices overdue', { n: overdueInv.length }), to: 'invoices' }] : []),
     { ok: doc.appointments.enabled, text: doc.appointments.enabled ? t('Online booking is open') : t('Online booking is closed'), to: 'availability' },
@@ -847,7 +852,7 @@ export const IntegrationsPage = ({ flash }: Flash) => {
             <button className={btnPrimary} disabled={busy === 'google'} onClick={() => save('google')}>{t('Save')}</button>
             <a className={`${btnGhost} ${data.google.hasSecret ? '' : 'pointer-events-none opacity-40'}`} href="/api/admin?action=google_connect">{t('Connect Google account')}</a>
             {data.google.connected && <button className={btnGhost} onClick={() => test('google')} disabled={busy === 'tgoogle'}>{t('Test')}</button>}
-            {data.google.connected && <button className={`${btnGhost} !text-red-300`} onClick={async () => { await adminApi('google_disconnect', {}); load(); }}><Unplug size={14} />{t('Disconnect')}</button>}
+            {data.google.connected && <button className={`${btnGhost} !text-red-300`} onClick={async () => { if (!confirm(t('Disconnect Google? New bookings will use Jitsi links until you connect it again.'))) return; try { await adminApi('google_disconnect', {}); load(); } catch (x: any) { flash('err', x.message); } }}><Unplug size={14} />{t('Disconnect')}</button>}
           </div>
           {data.google.connected && <p className="mt-3 text-xs text-a-muted">{t('Connected as {email}.', { email: data.google.email || t('your account') })}</p>}
         </Card>
@@ -882,10 +887,15 @@ export const IntegrationsPage = ({ flash }: Flash) => {
 export const SecurityPage = ({ flash, onLogout }: Flash & { onLogout: () => void }) => {
   const t = useT();
   const [cur, setCur] = useState(''); const [n1, setN1] = useState(''); const [n2, setN2] = useState('');
+  const [busy, setBusy] = useState(false);
   const change = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    if (n1.length < 10) return flash('err', t('Use a password of at least 10 characters.'));
     if (n1 !== n2) return flash('err', t('The new passwords do not match.'));
+    setBusy(true);
     try { await adminApi('password_change', { current: cur, password: n1 }); setCur(''); setN1(''); setN2(''); flash('ok', t('Password changed. Other devices were signed out.')); } catch (x: any) { flash('err', x.message); }
+    finally { setBusy(false); }
   };
   return (
     <>
@@ -896,14 +906,14 @@ export const SecurityPage = ({ flash, onLogout }: Flash & { onLogout: () => void
             <Field label={t('Current password')}><input type="password" className={input} value={cur} onChange={e => setCur(e.target.value)} required autoComplete="current-password" /></Field>
             <Field label={t('New password (min 10)')}><input type="password" className={input} value={n1} onChange={e => setN1(e.target.value)} required autoComplete="new-password" /></Field>
             <Field label={t('Repeat new password')}><input type="password" className={input} value={n2} onChange={e => setN2(e.target.value)} required autoComplete="new-password" /></Field>
-            <div className="sm:col-span-3"><button className={btnPrimary} type="submit">{t('Update password')}</button></div>
+            <div className="sm:col-span-3"><button className={btnPrimary} type="submit" disabled={busy}>{busy && <Loader2 size={14} className="animate-spin" />}{t('Update password')}</button></div>
           </form>
         </Card>
         <Card title={t('Sign out everywhere')} hint={t('Ends every active session on every device, including this one if you wish.')}>
           <button className={`${btnGhost} !border-red-500/40 !text-red-300`} onClick={async () => { if (!confirm(t('Sign out all devices?'))) return; try { await adminApi('sessions_revoke', {}); flash('ok', t('All other sessions ended.')); } catch (x: any) { flash('err', x.message); } }}>{t('Sign out other devices')}</button>
           <button className={`${btnGhost} ml-2`} onClick={onLogout}>{t('Sign out here')}</button>
         </Card>
-        <Card title={t('After first setup')} hint={t('Once your password is created, delete the ADMIN_SETUP_KEY environment variable in Vercel. Setup can never run twice, but removing the key is good hygiene.')} children={null} />
+        <Card title={t('After first setup')} hint={t('Once your password is created, delete the ADMIN_SETUP_KEY environment variable on your host (Hostinger: Websites → Node.js app → Environment variables). Setup can never run twice, but removing the key is good hygiene.')} children={null} />
       </div>
     </>
   );
@@ -916,13 +926,17 @@ export const BackupPage = ({ doc, update, flash }: P) => {
     const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `portfolio-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
   };
-  const restore = async (f?: File) => {
+  const restore = async (input: HTMLInputElement) => {
+    const f = input.files?.[0];
+    input.value = ''; // the same file can be chosen again
     if (!f) return;
     try {
       const j = JSON.parse(await f.text());
       if (j?.version !== 1 || !Array.isArray(j.projects)) throw new Error(t('Not a valid backup'));
+      const msg = t('Replace the whole site content with this backup? Projects: {p} → {np}, reviews: {r} → {nr}. This cannot be undone (download a backup first if unsure).', { p: String(doc.projects.length), np: String(j.projects.length), r: String((doc.testimonials || []).length), nr: String((j.testimonials || []).length) });
+      if (!window.confirm(msg)) return;
       update({ settings: { ...defaultSiteData.settings, ...j.settings }, projects: j.projects, testimonials: j.testimonials || [], categories: Array.isArray(j.categories) && j.categories.length ? j.categories : doc.categories, content: mergeContent(j.content), appointments: j.appointments || doc.appointments });
-      flash('ok', t('Backup loaded and saved.'));
+      flash('ok', t('Backup loaded. Saving…')); // the autosave and the status at the top show when it is stored
     } catch (e: any) { flash('err', e.message); }
   };
   return (
@@ -933,7 +947,7 @@ export const BackupPage = ({ doc, update, flash }: P) => {
         <Card title={t('Site content only')} hint={t('Projects, reviews, texts, contact links and booking settings (what the editor pages above change). Restoring it is saved like a normal edit.')}>
           <div className="flex flex-wrap gap-3">
             <button className={btnGhost} onClick={download}><Download size={14} />{t('Download content')}</button>
-            <label className={`${btnGhost} cursor-pointer`}><Upload size={14} />{t('Restore content')}<input type="file" accept="application/json" hidden onChange={e => restore(e.target.files?.[0])} /></label>
+            <label className={`${btnGhost} cursor-pointer`}><Upload size={14} />{t('Restore content')}<input type="file" accept="application/json" hidden onChange={e => restore(e.currentTarget)} /></label>
           </div>
         </Card>
       </div>

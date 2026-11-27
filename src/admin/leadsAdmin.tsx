@@ -53,7 +53,7 @@ export const LeadsPage = ({ doc, update, flash }: P) => {
     <>
       <PageHead title={t('Free guide')} sub={t('Offer a free PDF on the home page. Visitors give their name, email and WhatsApp, then the download opens.')} />
       <div className="space-y-6">
-        <Card title={t('Guide settings')} hint={t('Save with the button at the bottom after changing anything here.')}>
+        <Card title={t('Guide settings')} hint={t('Changes here are saved automatically, like the other website pages.')}>
           <div className="space-y-4">
             <Toggle checked={g.enabled} onChange={enabled => set({ enabled })}>{t('Show the free guide on the home page')}</Toggle>
             {g.enabled && !ready && <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">{t('Add the PDF link below — the section stays hidden from visitors until it has a file.')}</p>}

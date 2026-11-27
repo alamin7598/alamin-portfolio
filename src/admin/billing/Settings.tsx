@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, BellRing, Eye, ImagePlus, Loader2, Plus, RotateCcw, Save, Send, Trash2 } from 'lucide-react';
 import { DEFAULT_CATALOG, DEFAULT_REMINDERS, currencyOf, type ReminderSettings, type BillingConfig, type CatalogItem, type Currency } from '../../../shared/billing';
 import { uploadPhoto } from '../mediaAdmin';
 import { dateLocale, useT } from '../i18n';
+import { useLeaveGuard } from '../leaveGuard';
 import { Card, Field, Toggle, btnGhost, btnPrimary, input, label } from '../ui';
 import { MoneyInput, billingApi, type Flash } from './shared';
 
@@ -159,13 +160,17 @@ export const BillingSettings = ({ cfg, onSaved, flash, site }: { cfg: BillingCon
   const t = useT();
   const [c, setC] = useState<BillingConfig>(() => ({ ...cfg, company: { ...cfg.company, email: cfg.company.email || site.email, phone: cfg.company.phone || site.phone, address: cfg.company.address || site.address, website: cfg.company.website || site.website } }));
   const [busy, setBusy] = useState(false);
+  // Unsaved edits: compared with what was loaded (or last saved), so leaving the page asks first.
+  const [base, setBase] = useState(() => JSON.stringify(c));
+  const dirty = useMemo(() => JSON.stringify(c) !== base, [c, base]);
+  useLeaveGuard(dirty);
   const set = (p: Partial<BillingConfig>) => setC(x => ({ ...x, ...p }));
   // From the latest config, not this render's copy: an upload can finish after other fields were edited.
   const co = (p: Partial<BillingConfig['company']>) => setC(x => ({ ...x, company: { ...x.company, ...p } }));
   const setCur = (i: number, p: Partial<Currency>) => set({ currencies: c.currencies.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const save = async () => {
     setBusy(true);
-    try { const { config } = await billingApi<{ config: BillingConfig }>('config_save', { config: c }); onSaved(config); setC(config); flash('ok', t('Billing settings saved.')); } catch (e: any) { flash('err', e.message); }
+    try { const { config } = await billingApi<{ config: BillingConfig }>('config_save', { config: c }); onSaved(config); setC(config); setBase(JSON.stringify(config)); flash('ok', t('Billing settings saved.')); } catch (e: any) { flash('err', e.message); }
     setBusy(false);
   };
   const saveBtn = <button className={btnPrimary} disabled={busy} onClick={save}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}{t('Save settings')}</button>;

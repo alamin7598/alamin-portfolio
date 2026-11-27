@@ -73,8 +73,15 @@ const postgresStore = async (): Promise<SqlStore> => {
   const { default: pg } = await import('pg');
   const u = url();
   const local = /@(localhost|127\.0\.0\.1)(:|\/)/.test(u);
-  // Hosted Postgres needs TLS; Supabase's pooler certificate chain is not in Node's store, so verify-full is not used.
-  const pool = new pg.Pool({ connectionString: u, max: 3, ssl: local || /sslmode=disable/.test(u) ? false : { rejectUnauthorized: false } });
+  // Hosted Postgres needs TLS. The server certificate is checked when DATABASE_CA_CERT holds the provider's CA
+  // (Supabase: Project Settings → Database → SSL certificate) or the URL asks for sslmode=verify-full; without either,
+  // the connection is encrypted but not verified (Supabase's chain is not in Node's store), and a warning is logged once.
+  const ca = (process.env.DATABASE_CA_CERT || '').replace(/\\n/g, '\n').trim();
+  const verify = !!ca || /sslmode=verify-full/.test(u);
+  if (!local && !verify && !/sslmode=disable/.test(u)) console.warn('Postgres: TLS certificate not verified. Set DATABASE_CA_CERT to verify it.');
+  // pg's own sslmode handling would override the ssl option below, so the parameter is removed (all of them).
+  const plain = (() => { try { const x = new URL(u); x.searchParams.delete('sslmode'); return x.toString(); } catch { return u; } })();
+  const pool = new pg.Pool({ connectionString: plain, max: 3, ssl: local || /sslmode=disable/.test(u) ? false : verify ? { rejectUnauthorized: true, ...(ca ? { ca } : {}) } : { rejectUnauthorized: false } });
   await closeOnFailure(pool, () => pool.query(`CREATE SCHEMA IF NOT EXISTS portfolio;
     CREATE TABLE IF NOT EXISTS portfolio.documents (
       path TEXT PRIMARY KEY,

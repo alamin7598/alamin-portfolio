@@ -27,7 +27,7 @@ const HEAD: Record<Tab, { group: string; title: string; sub: string }> = {
 const TABS: [Tab, string][] = [['clients', 'Clients'], ['quotations', 'Quotations'], ['invoices', 'Invoices'], ['receipts', 'Receipts'], ['renewals', 'Renewals'], ['settings', 'Settings']];
 
 /** Shortcuts from the Overview page (and the phone home screen) open Billing at the right place. */
-export const openBilling = (intent: 'new-quotation' | 'new-invoice' | 'new-client' | Tab) => { try { sessionStorage.setItem('billing-intent', intent); } catch { /* ignore */ } };
+export const openBilling = (intent: 'new-quotation' | 'new-invoice' | 'new-client' | 'record-payment' | Tab) => { try { sessionStorage.setItem('billing-intent', intent); } catch { /* ignore */ } };
 
 /** Dashboard → Billing: quotations, invoices, receipts, clients, renewals and settings. */
 export const BillingPage = ({ flash, site, tab: initialTab, onTab }: { flash: Flash; site: { email: string; phone: string; address: string; website: string }; tab?: Tab; onTab?: (t: Tab) => void }) => {
@@ -71,6 +71,7 @@ export const BillingPage = ({ flash, site, tab: initialTab, onTab }: { flash: Fl
     if (intent === 'new-quotation') create('quotation');
     if (intent === 'new-invoice') create('invoice');
     if (intent === 'new-client') setNewClient(true);
+    if (intent === 'record-payment') setFilter('unpaid'); // pick the invoice, then “Record payment”
   }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!cfg || !docs) return <div className="flex justify-center py-24"><Loader2 className="animate-spin text-fuchsia-400" /></div>;
@@ -91,9 +92,9 @@ export const BillingPage = ({ flash, site, tab: initialTab, onTab }: { flash: Fl
   const renewals = docs.flatMap(d => d.renewals.map(r => ({ ...r, doc: d }))).filter(r => daysUntil(r.date) <= 60).sort((a, b) => a.date.localeCompare(b.date));
 
   const shown = docs.filter(d => d.kind === kind)
-    .filter(d => filter === 'all' || (filter === 'overdue' ? isOverdue(d) : d.status === filter))
+    .filter(d => filter === 'all' || (filter === 'overdue' ? isOverdue(d) : filter === 'unpaid' ? d.status === 'issued' || d.status === 'partially_paid' : d.status === filter))
     .filter(d => !q.trim() || `${d.number} ${d.clientName} ${d.title}`.toLowerCase().includes(q.trim().toLowerCase()));
-  const filters = kind === 'invoice' ? ['all', 'draft', 'issued', 'partially_paid', 'overdue', 'paid', 'void'] : ['all', 'draft', 'sent', 'accepted', 'converted', 'rejected'];
+  const filters = kind === 'invoice' ? ['all', 'unpaid', 'draft', 'issued', 'partially_paid', 'overdue', 'paid', 'void'] : ['all', 'draft', 'sent', 'accepted', 'converted', 'rejected'];
   const quotes = docs.filter(d => d.kind === 'quotation');
 
   return (
@@ -108,7 +109,7 @@ export const BillingPage = ({ flash, site, tab: initialTab, onTab }: { flash: Fl
       {(tab === 'invoices' || tab === 'quotations') && (
         <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
           {tab === 'invoices' ? <>
-            <Stat icon={<Wallet size={17} />} accent="fuchsia" label={t('Outstanding')} value={totalsBy(open_, s => s.total - s.paid)} sub={t('{n} not fully paid', { n: open_.length })} onClick={() => setFilter('issued')} />
+            <Stat icon={<Wallet size={17} />} accent="fuchsia" label={t('Outstanding')} value={totalsBy(open_, s => s.total - s.paid)} sub={t('{n} not fully paid', { n: open_.length })} onClick={() => setFilter('unpaid')} />
             <Stat icon={<FilePlus2 size={17} />} accent="purple" label={t('Invoiced this month')} value={totalsBy(invoices.filter(d => d.issueDate?.startsWith(month) && d.status !== 'void'), s => s.total)} sub={t('issued this month')} />
             <Stat icon={<AlertTriangle size={17} />} accent="rose" label={t('Overdue')} value={overdue.length} sub={overdue.length ? totalsBy(overdue, s => s.total - s.paid) : t('nothing late')} alert={overdue.length > 0} onClick={() => setFilter('overdue')} />
             <Stat icon={<RotateCcw size={17} />} accent="amber" label={t('Renewals · 60 days')} value={renewals.length} sub={renewals[0] ? `${renewals[0].title} · ${fmtDate(renewals[0].date)}` : t('none coming up')} onClick={() => setTab('renewals')} />
@@ -131,8 +132,8 @@ export const BillingPage = ({ flash, site, tab: initialTab, onTab }: { flash: Fl
           <div className="mb-4 flex flex-col-reverse gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative w-full lg:order-2 lg:max-w-xs"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-a-faint" /><input className={`${input} pl-9`} placeholder={t('Search number, client, project')} value={q} onChange={e => setQ(e.target.value)} /></div>
             <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap">{filters.map(f => {
-              const n = f === 'all' ? docs.filter(d => d.kind === kind).length : f === 'overdue' ? docs.filter(d => d.kind === kind && isOverdue(d)).length : docs.filter(d => d.kind === kind && d.status === f).length;
-              return <button key={f} onClick={() => setFilter(f)} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${filter === f ? 'border-transparent bg-[#1b0b3a] text-white' : 'border-a-line text-a-ink-2 hover:bg-a-hover'}`}>{f === 'all' ? t('All') : f === 'overdue' ? t('Overdue') : STATUS_LABEL[f] ? t(STATUS_LABEL[f].label) : f}{n > 0 && <span className={`rounded-full px-1.5 text-xs ${filter === f ? 'bg-white/15' : 'bg-a-hover'}`}>{n}</span>}</button>;
+              const n = f === 'all' ? docs.filter(d => d.kind === kind).length : f === 'overdue' ? docs.filter(d => d.kind === kind && isOverdue(d)).length : f === 'unpaid' ? docs.filter(d => d.kind === kind && (d.status === 'issued' || d.status === 'partially_paid')).length : docs.filter(d => d.kind === kind && d.status === f).length;
+              return <button key={f} onClick={() => setFilter(f)} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${filter === f ? 'border-transparent bg-[#1b0b3a] text-white' : 'border-a-line text-a-ink-2 hover:bg-a-hover'}`}>{f === 'all' ? t('All') : f === 'overdue' ? t('Overdue') : f === 'unpaid' ? t('Not fully paid') : STATUS_LABEL[f] ? t(STATUS_LABEL[f].label) : f}{n > 0 && <span className={`rounded-full px-1.5 text-xs ${filter === f ? 'bg-white/15' : 'bg-a-hover'}`}>{n}</span>}</button>;
             })}</div>
           </div>
           {!shown.length ? <Empty>{docs.some(d => d.kind === kind) ? t('Nothing matches.') : <>{kind === 'invoice' ? t('No invoices yet.') : t('No quotations yet.')} <button className="text-fuchsia-300 underline" onClick={() => create(kind)}>{t('Create the first one')}</button></>}</Empty> : (
@@ -158,7 +159,7 @@ export const BillingPage = ({ flash, site, tab: initialTab, onTab }: { flash: Fl
                     const c = currencyOf(d.currency, cfg.currencies);
                     const st = isOverdue(d) ? { label: t('Overdue {n} d', { n: -daysUntil(d.dueDate!) }), tone: 'red' as const } : STATUS_LABEL[d.status] || STATUS_LABEL.draft;
                     return (
-                      <tr key={d.id} className="cursor-pointer hover:bg-a-soft" onClick={() => open(d.id)}>
+                      <tr key={d.id} className="cursor-pointer hover:bg-a-soft focus-visible:bg-a-soft focus-visible:outline-none" onClick={() => open(d.id)} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(d.id); } }}>
                         <td className="py-2.5 pr-3 font-semibold text-a-ink">{d.number || <span className="text-a-muted">{t('Draft')}</span>}</td>
                         <td className="py-2.5 pr-3 text-a-ink-2">{d.clientName}</td>
                         <td className="max-w-[220px] truncate py-2.5 pr-3 text-a-muted">{d.title}</td>
@@ -186,7 +187,7 @@ export const BillingPage = ({ flash, site, tab: initialTab, onTab }: { flash: Fl
                 <thead className="text-xs uppercase tracking-wider text-a-faint"><tr><th className="py-2 pr-3">{t('Receipt')}</th><th className="py-2 pr-3">{t('Invoice')}</th><th className="py-2 pr-3">{t('Client')}</th><th className="py-2 pr-3">{t('Date')}</th><th className="py-2 pr-3">{t('Method')}</th><th className="py-2 text-right">{t('Amount')}</th></tr></thead>
                 <tbody className="divide-y divide-a-line">
                   {receipts.map(({ doc, p }) => (
-                    <tr key={p.id} className="cursor-pointer hover:bg-a-soft" onClick={() => open(doc.id)}>
+                    <tr key={p.id} className="cursor-pointer hover:bg-a-soft focus-visible:bg-a-soft focus-visible:outline-none" onClick={() => open(doc.id)} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(doc.id); } }}>
                       <td className="py-2.5 pr-3 font-semibold text-a-ink">{p.number}</td><td className="py-2.5 pr-3 text-a-ink-2">{doc.number}</td><td className="py-2.5 pr-3 text-a-ink-2">{doc.clientName}</td>
                       <td className="py-2.5 pr-3 text-a-muted">{fmtDate(p.paidAt)}</td><td className="py-2.5 pr-3 text-a-muted">{p.method}</td>
                       <td className={`py-2.5 text-right tabular-nums ${p.amount < 0 ? 'text-rose-300' : 'text-a-ink'}`}>{money(p.amount, currencyOf(doc.currency, cfg.currencies))}</td>
@@ -208,7 +209,7 @@ export const BillingPage = ({ flash, site, tab: initialTab, onTab }: { flash: Fl
               {renewals.map((r, i) => {
                 const n = daysUntil(r.date);
                 return (
-                  <li key={i} className="flex cursor-pointer flex-wrap items-center justify-between gap-2 py-3 text-sm hover:bg-a-soft" onClick={() => open(r.doc.id)}>
+                  <li key={i} className="flex cursor-pointer flex-wrap items-center justify-between gap-2 py-3 text-sm hover:bg-a-soft focus-visible:bg-a-soft focus-visible:outline-none" onClick={() => open(r.doc.id)} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r.doc.id); } }}>
                     <div><b className="text-a-ink">{r.title}</b><div className="text-xs text-a-muted">{r.doc.clientName} · {r.doc.number || t('draft')}</div></div>
                     <Pill tone={n < 0 ? 'red' : n <= 14 ? 'amber' : 'slate'}>{n < 0 ? t('{n} days late', { n: -n }) : n === 0 ? t('today') : t('in {n} days', { n })} · {fmtDate(r.date)}</Pill>
                   </li>

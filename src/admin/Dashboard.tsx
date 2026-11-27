@@ -10,7 +10,7 @@ import { StudentsPage } from './studentsAdmin';
 import { LeadsPage } from './leadsAdmin';
 import { BillingPage, openBilling, type BillingTab } from './billing/BillingPage';
 import { billingApi, isOverdue, type Summary } from './billing/shared';
-import { btnGhost, btnPrimary } from './ui';
+import { btnGhost, btnPrimary, useDialog } from './ui';
 import { AdminLangProvider, translate } from './i18n';
 import { defaultSiteData } from '../data/siteData';
 import { defaultContent, mergeContent } from '../data/content';
@@ -20,6 +20,7 @@ import { BrandingPage } from './brandingAdmin';
 import { SeoPage } from './seoAdmin';
 import { ProjectsPage } from './projectsAdmin';
 import { ALL_SEED_IDS } from '../../shared/projectSeeds';
+import { confirmLeave, hasUnsaved, setIntent } from './leaveGuard';
 import {
   OverviewPage, AppointmentsPage, AvailabilityPage, TypesPage, ReviewsPage, ServicesPage, FaqPage,
   PlatformsPage, AutomationsPage, MediaPage, JourneyPage, TeachingPage, HeroContactPage, IntegrationsPage, SecurityPage, BackupPage,
@@ -29,44 +30,45 @@ type PageId = 'clients' | 'quotations' | 'invoices' | 'receipts' | 'renewals' | 
 const BILLING: Partial<Record<PageId, BillingTab>> = { clients: 'clients', quotations: 'quotations', invoices: 'invoices', receipts: 'receipts', renewals: 'renewals', 'billing-settings': 'settings' };
 
 type NavItem = { id: PageId; label: string; icon: React.ReactNode };
-/** The menu follows how the work happens: daily work → clients & sales → money → publishing → website → setup. */
+/**
+ * The menu puts what needs you first and set-once configuration last (like Linear or Stripe):
+ * inbox (things people sent) → sales → website content → brand & SEO → settings.
+ */
 const NAV: { group: string; items: NavItem[] }[] = [
   { group: '', items: [{ id: 'overview', label: 'Dashboard', icon: <LayoutDashboard size={16} /> }] },
-  { group: 'Daily work', items: [
+  { group: 'Inbox', items: [
     { id: 'appointments', label: 'Bookings', icon: <CalendarCheck size={16} /> },
+    { id: 'reviews', label: 'Reviews', icon: <MessageSquareQuote size={16} /> },
     { id: 'students', label: 'Students', icon: <GraduationCap size={16} /> },
-    { id: 'availability', label: 'Availability', icon: <CalendarClock size={16} /> },
-    { id: 'types', label: 'Session types', icon: <ListChecks size={16} /> },
+    { id: 'leads', label: 'Free guide & leads', icon: <Gift size={16} /> },
   ] },
-  { group: 'Clients & sales', items: [
+  { group: 'Sales', items: [
     { id: 'clients', label: 'Clients', icon: <Contact size={16} /> },
     { id: 'quotations', label: 'Quotations', icon: <FileText size={16} /> },
     { id: 'invoices', label: 'Invoices', icon: <Receipt size={16} /> },
-  ] },
-  { group: 'Money', items: [
     { id: 'receipts', label: 'Receipts', icon: <Wallet size={16} /> },
     { id: 'renewals', label: 'Renewals', icon: <RotateCcw size={16} /> },
-    { id: 'billing-settings', label: 'Billing settings', icon: <Settings2 size={16} /> },
   ] },
-  { group: 'Publishing', items: [
+  { group: 'Website content', items: [
     { id: 'blog', label: 'Blog', icon: <Newspaper size={16} /> },
-    { id: 'leads', label: 'Free guide & leads', icon: <Gift size={16} /> },
-    { id: 'media', label: 'Videos & Photos', icon: <PlayCircle size={16} /> },
-  ] },
-  { group: 'Website', items: [
-    { id: 'hero', label: 'Hero & contact', icon: <Type size={16} /> },
-    { id: 'branding', label: 'Branding & logo', icon: <Palette size={16} /> },
+    { id: 'projects', label: 'Projects', icon: <FolderGit2 size={16} /> },
     { id: 'services', label: 'Services', icon: <Layers size={16} /> },
     { id: 'teaching', label: 'Teaching', icon: <BookOpen size={16} /> },
-    { id: 'projects', label: 'Projects', icon: <FolderGit2 size={16} /> },
-    { id: 'reviews', label: 'Reviews', icon: <MessageSquareQuote size={16} /> },
+    { id: 'media', label: 'Videos & Photos', icon: <PlayCircle size={16} /> },
+    { id: 'hero', label: 'Hero & contact', icon: <Type size={16} /> },
+    { id: 'faq', label: 'FAQ', icon: <CircleHelp size={16} /> },
     { id: 'journey', label: 'Current focus', icon: <Route size={16} /> },
     { id: 'platforms', label: 'Platforms', icon: <Sparkles size={16} /> },
     { id: 'automations', label: 'Automations', icon: <Bot size={16} /> },
-    { id: 'faq', label: 'FAQ', icon: <CircleHelp size={16} /> },
+  ] },
+  { group: 'Brand & SEO', items: [
+    { id: 'branding', label: 'Branding & logo', icon: <Palette size={16} /> },
     { id: 'seo', label: 'Site settings & SEO', icon: <SearchCheck size={16} /> },
   ] },
-  { group: 'Setup', items: [
+  { group: 'Settings', items: [
+    { id: 'availability', label: 'Availability', icon: <CalendarClock size={16} /> },
+    { id: 'types', label: 'Session types', icon: <ListChecks size={16} /> },
+    { id: 'billing-settings', label: 'Billing settings', icon: <Settings2 size={16} /> },
     { id: 'integrations', label: 'Meet / Zoom / Email', icon: <Plug size={16} /> },
     { id: 'security', label: 'Security', icon: <ShieldCheck size={16} /> },
     { id: 'backup', label: 'Backup', icon: <Download size={16} /> },
@@ -220,7 +222,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } };
-    const onUnload = (e: BeforeUnloadEvent) => { if (dirtyRef.current) { e.preventDefault(); e.returnValue = ''; } };
+    const onUnload = (e: BeforeUnloadEvent) => { if (dirtyRef.current || hasUnsaved()) { e.preventDefault(); e.returnValue = ''; } };
     window.addEventListener('keydown', onKey); window.addEventListener('beforeunload', onUnload);
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('beforeunload', onUnload); };
   }, [save]);
@@ -234,22 +236,36 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
 
   const group = useMemo(() => NAV.find(g => g.items.some(i => i.id === page)), [page]);
   const title = group?.items.find(i => i.id === page)?.label || '';
-  const go = (id: PageId) => { setPage(id); setMenu(false); setNewMenu(false); window.scrollTo(0, 0); };
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useDialog(menu, () => setMenu(false), drawerRef);
+  useEffect(() => { if (!newMenu) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setNewMenu(false); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [newMenu]);
+  const go = (id: PageId) => { if (id !== page && !confirmLeave()) return; setPage(id); setMenu(false); setNewMenu(false); window.scrollTo(0, 0); };
 
-  // Billing numbers for the menu badges (things waiting for you)
-  useEffect(() => { billingApi<{ docs: Summary[] }>('list').then(r => setDocs(r.docs)).catch(() => undefined); }, [page]);
+  // Menu badges: things waiting for you (billing, payments to check, reviews to approve, renewals soon)
+  const [inbox, setInbox] = useState({ payments: 0, reviews: 0 });
+  useEffect(() => {
+    billingApi<{ docs: Summary[] }>('list').then(r => setDocs(r.docs)).catch(() => undefined);
+    Promise.all([
+      adminApi<{ bookings: { status: string; payment?: { txId?: string } }[] }>('bookings').then(r => r.bookings.filter(b => b.status === 'pending_payment' && b.payment?.txId).length).catch(() => 0),
+      adminApi<{ reviews: unknown[] }>('reviews_pending').then(r => r.reviews.length).catch(() => 0),
+    ]).then(([payments, reviews]) => setInbox({ payments, reviews }));
+  }, [page]);
+  const soon = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10), todayYmd = new Date().toISOString().slice(0, 10);
   const badges: Partial<Record<PageId, { n: number; alert?: boolean }>> = {
+    appointments: { n: inbox.payments, alert: inbox.payments > 0 },
+    reviews: { n: inbox.reviews, alert: inbox.reviews > 0 },
     quotations: { n: docs.filter(d => d.kind === 'quotation' && d.status === 'accepted').length },
     invoices: { n: docs.filter(d => d.kind === 'invoice' && (d.status === 'issued' || d.status === 'partially_paid')).length, alert: docs.some(d => isOverdue(d)) },
+    renewals: { n: docs.filter(d => d.kind === 'invoice' && d.status !== 'void' && d.status !== 'draft').flatMap(d => d.renewals || []).filter(r => r.date >= todayYmd && r.date <= soon).length },
   };
 
   const newItems: { label: string; icon: React.ReactNode; on: () => void }[] = [
     { label: 'New quotation', icon: <FileText size={17} />, on: () => { openBilling('new-quotation'); go('quotations'); } },
     { label: 'New invoice', icon: <FilePlus2 size={17} />, on: () => { openBilling('new-invoice'); go('invoices'); } },
     { label: 'New client', icon: <UserPlus size={17} />, on: () => { openBilling('new-client'); go('clients'); } },
-    { label: 'Record a payment', icon: <Wallet size={17} />, on: () => go('invoices') },
-    { label: 'New blog post', icon: <PenSquare size={17} />, on: () => go('blog') },
-    { label: 'New student', icon: <GraduationCap size={17} />, on: () => go('students') },
+    { label: 'Record a payment', icon: <Wallet size={17} />, on: () => { openBilling('record-payment'); go('invoices'); } },
+    { label: 'New blog post', icon: <PenSquare size={17} />, on: () => { setIntent('new-post'); go('blog'); } },
+    { label: 'New student', icon: <GraduationCap size={17} />, on: () => { setIntent('new-student'); go('students'); } },
   ];
   const newList = (
     <div className="space-y-0.5">
@@ -282,8 +298,8 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto px-3 pb-6 pt-2">
         {NAV.map(g => (
-          <div key={g.group || 'top'} className={g.group === 'Setup' ? 'border-t border-white/10 pt-4' : ''}>
-            {g.group && g.group !== 'Setup' && <div className="mb-1 px-2.5 text-[0.66rem] font-bold uppercase tracking-[0.14em] text-white/40">{t(g.group)}</div>}
+          <div key={g.group || 'top'} className={g.group === 'Settings' ? 'border-t border-white/10 pt-4' : ''}>
+            {g.group && <div className="mb-1 px-2.5 text-[0.66rem] font-bold uppercase tracking-[0.14em] text-white/40">{t(g.group)}</div>}
             <div className="space-y-0.5">{g.items.map(navBtn)}</div>
           </div>
         ))}
@@ -336,7 +352,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
   };
 
   const noSave = !!BILLING[page] || page === 'students' || page === 'blog' || page === 'appointments' || page === 'integrations' || page === 'security' || page === 'overview';
-  const iconBtn = 'flex h-9 w-9 items-center justify-center rounded-full border border-a-line bg-a-surface text-a-muted transition hover:text-fuchsia-600';
+  const iconBtn = 'flex h-10 w-10 items-center justify-center rounded-full border border-a-line bg-a-surface text-a-muted transition hover:text-fuchsia-600';
 
   // Dates read the page language while rendering, so set it before the children render (not in an effect)
   if (typeof document !== 'undefined') document.documentElement.lang = prefs.lang;
@@ -345,7 +361,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
     <div lang={prefs.lang} className={`admin-ui min-h-screen bg-a-page text-a-ink ${prefs.theme === 'light' ? 'a-light' : ''} ${prefs.lang === 'bn' ? 'admin-bn' : ''}`}>
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[17rem] lg:block">{sidebar}</aside>
       {menu && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t('Menu')} className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-[#0b0220]/60 backdrop-blur-sm" onClick={() => setMenu(false)} />
           <aside className="absolute inset-y-0 left-0 w-[min(18.5rem,88vw)] shadow-2xl">{sidebar}</aside>
         </div>
@@ -358,11 +374,12 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
             <h1 className="truncate font-display text-[1.02rem] font-bold text-a-ink">{t(title)}</h1>
           </div>
           <div className="ml-auto flex items-center gap-2">
+            {/* Save status: icon only on phones (the text from md up), always announced to screen readers */}
             {!noSave && (saving
-              ? <span className="hidden items-center gap-1.5 text-xs text-a-muted md:inline-flex"><Loader2 size={13} className="animate-spin" />{t('Saving…')}</span>
+              ? <span role="status" title={t('Saving…')} className="inline-flex items-center gap-1.5 text-xs text-a-muted"><Loader2 size={15} className="animate-spin" /><span className="sr-only md:not-sr-only">{t('Saving…')}</span></span>
               : dirty
-                ? <span className="hidden items-center gap-1.5 text-xs font-semibold text-amber-600 md:inline-flex"><AlertTriangle size={13} />{t('Unsaved changes')}</span>
-                : <span className="hidden items-center gap-1.5 text-xs text-emerald-600 md:inline-flex"><CheckCircle2 size={13} />{t('All changes saved')}</span>)}
+                ? <span role="status" title={t('Unsaved changes')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600"><AlertTriangle size={15} /><span className="sr-only md:not-sr-only">{t('Unsaved changes')}</span></span>
+                : <span role="status" title={t('All changes saved')} className="inline-flex items-center gap-1.5 text-xs text-emerald-600"><CheckCircle2 size={15} /><span className="sr-only md:not-sr-only">{t('All changes saved')}</span></span>)}
             {!noSave && <button onClick={save} disabled={!dirty || saving || conflict} className={`${btnPrimary} !h-9 !px-3.5 disabled:opacity-40`}>{saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}<span className="hidden sm:inline">{t('Save now')}</span></button>}
             <div className="relative hidden sm:block">
               <button onClick={() => setNewMenu(v => !v)} className={`${btnPrimary} !h-9`} aria-expanded={newMenu}><Plus size={15} />{t('New')}</button>
@@ -376,14 +393,14 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
           </div>
         </header>
         {conflict && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-700 sm:px-6">
+          <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-800 sm:px-6 [.admin-ui:not(.a-light)_&]:text-amber-200">
             <AlertTriangle size={16} className="shrink-0" />
             <span className="min-w-0 flex-1">{t('The site was changed in another tab or device. To avoid overwriting that work, saving here is paused.')}</span>
             <button className={btnGhost} onClick={reloadLatest}><RefreshCw size={13} />{t('Load latest')}</button>
           </div>
         )}
         {paused && !conflict && dirty && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-rose-700 sm:px-6">
+          <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-rose-700 sm:px-6 [.admin-ui:not(.a-light)_&]:text-rose-200">
             <AlertTriangle size={16} className="shrink-0" />
             <span className="min-w-0 flex-1">{t('The last save did not go through. Your changes are still here.')}</span>
             <button className={btnGhost} onClick={() => { setPaused(false); }}>{t('Try again')}</button>

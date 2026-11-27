@@ -1,23 +1,20 @@
-import { handle, json, readBody, origin, HttpError, type Req, type Res } from './_lib/http.js';
+import { handle, json, readBody, origin, HttpError, type Req, type Res, makeThrottle } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
 import { cancelBooking, createBooking, icsFor, loadBookingByToken, loadSettings, submitPayment, takenForOwnerDate, takenForOwnerRange, toPublic } from './_lib/booking.js';
 import { isDateStr, ownerDateOf, slotsForDate } from './_lib/schedule.js';
 import { clientIp } from './_lib/http.js';
 
-// very small in-memory throttle (per warm instance) against booking spam
-const hits = new Map<string, number[]>();
-const throttle = (ip: string, max = 8, windowMs = 10 * 60_000) => {
-  const now = Date.now();
-  const arr = (hits.get(ip) || []).filter(t => now - t < windowMs);
-  if (arr.length >= max) throw new HttpError(429, 'Too many requests. Please try again later.', 'rate_limited');
-  arr.push(now); hits.set(ip, arr);
-};
+// in-memory rate limit per address and overall (see makeThrottle)
+const throttle = makeThrottle({ max: 8, windowMs: 10 * 60_000, globalMax: 120 });
+// calendar look-ups: every visitor who opens the booking calendar makes a few
+const lookups = makeThrottle({ max: 120, windowMs: 10 * 60_000, globalMax: 4000 });
 
 export default handle(async (req: Req, res: Res) => {
   if (!isConfigured()) throw new HttpError(503, 'Booking is not available yet.', 'not_configured');
   const action = String(req.query.action || '');
 
   if (action === 'availability' && req.method === 'GET') {
+    lookups(clientIp(req));
     const s = await loadSettings();
     const type = s.types.find(t => t.id === String(req.query.type) && t.active);
     if (!type) throw new HttpError(400, 'Unknown appointment type', 'bad_type');
@@ -36,7 +33,9 @@ export default handle(async (req: Req, res: Res) => {
     const [y, m] = month.split('-').map(Number);
     const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const today = ownerDateOf(now, s.timezone);
-    const dates = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`).filter(ds => ds >= today);
+    // Only days that can be booked (today … maxDaysAhead): a month far ahead costs no storage reads at all.
+    const lastBookable = ownerDateOf(now + s.maxDaysAhead * 86400_000, s.timezone);
+    const dates = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`).filter(ds => ds >= today && ds <= lastBookable);
     const days: Record<string, number> = {};
     const slots: Record<string, string[]> = {};
     if (dates.length) {

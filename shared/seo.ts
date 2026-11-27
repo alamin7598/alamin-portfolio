@@ -16,7 +16,7 @@ export const SEO_DEFAULTS = {
     ar: 'الأمين | حافظ ومعلّم وتقني ذكاء اصطناعي',
   },
   description: {
-    en: 'Al Amin — Hafez, educator and AI technologist in Dhaka, Bangladesh. AI-driven web development, AI automation and IT operations, plus Quran & Tajweed teaching. Explore live projects and get in touch.',
+    en: 'Al Amin — Hafez, educator and AI technologist in Dhaka: AI-driven websites, automation and IT operations, plus online Quran & Tajweed classes.',
     bn: 'আল আমিন — ঢাকার হাফেজ, শিক্ষক ও এআই প্রযুক্তিবিদ। এআই-চালিত ওয়েবসাইট, এআই অটোমেশন ও আইটি অপারেশনস, সাথে কুরআন ও তাজবীদ শিক্ষা। লাইভ প্রজেক্ট দেখুন এবং যোগাযোগ করুন।',
     ar: 'الأمين — حافظ ومعلّم وتقني ذكاء اصطناعي في دكا، بنغلاديش. تطوير مواقع بالذكاء الاصطناعي، وأتمتة، وعمليات تقنية المعلومات، مع تعليم القرآن والتجويد. تصفّح المشاريع وتواصل معي.',
   },

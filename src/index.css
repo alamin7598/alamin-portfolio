@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Amiri:wght@400;700&family=Noto+Kufi+Arabic:wght@400;500;600;700&display=swap');
+/* Web fonts are linked from index.html (preconnect + stylesheet), so they load in parallel with this file. */
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -214,17 +214,21 @@ body {
  * (.a-light) or dark. Accent text shades tuned for dark backgrounds are deepened in light mode below. */
 .admin-ui {
   --a-page: #07011a; --a-surface: rgb(13 4 54 / .7); --a-surface-2: #0f0630; --a-input: #0d0436;
-  --a-ink: #ffffff; --a-ink-2: #cbd5e1; --a-muted: #94a3b8; --a-faint: #64748b;
+  --a-ink: #ffffff; --a-ink-2: #cbd5e1; --a-muted: #94a3b8; --a-faint: #7c8aa0; /* faint ≥ 4.5:1 for small text */
   --a-line: rgb(255 255 255 / .1); --a-input-line: #334155; --a-soft: rgb(255 255 255 / .03); --a-hover: rgb(255 255 255 / .08);
   --a-track: #334155; --a-topbar: rgb(7 1 26 / .88); --a-shadow: 0 0 0 0 transparent;
 }
 .admin-ui.a-light {
   --a-page: #f6f3fc; --a-surface: #ffffff; --a-surface-2: #ffffff; --a-input: #ffffff;
-  --a-ink: #1b0b3a; --a-ink-2: #3b2d5c; --a-muted: #6b6185; --a-faint: #8f86a8;
+  --a-ink: #1b0b3a; --a-ink-2: #3b2d5c; --a-muted: #6b6185; --a-faint: #736a8e; /* faint ≥ 4.5:1 for small text */
   --a-line: #e9e3f5; --a-input-line: #d6cce8; --a-soft: #faf8ff; --a-hover: #f2edfb;
   --a-track: #d6cce8; --a-topbar: rgb(246 243 252 / .85);
   --a-shadow: 0 1px 2px rgb(27 11 58 / .04), 0 14px 34px -22px rgb(27 11 58 / .28);
   color-scheme: light;
+}
+/* Touch screens: every icon-only button is at least 40×40 px (the buttons keep their look, the tap area grows). */
+@media (pointer: coarse) {
+  .admin-ui button[aria-label] { min-width: 2.5rem; min-height: 2.5rem; }
 }
 .admin-ui.a-light .admin-main :is(.text-red-300, .text-red-400, .text-red-200, .text-rose-300) { color: #be123c; }
 .admin-ui.a-light .admin-main :is(.text-amber-300, .text-amber-200, .text-amber-100) { color: #b45309; }

@@ -64,6 +64,26 @@ export const getCookie = (req: Req, name: string): string => {
   return '';
 };
 
+/**
+ * In-memory rate limit for public endpoints (per warm server instance). Each address gets `max` calls per window,
+ * and all addresses together get `globalMax`: the address comes from X-Forwarded-For, which a client can fake on
+ * some hosts, so the overall cap is what really bounds a flood. Old addresses are pruned, so memory stays small.
+ */
+export const makeThrottle = (o: { max: number; windowMs: number; globalMax: number; message?: string }) => {
+  const hits = new Map<string, number[]>();
+  let all: number[] = [];
+  return (ip: string, max = o.max) => {
+    const now = Date.now();
+    const fresh = (arr: number[]) => arr.filter(t => now - t < o.windowMs);
+    all = fresh(all);
+    const arr = fresh(hits.get(ip) || []);
+    if (arr.length >= max || all.length >= o.globalMax) throw new HttpError(429, o.message || 'Too many requests. Please try again later.', 'rate_limited');
+    arr.push(now); all.push(now); hits.set(ip, arr);
+    if (hits.size > 2000) for (const [k, v] of hits) if (!v.length || now - v[v.length - 1] >= o.windowMs) hits.delete(k);
+    if (hits.size > 5000) hits.clear(); // still too many distinct addresses: start over rather than grow
+  };
+};
+
 export const clientIp = (req: Req): string => {
   const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   return fwd || (req.socket && req.socket.remoteAddress) || 'unknown';

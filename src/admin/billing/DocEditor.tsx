@@ -4,6 +4,7 @@ import { PLAN_50_30_20, computeTotals, defaultTerms, docLang, lineFromCatalog, m
 import { DocumentA4 } from '../../billing/DocumentA4';
 import { FitA4 } from '../../billing/PublicDoc';
 import { useT } from '../i18n';
+import { confirmLeave, useLeaveGuard } from '../leaveGuard';
 import { Card, Field, Toggle, btnGhost, btnPrimary, input, label } from '../ui';
 import { MoneyInput, billingApi, curOf, today, type Client, type Flash } from './shared';
 import { ClientForm } from './Clients';
@@ -51,8 +52,11 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
   const [newClient, setNewClient] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [more, setMore] = useState<Record<string, boolean>>({});
-  const set = (patch: Partial<Draft>) => setD(x => ({ ...x, ...patch }));
-  const setLine = (i: number, patch: Partial<Line>) => setD(x => ({ ...x, lines: x.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
+  // Any edit by the owner marks the draft as changed (the defaults filled in on opening do not).
+  const [touched, setTouched] = useState(false);
+  useLeaveGuard(touched);
+  const set = (patch: Partial<Draft>) => { setTouched(true); setD(x => ({ ...x, ...patch })); };
+  const setLine = (i: number, patch: Partial<Line>) => { setTouched(true); setD(x => ({ ...x, lines: x.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) })); };
   const move = (i: number, by: number) => { const a = [...d.lines]; const [x] = a.splice(i, 1); a.splice(i + by, 0, x); set({ lines: a }); };
   const locked = !!d.payments?.length;
   const cur = curOf(d.currency || cfg.defaultCurrency, cfg);
@@ -84,6 +88,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
   const addFromCatalog = (c: CatalogItem) => {
     const l = lineFromCatalog(c, d.currency || cfg.defaultCurrency, newLineId(), docLang(d.alt ?? 'bn'));
     if (c.yearly) l.renewsOn = nextYear(d.issueDate || today());
+    setTouched(true);
     setD(x => ({ ...x, lines: [...x.lines.filter(y => y.title.trim() || y.price), l] }));
     flash('ok', t('Added: {title}', { title: c.title }));
   };
@@ -100,6 +105,9 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
     setBusy(then === 'issue' ? 'Issuing…' : 'Saving…');
     try {
       let saved = (await billingApi<{ doc: BillingDoc }>('save', { doc: { ...d, lines: d.lines.filter(l => l.title.trim()) } })).doc;
+      // Keep the stored id at once: if issuing fails, a second try updates this draft instead of creating another.
+      setD(x => ({ ...x, id: saved.id, status: saved.status }));
+      setTouched(false);
       if (then === 'issue') saved = (await billingApi<{ doc: BillingDoc }>('issue', { id: saved.id })).doc;
       flash('ok', then === 'issue' ? t('{number} is ready to share.', { number: saved.number || '' }) : t('Saved.'));
       onDone(saved);
@@ -107,7 +115,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
     setBusy('');
   };
 
-  useEffect(() => { if (!d.fx) set({ fx: cfg.fx, tax: cfg.tax, terms: d.terms ?? defaultTerms(cfg, d.kind, docLang(d.alt ?? 'bn')) }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!d.fx) setD(x => ({ ...x, fx: cfg.fx, tax: cfg.tax, terms: x.terms ?? defaultTerms(cfg, x.kind, docLang(x.alt ?? 'bn')) })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isNew = !d.id;
   const inv = d.kind === 'invoice';
@@ -120,7 +128,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
     <div className="pb-24 2xl:pb-0">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <button className={btnGhost} onClick={() => onDone()} aria-label={t('Back')}><ArrowLeft size={14} /><span className="hidden sm:inline">{t('Back')}</span></button>
+          <button className={btnGhost} onClick={() => { if (confirmLeave(touched)) onDone(); }} aria-label={t('Back')}><ArrowLeft size={14} /><span className="hidden sm:inline">{t('Back')}</span></button>
           <div className="min-w-0">
             <h1 className="font-display text-xl font-bold text-a-ink sm:text-2xl">{isNew ? (inv ? t('New invoice') : t('New quotation')) : d.number ? t('Edit {number}', { number: d.number }) : inv ? t('Edit draft invoice') : t('Edit draft quotation')}</h1>
             <p className="text-xs text-a-muted sm:text-sm">{d.status === 'draft' || isNew ? t('The number is given when you issue it, so there are never gaps.') : locked ? t('Payments are recorded, so amounts are locked. You can still change notes, terms and dates.') : t('Issued — changes update the client’s link.')}</p>

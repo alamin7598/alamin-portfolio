@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { btnGhost, input, label } from './editors';
 import { useT } from './i18n';
@@ -26,20 +26,31 @@ export const PageHead = ({ title, sub, action, eyebrow }: { title: string; sub?:
   <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
     <div className="min-w-0">
       {eyebrow && <div className="mb-1 text-[0.7rem] font-bold uppercase tracking-[0.14em] text-fuchsia-600">{eyebrow}</div>}
-      <h2 className="font-display text-2xl font-extrabold tracking-tight text-a-ink sm:text-3xl">{title}</h2>
+      {/* On phones the top bar already shows the page name: the big title is only for wider screens */}
+      <h2 className="hidden font-display text-2xl font-extrabold tracking-tight text-a-ink sm:text-3xl lg:block">{title}</h2>
       {sub && <p className="mt-1.5 max-w-2xl text-[0.95rem] text-a-muted">{sub}</p>}
     </div>
     {action && <div className="flex flex-wrap gap-2">{action}</div>}
   </div>
 );
 
-export const Field = ({ label: l, children, hint, className = '' }: { label: string; children: React.ReactNode; hint?: string; className?: string }) => (
-  <div className={className}>
-    <label className={label}>{l}</label>
-    {children}
-    {hint && <p className="mt-1.5 text-[0.8rem] leading-snug text-a-faint">{hint}</p>}
-  </div>
-);
+/**
+ * A labelled form field. A single native input/select/textarea is linked to its label (screen readers announce it,
+ * tapping the label focuses it); anything richer becomes a labelled group. The hint is announced as its description.
+ */
+export const Field = ({ label: l, children, hint, className = '' }: { label: string; children: React.ReactNode; hint?: string; className?: string }) => {
+  const id = useId();
+  const native = React.isValidElement(children) && typeof children.type === 'string' && ['input', 'select', 'textarea'].includes(children.type);
+  const own = native ? ((children as React.ReactElement<any>).props.id as string | undefined) : undefined;
+  const inputId = own || `${id}-in`;
+  return (
+    <div className={className} {...(native ? {} : { role: 'group', 'aria-labelledby': `${id}-l` })}>
+      <label id={`${id}-l`} className={label} {...(native ? { htmlFor: inputId } : {})}>{l}</label>
+      {native ? React.cloneElement(children as React.ReactElement<any>, { id: inputId, ...(hint ? { 'aria-describedby': `${id}-h` } : {}) }) : children}
+      {hint && <p id={`${id}-h`} className="mt-1.5 text-[0.8rem] leading-snug text-a-faint">{hint}</p>}
+    </div>
+  );
+};
 
 export const Toggle = ({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children?: React.ReactNode }) => (
   <label className="inline-flex cursor-pointer items-center gap-3 text-[0.95rem] text-a-ink-2">
@@ -97,9 +108,9 @@ export const BiField = ({ label: l, value, onChange, rows }: { label: string; va
     <div>
       <label className={label}>{l}</label>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-        <El {...(rows ? { rows } : {})} className={input} placeholder="English" value={v.en} onChange={(e: React.ChangeEvent<any>) => onChange({ ...v, en: e.target.value })} />
-        <El {...(rows ? { rows } : {})} className={input} placeholder="বাংলা" value={v.bn} onChange={(e: React.ChangeEvent<any>) => onChange({ ...v, bn: e.target.value })} />
-        <El {...(rows ? { rows } : {})} dir="rtl" lang="ar" className={input} placeholder="العربية (اختياري — يُترجم تلقائيًا إن تُرك فارغًا)" value={v.ar || ''} onChange={(e: React.ChangeEvent<any>) => onChange({ ...v, ar: e.target.value })} />
+        <El {...(rows ? { rows } : {})} aria-label={`${l} — English`} className={input} placeholder="English" value={v.en} onChange={(e: React.ChangeEvent<any>) => onChange({ ...v, en: e.target.value })} />
+        <El {...(rows ? { rows } : {})} aria-label={`${l} — বাংলা`} className={input} placeholder="বাংলা" value={v.bn} onChange={(e: React.ChangeEvent<any>) => onChange({ ...v, bn: e.target.value })} />
+        <El {...(rows ? { rows } : {})} aria-label={`${l} — العربية`} dir="rtl" lang="ar" className={input} placeholder="العربية (إن تُركت فارغة يظهر النص الإنجليزي)" value={v.ar || ''} onChange={(e: React.ChangeEvent<any>) => onChange({ ...v, ar: e.target.value })} />
       </div>
     </div>
   );
@@ -114,9 +125,9 @@ export const BiLines = ({ label: l, value, onChange }: { label: string; value: B
     <div>
       <label className={label}>{l} <span className="normal-case tracking-normal text-a-faint">— {t('one per line')}</span></label>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-        <textarea rows={3} className={input} placeholder="English" value={value.en.join('\n')} onChange={e => onChange({ ...value, en: lines(e.target.value) })} />
-        <textarea rows={3} className={input} placeholder="বাংলা" value={value.bn.join('\n')} onChange={e => onChange({ ...value, bn: lines(e.target.value) })} />
-        <textarea rows={3} dir="rtl" lang="ar" className={input} placeholder="العربية (اختياري)" value={(value.ar || []).join('\n')} onChange={e => onChange({ ...value, ar: lines(e.target.value) })} />
+        <textarea rows={3} aria-label={`${l} — English`} className={input} placeholder="English" value={value.en.join('\n')} onChange={e => onChange({ ...value, en: lines(e.target.value) })} />
+        <textarea rows={3} aria-label={`${l} — বাংলা`} className={input} placeholder="বাংলা" value={value.bn.join('\n')} onChange={e => onChange({ ...value, bn: lines(e.target.value) })} />
+        <textarea rows={3} aria-label={`${l} — العربية`} dir="rtl" lang="ar" className={input} placeholder="العربية (اختياري)" value={(value.ar || []).join('\n')} onChange={e => onChange({ ...value, ar: lines(e.target.value) })} />
       </div>
     </div>
   );
@@ -137,9 +148,9 @@ export function ListEditor<T>({ items, onChange, render, blank, addLabel, title 
             <button type="button" onClick={() => setOpen(open === i ? null : i)} className="min-w-0 flex-1 truncate text-left text-sm font-semibold text-a-ink-2">
               <span className="mr-2 text-xs text-a-faint">{i + 1}.</span>{title?.(it, i) || t('Item {n}', { n: i + 1 })}
             </button>
-            <button type="button" aria-label={t('Move up')} onClick={() => move(i, -1)} className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-a-ink"><ArrowUp size={14} /></button>
-            <button type="button" aria-label={t('Move down')} onClick={() => move(i, 1)} className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-a-ink"><ArrowDown size={14} /></button>
-            <button type="button" aria-label={t('Delete')} onClick={() => { if (confirm(t('Delete this item?'))) { onChange(items.filter((_, k) => k !== i)); setOpen(null); } }} className="rounded p-1.5 text-red-400 hover:bg-red-500/10"><Trash2 size={14} /></button>
+            <button type="button" aria-label={t('Move up')} onClick={() => move(i, -1)} className="flex h-10 w-10 items-center justify-center rounded-lg text-a-muted hover:bg-a-hover hover:text-a-ink"><ArrowUp size={14} /></button>
+            <button type="button" aria-label={t('Move down')} onClick={() => move(i, 1)} className="flex h-10 w-10 items-center justify-center rounded-lg text-a-muted hover:bg-a-hover hover:text-a-ink"><ArrowDown size={14} /></button>
+            <button type="button" aria-label={t('Delete')} onClick={() => { if (confirm(t('Delete this item?'))) { onChange(items.filter((_, k) => k !== i)); setOpen(null); } }} className="flex h-10 w-10 items-center justify-center rounded-lg text-red-400 hover:bg-red-500/10"><Trash2 size={14} /></button>
           </div>
           {open === i && <div className="space-y-4 border-t border-a-line p-4">{render(it, v => onChange(items.map((x, k) => (k === i ? v : x))), i)}</div>}
         </div>
@@ -148,3 +159,21 @@ export function ListEditor<T>({ items, onChange, render, blank, addLabel, title 
     </div>
   );
 }
+
+/**
+ * For a drawer or modal while it is open: Escape closes it, the page behind does not scroll, and focus moves
+ * into it (to the first field or button) and back to where it was when it closes.
+ */
+export const useDialog = (open: boolean, onClose: () => void, ref?: React.RefObject<HTMLElement | null>) => {
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    window.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const el = ref?.current?.querySelector<HTMLElement>('input, select, textarea, button, [href], [tabindex]:not([tabindex="-1"])');
+    el?.focus({ preventScroll: true });
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = overflow; before?.focus?.({ preventScroll: true }); };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+};

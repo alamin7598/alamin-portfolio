@@ -1,15 +1,9 @@
-import { clientIp, handle, HttpError, json, readBody, type Req, type Res } from './_lib/http.js';
+import { clientIp, handle, HttpError, json, readBody, type Req, type Res, makeThrottle } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
 import { parseSubmission, savePending } from './_lib/reviews.js';
 
-// small in-memory throttle (per warm instance) against review spam
-const hits = new Map<string, number[]>();
-const throttle = (ip: string, max = 8, windowMs = 60 * 60_000) => {
-  const now = Date.now();
-  const arr = (hits.get(ip) || []).filter(t => now - t < windowMs);
-  if (arr.length >= max) throw new HttpError(429, 'Too many reviews from this connection. Please try again later.', 'rate_limited');
-  arr.push(now); hits.set(ip, arr);
-};
+// in-memory rate limit per address and overall (see makeThrottle)
+const throttle = makeThrottle({ max: 8, windowMs: 60 * 60_000, globalMax: 40, message: 'Too many reviews from this connection. Please try again later.' });
 
 /** Public: anyone with the review link can send a review; it waits for the owner's approval. */
 export default handle(async (req: Req, res: Res) => {

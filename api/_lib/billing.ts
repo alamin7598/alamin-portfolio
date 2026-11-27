@@ -524,7 +524,10 @@ export const publicView = async (key: unknown) => {
   if (!d || d.data.status === 'draft' || !sameSecret(secret, d.data.token)) throw new HttpError(404, 'Not found', 'not_found');
   const cfg = await loadConfig();
   const { token: _t, ...doc } = d.data;
-  return { doc: { ...doc, token: '' }, cfg: { ...cfg, fx: { ...cfg.fx } } };
+  // Only what the client's page shows: never the price catalog (inactive items too), reminder settings or other internals.
+  const { company, currencies, defaultCurrency, fx, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax } = cfg;
+  const pub = { company, currencies, defaultCurrency, fx: { ...fx }, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax };
+  return { doc: { ...doc, token: '' }, cfg: pub as typeof cfg };
 };
 
 /**
@@ -587,6 +590,7 @@ export const verifyDocument = async (number: unknown, amount: unknown) => {
     const cur = cfg.currencies.find(c => c.code === s.currency);
     const scale = 10 ** (cur?.decimals ?? 2);
     if (s.number === n && Math.round(a * scale) === s.total) return { kind: s.kind, number: n, date: s.issueDate, amount: s.total / scale, currency: s.currency, status: s.status };
+    // Receipts live inside invoices; every invoice with payments is checked, whatever the numbering prefixes are now.
     if (s.kind === 'invoice' && (s.receipts ?? (s.paid !== 0 ? 1 : 0)) > 0) {
       const d = await getDoc<BillingDoc>(docPath(s.id));
       const p = d?.data.payments.find(x => x.number === n);

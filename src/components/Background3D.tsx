@@ -91,6 +91,7 @@ export const Background3D = ({ dark }: { dark: boolean }) => {
       shapesRef.current?.style.setProperty('--sy', String(scrollY));
     };
     const onVis = () => {
+      if (reduce) return; // reduced motion: one still frame, never animated again
       running = !document.hidden;
       if (running) raf = requestAnimationFrame(frame); else cancelAnimationFrame(raf);
     };
@@ -98,13 +99,14 @@ export const Background3D = ({ dark }: { dark: boolean }) => {
     build();
     onScroll();
     if (reduce) { frame(); running = false; } else raf = requestAnimationFrame(frame);
-    window.addEventListener('resize', build);
+    const onResize = () => { build(); if (reduce) frame(); }; // the still frame is redrawn at the new size
+    window.addEventListener('resize', onResize);
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('visibilitychange', onVis);
     return () => {
       running = false; cancelAnimationFrame(raf);
-      window.removeEventListener('resize', build);
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('scroll', onScroll);
       document.removeEventListener('visibilitychange', onVis);

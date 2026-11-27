@@ -133,7 +133,7 @@ const mdPath = (path: string) => (path === '/' ? '/index.md' : `${path}.md`);
 
 const contactLines = (origin: string, s: SiteSettings, sameAs: string[]) => [
   s.email && `- Email: [${s.email}](mailto:${s.email})`,
-  s.phone && `- Phone: ${s.phone}`,
+  s.phone && `- Phone: [${s.phone}](tel:${s.phone.replace(/[^\d+]/g, '')})`,
   waLink(s) && `- WhatsApp: [${s.phone || s.whatsapp}](${waLink(s)})`,
   s.address && `- Address: ${s.address}, Bangladesh`,
   `- Book an appointment: [${origin}/#appointment](${origin}/#appointment)`,
@@ -228,11 +228,11 @@ export const blogIndexMarkdown = (origin: string, posts: PostSummary[]) => toMar
     : 'No articles are published yet.');
 
 export const postMarkdown = (origin: string, post: BlogPost) => {
-  const langs = (['en', 'bn'] as const).filter(l => post.body[l]?.trim());
+  const langs = (['en', 'bn', 'ar'] as const).filter(l => post.body[l]?.trim());
   const body = [
     `Published ${post.publishAt.slice(0, 10)}${post.category ? ` · ${post.category}` : ''} · by ${post.author || NAME}`,
     en(post.excerpt) ? `> ${en(post.excerpt)}` : '',
-    ...langs.map(l => (langs.length > 1 ? `## ${l === 'en' ? 'English' : 'বাংলা'}\n\n` : '') + post.body[l].trim()),
+    ...langs.map(l => (langs.length > 1 ? `## ${l === 'en' ? 'English' : l === 'bn' ? 'বাংলা' : 'العربية'}\n\n` : '') + (post.body[l] || '').trim()),
   ].filter(Boolean).join('\n\n');
   return toMarkdown(origin, `/blog/${post.slug}`, en(post.title), body);
 };

@@ -3,7 +3,7 @@
  * Everything is escaped; only known tags are produced.
  */
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const safeUrl = (u: string) => (/^(https?:\/\/|\/(?!\/)|#|mailto:)/i.test(u) && !/[\s"'<>`]/.test(u) ? u : '');
+const safeUrl = (u: string) => (/^(https?:\/\/|\/(?!\/)|#|mailto:|tel:\+?\d)/i.test(u) && !/[\s"'<>`]/.test(u) ? u : '');
 const ytId = (u: string) => u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&(?:amp;)?)?v=|shorts\/|embed\/|live\/))([\w-]{11})/)?.[1] || '';
 
 const inline = (raw: string) =>
@@ -14,7 +14,8 @@ const inline = (raw: string) =>
       .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text, u) => {
         const url = safeUrl(u);
         if (!url) return text;
-        return /^https?:/i.test(url) ? `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>` : `<a href="${url}">${text}</a>`;
+        // External links open in a new tab; "noopener" only, so the site still sees where its visitors came from.
+        return /^https?:/i.test(url) ? `<a href="${url}" target="_blank" rel="noopener">${text}</a>` : `<a href="${url}">${text}</a>`;
       })
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')

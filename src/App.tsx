@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import profileImg from './profile.jpg';
 import { useSiteData } from './data/store';
-import { LANG_LABEL, arabize, fillAr, fontClass, getLang, isRtl, nextLang, pickL, setLang, toAr, type Lang, tl } from './i18n';
+import { LANG_LABEL, arabize, fillAr, fontClass, getLang, initialLang, isRtl, loadAr, nextLang, pickL, setLang, toAr, type Lang, tl } from './i18n';
 import { addressIn, seoDescription, seoTitle } from '../shared/seo';
 import { ProjectsGallery } from './components/ProjectsSection';
 const AdminApp = lazy(() => import('./admin/AdminApp').then(m => ({ default: m.AdminApp })));
 import { AppointmentSection, BookingPage, startBooking } from './components/Appointment';
 import { PAGE_PATH, hrefForSection, pageFromPath, type PageKey } from './data/pages';
-import { MediaSection } from './components/MediaSection';
+// Sections shown on one page only are separate files, loaded when that page opens
+const MediaSection = lazy(() => import('./components/MediaSection').then(m => ({ default: m.MediaSection })));
 // Whole-screen routes opened from a link: loaded only when visited
 const LegalPage = lazy(() => import('./components/LegalPage').then(m => ({ default: m.LegalPage })));
 import { BlogSection, BlogPage } from './components/Blog';
@@ -20,7 +21,7 @@ import { JourneySection } from './components/Journey';
 // The skills radar pulls in a large chart library; load it only when the page needs it.
 const SkillsMatrix = React.lazy(() => import('./components/SkillsMatrix').then(m => ({ default: m.SkillsMatrix })));
 import { TrainingTimeline } from './components/Training';
-import { TeachingSection } from './components/Teaching';
+const TeachingSection = lazy(() => import('./components/Teaching').then(m => ({ default: m.TeachingSection })));
 import { ReviewsCarousel } from './components/Reviews';
 const PublicDoc = lazy(() => import('./billing/PublicDoc').then(m => ({ default: m.PublicDoc })));
 const VerifyPage = lazy(() => import('./billing/PublicDoc').then(m => ({ default: m.VerifyPage })));
@@ -631,7 +632,7 @@ const PageIntro = ({ page }: { page: Exclude<PageKey, 'home'> }) => {
     <section className="relative gutter-x pt-[calc(var(--nav-h)_+_2.5rem)] pb-4">
       <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-fuchsia-300/30 via-transparent to-transparent dark:from-fuchsia-600/20" />
       <div className="container-site">
-        <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 dark:text-slate-400">
+        <nav aria-label={tl('Breadcrumb', 'পথনির্দেশ', 'مسار التنقل')} className="mb-3 flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 dark:text-slate-400">
           <a href="/" className="hover:text-fuchsia-500">{tl('Home', 'হোম', 'الرئيسية')}</a><ChevronRight size={13} /><span className="text-slate-700 dark:text-slate-200">{title}</span>
         </nav>
         <h1 className="font-display text-[clamp(2rem,1.5rem+2.4vw,3.25rem)] font-bold leading-tight text-slate-900 dark:text-white">{title}</h1>
@@ -698,7 +699,7 @@ const SectionHeading = ({ title, subtitle }: { title: string, subtitle: string }
     transition={{ duration: 0.6 }}
     className="mb-12"
   >
-    <h2 className="text-fuchsia-500 text-xs font-bold uppercase tracking-widest mb-2 flex items-center gap-2">
+    <h2 className="text-fuchsia-700 dark:text-fuchsia-400 text-xs font-bold uppercase tracking-widest mb-2 flex items-center gap-2">
       <span className="w-1.5 h-1.5 rounded-full bg-fuchsia-500"></span>
       {subtitle}
     </h2>
@@ -719,7 +720,7 @@ const SocialLinks = ({ s, size, className, big = false }: { s: SiteSettings, siz
     { url: s.whatsapp ? `https://wa.me/${s.whatsapp}` : '', title: 'WhatsApp', Icon: MessageCircle, hover: 'hover:bg-[#25D366]' },
     { url: s.youtube, title: 'YouTube', Icon: Youtube, hover: 'hover:bg-[#FF0000]' },
     { url: s.twitter, title: 'X / Twitter', Icon: Twitter, hover: 'hover:bg-black' },
-    { url: s.website, title: 'Website', Icon: Globe, hover: 'hover:bg-fuchsia-600' },
+    { url: s.website, title: tl('Website', 'ওয়েবসাইট', 'الموقع'), Icon: Globe, hover: 'hover:bg-fuchsia-600' },
   ].filter(i => i.url);
   return (
     <div className={className}>
@@ -875,10 +876,10 @@ const WhatsAppWidget = ({ language, phoneNumber }: { language: string, phoneNumb
   };
 
   return (
-    <div className="flex flex-col items-end pointer-events-auto">
+    <div className="flex flex-col items-end rtl:items-start pointer-events-auto">
       <AnimatePresence>
         {isOpen && (
-          <motion.div 
+          <motion.div role="dialog" aria-label={tl('WhatsApp message', 'WhatsApp মেসেজ', 'رسالة واتساب')}
             initial={{ opacity: 0, y: 10, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.9 }}
@@ -895,7 +896,7 @@ const WhatsAppWidget = ({ language, phoneNumber }: { language: string, phoneNumb
                 <button 
                   key={i}
                   onClick={() => handleTemplateClick(text)}
-                  className="w-full text-left text-xs bg-slate-50 dark:bg-[#05011a] hover:bg-green-50 dark:hover:bg-green-900/20 text-slate-700 dark:text-slate-300 hover:text-green-600 dark:hover:text-green-400 p-2 rounded-lg transition-colors border border-transparent hover:border-green-200 dark:hover:border-green-900/50"
+                  className="w-full text-start text-xs bg-slate-50 dark:bg-[#05011a] hover:bg-green-50 dark:hover:bg-green-900/20 text-slate-700 dark:text-slate-300 hover:text-green-600 dark:hover:text-green-400 p-2 rounded-lg transition-colors border border-transparent hover:border-green-200 dark:hover:border-green-900/50"
                 >
                   {text}
                 </button>
@@ -906,6 +907,8 @@ const WhatsAppWidget = ({ language, phoneNumber }: { language: string, phoneNumb
       </AnimatePresence>
       <button 
         onClick={() => setIsOpen(!isOpen)}
+        aria-label={isOpen ? tl('Close WhatsApp messages', 'WhatsApp মেসেজ বন্ধ করুন', 'إغلاق رسائل واتساب') : tl('Message on WhatsApp', 'WhatsApp-এ মেসেজ করুন', 'راسلني على واتساب')}
+        aria-expanded={isOpen}
         className="h-[44px] w-[44px] 2xl:h-[48px] 2xl:w-[48px] bg-[#25D366] hover:bg-[#1ebd5a] text-white rounded-full flex items-center justify-center shadow-lg shadow-green-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
       >
         {isOpen ? <X size={20} /> : (
@@ -920,9 +923,10 @@ const WhatsAppWidget = ({ language, phoneNumber }: { language: string, phoneNumb
 
 const AiChatbotWidget = ({ language, settings }: { language: string, settings: SiteSettings }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<{role: 'user'|'bot', text: string}[]>([
-    { role: 'bot', text: tl('Assalamu Alaikum! I am Al Amin\'s AI Assistant. How can I help you?', 'আসসালামু আলাইকুম! আমি আল আমিনের এআই অ্যাসিস্ট্যান্ট। আমি আপনাকে কীভাবে সাহায্য করতে পারি?') }
-  ]);
+  // The greeting is built on every render, so it follows a language switch; only the conversation is kept.
+  const greeting = { role: 'bot' as const, text: tl('Assalamu Alaikum! I am Al Amin\'s AI Assistant. How can I help you?', 'আসসালামু আলাইকুম! আমি আল আমিনের এআই অ্যাসিস্ট্যান্ট। আমি আপনাকে কীভাবে সাহায্য করতে পারি?') };
+  const [conversation, setMessages] = useState<{role: 'user'|'bot', text: string}[]>([]);
+  const messages = [greeting, ...conversation];
   const [input, setInput] = useState('');
 
   const suggestions = language === 'ar' ? [
@@ -962,10 +966,10 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
   };
 
   return (
-    <div className="flex flex-col items-end pointer-events-auto">
+    <div className="flex flex-col items-end rtl:items-start pointer-events-auto">
       <AnimatePresence>
         {isOpen && (
-          <motion.div 
+          <motion.div role="dialog" aria-label={tl('AI Assistant', 'এআই অ্যাসিস্ট্যান্ট')} 
             initial={{ opacity: 0, y: 10, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.9 }}
@@ -976,7 +980,7 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
               <span className="font-bold text-sm">
                 {tl('AI Assistant', 'এআই অ্যাসিস্ট্যান্ট')}
               </span>
-              <button onClick={() => setIsOpen(false)} className="ml-auto hover:bg-white/20 p-1 rounded-md transition-colors">
+              <button onClick={() => setIsOpen(false)} aria-label={tl('Close', 'বন্ধ করুন', 'إغلاق')} className="ms-auto flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-white/20">
                 <X size={16} />
               </button>
             </div>
@@ -1014,11 +1018,13 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
                 value={input}
                 onChange={e => setInput(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && handleSend()}
+                aria-label={tl('Your message', 'আপনার মেসেজ', 'رسالتك')}
                 placeholder={tl('Type a message...', 'মেসেজ টাইপ করুন...')}
                 className="flex-1 bg-slate-100 dark:bg-[#05011a] border border-slate-200 dark:border-slate-800 rounded-full px-4 py-2 text-[13px] outline-none focus:border-fuchsia-500 dark:text-white"
               />
               <button 
                 onClick={() => handleSend()}
+                aria-label={tl('Send', 'পাঠান', 'إرسال')}
                 className="w-9 h-9 rounded-full bg-gradient-to-r from-fuchsia-500 to-purple-500 text-white flex items-center justify-center shrink-0 hover:opacity-90 transition-opacity shadow-md"
               >
                 <ChevronRight size={18} />
@@ -1029,6 +1035,8 @@ const AiChatbotWidget = ({ language, settings }: { language: string, settings: S
       </AnimatePresence>
       <button 
         onClick={() => setIsOpen(!isOpen)}
+        aria-label={isOpen ? tl('Close the AI assistant', 'এআই অ্যাসিস্ট্যান্ট বন্ধ করুন', 'إغلاق المساعد الذكي') : tl('Open the AI assistant', 'এআই অ্যাসিস্ট্যান্ট খুলুন', 'فتح المساعد الذكي')}
+        aria-expanded={isOpen}
         className="h-[44px] w-[44px] 2xl:h-[48px] 2xl:w-[48px] bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-700 hover:to-purple-700 text-white rounded-full flex items-center justify-center shadow-lg shadow-fuchsia-500/30 transition-transform hover:scale-110 active:scale-95 shrink-0"
       >
         {isOpen ? <X size={20} /> : <Sparkles size={22} />}
@@ -1047,7 +1055,8 @@ const legalPath = () => {
   const p = window.location.pathname.replace(/\/+$/, '');
   return p === '/terms' ? '#terms' : p === '/privacy' ? '#privacy' : '';
 };
-const currentRoute = () => blogPath() || window.location.hash || legalPath();
+// The /terms and /privacy addresses win over a hash, so /privacy#section opens the policy at that section.
+const currentRoute = () => blogPath() || legalPath() || window.location.hash;
 /** Old one-page links (/#teaching, /#project-x …) move to the page that now holds that section. */
 const HOME_ALSO = ['services', 'projects'];
 const movePageHash = () => {
@@ -1102,8 +1111,11 @@ export default function App() {
   }, []);
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  useEffect(() => { if (!mobileMenuOpen) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileMenuOpen(false); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [mobileMenuOpen]);
   const [isDarkMode, setIsDarkMode] = useState(true); // default to dark mode
-  const [language, setLanguage] = useState<Lang>(() => { try { const l = localStorage.getItem('site-lang'); return l === 'bn' || l === 'ar' ? l : 'en'; } catch { return 'en'; } });
+  const [language, setLanguageState] = useState<Lang>(initialLang);
+  // Switching to Arabic first loads the Arabic dictionary (a separate file), then shows the page in Arabic.
+  const setLanguage = (l: Lang) => { if (l === 'ar') loadAr().then(() => setLanguageState('ar'), () => setLanguageState('ar')); else setLanguageState(l); };
   setLang(language);
   // Arabic: every { en, bn } value also gets its Arabic (stored, else the built-in dictionary, else English)
   const site = useMemo(() => (language === 'ar' ? { ...rawSite, data: fillAr(rawSite.data), ctx: fillAr(rawSite.ctx) } : rawSite), [rawSite, language]);
@@ -1145,7 +1157,7 @@ export default function App() {
   useEffect(() => {
     if (page === 'home') return;
     const prev = document.title;
-    document.title = `${PAGE_TEXT[page]().title} | Al Amin`;
+    document.title = `${PAGE_TEXT[page]().title} | ${tl('Al Amin', 'আল আমিন', 'الأمين')}`;
     return () => { document.title = prev; };
   }, [page, language]);
   const brand = siteCtx.content.branding;
@@ -1188,6 +1200,14 @@ export default function App() {
     document.documentElement.lang = language;
     document.documentElement.dir = isRtl(language) ? 'rtl' : 'ltr';
     try { localStorage.setItem('site-lang', language); } catch { /* ignore */ }
+    // A language version's address (?lang=bn) follows the switch, so a shared link opens in the same language.
+    try {
+      const u = new URL(window.location.href);
+      if (u.searchParams.has('lang') || language !== 'en') {
+        if (language === 'en') u.searchParams.delete('lang'); else u.searchParams.set('lang', language);
+        if (u.href !== window.location.href) window.history.replaceState(window.history.state, '', u.href);
+      }
+    } catch { /* ignore */ }
   }, [language]);
 
   useEffect(() => {
@@ -1205,7 +1225,7 @@ export default function App() {
     "AI-Driven Full Stack Web Engineer"
   ];
   
-  const arData = useMemo(() => arabize(tData.en), []);
+  const arData = useMemo(() => arabize(tData.en), [language === 'ar']); // again once the Arabic dictionary has loaded
   const currentLangData = (language === 'ar' ? arData : tData[language]) as typeof tData.en;
 
   useEffect(() => {
@@ -1372,8 +1392,11 @@ export default function App() {
           <div className="xl:hidden flex items-center gap-3">
             {headerTools}
             <button 
-              className="text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-white"
+              className="-m-2 flex h-11 w-11 items-center justify-center text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-white"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label={mobileMenuOpen ? tl('Close menu', 'মেনু বন্ধ করুন', 'إغلاق القائمة') : tl('Open menu', 'মেনু খুলুন', 'فتح القائمة')}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-menu"
             >
               {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
@@ -1390,7 +1413,7 @@ export default function App() {
               className="fixed inset-0 top-[76px] bg-black/20 dark:bg-black/50 backdrop-blur-sm z-40 xl:hidden"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <motion.div 
+            <motion.div id="mobile-menu" 
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
             className="xl:hidden absolute top-full left-0 w-full bg-white dark:bg-[#05011a] border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 px-6 flex flex-col gap-4 shadow-xl z-50 rounded-b-2xl"
@@ -1580,7 +1603,7 @@ export default function App() {
 
       {/* ===== Teaching ===== */}
       {page === 'home' && <TeachingTeaser lang={language} />}
-      {page === 'teaching' && <TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Quran & Islamic Studies', 'কুরআন ও ইসলামিক স্টাডিজ')} title={tl('Teaching Experience', 'শিক্ষকতার অভিজ্ঞতা')} />} />}
+      {page === 'teaching' && <Suspense fallback={<div className="min-h-[60vh]" />}><TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Quran & Islamic Studies', 'কুরআন ও ইসলামিক স্টাডিজ')} title={tl('Teaching Experience', 'শিক্ষকতার অভিজ্ঞতা')} />} /></Suspense>}
 
       {/* ===== Projects ===== */}
       {(page === 'home' || page === 'projects') && (
@@ -1624,7 +1647,7 @@ export default function App() {
       </motion.section>
       )}
       {/* ===== Media (photos & videos) ===== */}
-      {page === 'media' && <MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} />}
+      {page === 'media' && <Suspense fallback={<div className="min-h-[60vh]" />}><MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} /></Suspense>}
 
       {/* ===== Social proof & answers ===== */}
       {(page === 'home' || page === 'teaching' || page === 'projects') && <ReviewsCarousel lang={language} items={site.data.testimonials} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />}
@@ -1690,7 +1713,7 @@ export default function App() {
           })()}
           <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-200 dark:border-white/10 pt-6 lg:flex-row">
             <div className="flex flex-col items-center gap-2 text-center lg:items-start lg:text-left">
-              <div className="text-[12.5px] font-bold uppercase tracking-wider text-slate-500">© {new Date().getFullYear()} AL AMIN • {currentLangData.footer.designed}</div>
+              <div className="text-[12.5px] font-bold uppercase tracking-wider text-slate-500">© {new Date().getFullYear()} {tl('Al Amin', 'আল আমিন', 'الأمين')} • {currentLangData.footer.designed}</div>
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] font-semibold text-slate-600 dark:text-slate-300 lg:justify-start">
                 <a href="/terms" className="hover:text-fuchsia-500 transition-colors">{tl('Terms & Conditions', 'শর্তাবলি')}</a>
                 <span aria-hidden className="text-slate-400">•</span>
@@ -1716,7 +1739,7 @@ export default function App() {
       </motion.div>
 
       {/* Floating Action Buttons */}
-      <div className={`fixed ${navOn ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))]' : 'bottom-4'} right-3 sm:right-6 md:bottom-6 z-[100] flex flex-col-reverse gap-2.5 sm:gap-3 items-end pointer-events-none`}>
+      <div className={`fixed ${navOn ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))]' : 'bottom-4'} right-3 sm:right-6 md:bottom-6 z-[100] flex flex-col-reverse gap-2.5 sm:gap-3 items-end pointer-events-none rtl:left-3 rtl:right-auto rtl:items-start sm:rtl:left-6`}>
         <WhatsAppWidget language={language} phoneNumber={site.data.settings.whatsapp} />
         <AiChatbotWidget language={language} settings={site.data.settings} />
         <AnimatePresence>
@@ -1727,6 +1750,7 @@ export default function App() {
               exit={{ opacity: 0, scale: 0.5 }}
               transition={{ duration: 0.3 }}
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              aria-label={tl('Back to top', 'উপরে যান', 'العودة إلى الأعلى')}
               className={`h-[44px] w-[44px] 2xl:h-[48px] 2xl:w-[48px] p-[2px] bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-full shadow-xl shadow-fuchsia-900/20 hover:scale-110 transition-all flex items-center justify-center shrink-0 pointer-events-auto`}
             >
               <div className="w-full h-full rounded-full bg-slate-50 dark:bg-[#030014] text-slate-900 dark:text-white flex items-center justify-center transition-all hover:bg-transparent hover:text-white">

@@ -1,6 +1,6 @@
 import { scrypt, randomBytes, timingSafeEqual, createHmac } from 'node:crypto';
 import { promisify } from 'node:util';
-import { createDoc, getDoc, putDoc, ConflictError } from './store.js';
+import { createDoc, getDoc, getDocForUpdate, putDoc, ConflictError } from './store.js';
 import { getCookie, HttpError, type Req, type Res } from './http.js';
 
 const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
@@ -105,22 +105,48 @@ export const requireAdmin = async (req: Req) => {
 
 /* ---------- brute-force protection ---------- */
 const WINDOW = 15 * 60 * 1000;
-const MAX_FAILS = 6;
+const MAX_FAILS = 6; // per IP address in WINDOW
+const MAX_GLOBAL = 30; // from all addresses together in WINDOW (slows a spread-out attack without locking the owner out at once)
+type Attempt = { t: number; ip: string };
+type RateDoc = { fails: (number | Attempt)[] };
+const recentOf = (doc: RateDoc | undefined, now: number): Attempt[] =>
+  (doc?.fails || []).map(f => (typeof f === 'number' ? { t: f, ip: '' } : f)).filter(f => f && now - f.t < WINDOW);
 
-export const assertNotLocked = async () => {
-  const doc = await getDoc<{ fails: number[] }>(RATE);
-  const now = Date.now();
-  const recent = (doc?.data.fails || []).filter(t => now - t < WINDOW);
-  if (recent.length >= MAX_FAILS) {
-    const wait = Math.ceil((WINDOW - (now - recent[0])) / 60000);
-    throw new HttpError(429, `Too many attempts. Try again in ${wait} minute(s).`, 'locked');
+/**
+ * Counts this attempt BEFORE the password is checked, with compare-and-set, so parallel guesses cannot slip past
+ * the limit (each one is stored before scrypt runs). A correct password then calls clearFails, which forgets this
+ * address's attempts.
+ */
+export const assertNotLocked = async (ip = '') => {
+  for (let i = 0; i < 20; i++) {
+    const cur = await getDocForUpdate<RateDoc>(RATE);
+    const now = Date.now();
+    const recent = recentOf(cur?.data, now);
+    const mine = recent.filter(f => f.ip === ip);
+    const over = mine.length >= MAX_FAILS ? mine : recent.length >= MAX_GLOBAL ? recent : null;
+    if (over) {
+      const wait = Math.ceil((WINDOW - (now - over[0].t)) / 60000);
+      throw new HttpError(429, `Too many attempts. Try again in ${wait} minute(s).`, 'locked');
+    }
+    const next: RateDoc = { fails: [...recent, { t: now, ip }] };
+    try {
+      if (cur) await putDoc(RATE, next, { ifMatch: cur.etag }); else await createDoc(RATE, next);
+      return;
+    } catch (e) {
+      if (!(e instanceof ConflictError)) throw e;
+      await new Promise(r => setTimeout(r, 20 + Math.random() * 60));
+    }
+  }
+  throw new HttpError(429, 'Too many attempts at once. Try again in a minute.', 'locked');
+};
+/** A wrong password or key: the attempt is already counted; just slow the caller down. */
+export const recordFail = async () => { await new Promise(r => setTimeout(r, 500)); };
+/** A correct password: forget this address's attempts (others' stay counted). */
+export const clearFails = async (ip = '') => {
+  for (let i = 0; i < 10; i++) {
+    const cur = await getDocForUpdate<RateDoc>(RATE);
+    if (!cur) return;
+    const fails = recentOf(cur.data, Date.now()).filter(f => f.ip !== ip);
+    try { await putDoc(RATE, { fails }, { ifMatch: cur.etag }); return; } catch (e) { if (!(e instanceof ConflictError)) throw e; }
   }
 };
-export const recordFail = async () => {
-  const doc = await getDoc<{ fails: number[] }>(RATE);
-  const now = Date.now();
-  const fails = [...(doc?.data.fails || []).filter(t => now - t < WINDOW), now];
-  await putDoc(RATE, { fails });
-  await new Promise(r => setTimeout(r, 500));
-};
-export const clearFails = async () => { await putDoc(RATE, { fails: [] }); };

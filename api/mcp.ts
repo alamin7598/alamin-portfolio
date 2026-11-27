@@ -1,4 +1,4 @@
-import { clientIp, handle, HttpError, origin, readBody, type Req, type Res } from './_lib/http.js';
+import { clientIp, handle, HttpError, origin, readBody, type Req, type Res, makeThrottle } from './_lib/http.js';
 import { AGENT_TOOLS } from '../shared/agentTools.js';
 import { MCP_PROTOCOL_VERSIONS, MCP_SERVER, runTool, serverCard, ToolInputError } from './_lib/agent.js';
 
@@ -15,15 +15,8 @@ const CORS: Record<string, string> = {
   'Access-Control-Max-Age': '86400',
 };
 
-// small in-memory throttle (per warm instance)
-const hits = new Map<string, number[]>();
-const throttle = (ip: string, max = 240, windowMs = 10 * 60_000) => {
-  const now = Date.now();
-  const arr = (hits.get(ip) || []).filter(t => now - t < windowMs);
-  if (arr.length >= max) throw new HttpError(429, 'Too many requests. Please slow down.', 'rate_limited');
-  arr.push(now); hits.set(ip, arr);
-  if (hits.size > 5000) hits.clear();
-};
+// in-memory rate limit per address and overall (see makeThrottle)
+const throttle = makeThrottle({ max: 240, windowMs: 10 * 60_000, globalMax: 4000, message: 'Too many requests. Please slow down.' });
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: any };
 const ok = (id: Rpc['id'], result: unknown) => ({ jsonrpc: '2.0', id, result });
@@ -70,7 +63,7 @@ export default handle(async (req: Req, res: Res) => {
 
   if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
 
-  if (req.method === 'GET' && String(req.query.action || '') === 'card') {
+  if ((req.method === 'GET' || req.method === 'HEAD') && String(req.query.action || '') === 'card') {
     res.status(200);
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300');
