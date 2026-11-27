@@ -1,5 +1,5 @@
 import { deleteLead, listLeads } from './_lib/leads.js';
-import { handle, json, readBody, origin, HttpError, type Req, type Res } from './_lib/http.js';
+import { clientIp, handle, json, readBody, origin, HttpError, type Req, type Res } from './_lib/http.js';
 import { isConfigured, getDoc, getDocForUpdate, putDoc, createDoc, ConflictError } from './_lib/store.js';
 import { randomBytes } from 'node:crypto';
 import {
@@ -113,25 +113,27 @@ export default handle(async (req: Req, res: Res) => {
   /* ---- first-time setup & login ---- */
   if (action === 'setup' && req.method === 'POST') {
     const body = await readBody(req);
-    await assertNotLocked();
+    const ip = clientIp(req);
+    await assertNotLocked(ip);
     const key = process.env.ADMIN_SETUP_KEY || '';
     if (!key) throw new HttpError(503, 'ADMIN_SETUP_KEY is not set on the server.', 'no_setup_key');
     if (await loadAuth()) throw new HttpError(409, 'An admin password already exists.', 'already_setup');
     if (!safeEqual(String(body.key || '').trim(), key)) { await recordFail(); throw new HttpError(403, 'Wrong setup key.', 'bad_key'); }
     const pw = String(body.password || '');
     if (pw.length < MIN_PASSWORD) throw new HttpError(400, `Use a password of at least ${MIN_PASSWORD} characters.`, 'weak_password');
-    try { const doc = await createFirstPassword(pw); await clearFails(); await startSession(res, doc.epoch); }
+    try { const doc = await createFirstPassword(pw); await clearFails(ip); await startSession(res, doc.epoch); }
     catch (e) { if (e instanceof ConflictError) throw new HttpError(409, 'An admin password already exists.', 'already_setup'); throw e; }
     return json(res, 200, { ok: true });
   }
 
   if (action === 'login' && req.method === 'POST') {
     const body = await readBody(req);
-    await assertNotLocked();
+    const ip = clientIp(req);
+    await assertNotLocked(ip);
     const auth = await loadAuth();
     if (!auth) throw new HttpError(409, 'Setup is not finished yet.', 'setup_required');
     if (!(await verifyPassword(String(body.password || ''), auth))) { await recordFail(); throw new HttpError(401, 'Wrong password.', 'bad_password'); }
-    await clearFails();
+    await clearFails(ip);
     await startSession(res, auth.epoch);
     return json(res, 200, { ok: true });
   }
@@ -236,7 +238,7 @@ export default handle(async (req: Req, res: Res) => {
     if (!b) throw new HttpError(404, 'Booking not found', 'not_found');
     if (body.action === 'cancel') return json(res, 200, { booking: await cancelBooking(b, 'admin') });
     if (body.action === 'verify_payment') return json(res, 200, { booking: await verifyPayment(b, origin(req)) });
-    if (body.action === 'notes') { const nb = { ...b, adminNotes: String(body.adminNotes || '').slice(0, 2000) }; await saveBooking(nb); return json(res, 200, { booking: nb }); }
+    if (body.action === 'notes') { const nb = await saveBooking({ ...b, adminNotes: String(body.adminNotes || '').slice(0, 2000) }); return json(res, 200, { booking: nb }); }
     throw new HttpError(400, 'Unknown action', 'bad_action');
   }
 

@@ -1,16 +1,10 @@
-import { clientIp, handle, HttpError, json, origin, readBody, type Req, type Res } from './_lib/http.js';
+import { clientIp, handle, HttpError, json, origin, readBody, type Req, type Res, makeThrottle } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
 import { loadSiteDoc } from './_lib/booking.js';
 import { addLead, parseLead } from './_lib/leads.js';
 
-// small in-memory throttle (per warm instance) against form spam
-const hits = new Map<string, number[]>();
-const throttle = (ip: string, max = 10, windowMs = 60 * 60_000) => {
-  const now = Date.now();
-  const arr = (hits.get(ip) || []).filter(t => now - t < windowMs);
-  if (arr.length >= max) throw new HttpError(429, 'Too many requests. Please try again later.', 'rate_limited');
-  arr.push(now); hits.set(ip, arr);
-};
+// in-memory rate limit per address and overall (see makeThrottle)
+const throttle = makeThrottle({ max: 10, windowMs: 60 * 60_000, globalMax: 60 });
 
 /** Public: name + email + WhatsApp in, free guide link out. The link is never in the public site data. */
 export default handle(async (req: Req, res: Res) => {

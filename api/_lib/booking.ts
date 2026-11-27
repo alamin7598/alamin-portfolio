@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { ConflictError, createDoc, deleteDoc, getDoc, getDocCached, getDocForUpdate, listDocs, putDoc } from './store.js';
 import { HttpError } from './http.js';
 import { loadIntegrations } from './integrations.js';
-import { createMeeting, deleteMeeting } from './meet.js';
+import { createMeeting, deleteMeeting, inviteGuest } from './meet.js';
 import { confirmationHtml, ownerHtml, paymentPendingHtml, sendMail } from './mail.js';
 import { icsDate, ownerDateOf, slotsForDate, zonedToUtc, type Range } from './schedule.js';
 import { safeEqual } from './auth.js';
@@ -156,6 +156,22 @@ export const listBookings = async (): Promise<Booking[]> => {
     const docs = await Promise.all(names.slice(i, i + 8).map(n => getDoc<Booking>(n)));
     for (const d of docs) if (d) out.push(effective(d.data));
   }
+  // An unpaid hold that ran out: remove its calendar event / Zoom meeting once and store it as cancelled.
+  const stale = out.filter(b => b.cancelledBy === 'expired' && b.meeting.externalId);
+  if (stale.length) {
+    const integrations = await loadIntegrations();
+    for (const b of stale) {
+      const meeting = b.meeting;
+      // Decide on the latest copy: a transaction ID submitted meanwhile keeps the booking (and its meeting).
+      const saved = await mutateBooking(b.id, cur => {
+        if (cur.cancelledBy !== 'expired' || cur.meeting.externalId !== meeting.externalId) throw new HttpError(409, 'changed', 'changed');
+        return { ...cur, meeting: { ...cur.meeting, externalId: '' } };
+      }).catch(() => null);
+      if (!saved) continue;
+      Object.assign(b, saved);
+      await deleteMeeting(meeting, integrations);
+    }
+  }
   return out.sort((a, b) => b.start.localeCompare(a.start));
 };
 
@@ -219,15 +235,35 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
 };
 
 /* ---------- payment ---------- */
+/**
+ * Read-modify-write of one booking with compare-and-set (CLAUDE.md §2): `fn` sees the latest stored copy (an unpaid
+ * hold that ran out reads as cancelled) and throws when the change no longer applies, so a payment check and a
+ * cancellation at the same moment cannot both win.
+ */
+export const mutateBooking = async (id: string, fn: (b: Booking) => Booking): Promise<Booking> => {
+  const path = `bookings/${id}.json`;
+  for (let i = 0; i < 8; i++) {
+    const cur = await getDocForUpdate<Booking>(path);
+    if (!cur) throw new HttpError(404, 'Booking not found', 'not_found');
+    const next = fn(effective(cur.data));
+    try { await putDoc(path, next, { ifMatch: cur.etag }); return next; }
+    catch (e) { if (!(e instanceof ConflictError)) throw e; await new Promise(r => setTimeout(r, 30 + Math.random() * 90)); }
+  }
+  throw new HttpError(409, 'Busy, please try again.', 'busy');
+};
+const mustAwaitPayment = (b: Booking) => { if (b.status !== 'pending_payment' || !b.payment) throw new HttpError(409, 'This booking is not waiting for a payment.', 'not_pending'); };
+
 export const submitPayment = async (b: Booking, input: any, origin: string): Promise<Booking> => {
-  if (b.status !== 'pending_payment' || !b.payment) throw new HttpError(409, 'This booking is not waiting for a payment.', 'not_pending');
+  mustAwaitPayment(b);
   const s = await loadSettings();
   const method = s.payment.methods.find(m => m.id === input?.method && m.account.trim());
   const txId = clean(input?.txId, 40);
   if (!method) throw new HttpError(400, 'Choose how you paid.', 'bad_method');
   if (txId.length < 4) throw new HttpError(400, 'Enter the transaction ID from your payment message.', 'bad_tx');
-  const updated: Booking = { ...b, payment: { ...b.payment, method: method.label, txId, sender: clean(input?.sender, 40), submittedAt: new Date().toISOString(), expiresAt: b.start } };
-  await putDoc(`bookings/${b.id}.json`, updated);
+  const updated = await mutateBooking(b.id, cur => {
+    mustAwaitPayment(cur);
+    return { ...cur, payment: { ...cur.payment!, method: method.label, txId, sender: clean(input?.sender, 40), submittedAt: new Date().toISOString(), expiresAt: cur.start } };
+  });
   await setHold(b.id, Date.parse(b.start), Date.parse(b.end)); // keep the slot until the session while you verify
   const integrations = await loadIntegrations();
   if (integrations.resend?.from) void sendMail(integrations, integrations.resend.from.replace(/^.*<|>.*$/g, ''), `Payment submitted: ${b.name} (${method.label} ${txId})`, ownerHtml(updated, s.timezone, `${origin}/#admin`));
@@ -235,24 +271,29 @@ export const submitPayment = async (b: Booking, input: any, origin: string): Pro
 };
 
 export const verifyPayment = async (b: Booking, origin: string): Promise<Booking> => {
-  if (b.status !== 'pending_payment' || !b.payment) throw new HttpError(409, 'This booking is not waiting for a payment.', 'not_pending');
-  const updated: Booking = { ...b, status: 'confirmed', payment: { ...b.payment, verifiedAt: new Date().toISOString() } };
-  await putDoc(`bookings/${b.id}.json`, updated);
+  mustAwaitPayment(b);
+  const updated = await mutateBooking(b.id, cur => { mustAwaitPayment(cur); return { ...cur, status: 'confirmed', payment: { ...cur.payment!, verifiedAt: new Date().toISOString() } }; });
   await setHold(b.id, Date.parse(b.start), undefined);
-  void sendMail(await loadIntegrations(), b.email, `Payment received — your meeting link for ${b.typeTitle.en}`, confirmationHtml(updated, `${origin}/#booking/${b.token}`));
+  const integrations = await loadIntegrations();
+  await inviteGuest(updated, integrations); // Google Meet: the guest gets the calendar invite (with the link) only now
+  void sendMail(integrations, b.email, `Payment received — your meeting link for ${b.typeTitle.en}`, confirmationHtml(updated, `${origin}/#booking/${b.token}`));
   return updated;
 };
 
 export const cancelBooking = async (b: Booking, by: 'attendee' | 'admin') => {
   if (b.status === 'cancelled') return b;
-  const updated: Booking = { ...b, status: 'cancelled', cancelledAt: new Date().toISOString(), cancelledBy: by };
-  await putDoc(`bookings/${b.id}.json`, updated);
+  let changed = false;
+  const updated = await mutateBooking(b.id, cur => {
+    changed = cur.status !== 'cancelled';
+    return changed ? { ...cur, status: 'cancelled', cancelledAt: new Date().toISOString(), cancelledBy: by } : cur;
+  });
+  if (!changed) return updated;
   await release(b.id, Date.parse(b.start));
   await deleteMeeting(b.meeting, await loadIntegrations());
   return updated;
 };
 
-export const saveBooking = (b: Booking) => putDoc(`bookings/${b.id}.json`, b);
+export const saveBooking = (b: Booking) => mutateBooking(b.id, cur => ({ ...cur, adminNotes: b.adminNotes }));
 
 export const icsFor = (b: Booking) => {
   const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');

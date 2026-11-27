@@ -30,12 +30,13 @@ const googleToken = async (g: NonNullable<Integrations['google']>) => {
   return j.access_token as string;
 };
 
-export const googleEventBody = (type: AppointmentType, b: Booking, lang = 'en') => ({
+/** A paid booking waiting for payment gets the event without the guest, so Google does not email them the Meet link yet. */
+export const googleEventBody = (type: AppointmentType, b: Booking, lang = 'en', withGuest = b.status !== 'pending_payment') => ({
   summary: `${type.title.en} — ${b.name}`,
   description: `Booked via portfolio.\n\nName: ${b.name}\nEmail: ${b.email}${b.phone ? `\nPhone: ${b.phone}` : ''}${b.notes ? `\n\nNotes: ${b.notes}` : ''}`,
   start: { dateTime: b.start, timeZone: 'UTC' },
   end: { dateTime: b.end, timeZone: 'UTC' },
-  attendees: [{ email: b.email, displayName: b.name }],
+  attendees: withGuest ? [{ email: b.email, displayName: b.name }] : [],
   conferenceData: { createRequest: { requestId: b.id, conferenceSolutionKey: { type: 'hangoutsMeet' } } },
   reminders: { useDefault: true },
   guestsCanSeeOtherGuests: false,
@@ -45,7 +46,8 @@ const googleMeet = async (type: AppointmentType, b: Booking, i: Integrations): P
   const g = i.google;
   if (!g?.clientId || !g.clientSecret || !g.refreshToken) throw new Error('Google is not connected');
   const token = await googleToken(g);
-  const r = await f('https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all', {
+  const guest = b.status !== 'pending_payment';
+  const r = await f(`https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=${guest ? 'all' : 'none'}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(googleEventBody(type, b)),
@@ -104,6 +106,19 @@ export const createMeeting = async (type: AppointmentType, b: Booking, i: Integr
     console.error('Meeting provider failed, using Jitsi fallback:', e?.message);
     return { ...jitsi(type), fallback: true, error: String(e?.message || 'provider error').slice(0, 300) };
   }
+};
+
+/** After the payment is verified: add the guest to the Google event, so Google sends them the invite with the link. */
+export const inviteGuest = async (b: Booking, i: Integrations) => {
+  try {
+    if (b.meeting.provider !== 'google_meet' || !b.meeting.externalId || !i.google?.refreshToken) return;
+    const token = await googleToken(i.google);
+    const r = await f(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(b.meeting.externalId)}?sendUpdates=all`, {
+      method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ attendees: [{ email: b.email, displayName: b.name }] }),
+    });
+    if (!r.ok) console.error('inviteGuest failed:', r.status);
+  } catch (e: any) { console.error('inviteGuest failed:', e?.message); }
 };
 
 export const deleteMeeting = async (m: Booking['meeting'], i: Integrations) => {
