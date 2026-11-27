@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import profileImg from './profile.jpg';
 import { useSiteData } from './data/store';
-import { LANG_LABEL, arabize, fillAr, fontClass, getLang, isRtl, nextLang, pickL, setLang, toAr, type Lang, tl } from './i18n';
+import { LANG_LABEL, arabize, fillAr, fontClass, getLang, initialLang, isRtl, loadAr, nextLang, pickL, setLang, toAr, type Lang, tl } from './i18n';
 import { addressIn, seoDescription, seoTitle } from '../shared/seo';
 import { ProjectsGallery } from './components/ProjectsSection';
 const AdminApp = lazy(() => import('./admin/AdminApp').then(m => ({ default: m.AdminApp })));
 import { AppointmentSection, BookingPage, startBooking } from './components/Appointment';
 import { PAGE_PATH, hrefForSection, pageFromPath, type PageKey } from './data/pages';
-import { MediaSection } from './components/MediaSection';
+// Sections shown on one page only are separate files, loaded when that page opens
+const MediaSection = lazy(() => import('./components/MediaSection').then(m => ({ default: m.MediaSection })));
 // Whole-screen routes opened from a link: loaded only when visited
 const LegalPage = lazy(() => import('./components/LegalPage').then(m => ({ default: m.LegalPage })));
 import { BlogSection, BlogPage } from './components/Blog';
@@ -20,7 +21,7 @@ import { JourneySection } from './components/Journey';
 // The skills radar pulls in a large chart library; load it only when the page needs it.
 const SkillsMatrix = React.lazy(() => import('./components/SkillsMatrix').then(m => ({ default: m.SkillsMatrix })));
 import { TrainingTimeline } from './components/Training';
-import { TeachingSection } from './components/Teaching';
+const TeachingSection = lazy(() => import('./components/Teaching').then(m => ({ default: m.TeachingSection })));
 import { ReviewsCarousel } from './components/Reviews';
 const PublicDoc = lazy(() => import('./billing/PublicDoc').then(m => ({ default: m.PublicDoc })));
 const VerifyPage = lazy(() => import('./billing/PublicDoc').then(m => ({ default: m.VerifyPage })));
@@ -1103,7 +1104,9 @@ export default function App() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(true); // default to dark mode
-  const [language, setLanguage] = useState<Lang>(() => { try { const l = localStorage.getItem('site-lang'); return l === 'bn' || l === 'ar' ? l : 'en'; } catch { return 'en'; } });
+  const [language, setLanguageState] = useState<Lang>(initialLang);
+  // Switching to Arabic first loads the Arabic dictionary (a separate file), then shows the page in Arabic.
+  const setLanguage = (l: Lang) => { if (l === 'ar') loadAr().then(() => setLanguageState('ar'), () => setLanguageState('ar')); else setLanguageState(l); };
   setLang(language);
   // Arabic: every { en, bn } value also gets its Arabic (stored, else the built-in dictionary, else English)
   const site = useMemo(() => (language === 'ar' ? { ...rawSite, data: fillAr(rawSite.data), ctx: fillAr(rawSite.ctx) } : rawSite), [rawSite, language]);
@@ -1188,6 +1191,14 @@ export default function App() {
     document.documentElement.lang = language;
     document.documentElement.dir = isRtl(language) ? 'rtl' : 'ltr';
     try { localStorage.setItem('site-lang', language); } catch { /* ignore */ }
+    // A language version's address (?lang=bn) follows the switch, so a shared link opens in the same language.
+    try {
+      const u = new URL(window.location.href);
+      if (u.searchParams.has('lang') || language !== 'en') {
+        if (language === 'en') u.searchParams.delete('lang'); else u.searchParams.set('lang', language);
+        if (u.href !== window.location.href) window.history.replaceState(window.history.state, '', u.href);
+      }
+    } catch { /* ignore */ }
   }, [language]);
 
   useEffect(() => {
@@ -1580,7 +1591,7 @@ export default function App() {
 
       {/* ===== Teaching ===== */}
       {page === 'home' && <TeachingTeaser lang={language} />}
-      {page === 'teaching' && <TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Quran & Islamic Studies', 'কুরআন ও ইসলামিক স্টাডিজ')} title={tl('Teaching Experience', 'শিক্ষকতার অভিজ্ঞতা')} />} />}
+      {page === 'teaching' && <Suspense fallback={<div className="min-h-[60vh]" />}><TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Quran & Islamic Studies', 'কুরআন ও ইসলামিক স্টাডিজ')} title={tl('Teaching Experience', 'শিক্ষকতার অভিজ্ঞতা')} />} /></Suspense>}
 
       {/* ===== Projects ===== */}
       {(page === 'home' || page === 'projects') && (
@@ -1624,7 +1635,7 @@ export default function App() {
       </motion.section>
       )}
       {/* ===== Media (photos & videos) ===== */}
-      {page === 'media' && <MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} />}
+      {page === 'media' && <Suspense fallback={<div className="min-h-[60vh]" />}><MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} /></Suspense>}
 
       {/* ===== Social proof & answers ===== */}
       {(page === 'home' || page === 'teaching' || page === 'projects') && <ReviewsCarousel lang={language} items={site.data.testimonials} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />}

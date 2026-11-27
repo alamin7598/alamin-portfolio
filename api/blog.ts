@@ -2,7 +2,7 @@ import { handle, json, origin, readBody, HttpError, type Req, type Res } from '.
 import { isConfigured } from './_lib/store.js';
 import { checkApiKey, loadPublicIndex, loadPublicPost, loadPublicPost as loadPost, savePost } from './_lib/blog.js';
 import { isLive } from '../shared/blog.js';
-import { SITE_PAGES, archivePage, articlePage, homePage, loadShell, notFoundPage, rss, sitemap, sitePage } from './_lib/seo.js';
+import { SITE_PAGES, archivePage, articlePage, homePage, loadShell, notFoundPage, pageLang, rss, sitemap, sitePage } from './_lib/seo.js';
 import { MD_PAGES, blogIndexMarkdown, llmsTxt, loadAgentData, loadLivePosts, pageMarkdown, postMarkdown, toMarkdown, type MdPage } from './_lib/agent.js';
 
 /**
@@ -38,8 +38,9 @@ export default handle(async (req: Req, res: Res) => {
     if (key !== 'home' && !SITE_PAGES[key]) throw new HttpError(404, 'Not found', 'not_found');
     res.setHeader('Vary', 'Accept');
     const [html, data] = await Promise.all([loadShell(site), loadAgentData()]);
-    if (key === 'home') return send(res, 200, 'text/html; charset=utf-8', homePage(html, site, data, await loadLivePosts()), NEGOTIATED);
-    return send(res, 200, 'text/html; charset=utf-8', sitePage(html, site, key, data), NEGOTIATED);
+    const lang = pageLang(req.query.lang);
+    if (key === 'home') return send(res, 200, 'text/html; charset=utf-8', homePage(html, site, data, await loadLivePosts(), lang), NEGOTIATED);
+    return send(res, 200, 'text/html; charset=utf-8', sitePage(html, site, key, data, lang), NEGOTIATED);
   }
 
   // Markdown for agents: "Accept: text/markdown" on a page (neg=1, never cached by shared caches) or /<page>.md
@@ -72,13 +73,16 @@ export default handle(async (req: Req, res: Res) => {
     const posts = isConfigured() ? (await loadPublicIndex()).filter(p => isLive(p, now)) : [];
     if (action === 'sitemap') return send(res, 200, 'application/xml; charset=utf-8', sitemap(site, posts));
     if (action === 'rss') return send(res, 200, 'application/rss+xml; charset=utf-8', rss(site, posts));
-    const html = await loadShell(site);
+    const [html, data] = await Promise.all([loadShell(site), loadAgentData()]);
+    const lang = pageLang(req.query.lang);
+    // /blog and /blog/<slug> also answer Markdown (Accept: text/markdown): shared caches must keep the two apart.
+    res.setHeader('Vary', 'Accept');
     const slug = String(req.query.slug || '').toLowerCase();
-    if (!slug || slug === 'all') return send(res, 200, 'text/html; charset=utf-8', archivePage(html, site, posts, String(req.query.category || '')));
+    if (!slug || slug === 'all') return send(res, 200, 'text/html; charset=utf-8', archivePage(html, site, posts, String(req.query.category || ''), data, lang), NEGOTIATED);
     const hit = posts.find(p => p.slug === slug);
     const post = hit ? await loadPublicPost(hit.id) : null;
     if (!post || !isLive(post, now)) return send(res, 404, 'text/html; charset=utf-8', notFoundPage(html, site), 'public, s-maxage=60');
-    return send(res, 200, 'text/html; charset=utf-8', articlePage(html, site, post));
+    return send(res, 200, 'text/html; charset=utf-8', articlePage(html, site, post, data, lang), NEGOTIATED);
   }
   if (!isConfigured()) {
     if (read) return json(res, 200, { posts: [] }, { 'Cache-Control': 'public, s-maxage=30' });

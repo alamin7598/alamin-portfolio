@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Amiri:wght@400;700&family=Noto+Kufi+Arabic:wght@400;500;600;700&display=swap');
+/* Web fonts are linked from index.html (preconnect + stylesheet), so they load in parallel with this file. */
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));

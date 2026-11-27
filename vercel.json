@@ -120,6 +120,13 @@
       ]
     },
     {
+      "source": "/blog",
+      "headers": [
+        { "key": "Link", "value": "</blog.md>; rel=\"alternate\"; type=\"text/markdown\", </rss.xml>; rel=\"alternate\"; type=\"application/rss+xml\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
       "source": "/blog/:slug([^/.]+)",
       "headers": [
         { "key": "Link", "value": "</blog/:slug.md>; rel=\"alternate\"; type=\"text/markdown\"" },

@@ -4,7 +4,20 @@
  * Content is stored as { en, bn, ar? }. Arabic falls back to the built-in dictionary
  * (keyed by the English text) and then to English, so every screen always has text.
  */
-import { AR } from './ar';
+/** The Arabic dictionary (~86 KB) is its own file, loaded only when the site is shown in Arabic (loadAr). */
+let AR: Record<string, string> = {};
+let arLoading: Promise<void> | null = null;
+export const loadAr = () => (arLoading ??= import('./ar').then(m => { AR = m.AR; }).catch(e => { arLoading = null; throw e; }));
+
+/** The language a visit starts in: ?lang= in the address (a shared or indexed language version), else the last choice. */
+export const initialLang = (): Lang => {
+  try {
+    const q = new URLSearchParams(window.location.search).get('lang');
+    if (q === 'bn' || q === 'ar' || q === 'en') return q;
+    const l = localStorage.getItem('site-lang');
+    return l === 'bn' || l === 'ar' ? l : 'en';
+  } catch { return 'en'; }
+};
 
 export type Lang = 'en' | 'bn' | 'ar';
 export const LANGS: Lang[] = ['en', 'bn', 'ar'];

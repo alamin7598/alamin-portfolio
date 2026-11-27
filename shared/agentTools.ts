@@ -54,7 +54,7 @@ export const AGENT_TOOLS: AgentTool[] = [
   {
     name: 'get_blog_post',
     title: 'Read a blog post',
-    description: 'The full text (Markdown) of one published article, by its slug (the last part of its URL, e.g. "tajweed-basics").',
+    description: 'The full text (Markdown) of one published article, by its slug (the last part of its URL, e.g. "tajweed-for-beginners-where-to-start").',
     inputSchema: {
       type: 'object',
       properties: { slug: { type: 'string', description: 'Article slug from search_blog_posts or the URL /blog/<slug>.' } },
