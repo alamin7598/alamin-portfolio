@@ -26,8 +26,8 @@ const DAY = 86_400_000;
 const SENDING_MS = 5 * 60_000;
 type Lang = 'en' | 'bn' | 'ar';
 export type RunItem = { docId: string; number: string; client: string; kind: ReminderLog['kind']; to: string; ok: boolean; note?: string };
-export type RunResult = { day: string; dryRun: boolean; sent: RunItem[]; digest: 'sent' | 'nothing' | 'off' | 'no_email' | 'not_set_up' | 'failed' | 'already' | 'dry'; emailReady: boolean; readErrors: number };
-type State = { lastDay?: string; /** A run in progress: it holds the day only for RUN_MS, so a run that was stopped part-way is taken over. */ dayClaim?: { day: string; at: number; id: string }; lastRunAt?: string; lastDigestDay?: string; lastDigestId?: string; last?: { sent: number; failed: number; digest: RunResult['digest'] } };
+export type RunResult = { day: string; dryRun: boolean; sent: RunItem[]; digest: 'sent' | 'nothing' | 'off' | 'no_email' | 'not_set_up' | 'failed' | 'already' | 'busy' | 'dry'; emailReady: boolean; readErrors: number; /** Reminders another run has claimed and not yet confirmed. */ busy: number };
+type State = { lastDay?: string; /** A run in progress: it holds the day only for RUN_MS, so a run that was stopped part-way is taken over. */ dayClaim?: { day: string; at: number; id: string }; lastRunAt?: string; /** The day the owner's summary was delivered. */ lastDigestDay?: string; /** A summary being sent: holds the day for SENDING_MS. */ digestClaim?: { day: string; at: number; id: string }; last?: { sent: number; failed: number; digest: RunResult['digest'] } };
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
 const ownerTz = async () => normalizeSettings((await loadSiteDoc().catch(() => null))?.data.appointments).timezone || 'Asia/Dhaka';
@@ -131,7 +131,7 @@ export const runReminders = async (opts: { origin: string; dryRun?: boolean; now
   const day = ownerDateOf(now, tz);
   const integrations = await loadIntegrations();
   const emailReady = !!(integrations.resend?.apiKey && integrations.resend.from);
-  const result: RunResult = { day, dryRun: !!opts.dryRun, sent: [], digest: 'off', emailReady, readErrors: 0 };
+  const result: RunResult = { day, dryRun: !!opts.dryRun, sent: [], digest: 'off', emailReady, readErrors: 0, busy: 0 };
   const index = await listIndex();
   const candidates = index.filter(s => s.kind === 'invoice' && s.status !== 'draft' && s.status !== 'void' && (s.dueDate || s.renewals.length));
 
@@ -142,6 +142,9 @@ export const runReminders = async (opts: { origin: string; dryRun?: boolean; now
       const d = await io.loadDoc(s.id).catch(e => { if (!(e instanceof HttpError && e.status === 404)) result.readErrors++; return null; });
       // Client reminders go by email only. Clients without one are listed in the owner's summary with a WhatsApp link instead.
       if (!d || d.remindersOff || !d.client.email) continue;
+      // Claims another run holds and has not confirmed yet: this run leaves them alone, but the day is not done
+      // until they are confirmed or expire (the run holding them may have stopped).
+      result.busy += (d.reminders || []).filter(x => x.pending && now - Date.parse(x.at) <= SENDING_MS).length;
       for (const p of plan(d, cfg, day, tz, now)) {
         const item: RunItem = { docId: d.id, number: d.number || '', client: d.client.company || d.client.name, kind: p.kind, to: d.client.email, ok: true };
         if (opts.dryRun) { result.sent.push(item); continue; }
@@ -213,7 +216,7 @@ const waText = (d: { number: string; dueDate: string | null; balance: string }, 
   ar: `السلام عليكم. تذكير لطيف: الفاتورة ${d.number} (تاريخ الاستحقاق ${d.dueDate}) عليها مبلغ متبقٍ ${d.balance}. شكراً لكم.`,
 })[lang];
 
-const ownerDigest = async (cfg: BillingConfig, index: Awaited<ReturnType<typeof listIndex>>, day: string, result: RunResult, opts: { origin: string; dryRun?: boolean }, emailReady: boolean, integrations: Awaited<ReturnType<typeof loadIntegrations>>): Promise<RunResult['digest']> => {
+const ownerDigest = async (cfg: BillingConfig, index: Awaited<ReturnType<typeof listIndex>>, day: string, result: RunResult, opts: { origin: string; dryRun?: boolean; now?: number }, emailReady: boolean, integrations: Awaited<ReturnType<typeof loadIntegrations>>): Promise<RunResult['digest']> => {
   const r = cfg.reminders;
   if (!r.ownerDigest) return 'off';
   const to = cfg.company.email;
@@ -256,15 +259,19 @@ const ownerDigest = async (cfg: BillingConfig, index: Awaited<ReturnType<typeof 
   if (opts.dryRun) return 'dry';
   if (!to) return 'no_email';
   if (!emailReady) return 'not_set_up'; // not a delivery failure: nothing to retry until email is set up
-  // Claim the day first, so two runs never send two summaries
-  // The claim carries a nonce. If storing it fails, report 'failed' (the daily fallback then retries) and release
-  // the claim in case the write landed anyway; 'already' means only that another run stored its claim first.
+  // Claim the summary first, so two runs never send two. The claim holds for SENDING_MS and the day counts as done
+  // only once delivery is confirmed (lastDigestDay); a run that stopped, or failed and could not release its claim,
+  // is retried once the claim expires. 'busy': another run holds a fresh claim (the day is not done yet).
   const nonce = randomBytes(6).toString('hex');
-  const release = () => io.saveState(s => (s.lastDigestId === nonce ? { ...s, lastDigestDay: undefined, lastDigestId: undefined } : s)).catch(() => null);
-  let claimed = false;
-  const st = await io.saveState(s => { claimed = false; if (s.lastDigestDay === day) return s; claimed = true; return { ...s, lastDigestDay: day, lastDigestId: nonce }; }).catch(() => null);
+  const now = opts.now ?? Date.now();
+  const release = () => io.saveState(s => (s.digestClaim?.id === nonce ? { ...s, digestClaim: undefined } : s)).catch(() => null);
+  let outcome = 'already' as 'claimed' | 'already' | 'busy';
+  const st = await io.saveState(s => {
+    outcome = s.lastDigestDay === day ? 'already' : s.digestClaim?.day === day && now - s.digestClaim.at <= SENDING_MS ? 'busy' : 'claimed';
+    return outcome === 'claimed' ? { ...s, digestClaim: { day, at: now, id: nonce } } : s;
+  }).catch(() => null);
   if (!st) { await release(); return 'failed'; }
-  if (!claimed) return 'already';
+  if (outcome !== 'claimed') return outcome;
   const sections = (['overdue', 'soon', 'renew', 'quotes', 'sent'] as const).map(k => {
     const items = lines.filter(l => l.section === k);
     return items.length ? `<h3 style="margin:18px 0 6px;font-size:15px;color:#3b0764">${escHtml(tx(k))} (${items.length})</h3><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6">${items.map(i => `<li>${i.html}</li>`).join('')}</ul>` : '';
@@ -274,7 +281,8 @@ const ownerDigest = async (cfg: BillingConfig, index: Awaited<ReturnType<typeof 
   ${!emailReady || !cfg.reminders.enabled ? `<p style="color:#b45309">${escHtml(tx('emailOff'))}</p>` : ''}${sections}
   <p style="margin-top:20px"><a href="${escHtml(opts.origin)}/#admin">${escHtml(tx('open'))}</a></p></div>`;
   const ok = await io.sendMail(integrations, to, `${tx('subject')} · ${day}`, html).catch(() => false);
-  if (!ok) await release();
+  if (ok) await io.saveState(s => ({ ...s, lastDigestDay: day, digestClaim: s.digestClaim?.id === nonce ? undefined : s.digestClaim })).catch(() => null);
+  else await release();
   return ok ? 'sent' : 'failed';
 };
 
@@ -327,9 +335,9 @@ export const maybeRunDaily = (host: string, test?: { skipThrottle?: boolean; now
     let done = false;
     try {
       const r = await io.run({ origin: liveOrigin(), now });
-      // A delivery failure (the email service refused or timed out), a failed claim or a failed read is retried by
-      // a later visit the same day; reminders already sent are recorded on their documents and never go twice.
-      done = !((r?.sent || []).some(x => !x.ok) || r?.readErrors || r?.digest === 'failed');
+      // A delivery failure (the email service refused or timed out), a failed claim, a failed read or another run's
+      // unconfirmed claims keep the day open for a later visit; reminders already sent never go twice.
+      done = !((r?.sent || []).some(x => !x.ok) || r?.readErrors || r?.busy || r?.digest === 'failed' || r?.digest === 'busy');
     } finally {
       // Done: mark the day. Otherwise (a failure, or an error thrown): give the day back, so the next visit tries again.
       await saveState(s => (mine(s) ? { ...s, dayClaim: undefined, ...(done ? { lastDay: day } : {}) } : s)).catch(() => null);
