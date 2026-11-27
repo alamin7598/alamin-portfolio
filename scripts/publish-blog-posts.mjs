@@ -1,5 +1,6 @@
 // Sends the rewritten articles in docs/blog-posts/*.json to the live blog as DRAFTS (the owner reviews and publishes them
-// in Dashboard → Publishing → Blog). Run once: a second run creates copies with "-2" slugs.
+// in Dashboard → Publishing → Blog). Each post is sent once per site: docs/blog-posts/published-<host>.log records it,
+// because the API cannot update a post and a second send would create a copy with a "-2" slug.
 //
 //   BLOG_API_KEY=… node scripts/publish-blog-posts.mjs [--site https://portfolio.alamin.us] [--only slug,slug] [--dry]
 //
@@ -13,7 +14,9 @@ const only = new Set(arg('--only').split(',').filter(Boolean));
 const dry = process.argv.includes('--dry');
 const key = process.env.BLOG_API_KEY || '';
 const dir = 'docs/blog-posts';
-const log = join(dir, 'published.log');
+// One log per destination: a test run against localhost or a preview must never hide a post from the live site.
+const host = new URL(site).host.replace(/[^a-z0-9.-]/gi, '_');
+const log = join(dir, `published-${host}.log`);
 
 const done = new Set((() => { try { return readFileSync(log, 'utf8').split('\n').map(l => l.split('\t')[0]).filter(Boolean); } catch { return []; } })());
 const files = readdirSync(dir).filter(f => f.endsWith('.json')).sort();
