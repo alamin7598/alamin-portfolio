@@ -1225,7 +1225,7 @@ export default function App() {
     "AI-Driven Full Stack Web Engineer"
   ];
   
-  const arData = useMemo(() => arabize(tData.en), []);
+  const arData = useMemo(() => arabize(tData.en), [language === 'ar']); // again once the Arabic dictionary has loaded
   const currentLangData = (language === 'ar' ? arData : tData[language]) as typeof tData.en;
 
   useEffect(() => {
