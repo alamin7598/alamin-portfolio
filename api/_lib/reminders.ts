@@ -167,6 +167,8 @@ export const runReminders = async (opts: { origin: string; dryRun?: boolean; now
           // longer due (paid, paused, void). Otherwise the write failed: report it, so a later visit retries today.
           const settled = stored && (stored.remindersOff || !stored.client.email || !plan(stored, cfg, day, tz, now).some(x => x.key === p.key));
           if (!settled) result.sent.push({ ...item, ok: false, note: 'claim failed' });
+          // Another run claimed it in the meantime and has not confirmed it yet: the day stays open until it does.
+          else if (stored.reminders?.some(x => x.key === p.key && x.pending && x.id !== nonce && now - Date.parse(x.at) <= SENDING_MS)) result.busy++;
           continue;
         }
         // Write the email from the document as claimed (its latest balance and address)
