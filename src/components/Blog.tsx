@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, ChevronRight, Clock, Cop
 import type { Lang } from '../data/siteData';
 import profileImg from '../profile.jpg';
 import { categoryLabel, pick, readingMinutes, type BlogPost, type PostSummary } from '../../shared/blog';
+import { tagLabel } from '../../shared/blogTags';
 import { headingsOf, renderMarkdown } from '../../shared/markdown';
 export { renderMarkdown };
 
@@ -233,7 +234,7 @@ const Tags = ({ posts, active }: { posts: PostSummary[]; active?: string }) => (
     <h2 className={widgetTitle}><Hash size={15} className="text-fuchsia-500" />{tl('Popular tags', 'জনপ্রিয় ট্যাগ')}</h2>
     <div className="flex flex-wrap gap-2">
       {counts(posts, p => p.tags).slice(0, 18).map(([t]) => (
-        <BlogLink key={t} href={`/blog?tag=${encodeURIComponent(t)}`} className={`${chip} ${active === t ? '!border-fuchsia-400 !text-fuchsia-600 dark:!text-fuchsia-300' : ''}`}>#{t}</BlogLink>
+        <BlogLink key={t} href={`/blog?tag=${encodeURIComponent(t)}`} className={`${chip} ${active === t ? '!border-fuchsia-400 !text-fuchsia-600 dark:!text-fuchsia-300' : ''}`}>#{tagLabel(t, getLang())}</BlogLink>
       ))}
     </div>
   </div>
@@ -275,7 +276,7 @@ const Archive = ({ lang }: { lang: Lang }) => {
   useEffect(() => setShown(PAGE), [cat, tag, q]);
   useEffect(() => {
     const prev = document.title;
-    document.title = `${cat || tag ? `${cat ? categoryLabel(cat, getLang()) : '#' + tag} · ` : ''}${tl('Blog', 'ব্লগ')} | ${tl('Al Amin', 'আল আমিন', 'الأمين')}`;
+    document.title = `${cat || tag ? `${cat ? categoryLabel(cat, getLang()) : '#' + tagLabel(tag, getLang())} · ` : ''}${tl('Blog', 'ব্লগ')} | ${tl('Al Amin', 'আল আমিন', 'الأمين')}`;
     return () => { document.title = prev; };
   }, [cat, tag, lang]);
   const all = posts || [];
@@ -285,7 +286,7 @@ const Archive = ({ lang }: { lang: Lang }) => {
   const featured = !filtering ? (all.find(p => p.featured) || all[0]) : undefined;
   const list = filtered.filter(p => p !== featured);
   const cats = counts(all, p => [p.category]).map(([c]) => c);
-  const heading = (cat && categoryLabel(cat, getLang())) || (tag ? `#${tag}` : q ? `${tl('Search', 'খোঁজ')}: “${query.get('q')}”` : tl('Blog', 'ব্লগ'));
+  const heading = (cat && categoryLabel(cat, getLang())) || (tag ? `#${tagLabel(tag, getLang())}` : q ? `${tl('Search', 'খোঁজ')}: “${query.get('q')}”` : tl('Blog', 'ব্লগ'));
 
   return (
     <div className="container-site">
@@ -458,7 +459,7 @@ const Article = ({ slug, lang }: { slug: string; lang: Lang }) => {
               </details>
             )}
             <div id="article-body" className="prose-blog mt-10 [&_h2]:scroll-mt-24 [&_h3]:scroll-mt-24" dangerouslySetInnerHTML={{ __html: renderMarkdown(body) }} />
-            {post.tags.length > 0 && <div className="mt-10 flex flex-wrap items-center gap-2"><Tag size={14} className="text-slate-400" />{post.tags.map(t => <BlogLink key={t} href={`/blog?tag=${encodeURIComponent(t)}`} className={chip}>#{t}</BlogLink>)}</div>}
+            {post.tags.length > 0 && <div className="mt-10 flex flex-wrap items-center gap-2"><Tag size={14} className="text-slate-400" />{post.tags.map(t => <BlogLink key={t} href={`/blog?tag=${encodeURIComponent(t)}`} className={chip}>#{tagLabel(t, getLang())}</BlogLink>)}</div>}
             <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-6 dark:border-white/10">
               <span className="mr-1 text-sm font-bold text-slate-700 dark:text-slate-200">{tl('Share:', 'শেয়ার করুন:')}</span>
               {share.map(s => <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-[13px] font-semibold text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300">{s.icon}{s.label}</a>)}

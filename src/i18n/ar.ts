@@ -761,4 +761,9 @@ export const AR: Record<string, string> = {
   "2017 - 2022": "2017 - 2022",
   "2018 – 2020": "2018 – 2020",
   "2016 – 2018": "2016 – 2018",
+  // Texts the owner wrote in the dashboard without an Arabic version yet (27 Nov 2026)
+  "n8n Workflow Automation": "أتمتة سير العمل باستخدام n8n",
+  "AI Agent Integration": "ربط وكلاء الذكاء الاصطناعي بأدواتك",
+  "Mahrat Model Madrasah — Presentation": "مدرسة مهارات النموذجية — عرض تعريفي",
+  "স্বপ্নের সোপান": "سُلَّم الأحلام",
 };
