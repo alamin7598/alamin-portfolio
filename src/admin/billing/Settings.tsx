@@ -120,7 +120,7 @@ const RemindersCard = ({ c, set, saveBtn, flash }: { c: BillingConfig; set: (p: 
           <Field label={t('Days before the due date')} hint={t('0 = no early reminder')}><input className={input} inputMode="numeric" value={String(r.beforeDue)} onChange={e => setR({ beforeDue: num(e.target.value, 0, 30) })} /></Field>
           <Field label={t('After the due date, every (days)')} hint={t('0 = no overdue reminders')}><input className={input} inputMode="numeric" value={String(r.overdueEvery)} onChange={e => setR({ overdueEvery: num(e.target.value, 0, 60) })} /></Field>
           <Field label={t('At most (overdue reminders)')}><input className={input} inputMode="numeric" value={String(r.overdueMax)} onChange={e => setR({ overdueMax: num(e.target.value, 0, 10) })} /></Field>
-          <Field label={t('Renewal reminders (days before)')} hint={t('Comma separated, e.g. 30, 7')}><input className={input} inputMode="numeric" value={daysText} onChange={e => setDaysText(e.target.value)} onBlur={() => setDaysText(parseDays(daysText).join(', '))} /></Field>
+          <Field label={t('Renewal reminders (days before)')} hint={t('Comma separated, e.g. 30, 7')}><input className={input} value={daysText} onChange={e => setDaysText(e.target.value)} onBlur={() => setDaysText(parseDays(daysText).join(', '))} /></Field>
         </div>
         <div className="flex flex-wrap gap-x-8 gap-y-3">
           <Toggle checked={r.onDue} onChange={onDue => setR({ onDue })}>{t('Also on the due date')}</Toggle>
