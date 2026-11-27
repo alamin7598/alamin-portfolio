@@ -66,6 +66,4 @@ These rules apply to this repository and are the owner's standard for every new 
 - Answer review comments on their threads; fix real findings with a test that reproduces them first.
 
 ## 8. Open items for this repository (not part of the template)
-- **Blog (26 posts lost with the old Vercel Blob):** rewritten (en/bn/ar) in `docs/blog-posts/`, waiting to be sent as drafts:
-  the blog API key saved for this environment is the old Vercel one and is rejected. When the owner creates a new key
-  (Dashboard → Publishing → Blog → Automatic posting), run `scripts/publish-blog-posts.mjs` (see `docs/blog-backlog.md`), then remove this item.
+- None. (The 26 lost blog posts were rewritten and sent as drafts on 27 Nov 2026; the owner publishes them from the dashboard.)
