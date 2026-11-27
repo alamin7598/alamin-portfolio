@@ -1,5 +1,10 @@
 # Blog posts to rewrite (lost with the old Vercel Blob)
 
+**Status (27 Nov 2026):** all 26 are rewritten in English, Bangla and Arabic in `docs/blog-posts/<slug>.json`
+(references checked, Quran and hadith verified with the Quran/hadith tools, covers in `public/blog/covers`).
+Send them as drafts with `BLOG_API_KEY=… node scripts/publish-blog-posts.mjs` (the key is from Dashboard → Publishing → Blog →
+Automatic posting). The script logs what it sent in `docs/blog-posts/published-<host>.log`, so a second run skips them.
+
 Ask the owner before starting. Same slug, Bangla + English, verified references, free stock cover (licence noted),
 Quran and hadith quotes checked with the Quran/hadith tools, never from memory. Publish through `POST /api/blog?action=publish`
 without `status` so each post lands as a draft for the owner to review.

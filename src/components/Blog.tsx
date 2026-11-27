@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, ChevronRight, Clock, Copy, Facebook, FolderOpen, Hash, Linkedin, Link2, ListOrdered, MessageCircle, Newspaper, Search, Sparkles, Tag, Twitter } from 'lucide-react';
 import type { Lang } from '../data/siteData';
 import profileImg from '../profile.jpg';
-import { pick, readingMinutes, type BlogPost, type PostSummary } from '../../shared/blog';
+import { categoryLabel, pick, readingMinutes, type BlogPost, type PostSummary } from '../../shared/blog';
 import { headingsOf, renderMarkdown } from '../../shared/markdown';
 export { renderMarkdown };
 
@@ -59,7 +59,7 @@ const Cover = ({ post, className = '' }: { post: PostSummary; className?: string
 
 const Meta = ({ post, bn }: { post: PostSummary; bn: boolean }) => (
   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">
-    {post.category && <span className="rounded-full bg-fuchsia-500/10 px-2.5 py-0.5 text-fuchsia-600 dark:text-fuchsia-300">{tl(post.category, post.category)}</span>}
+    {post.category && <span className="rounded-full bg-fuchsia-500/10 px-2.5 py-0.5 text-fuchsia-600 dark:text-fuchsia-300">{categoryLabel(post.category, getLang())}</span>}
     <span className="inline-flex items-center gap-1"><CalendarDays size={12} />{fmtDate(post.publishAt, bn)}</span>
     <span className="inline-flex items-center gap-1"><Clock size={12} />{readLabel(post.readMin, bn)}</span>
   </div>
@@ -219,7 +219,7 @@ const Categories = ({ posts, active }: { posts: PostSummary[]; active?: string }
       {counts(posts, p => [p.category]).map(([c, n]) => (
         <li key={c}>
           <BlogLink href={`/blog?category=${encodeURIComponent(c)}`} className={`group flex items-center justify-between py-2.5 text-sm font-semibold ${active === c ? 'text-fuchsia-600 dark:text-fuchsia-300' : 'text-slate-700 hover:text-fuchsia-600 dark:text-slate-200 dark:hover:text-fuchsia-300'}`}>
-            <span className="inline-flex items-center gap-2"><ChevronRight size={14} className="text-fuchsia-400 transition-transform group-hover:translate-x-0.5" />{c}</span>
+            <span className="inline-flex items-center gap-2"><ChevronRight size={14} className="text-fuchsia-400 transition-transform group-hover:translate-x-0.5" />{categoryLabel(c, getLang())}</span>
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11.5px] font-bold text-slate-500 dark:bg-white/5 dark:text-slate-400">{n}</span>
           </BlogLink>
         </li>
@@ -275,7 +275,7 @@ const Archive = ({ lang }: { lang: Lang }) => {
   useEffect(() => setShown(PAGE), [cat, tag, q]);
   useEffect(() => {
     const prev = document.title;
-    document.title = `${cat || tag ? `${cat || '#' + tag} · ` : ''}${tl('Blog', 'ব্লগ')} | Al Amin`;
+    document.title = `${cat || tag ? `${cat ? categoryLabel(cat, getLang()) : '#' + tag} · ` : ''}${tl('Blog', 'ব্লগ')} | Al Amin`;
     return () => { document.title = prev; };
   }, [cat, tag, lang]);
   const all = posts || [];
@@ -285,7 +285,7 @@ const Archive = ({ lang }: { lang: Lang }) => {
   const featured = !filtering ? (all.find(p => p.featured) || all[0]) : undefined;
   const list = filtered.filter(p => p !== featured);
   const cats = counts(all, p => [p.category]).map(([c]) => c);
-  const heading = cat || (tag ? `#${tag}` : q ? `${tl('Search', 'খোঁজ')}: “${query.get('q')}”` : tl('Blog', 'ব্লগ'));
+  const heading = (cat && categoryLabel(cat, getLang())) || (tag ? `#${tag}` : q ? `${tl('Search', 'খোঁজ')}: “${query.get('q')}”` : tl('Blog', 'ব্লগ'));
 
   return (
     <div className="container-site">
@@ -307,7 +307,7 @@ const Archive = ({ lang }: { lang: Lang }) => {
         <div className="-mx-1 mt-6 flex gap-2 overflow-x-auto px-1 pb-1">
           {['', ...cats].map(c => (
             <BlogLink key={c || 'all'} href={c ? `/blog?category=${encodeURIComponent(c)}` : '/blog'}
-              className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-bold transition ${cat === c && !tag && !q ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow' : 'border border-slate-200 text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300'}`}>{c || tl('All', 'সব')}</BlogLink>
+              className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-bold transition ${cat === c && !tag && !q ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow' : 'border border-slate-200 text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300'}`}>{c ? categoryLabel(c, getLang()) : tl('All', 'সব')}</BlogLink>
           ))}
         </div>
       )}
@@ -435,12 +435,12 @@ const Article = ({ slug, lang }: { slug: string; lang: Lang }) => {
         <nav aria-label="Breadcrumb" className="mb-6 flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-slate-500 dark:text-slate-400">
           <a href="/" className="hover:text-fuchsia-500">{tl('Home', 'হোম')}</a><ChevronRight size={13} />
           <BlogLink href="/blog" className="hover:text-fuchsia-500">{tl('Blog', 'ব্লগ')}</BlogLink>
-          {post.category && <><ChevronRight size={13} /><BlogLink href={`/blog?category=${encodeURIComponent(post.category)}`} className="hover:text-fuchsia-500">{post.category}</BlogLink></>}
+          {post.category && <><ChevronRight size={13} /><BlogLink href={`/blog?category=${encodeURIComponent(post.category)}`} className="hover:text-fuchsia-500">{categoryLabel(post.category, getLang())}</BlogLink></>}
         </nav>
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <article className="min-w-0" dir={shown === 'ar' ? 'rtl' : 'ltr'} lang={shown}>
             <header>
-              {post.category && <BlogLink href={`/blog?category=${encodeURIComponent(post.category)}`} className="inline-block rounded-full bg-fuchsia-500/10 px-3 py-1 text-[12.5px] font-bold uppercase tracking-wider text-fuchsia-600 dark:text-fuchsia-300">{post.category}</BlogLink>}
+              {post.category && <BlogLink href={`/blog?category=${encodeURIComponent(post.category)}`} className="inline-block rounded-full bg-fuchsia-500/10 px-3 py-1 text-[12.5px] font-bold uppercase tracking-wider text-fuchsia-600 dark:text-fuchsia-300">{categoryLabel(post.category, getLang())}</BlogLink>}
               <h1 className="mt-4 font-display text-[clamp(1.9rem,1.35rem+2.2vw,3rem)] font-bold leading-[1.15] text-slate-900 dark:text-white">{title}</h1>
               {pick(post.excerpt, lang) && <p className="mt-4 text-lg leading-relaxed text-slate-600 dark:text-slate-300">{pick(post.excerpt, lang)}</p>}
               <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-slate-200 py-4 text-[13px] text-slate-500 dark:border-white/10 dark:text-slate-400">
