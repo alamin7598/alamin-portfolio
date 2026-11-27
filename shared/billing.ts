@@ -138,7 +138,7 @@ export type BillingDoc = {
 };
 
 /** One automatic reminder. `key` makes each reminder go out once (e.g. "before:2026-12-01", "overdue:2026-12-01:2"). */
-export type ReminderLog = { key: string; kind: 'before_due' | 'due' | 'overdue' | 'renewal'; at: string; to: string; ok: boolean; note?: string; /** Nonce of the run that claimed it. */ id?: string };
+export type ReminderLog = { key: string; kind: 'before_due' | 'due' | 'overdue' | 'renewal'; at: string; to: string; ok: boolean; note?: string; /** Nonce of the run that claimed it. */ id?: string; /** Claimed, send not yet confirmed. */ pending?: boolean };
 
 /** When automatic reminders go out. Emails need the email service (Resend) set up in the dashboard. */
 export type ReminderSettings = {

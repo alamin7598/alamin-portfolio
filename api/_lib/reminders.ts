@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createDoc, getDoc, getDocForUpdate, putDoc, ConflictError } from './store.js';
+import { HttpError } from './http.js';
 import { loadSiteDoc, normalizeSettings } from './booking.js';
 import { isTestCopy, loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
@@ -18,11 +19,13 @@ import { computeTotals, currencyOf, lineIncluded, money, waNumber, type BillingC
 
 const STATE = 'billing/reminders-state.json';
 /** The writes and the mail sender, behind one object so a test can make them fail. */
-export const io = { mutateDoc, sendMail, run: (o: Parameters<typeof runReminders>[0]) => runReminders(o), saveState: (fn: (s: State) => State) => saveState(fn) };
+export const io = { mutateDoc, sendMail, run: (o: Parameters<typeof runReminders>[0]) => runReminders(o), saveState: (fn: (s: State) => State) => saveState(fn), loadDoc };
 const DAY = 86_400_000;
+/** How long a claim may stay unconfirmed (sending one email takes seconds; the daily fallback looks again after 10 minutes). */
+const SENDING_MS = 5 * 60_000;
 type Lang = 'en' | 'bn' | 'ar';
 export type RunItem = { docId: string; number: string; client: string; kind: ReminderLog['kind']; to: string; ok: boolean; note?: string };
-export type RunResult = { day: string; dryRun: boolean; sent: RunItem[]; digest: 'sent' | 'nothing' | 'off' | 'no_email' | 'not_set_up' | 'failed' | 'already' | 'dry'; emailReady: boolean };
+export type RunResult = { day: string; dryRun: boolean; sent: RunItem[]; digest: 'sent' | 'nothing' | 'off' | 'no_email' | 'not_set_up' | 'failed' | 'already' | 'dry'; emailReady: boolean; readErrors: number };
 type State = { lastDay?: string; lastRunAt?: string; lastDigestDay?: string; lastDigestId?: string; last?: { sent: number; failed: number; digest: RunResult['digest'] } };
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
@@ -84,11 +87,14 @@ const clientMail = (d: BillingDoc, cfg: BillingConfig, origin: string, kind: Rem
 };
 
 /** What a document needs today: at most one reminder (the most relevant), plus its renewals. */
-const plan = (d: BillingDoc, cfg: BillingConfig, day: string, tz: string) => {
+const plan = (d: BillingDoc, cfg: BillingConfig, day: string, tz: string, now: number) => {
   const r = cfg.reminders;
   const out: { kind: ReminderLog['kind']; key: string; item?: { title: string; date: string } }[] = [];
   const log = d.reminders || [];
-  const has = (key: string) => log.some(x => x.key === key && x.ok !== false);
+  // An entry counts once it was sent, or while another run is sending it (a fresh "pending" claim).
+  // A pending claim older than SENDING_MS was never confirmed (the run stopped or its writes failed): retry it.
+  const live = (x: ReminderLog) => x.ok !== false && !(x.pending && now - Date.parse(x.at) > SENDING_MS);
+  const has = (key: string) => log.some(x => x.key === key && live(x));
   const t = computeTotals(d, cfg.currencies);
   const open = d.kind === 'invoice' && (d.status === 'issued' || d.status === 'partially_paid') && t.balance > 0;
   if (open && d.dueDate) {
@@ -96,7 +102,7 @@ const plan = (d: BillingDoc, cfg: BillingConfig, day: string, tz: string) => {
     if (left > 0 && r.beforeDue > 0 && left <= r.beforeDue && !has(`before:${d.dueDate}`)) out.push({ kind: 'before_due', key: `before:${d.dueDate}` });
     else if (left === 0 && r.onDue && !has(`due:${d.dueDate}`)) out.push({ kind: 'due', key: `due:${d.dueDate}` });
     else if (left < 0 && r.overdueEvery > 0) {
-      const sent = log.filter(x => x.kind === 'overdue' && x.key.startsWith(`overdue:${d.dueDate}:`) && x.ok !== false);
+      const sent = log.filter(x => x.kind === 'overdue' && x.key.startsWith(`overdue:${d.dueDate}:`) && live(x));
       const last = sent.map(x => ownerDateOf(Date.parse(x.at), tz)).sort().pop();
       if (sent.length < r.overdueMax && (!last || daysBetween(last, day) >= r.overdueEvery)) out.push({ kind: 'overdue', key: `overdue:${d.dueDate}:${sent.length + 1}` });
     }
@@ -120,55 +126,60 @@ const plan = (d: BillingDoc, cfg: BillingConfig, day: string, tz: string) => {
 export const runReminders = async (opts: { origin: string; dryRun?: boolean; now?: number }): Promise<RunResult> => {
   const cfg = await loadConfig();
   const tz = await ownerTz();
-  const day = ownerDateOf(opts.now ?? Date.now(), tz);
+  const now = opts.now ?? Date.now();
+  const day = ownerDateOf(now, tz);
   const integrations = await loadIntegrations();
   const emailReady = !!(integrations.resend?.apiKey && integrations.resend.from);
-  const result: RunResult = { day, dryRun: !!opts.dryRun, sent: [], digest: 'off', emailReady };
+  const result: RunResult = { day, dryRun: !!opts.dryRun, sent: [], digest: 'off', emailReady, readErrors: 0 };
   const index = await listIndex();
   const candidates = index.filter(s => s.kind === 'invoice' && s.status !== 'draft' && s.status !== 'void' && (s.dueDate || s.renewals.length));
 
   if (cfg.reminders.enabled && emailReady) {
     for (const s of candidates) {
-      const d = await loadDoc(s.id).catch(() => null);
+      // A missing document (deleted since the index was written) is skipped; any other read error is reported,
+      // so the daily fallback tries the day again.
+      const d = await io.loadDoc(s.id).catch(e => { if (!(e instanceof HttpError && e.status === 404)) result.readErrors++; return null; });
       // Client reminders go by email only. Clients without one are listed in the owner's summary with a WhatsApp link instead.
       if (!d || d.remindersOff || !d.client.email) continue;
-      for (const p of plan(d, cfg, day, tz)) {
+      for (const p of plan(d, cfg, day, tz, now)) {
         const item: RunItem = { docId: d.id, number: d.number || '', client: d.client.company || d.client.name, kind: p.kind, to: d.client.email, ok: true };
         if (opts.dryRun) { result.sent.push(item); continue; }
         // Claim first (compare-and-set): a second run at the same moment sees the key and skips it.
         // The claim carries a nonce, and the email goes out only once the stored document shows that nonce,
-        // so a failed write never sends an email that the next run would send again.
+        // so a failed write never sends an email that the next run would send again. The claim stays "pending"
+        // until the send is confirmed: if that last write fails, the claim expires and a later run retries it.
         const nonce = randomBytes(6).toString('hex');
         const saved = await io.mutateDoc(d.id, cur => {
           // Decide again on the latest copy: a payment, a pause or a void saved since planning cancels it.
-          if (cur.remindersOff || !cur.client.email || !plan(cur, cfg, day, tz).some(x => x.key === p.key)) return cur;
+          if (cur.remindersOff || !cur.client.email || !plan(cur, cfg, day, tz, now).some(x => x.key === p.key)) return cur;
           // Keep every key that can still matter; drop only entries older than any reminder window (2 years).
           const keep = (cur.reminders || []).filter(x => x.key !== p.key && Date.parse(x.at) > (opts.now ?? Date.now()) - 730 * DAY);
-          cur.reminders = [...keep, { key: p.key, kind: p.kind, at: new Date(opts.now ?? Date.now()).toISOString(), to: d.client.email, ok: true, id: nonce }];
+          cur.reminders = [...keep, { key: p.key, kind: p.kind, at: new Date(opts.now ?? Date.now()).toISOString(), to: d.client.email, ok: true, pending: true, id: nonce }];
           return cur;
         }, cfg).catch(() => null);
         const stored = saved || (await loadDoc(d.id).catch(() => null)); // the write may have landed before a later step failed
         if (!stored?.reminders?.some(x => x.key === p.key && x.id === nonce)) {
           // Not claimed by us. Skip quietly only when the latest copy shows it is done (another run sent it) or no
           // longer due (paid, paused, void). Otherwise the write failed: report it, so a later visit retries today.
-          const settled = stored && (stored.remindersOff || !stored.client.email || !plan(stored, cfg, day, tz).some(x => x.key === p.key));
+          const settled = stored && (stored.remindersOff || !stored.client.email || !plan(stored, cfg, day, tz, now).some(x => x.key === p.key));
           if (!settled) result.sent.push({ ...item, ok: false, note: 'claim failed' });
           continue;
         }
         // Write the email from the document as claimed (its latest balance and address)
         const mail = clientMail(stored, cfg, opts.origin, p.kind, p.item);
         const ok = await io.sendMail(integrations, stored.client.email, mail.subject, mail.html).catch(() => false);
-        if (!ok) {
-          // Mark it failed so the next run tries again
-          await io.mutateDoc(d.id, cur => { cur.reminders = (cur.reminders || []).map(x => (x.key === p.key && x.id === nonce ? { ...x, ok: false, note: 'send failed' } : x)); return cur; }, cfg).catch(() => null);
-        }
+        // Confirm it (sent), or mark it failed so the next run tries again. Tried twice; if both writes fail,
+        // a failed send is retried once the claim expires, and a sent one may go a second time (a rare duplicate
+        // is better than a missed payment reminder).
+        const settle = (cur: BillingDoc) => { cur.reminders = (cur.reminders || []).map(x => (x.key === p.key && x.id === nonce ? { ...x, pending: undefined, ok, note: ok ? undefined : 'send failed' } : x)); return cur; };
+        await io.mutateDoc(d.id, settle, cfg).catch(() => io.mutateDoc(d.id, settle, cfg)).catch(() => null);
         result.sent.push({ ...item, ok, note: ok ? undefined : 'send failed' });
       }
     }
   }
 
   result.digest = await ownerDigest(cfg, index, day, result, opts, emailReady, integrations);
-  if (!opts.dryRun) await saveState(s => ({ ...s, lastRunAt: new Date(opts.now ?? Date.now()).toISOString(), last: { sent: result.sent.filter(x => x.ok).length, failed: result.sent.filter(x => !x.ok).length, digest: result.digest } }));
+  if (!opts.dryRun) await saveState(s => ({ ...s, lastRunAt: new Date(opts.now ?? Date.now()).toISOString(), last: { sent: result.sent.filter(x => x.ok).length, failed: result.sent.filter(x => !x.ok).length + result.readErrors, digest: result.digest } }));
   return result;
 };
 
@@ -305,7 +316,7 @@ export const maybeRunDaily = (host: string, test?: { skipThrottle?: boolean; now
       const r = await io.run({ origin: liveOrigin(), now });
       // A delivery failure (the email service refused or timed out) is retried by a later visit the same day;
       // reminders already sent are recorded on their documents and never go twice.
-      if ((r?.sent || []).some(x => !x.ok) || r?.digest === 'failed') await saveState(s => (s.lastDay === day ? { ...s, lastDay: undefined } : s)).catch(() => null);
+      if ((r?.sent || []).some(x => !x.ok) || r?.readErrors || r?.digest === 'failed') await saveState(s => (s.lastDay === day ? { ...s, lastDay: undefined } : s)).catch(() => null);
     } catch (e) {
       // Give the day back, so the next visit tries again instead of skipping the whole day
       await saveState(s => (s.lastDay === day ? { ...s, lastDay: undefined } : s)).catch(() => null);

@@ -221,7 +221,7 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
                   {[...(d.reminders || [])].reverse().map(x => (
                     <li key={x.key + x.at} className="flex flex-wrap justify-between gap-2 py-1.5">
                       <span className="text-a-ink">{({ before_due: t('Before the due date'), due: t('Due today'), overdue: t('Overdue'), renewal: t('Renewal') } as Record<string, string>)[x.kind]}</span>
-                      <span className={x.ok ? 'text-a-muted' : 'text-rose-400'}>{fmtDate(x.at.slice(0, 10))} · {x.to}{x.ok ? ' ✓' : ` ✗ ${t('not sent, will retry')}`}</span>
+                      <span className={x.ok ? 'text-a-muted' : 'text-rose-400'}>{fmtDate(x.at.slice(0, 10))} · {x.to}{x.pending ? ` … ${t('not confirmed yet')}` : x.ok ? ' ✓' : ` ✗ ${t('not sent, will retry')}`}</span>
                     </li>
                   ))}
                 </ul>

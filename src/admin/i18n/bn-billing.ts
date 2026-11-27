@@ -371,6 +371,7 @@ export const bn: Record<string, string> = {
   'Due today': 'আজ শেষ তারিখ',
   'Renewal': 'নবায়ন',
   'not sent, will retry': 'যায়নি, আবার চেষ্টা হবে',
+  'not confirmed yet': 'এখনো নিশ্চিত হয়নি',
   'No reminder sent yet.': 'এখনো কোনো রিমাইন্ডার যায়নি।',
   'Send the reminders that are due today now?': 'আজকের পাঠানোর মতো রিমাইন্ডারগুলো এখনই পাঠাব?',
   'Done.': 'সম্পন্ন।',
