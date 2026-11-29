@@ -36,7 +36,7 @@ export type PagesIndex = { pages: PageSummary[]; menus?: Menus };
 
 /* ------------------------------------------------------------------ built-in pages */
 
-export type BuiltinId = 'about' | 'teaching' | 'programs' | 'shop' | 'courses' | 'books' | 'lectures' | 'events' | 'questions' | 'services' | 'projects' | 'media' | 'blog' | 'contact' | 'whats-new' | 'landing' | 'privacy' | 'terms';
+export type BuiltinId = 'about' | 'teaching' | 'programs' | 'campaigns' | 'donate' | 'volunteer' | 'shop' | 'courses' | 'books' | 'lectures' | 'events' | 'questions' | 'services' | 'projects' | 'media' | 'blog' | 'contact' | 'whats-new' | 'landing' | 'privacy' | 'terms';
 export type BuiltinPage = {
   id: BuiltinId;
   /** Website address; '' when the page has no single address (landing pages live at /lp/<slug>). */
@@ -60,6 +60,9 @@ export const BUILTIN_PAGES: BuiltinPage[] = [
   { id: 'events', path: '/events', name: tri('Events & speaking', 'অনুষ্ঠান ও দাওয়াত', 'الفعاليات والمحاضرات العامة'), feature: 'knowledge.events', linkable: true },
   { id: 'questions', path: '/questions', name: tri('Questions & answers', 'প্রশ্নোত্তর', 'سؤال وجواب'), feature: 'knowledge.qa', linkable: true },
   { id: 'courses', path: '/courses', name: tri('Online courses', 'অনলাইন কোর্স', 'دورات إلكترونية'), feature: 'store.courses', linkable: true },
+  { id: 'campaigns', path: '/campaigns', name: tri('Campaigns', 'কর্মসূচি', 'الحملات'), feature: 'community.campaigns', linkable: true },
+  { id: 'donate', path: '/donate', name: tri('Donate', 'অনুদান দিন', 'تبرّع'), feature: 'community.donations', linkable: true },
+  { id: 'volunteer', path: '/volunteer', name: tri('Volunteer', 'স্বেচ্ছাসেবক হোন', 'تطوّع'), feature: 'community.volunteers', linkable: true },
   { id: 'services', path: '/services', name: tri('Services', 'সার্ভিস', 'الخدمات'), feature: 'portfolio.services-showcase', linkable: true },
   { id: 'projects', path: '/projects', name: tri('Projects', 'প্রজেক্ট', 'المشاريع'), feature: 'portfolio.projects', linkable: true },
   { id: 'media', path: '/media', name: tri('Videos & photos', 'ভিডিও ও ছবি', 'فيديوهات وصور'), feature: 'marketing.media', linkable: true },

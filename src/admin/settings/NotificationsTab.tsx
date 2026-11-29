@@ -26,11 +26,13 @@ const eventHint = (t: T): Record<NotifyEvent, string> => ({
   invitation: t('Someone invites you to speak (Events & speaking).'),
   question: t('Someone asks a question on the Q&A page.'),
   course: t('Someone enrols in an online course.'),
+  donation: t('A donor sends a donation for you to check.'),
+  volunteer: t('Someone signs up as a volunteer.'),
 });
 /** The part an event comes from: dimmed while it is off. */
 const EVENT_FEATURE: Partial<Record<NotifyEvent, string>> = {
   enquiry: 'tutoring.enquiries', program: 'tutoring.programs', lead: 'services.leads', overdue: 'services.invoices', quote: 'services.quotations',
-  order: 'store.orders', assignment: 'team.assignments', invitation: 'knowledge.events', question: 'knowledge.qa', course: 'store.courses',
+  order: 'store.orders', assignment: 'team.assignments', invitation: 'knowledge.events', question: 'knowledge.qa', course: 'store.courses', donation: 'community.donations', volunteer: 'community.volunteers',
 };
 const channels = (t: T): Record<NotifyChannel, { label: string; icon: React.ReactNode }> => ({
   bell: { label: t('Dashboard bell'), icon: <Bell size={15} /> },

@@ -44,6 +44,7 @@ import { ActionLink, BookChooser, CallDialog, CallMenu, HeaderTools, WhatsAppGly
 import { HOME_SECTION_RENDERERS } from './components/homeSections';
 import { AssistantSlot, NewsletterFooter } from './admin/outreach/site/slots';
 import './components/KnowledgeHome'; // home section "Latest lectures & books" (Knowledge)
+import './components/CommunitySection'; // registers the Community work home section
 import { useLookStyle, useSiteTheme, useTextSize } from './components/useSiteLook';
 import { callChannelsOf, hueOf, linkHref, lookColours, lookCss, pickTri, siteLookOf, visibleSections, type MenuLink } from '../shared/siteLook';
 import { featureOn, identityOf, type Identity } from '../shared/features';

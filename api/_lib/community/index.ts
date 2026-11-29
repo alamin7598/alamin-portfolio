@@ -2,15 +2,20 @@
  * Community work: campaigns, donations with a separate zakat fund, donor list, volunteers, impact reports, home section.
  * Plugged in through api/_lib/modulesApi.ts: dashboard actions (com_…) via api/admin.ts, public actions via api/blog.ts.
  */
-import { HttpError } from '../http.js';
 import type { AdminModule, PublicModule } from '../modulesApi.js';
+import { communityAction } from './actions.js';
+import { COMMUNITY_ACTIONS, communityLlms, communityRoute, communitySitemapUrls } from './route.js';
+import './hooks.js'; // calendar and bell sources
 
 export const communityAdmin: AdminModule = {
   prefixes: ['com_'],
-  run: async () => { throw new HttpError(404, 'Not found', 'not_found'); },
+  maxBody: 200_000,
+  run: communityAction,
 };
 
 export const communityPublic: PublicModule = {
-  actions: [],
-  route: async (): Promise<void> => { throw new HttpError(404, 'Not found', 'not_found'); },
+  actions: COMMUNITY_ACTIONS,
+  route: communityRoute,
+  sitemapUrls: communitySitemapUrls,
+  llms: communityLlms,
 };
