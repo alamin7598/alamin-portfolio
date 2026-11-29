@@ -1,6 +1,13 @@
 // Arabic dashboard strings: one ar-<area>.ts file per area, the same keys as the bn-<area>.ts files.
-// Each file exports `ar`; add new files to this list.
-const parts: Record<string, string>[] = [];
+// Each file exports `ar`; add new files to this list. Later files win when a key repeats (same order as BN in index.ts).
+import { ar as errors } from './ar-errors';
+import { ar as shell } from './ar-shell';
+import { ar as pages } from './ar-pages';
+import { ar as billing } from './ar-billing';
+import { ar as content } from './ar-content';
+import { ar as audit } from './ar-audit';
+
+const parts: Record<string, string>[] = [errors, shell, pages, billing, content, audit];
 
 /** All Arabic dashboard strings. */
 export const AR: Record<string, string> = Object.assign({}, ...parts);
