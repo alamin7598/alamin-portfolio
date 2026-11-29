@@ -102,7 +102,7 @@ export type Branding = {
   status: boolean;
   showName: boolean;
 };
-export const MOBILE_NAV_KEYS = ['home', 'classes', 'book', 'blog', 'contact', 'services', 'projects', 'media', 'reviews', 'profile', 'whatsapp'] as const;
+export const MOBILE_NAV_KEYS = ['home', 'classes', 'book', 'blog', 'contact', 'services', 'projects', 'media', 'reviews', 'profile', 'whatsapp', 'call'] as const;
 export type MobileNavKey = typeof MOBILE_NAV_KEYS[number];
 /** Bottom bar on phones. The middle item is drawn as a raised, highlighted button. */
 export type MobileNav = { enabled: boolean; items: MobileNavKey[]; /** Floating "Book" button on larger screens. */ desktopButton?: boolean };

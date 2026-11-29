@@ -3,6 +3,7 @@ import type { Promo, ReviewDisplay, SiteLangs, Tracking, WhatsNewDisplay } from 
 export type { Lang } from '../i18n';
 import { SEED_PROJECTS } from '../../shared/projectSeeds.js';
 import type { SkySettings } from '../../shared/sky.js';
+import type { CallItem, SiteLook } from '../../shared/siteLook.js';
 export type Bi<T = string> = { en: T; bn: T; ar?: T };
 
 /** Project category id. The built-in ones are below; the owner can add more from the dashboard. */
@@ -80,6 +81,10 @@ export type SiteSettings = {
   siteLangs?: SiteLangs;
   /** Settings → Website → What's new. */
   whatsNew?: WhatsNewDisplay;
+  /** Settings → Site look / Header & footer / Home & portfolio (shared/siteLook.ts). Missing = today's look. */
+  site?: SiteLook;
+  /** Settings → Header & footer → Call menu: numbers and apps in the call menu (shared/siteLook.ts). */
+  callMenu?: { items: CallItem[] };
 };
 
 /** Search engine and social preview settings. Every field is optional; see shared/seo.ts for how they are read. */

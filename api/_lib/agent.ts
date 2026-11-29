@@ -7,6 +7,7 @@
  *  - the read-only tools behind /mcp and the in-browser WebMCP tools (shared/agentTools.ts)
  */
 import { moduleOn, type ModuleId } from '../../shared/modules.js';
+import { identityOf } from '../../shared/features.js';
 import { isConfigured } from './store.js';
 import { loadSettings, loadSiteDoc, takenForOwnerRange } from './booking.js';
 import { loadPublicIndex, loadPublicPost } from './blog.js';
@@ -60,17 +61,28 @@ const en = (b: { en: string; bn: string } | undefined) => (b ? pick(b, 'en') : '
 
 /* ---------------- JSON-LD ---------------- */
 
+/**
+ * The site's owner in structured data: a Person (this site, a scholar, a teacher) or, when Settings → Modules says the
+ * site is for an organisation, an Organization. Other nodes point at it by this id.
+ */
+export const ownerId = (origin: string, s: Pick<SiteSettings, 'identity'> | null | undefined) => `${origin}/#${identityOf(s) === 'organization' ? 'organization' : 'person'}`;
+
 export const homeJsonLd = (origin: string, d: AgentData) => {
   const s = d.settings;
   const id = (k: string) => `${origin}/#${k}`;
+  const org = identityOf(s) === 'organization';
+  const owner = ownerId(origin, s);
   const address = { '@type': 'PostalAddress', streetAddress: s.address || undefined, addressLocality: 'Dhaka', addressCountry: 'BD' };
   const sameAs = d.sameAs.length ? d.sameAs : undefined;
   const services = d.content.services.map(withServiceExtras);
   const courses = d.content.teaching.courses.filter(c => c.visible);
   const faqs = d.content.faqs.filter(f => en(f.q) && en(f.a));
   const graph: Record<string, unknown>[] = [
-    {
-      '@type': 'Person', '@id': id('person'), name: NAME, alternateName: 'আল আমিন', url: `${origin}/`, image: `${origin}/profile.jpg`,
+    org ? {
+      '@type': 'Organization', '@id': owner, name: NAME, alternateName: 'আল আমিন', url: `${origin}/`, logo: `${origin}/icon-512.png`, image: seoImage(s.seo, origin),
+      description: summaryOf(s), email: s.email || undefined, telephone: telOf(s) || undefined, address, knowsLanguage: ['bn', 'en', 'ar'], sameAs,
+    } : {
+      '@type': 'Person', '@id': owner, name: NAME, alternateName: 'আল আমিন', url: `${origin}/`, image: `${origin}/profile.jpg`,
       jobTitle: 'Hafez, Quran & Tajweed Instructor and AI Technologist', description: summaryOf(s),
       email: s.email ? `mailto:${s.email}` : undefined, telephone: telOf(s) || undefined, address,
       knowsAbout: ['Quran recitation', 'Tajweed', 'Islamic education', 'AI agents', 'Custom GPTs', 'Web development', 'Digital marketing', 'IT operations'],
@@ -81,7 +93,7 @@ export const homeJsonLd = (origin: string, d: AgentData) => {
       image: seoImage(s.seo, origin), logo: `${origin}/icon-512.png`, description: summaryOf(s),
       email: s.email || undefined, telephone: telOf(s) || undefined, address,
       areaServed: [{ '@type': 'Country', name: 'Bangladesh' }, { '@type': 'Place', name: 'Worldwide (online)' }],
-      founder: { '@id': id('person') }, knowsLanguage: ['bn', 'en', 'ar'], sameAs,
+      ...(org ? { parentOrganization: { '@id': owner } } : { founder: { '@id': owner } }), knowsLanguage: ['bn', 'en', 'ar'], sameAs,
       contactPoint: [{
         '@type': 'ContactPoint', contactType: 'customer service', email: s.email || undefined, telephone: telOf(s) || undefined,
         url: `${origin}/contact`, availableLanguage: ['English', 'Bengali', 'Arabic'],
@@ -94,10 +106,10 @@ export const homeJsonLd = (origin: string, d: AgentData) => {
         })),
       },
     },
-    { '@type': 'WebSite', '@id': id('website'), name: NAME, url: `${origin}/`, inLanguage: ['en', 'bn', 'ar'], publisher: { '@id': id('person') } },
+    { '@type': 'WebSite', '@id': id('website'), name: NAME, url: `${origin}/`, inLanguage: ['en', 'bn', 'ar'], publisher: { '@id': owner } },
     {
       '@type': 'WebPage', '@id': `${origin}/#webpage`, url: `${origin}/`, name: seoTitle(s.seo), description: seoDescription(s.seo),
-      isPartOf: { '@id': id('website') }, about: { '@id': id('business') }, mainEntity: { '@id': id('person') },
+      isPartOf: { '@id': id('website') }, about: { '@id': id('business') }, mainEntity: { '@id': owner },
       primaryImageOfPage: seoImage(s.seo, origin), inLanguage: 'en',
     },
     ...courses.map(c => ({

@@ -30,6 +30,7 @@ import { cleanPromoSettings } from '../shared/promotions.js';
 import { adminAuditAction, adminAuditDetail, auditOnFinish, listAudit } from './_lib/audit.js';
 import { paymentsData, reportsData } from './_lib/reports.js';
 import { deletePromo, promoLineFor, promoListData, savePromo } from './_lib/promo.js';
+import { sanitizeSiteSettings } from './_lib/siteLook.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -210,6 +211,8 @@ export default handle(async (req: Req, res: Res) => {
       if ('features' in settings) settings.features = { off: cleanFeaturesOff(settings.features?.off) };
       if ('identity' in settings) settings.identity = settings.identity === 'organization' ? 'organization' : 'person';
     }
+    /* ---- website: look, header, footer, home sections, booking chooser and call menu (api/_lib/siteLook.ts) ---- */
+    if (settings && typeof settings === 'object') sanitizeSiteSettings(settings);
     // Dashboard sky (clock, prayer times, weather): location settings checked in api/_lib/sky.ts
     if (settings && typeof settings === 'object' && 'sky' in settings) { const sky = sanitizeSky(settings.sky); if (sky) settings.sky = sky; else delete settings.sky; }
     const clean: SiteDoc = { ...site, settings, seeds, rev: curRev + 1, savedAt: new Date().toISOString(), appointments: sanitizeAppointments(site.appointments) };

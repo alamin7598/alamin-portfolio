@@ -7,7 +7,8 @@ type P = { x: number; y: number; z: number; hue: number };
  * mouse parallax) plus floating CSS-3D shapes that drift with scroll. Pointer-events none, paused when
  * the tab is hidden, disabled for prefers-reduced-motion.
  */
-export const Background3D = ({ dark }: { dark: boolean }) => {
+/** `hues`: the site look's main and second colour (Settings → Site look); default fuchsia and violet. */
+export const Background3D = ({ dark, hues = [292, 265] }: { dark: boolean; hues?: [number, number] }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const shapesRef = useRef<HTMLDivElement>(null);
 
@@ -17,6 +18,8 @@ export const Background3D = ({ dark }: { dark: boolean }) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // The links between points: halfway between the two colours (the shorter way round the colour wheel)
+    const lineHue = Math.round((hues[1] + (((hues[0] - hues[1] + 540) % 360) - 180) / 2 + 360) % 360);
 
     let w = 0, h = 0, dpr = 1, raf = 0, running = true;
     let pts: P[] = [];
@@ -34,7 +37,7 @@ export const Background3D = ({ dark }: { dark: boolean }) => {
         x: (Math.random() - 0.5) * 1600,
         y: (Math.random() - 0.5) * 1000,
         z: (Math.random() - 0.5) * 1200,
-        hue: Math.random() < 0.18 ? 42 : Math.random() < 0.5 ? 292 : 265, // amber / fuchsia / violet
+        hue: Math.random() < 0.18 ? 42 : Math.random() < 0.5 ? hues[0] : hues[1], // amber / main colour / second colour
       }));
     };
 
@@ -67,7 +70,7 @@ export const Background3D = ({ dark }: { dark: boolean }) => {
           const dx = a.sx - b.sx, dy = a.sy - b.sy;
           const d = Math.hypot(dx, dy);
           if (d < maxD) {
-            ctx.strokeStyle = `hsla(280, 90%, ${dark ? 70 : 45}%, ${(1 - d / maxD) * 0.22 * baseA})`;
+            ctx.strokeStyle = `hsla(${lineHue}, 90%, ${dark ? 70 : 45}%, ${(1 - d / maxD) * 0.22 * baseA})`;
             ctx.lineWidth = 0.7;
             ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
           }
@@ -111,7 +114,7 @@ export const Background3D = ({ dark }: { dark: boolean }) => {
       window.removeEventListener('scroll', onScroll);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [dark]);
+  }, [dark, hues[0], hues[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const op = dark ? 1 : 0.55;
   return (
