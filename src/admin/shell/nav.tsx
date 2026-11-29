@@ -3,13 +3,15 @@ import {
   BarChart3, BookOpen, Bot, Briefcase, CalendarCheck, CalendarCheck2, CalendarClock, CalendarDays, CircleHelp, ClipboardCheck, ClipboardList,
   Contact, CreditCard, Files, FileText, FolderGit2, GraduationCap, HandCoins, Hammer, Inbox, Layers, LayoutDashboard, LayoutTemplate, Magnet,
   Megaphone, MessageSquareQuote, Newspaper, Package, PlayCircle, Presentation, Receipt, ReceiptText, RotateCcw, Route, Settings2, ShieldCheck,
-  ShoppingBag, Sparkles, Star, Tag, UserRound, UsersRound, Wallet, Banknote, type LucideIcon,
+  ShoppingBag, Sparkles, Star, Tag, UserRound, UsersRound, Wallet, Banknote, Library, Mic, CalendarRange, MessagesSquare, HeartHandshake,
+  HandHeart, Handshake, FileBarChart, MonitorPlay, Mail, MessageCircle, KeyRound, type LucideIcon,
 } from 'lucide-react';
 import { identityOf, pageOn, type FeatureSettings } from '../../../shared/features';
 
 /**
  * The dashboard menu, grouped by business (docs/ROADMAP.md, option B):
- *   Dashboard · — My businesses — Tutoring · Services & clients · Portfolio · — Shared — Store · Money · Marketing · Team
+ *   Dashboard · — My businesses — Tutoring · Services & clients · Portfolio · Knowledge · Community · — Shared — Store · Money ·
+ *   Marketing · Team
  *   and Settings pinned at the bottom.
  * Every item is a PageId; src/admin/Dashboard.tsx → PAGE_COMPONENTS says what each one shows. An item is hidden while
  * its module part is off (pageOn in shared/features.ts) and a group is hidden when none of its items is left.
@@ -24,14 +26,16 @@ export type PageId =
   | 'enquiries' | 'programs' | 'class-bookings' | 'class-schedule' | 'students' | 'attendance' | 'teaching' | 'fees' | 'student-reviews'
   | 'leads' | 'service-bookings' | 'clients' | 'quotations' | 'jobs' | 'invoices' | 'receipts' | 'renewals' | 'amc' | 'client-reviews'
   | 'hero' | 'projects' | 'services' | 'journey' | 'platforms' | 'automations' | 'faq'
-  | 'catalog' | 'orders'
+  | 'books' | 'lectures' | 'events' | 'questions'
+  | 'campaigns' | 'donations' | 'volunteers' | 'impact'
+  | 'catalog' | 'orders' | 'courses'
   | 'payments' | 'reports'
-  | 'blog' | 'media' | 'pages' | 'landing' | 'promos'
-  | 'team' | 'assignments' | 'payouts'
+  | 'blog' | 'media' | 'pages' | 'landing' | 'promos' | 'newsletter' | 'chats'
+  | 'team' | 'assignments' | 'payouts' | 'users'
   | 'settings' | 'account' | 'search' | 'whats-new';
 
 export type NavItem = { id: PageId; label: string; icon: React.ReactNode };
-export type NavGroupId = 'dashboard' | 'tutoring' | 'services' | 'portfolio' | 'store' | 'money' | 'marketing' | 'team' | 'settings';
+export type NavGroupId = 'dashboard' | 'tutoring' | 'services' | 'portfolio' | 'knowledge' | 'community' | 'store' | 'money' | 'marketing' | 'team' | 'settings';
 export type NavGroup = {
   id: NavGroupId;
   label: string;
@@ -84,10 +88,22 @@ export const NAV_GROUPS: NavGroup[] = [
     i('automations', t('Automations'), Bot),
     i('faq', t('FAQ'), CircleHelp),
   ] },
-  // Orders arrive in phase 2 (store.orders): listed here so it shows by itself once that part exists.
+  { id: 'knowledge', label: t('Knowledge'), Icon: Library, section: 'mine', settings: ['knowledge'], collapsible: true, items: [
+    i('books', t('Books'), BookOpen),
+    i('lectures', t('Lectures & Talks'), Mic),
+    i('events', t('Events & Speaking'), CalendarRange),
+    i('questions', t('Q&A'), MessagesSquare),
+  ] },
+  { id: 'community', label: t('Community'), Icon: HeartHandshake, section: 'mine', settings: ['community'], collapsible: true, items: [
+    i('campaigns', t('Campaigns'), HeartHandshake),
+    i('donations', t('Donations'), HandHeart),
+    i('volunteers', t('Volunteers'), Handshake),
+    i('impact', t('Impact Reports'), FileBarChart),
+  ] },
   { id: 'store', label: t('Store'), Icon: ShoppingBag, section: 'shared', settings: ['store', 'documents'], collapsible: true, items: [
     i('catalog', t('Catalog & Categories'), Package),
     i('orders', t('Orders'), ShoppingBag),
+    i('courses', t('Online Courses'), MonitorPlay),
   ] },
   { id: 'money', label: t('Money'), Icon: Wallet, section: 'shared', collapsible: true, items: [
     i('payments', t('Payments'), CreditCard),
@@ -99,11 +115,14 @@ export const NAV_GROUPS: NavGroup[] = [
     i('pages', t('Pages'), Files),
     i('landing', t('Landing Pages'), Megaphone),
     i('promos', t('Promo Codes'), Tag),
+    i('newsletter', t('Newsletter'), Mail),
+    i('chats', t('Assistant Chats'), MessageCircle),
   ] },
   { id: 'team', label: t('Team'), Icon: UsersRound, section: 'shared', settings: ['team', 'profile'], collapsible: true, items: [
     i('team', t('Team Members'), UsersRound),
     i('assignments', t('Assignments'), ClipboardList),
     i('payouts', t('Pay & Payouts'), HandCoins),
+    i('users', t('Users & Roles'), KeyRound),
   ] },
   { id: 'settings', label: t('Settings'), Icon: Settings2, collapsible: false, items: [i('settings', t('Settings'), Settings2)] },
 ];

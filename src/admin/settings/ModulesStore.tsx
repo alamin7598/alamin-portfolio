@@ -6,7 +6,7 @@ import {
 import { Toggle, btnGhost, btnPrimary, useDialog } from '../ui';
 import { useT } from '../i18n';
 import {
-  CURRENT_PHASE, FEATURE_MODULES, PRESETS, cleanFeaturesOff, dependents, featureOn, featuresOff, identityOf, partKey,
+  CURRENT_PHASE, FEATURES_VERSION, FEATURE_MODULES, PRESETS, cleanFeaturesOff, dependents, featureOn, featuresOff, identityOf, partKey,
   type FeatureModule, type FeaturePart, type Preset,
 } from '../../../shared/features';
 import type { SectionProps } from './registry';
@@ -60,7 +60,7 @@ export const ModulesStore = ({ doc, update }: SectionProps) => {
   const [ask, setAsk] = useState<Ask | null>(null);
   const name = (id: string) => { const m = FEATURE_MODULES.find(x => x.id === id); if (m) return m.name[l]; const hit = PART_BY_ID.get(id); return hit ? `${hit.m.name[l]} › ${hit.p.name[l]}` : id; };
 
-  const save = (next: Set<string>, extra: Partial<typeof s> = {}) => update({ settings: { ...s, ...extra, features: { off: cleanFeaturesOff([...next]) } } });
+  const save = (next: Set<string>, extra: Partial<typeof s> = {}) => update({ settings: { ...s, ...extra, features: { off: cleanFeaturesOff([...next]), v: FEATURES_VERSION } } });
 
   // Summary: modules on and their working parts (later phases not counted)
   const modulesOn = FEATURE_MODULES.filter(m => !later(m) && on(m.id)).length;

@@ -1,7 +1,7 @@
 /** Modules Store rules (shared/features.ts): modules, required and optional parts, needs, presets, old settings. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CURRENT_PHASE, FEATURE_MODULES, PRESETS, cleanFeaturesOff, dependents, featureOfPage, featureOn, featuresOff, moneyOn, pageOn } from '../shared/features.js';
+import { CURRENT_PHASE, FEATURE_MODULES, PRESETS, cleanFeaturesOff, dependents, featureOfPage, featureOn, featuresOff, moneyOn, pageOn, FEATURES_VERSION, LATER_IDS, cleanFeatures } from '../shared/features.js';
 import { moduleOn } from '../shared/modules.js';
 import { bookingCategory, typeCategory } from '../shared/appointments.js';
 
@@ -36,10 +36,22 @@ test('needs: a part is off while a part it needs is off, and the warning lists i
   assert.ok(dependents('services').includes('services.amc'));
 });
 
-test('parts of later phases are listed but stay off', () => {
-  assert.equal(CURRENT_PHASE, 1);
+test('phase 2 and 3 parts stay off on a site saved before they were built, until the Modules Store saves again', () => {
+  assert.equal(CURRENT_PHASE, 3);
+  // saved before phases 2 and 3 (no version): their modules and parts count as off
   assert.equal(featureOn({ features: { off: [] } }, 'knowledge.books'), false);
   assert.equal(featureOn({ features: { off: [] } }, 'store.orders'), false);
+  assert.equal(featureOn({ features: { off: [] } }, 'team.logins'), false);
+  assert.equal(featureOn(null, 'community'), false);
+  assert.equal(featureOn({ features: { off: [] } }, 'tutoring.attendance'), true);
+  // saved by the Modules Store with the version: what the owner chose
+  assert.equal(featureOn({ features: { off: [], v: FEATURES_VERSION } }, 'knowledge.books'), true);
+  assert.equal(featureOn({ features: { off: ['knowledge'], v: FEATURES_VERSION } }, 'knowledge.books'), false);
+  assert.ok(LATER_IDS.includes('knowledge') && LATER_IDS.includes('store.orders') && !LATER_IDS.includes('knowledge.books'));
+  // the server keeps the version only when the Modules Store sent it (other saves never switch later parts on)
+  assert.deepEqual(cleanFeatures({ off: ['bogus', 'tutoring.fees'] }), { off: ['tutoring.fees'] });
+  assert.deepEqual(cleanFeatures({ off: [], v: 3 }), { off: [], v: 3 });
+  assert.deepEqual(cleanFeatures({ off: [], v: 9 }), { off: [] });
 });
 
 test('pages follow their part; Payments and Reports show while any money part is on', () => {

@@ -77,10 +77,10 @@ export const FEATURE_MODULES: FeatureModule[] = [
     name: tri('Knowledge', 'জ্ঞান ও প্রকাশনা', 'المعرفة'),
     what: tri('Books, lectures, events and questions & answers (for scholars and authors).', 'বই, আলোচনা, অনুষ্ঠান ও প্রশ্নোত্তর (আলেম ও লেখকদের জন্য)।', 'الكتب والمحاضرات والفعاليات والأسئلة والأجوبة (للعلماء والمؤلفين).'),
     parts: [
-      p('books', tri('Books', 'বই', 'الكتب'), tri('Published books with where to buy or read.', 'প্রকাশিত বই, কোথায় কিনবেন বা পড়বেন।', 'الكتب المنشورة وأين تُشترى أو تُقرأ.'), { phase: 2 }),
-      p('lectures', tri('Lectures & talks', 'আলোচনা ও বয়ান', 'المحاضرات والدروس'), tri('Audio and video lectures in series.', 'সিরিজ আকারে অডিও ও ভিডিও আলোচনা।', 'محاضرات صوتية ومرئية في سلاسل.'), { phase: 2 }),
-      p('events', tri('Events & speaking', 'অনুষ্ঠান ও দাওয়াত', 'الفعاليات والمحاضرات العامة'), tri('Talk schedule and invitation requests.', 'আলোচনার সময়সূচি ও দাওয়াতের অনুরোধ।', 'جدول المحاضرات وطلبات الدعوة.'), { phase: 2 }),
-      p('qa', tri('Q&A', 'প্রশ্নোত্তর', 'سؤال وجواب'), tri('Questions from people, published answers.', 'মানুষের প্রশ্ন, প্রকাশিত উত্তর।', 'أسئلة الناس وأجوبة منشورة.'), { phase: 2 }),
+      p('books', tri('Books', 'বই', 'الكتب'), tri('Published books with where to buy or read.', 'প্রকাশিত বই, কোথায় কিনবেন বা পড়বেন।', 'الكتب المنشورة وأين تُشترى أو تُقرأ.'), { pages: ['books'], phase: 2 }),
+      p('lectures', tri('Lectures & talks', 'আলোচনা ও বয়ান', 'المحاضرات والدروس'), tri('Audio and video lectures in series.', 'সিরিজ আকারে অডিও ও ভিডিও আলোচনা।', 'محاضرات صوتية ومرئية في سلاسل.'), { pages: ['lectures'], phase: 2 }),
+      p('events', tri('Events & speaking', 'অনুষ্ঠান ও দাওয়াত', 'الفعاليات والمحاضرات العامة'), tri('Talk schedule and invitation requests.', 'আলোচনার সময়সূচি ও দাওয়াতের অনুরোধ।', 'جدول المحاضرات وطلبات الدعوة.'), { pages: ['events'], phase: 2 }),
+      p('qa', tri('Q&A', 'প্রশ্নোত্তর', 'سؤال وجواب'), tri('Questions from people, published answers.', 'মানুষের প্রশ্ন, প্রকাশিত উত্তর।', 'أسئلة الناس وأجوبة منشورة.'), { pages: ['questions'], phase: 2 }),
     ],
   },
   {
@@ -88,12 +88,12 @@ export const FEATURE_MODULES: FeatureModule[] = [
     name: tri('Community work', 'সমাজসেবা', 'العمل الخيري'),
     what: tri('Campaigns, donations, volunteers and impact reports (iftar, qurbani, winter clothes, relief).', 'কর্মসূচি, অনুদান, স্বেচ্ছাসেবক ও হিসাব (ইফতার, কোরবানি, শীতবস্ত্র, ত্রাণ)।', 'الحملات والتبرعات والمتطوعون وتقارير الأثر (إفطار، أضاحي، ملابس شتوية، إغاثة).'),
     parts: [
-      p('campaigns', tri('Campaigns', 'কর্মসূচি', 'الحملات'), tri('Ongoing and past campaigns with their story and goal.', 'চলমান ও সম্পন্ন কর্মসূচি, গল্প ও লক্ষ্যসহ।', 'الحملات الجارية والسابقة بقصتها وهدفها.'), { required: true, phase: 2 }),
-      p('donations', tri('Donations', 'অনুদান', 'التبرعات'), tri('Donations checked by you, with a thank-you receipt.', 'আপনার যাচাই করা অনুদান, ধন্যবাদ রসিদসহ।', 'تبرعات تتحقق منها مع إيصال شكر.'), { phase: 2 }),
+      p('campaigns', tri('Campaigns', 'কর্মসূচি', 'الحملات'), tri('Ongoing and past campaigns with their story and goal.', 'চলমান ও সম্পন্ন কর্মসূচি, গল্প ও লক্ষ্যসহ।', 'الحملات الجارية والسابقة بقصتها وهدفها.'), { pages: ['campaigns'], required: true, phase: 2 }),
+      p('donations', tri('Donations', 'অনুদান', 'التبرعات'), tri('Donations checked by you, with a thank-you receipt.', 'আপনার যাচাই করা অনুদান, ধন্যবাদ রসিদসহ।', 'تبرعات تتحقق منها مع إيصال شكر.'), { pages: ['donations'], phase: 2 }),
       p('zakat', tri('Separate zakat fund', 'যাকাতের আলাদা হিসাব', 'صندوق زكاة منفصل'), tri('Zakat kept apart from sadaqah and general gifts.', 'যাকাত সাদাকা ও সাধারণ অনুদান থেকে আলাদা।', 'الزكاة منفصلة عن الصدقة والتبرعات العامة.'), { needs: ['community.donations'], phase: 2 }),
       p('donor-list', tri('Public donor list', 'দাতাদের তালিকা', 'قائمة المتبرعين'), tri('Donors who agree are shown on the website.', 'সম্মতি দেওয়া দাতাদের ওয়েবসাইটে দেখানো।', 'عرض المتبرعين الموافقين في الموقع.'), { needs: ['community.donations'], phase: 2 }),
-      p('volunteers', tri('Volunteers', 'স্বেচ্ছাসেবক', 'المتطوعون'), tri('Sign-ups for events and their tasks.', 'অনুষ্ঠানের নিবন্ধন ও কাজ ভাগ।', 'التسجيل في الفعاليات ومهامهم.'), { phase: 2 }),
-      p('reports', tri('Impact reports', 'হিসাব ও প্রভাব', 'تقارير الأثر'), tri('Collected, spent, people helped, photos.', 'কত এল, কত খরচ, কতজন উপকৃত, ছবি।', 'المجموع والمصروف والمستفيدون والصور.'), { phase: 2 }),
+      p('volunteers', tri('Volunteers', 'স্বেচ্ছাসেবক', 'المتطوعون'), tri('Sign-ups for events and their tasks.', 'অনুষ্ঠানের নিবন্ধন ও কাজ ভাগ।', 'التسجيل في الفعاليات ومهامهم.'), { pages: ['volunteers'], phase: 2 }),
+      p('reports', tri('Impact reports', 'হিসাব ও প্রভাব', 'تقارير الأثر'), tri('Collected, spent, people helped, photos.', 'কত এল, কত খরচ, কতজন উপকৃত, ছবি।', 'المجموع والمصروف والمستفيدون والصور.'), { pages: ['impact'], phase: 2 }),
       p('home', tri('Home page section', 'হোম পেজের অংশ', 'قسم الصفحة الرئيسية'), tri('Ongoing campaigns and totals on the home page.', 'হোম পেজে চলমান কর্মসূচি ও মোট প্রভাব।', 'الحملات الجارية والإجمالي في الرئيسية.'), { phase: 2 }),
     ],
   },
@@ -106,7 +106,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       p('orders', tri('Orders', 'অর্ডার', 'الطلبات'), tri('Orders from the online shop.', 'অনলাইন দোকানের অর্ডার।', 'طلبات المتجر الإلكتروني.'), { pages: ['orders'], phase: 2 }),
       p('physical', tri('Physical products', 'ভৌত পণ্য', 'منتجات مادية'), tri('Devices and items you deliver.', 'যন্ত্র ও জিনিস যা আপনি পৌঁছে দেন।', 'أجهزة وأغراض تُسلَّم.')),
       p('digital', tri('Digital products', 'ডিজিটাল পণ্য', 'منتجات رقمية'), tri('PDFs, e-books and files.', 'PDF, ই-বুক ও ফাইল।', 'ملفات PDF وكتب إلكترونية وملفات.')),
-      p('courses', tri('Online courses', 'অনলাইন কোর্স', 'دورات إلكترونية'), tri('Courses sold online.', 'অনলাইনে বিক্রির কোর্স।', 'دورات تُباع عبر الإنترنت.'), { phase: 3 }),
+      p('courses', tri('Online courses', 'অনলাইন কোর্স', 'دورات إلكترونية'), tri('Courses sold online.', 'অনলাইনে বিক্রির কোর্স।', 'دورات تُباع عبر الإنترنت.'), { pages: ['courses'], phase: 3 }),
       p('delivery', tri('Delivery', 'ডেলিভারি', 'التوصيل'), tri('Delivery charges and areas.', 'ডেলিভারি খরচ ও এলাকা।', 'رسوم التوصيل والمناطق.'), { needs: ['store.physical'], phase: 2 }),
       p('downloads', tri('Secure downloads', 'নিরাপদ ডাউনলোড', 'تنزيل آمن'), tri('Download links after payment.', 'পেমেন্টের পর ডাউনলোড লিংক।', 'روابط التنزيل بعد الدفع.'), { needs: ['store.digital'], phase: 2 }),
     ],
@@ -120,7 +120,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       p('assignments', tri('Assignments', 'কাজ ভাগ', 'المهام'), tri('Who does which job, class or event.', 'কে কোন কাজ, ক্লাস বা অনুষ্ঠান করবেন।', 'من يقوم بأي عمل أو حصة أو فعالية.'), { pages: ['assignments'] }),
       p('pay', tri('Pay & payouts', 'বিনিময় ও পরিশোধ', 'الأجور والمدفوعات'), tri('Agreements, monthly dues and payouts.', 'চুক্তি, মাসিক পাওনা ও পরিশোধ।', 'الاتفاقات والمستحقات الشهرية والدفعات.'), { pages: ['payouts'] }),
       p('website', tri('"My team" on the website', 'ওয়েবসাইটে "আমার টিম"', '"فريقي" في الموقع'), tri('Show chosen members on the website.', 'বাছাই করা সদস্যদের ওয়েবসাইটে দেখানো।', 'عرض أعضاء مختارين في الموقع.')),
-      p('logins', tri('Staff logins', 'স্টাফ লগইন', 'دخول الموظفين'), tri('Members sign in and see only their own work.', 'সদস্যরা লগইন করে শুধু নিজের কাজ দেখবেন।', 'يدخل الأعضاء ويرون أعمالهم فقط.'), { phase: 3 }),
+      p('logins', tri('Staff logins', 'স্টাফ লগইন', 'دخول الموظفين'), tri('Members sign in and see only their own work.', 'সদস্যরা লগইন করে শুধু নিজের কাজ দেখবেন।', 'يدخل الأعضاء ويرون أعمالهم فقط.'), { pages: ['users'], phase: 3 }),
     ],
   },
   {
@@ -148,7 +148,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       p('landing', tri('Landing pages', 'ক্যাম্পেইন পাতা', 'صفحات الهبوط'), tri('Campaign pages for ads and offers.', 'বিজ্ঞাপন ও অফারের পাতা।', 'صفحات الحملات للإعلانات والعروض.'), { pages: ['landing'] }),
       p('promos', tri('Promo codes', 'প্রোমো কোড', 'أكواد الخصم'), tri('Discount codes for bookings, invoices and the store.', 'বুকিং, ইনভয়েস ও স্টোরের ছাড়ের কোড।', 'أكواد خصم للحجوزات والفواتير والمتجر.'), { pages: ['promos'] }),
       p('free-guide', tri('Free guide', 'ফ্রি গাইড', 'الدليل المجاني'), tri('A free PDF offer that collects leads.', 'লিড সংগ্রহের ফ্রি PDF অফার।', 'عرض PDF مجاني لجمع المهتمين.'), { needs: ['services.leads'] }),
-      p('newsletter', tri('Newsletter', 'নিউজলেটার', 'النشرة البريدية'), tri('Email updates to subscribers.', 'গ্রাহকদের ইমেইলে আপডেট।', 'تحديثات بالبريد للمشتركين.'), { phase: 3 }),
+      p('newsletter', tri('Newsletter', 'নিউজলেটার', 'النشرة البريدية'), tri('Email updates to subscribers.', 'গ্রাহকদের ইমেইলে আপডেট।', 'تحديثات بالبريد للمشتركين.'), { pages: ['newsletter'], phase: 3 }),
     ],
   },
   {
@@ -159,7 +159,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       p('whatsapp-automation', tri('WhatsApp automation', 'হোয়াটসঅ্যাপ অটোমেশন', 'أتمتة واتساب'), tri('Automatic WhatsApp messages.', 'স্বয়ংক্রিয় হোয়াটসঅ্যাপ বার্তা।', 'رسائل واتساب تلقائية.')),
       p('whatsapp-button', tri('WhatsApp button', 'হোয়াটসঅ্যাপ বোতাম', 'زر واتساب'), tri('The floating WhatsApp button on the website.', 'ওয়েবসাইটের ভাসমান হোয়াটসঅ্যাপ বোতাম।', 'زر واتساب العائم في الموقع.')),
       p('notifications', tri('Notifications', 'নোটিফিকেশন', 'الإشعارات'), tri('Which events alert you, and how.', 'কোন ঘটনায় কীভাবে আপনাকে জানাবে।', 'أي الأحداث تُنبّهك وكيف.')),
-      p('assistant', tri('Website assistant', 'ওয়েবসাইট সহকারী', 'مساعد الموقع'), tri('An AI chat helper on the website.', 'ওয়েবসাইটে এআই চ্যাট সহকারী।', 'مساعد دردشة بالذكاء الاصطناعي في الموقع.'), { phase: 3 }),
+      p('assistant', tri('Website assistant', 'ওয়েবসাইট সহকারী', 'مساعد الموقع'), tri('An AI chat helper on the website.', 'ওয়েবসাইটে এআই চ্যাট সহকারী।', 'مساعد دردشة بالذكاء الاصطناعي في الموقع.'), { pages: ['chats'], phase: 3 }),
     ],
   },
 ];
@@ -175,7 +175,7 @@ const PART_IDS = new Set<string>(FEATURE_MODULES.flatMap(m => m.parts.map(x => p
 const PART = new Map<string, { m: FeatureModule; part: FeaturePart }>(FEATURE_MODULES.flatMap(m => m.parts.map(part => [partKey(m.id, part.id), { m, part }] as const)));
 
 /** What the site settings carry. */
-export type FeatureSettings = { features?: { off?: unknown } | null; modulesOff?: unknown } | null | undefined;
+export type FeatureSettings = { features?: { off?: unknown; v?: unknown } | null; modulesOff?: unknown } | null | undefined;
 
 /** The old module names (before the Modules Store) and what each one switched off. */
 const LEGACY_OFF: Record<string, string[]> = {
@@ -194,10 +194,27 @@ export const DEFAULT_OFF = ['team.website'];
 
 /** Module and part ids that are switched off (new setting, else translated from the old one). */
 export const featuresOff = (s: FeatureSettings): Set<string> => {
-  const f = s?.features;
-  if (f && Array.isArray(f.off)) return new Set(f.off.filter((x): x is string => typeof x === 'string' && (MODULE_IDS.has(x) || PART_IDS.has(x))));
+  const f = s?.features as { off?: unknown; v?: unknown } | null | undefined;
+  // Saved before phases 2 and 3 were built: their modules and parts stay off until the owner turns them on, so a
+  // working site never grows new menus or public pages by itself after a deploy (FEATURES_VERSION).
+  const later = Number(f?.v) >= FEATURES_VERSION ? [] : LATER_IDS;
+  if (f && Array.isArray(f.off)) return new Set([...later, ...f.off.filter((x): x is string => typeof x === 'string' && (MODULE_IDS.has(x) || PART_IDS.has(x)))]);
   const old = Array.isArray(s?.modulesOff) ? s!.modulesOff : [];
-  return new Set([...DEFAULT_OFF, ...old.flatMap(x => (typeof x === 'string' ? LEGACY_OFF[x] || [] : []))]);
+  return new Set([...DEFAULT_OFF, ...later, ...old.flatMap(x => (typeof x === 'string' ? LEGACY_OFF[x] || [] : []))]);
+};
+
+/**
+ * `settings.features.v`: the Modules Store saves FEATURES_VERSION with its list. A list without it was saved before
+ * phases 2 and 3, so the modules and parts of those phases (LATER_IDS) count as off on top of it.
+ */
+export const FEATURES_VERSION = 3;
+export const LATER_IDS: string[] = FEATURE_MODULES.flatMap(m => (m.phase && m.phase > 1
+  ? [m.id]
+  : m.parts.filter(x => x.phase && x.phase > 1).map(x => partKey(m.id, x.id))));
+/** The saved shape of `settings.features` (only known ids; the version is kept only when the Modules Store sent it). */
+export const cleanFeatures = (v: unknown): { off: string[]; v?: number } => {
+  const f = (v && typeof v === 'object' ? v : {}) as { off?: unknown; v?: unknown };
+  return { off: cleanFeaturesOff(f.off), ...(Number(f.v) === FEATURES_VERSION ? { v: FEATURES_VERSION } : {}) };
 };
 
 /**
@@ -216,7 +233,7 @@ export const featureOn = (s: FeatureSettings, id: string, off: Set<string> = fea
 };
 
 /** The work phase this code has reached; parts of later phases are listed in the Modules Store but stay off. */
-export const CURRENT_PHASE = 1;
+export const CURRENT_PHASE = 3;
 
 /** Parts that go off with this one (they need it), for the "this also switches off …" warning. */
 export const dependents = (id: string): string[] => {
@@ -231,7 +248,7 @@ export const dependents = (id: string): string[] => {
 
 /** Is any money part on (Payments and Reports show)? */
 export const moneyOn = (s: FeatureSettings, off: Set<string> = featuresOff(s)) =>
-  ['tutoring.fees', 'services.invoices', 'store.orders', 'team.pay'].some(x => featureOn(s, x, off));
+  ['tutoring.fees', 'services.invoices', 'store.orders', 'team.pay', 'community.donations', 'store.courses'].some(x => featureOn(s, x, off));
 
 /** The part a dashboard page belongs to (none for core pages). */
 export const featureOfPage = (page: string): string | undefined => {

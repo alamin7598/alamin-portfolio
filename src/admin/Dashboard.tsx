@@ -51,6 +51,14 @@ import {
   type NavGroup, type NavGroupId, type NavItem, type PageId,
 } from './shell/nav';
 
+import { KNOWLEDGE_PAGES } from './knowledge/module';
+import { COMMUNITY_PAGES } from './community/module';
+import { SHOP_PAGES } from './shop/module';
+import { USERS_PAGES } from './users/module';
+import { PORTAL_PAGES } from './portal/module';
+import { CONNECT_PAGES } from './connect/module';
+import { OUTREACH_PAGES } from './outreach/module';
+import { EXPORT_PAGES } from './export/module';
 export type { PageId, NavItem } from './shell/nav';
 /** The menu (groups by business, labels, icons) lives in src/admin/shell/nav.tsx. */
 export { NAV_GROUPS as NAV } from './shell/nav';
@@ -141,6 +149,11 @@ export const PAGE_COMPONENTS: Record<Exclude<PageId, 'account' | 'search'>, Page
   /* Store (orders: phase 2, hidden until store.orders exists) */
   catalog: { render: c => <CatalogPage flash={c.flash} go={(id, tab) => c.go(id, tab as SettingsTab | undefined)} /> },
   orders: soon('orders', ['catalog']),
+  courses: soon('courses', ['catalog', 'teaching']),
+  /* Knowledge */
+  books: soon('books'), lectures: soon('lectures'), events: soon('events'), questions: soon('questions'),
+  /* Community */
+  campaigns: soon('campaigns'), donations: soon('donations'), volunteers: soon('volunteers'), impact: soon('impact'),
   /* Money */
   payments: { render: c => <PaymentsPage flash={c.flash} /> },
   reports: { render: c => <ReportsPage flash={c.flash} /> },
@@ -150,13 +163,18 @@ export const PAGE_COMPONENTS: Record<Exclude<PageId, 'account' | 'search'>, Page
   pages: { render: c => <PagesManagerPage doc={c.doc} update={c.update} flash={c.flash} /> },
   landing: { render: c => <LandingAdminPage doc={c.doc} flash={c.flash} /> },
   promos: { render: c => <PromosPage flash={c.flash} /> },
+  newsletter: soon('newsletter', ['blog']),
+  chats: soon('chats', ['leads']),
   /* Team */
   team: { render: c => <TeamPage flash={c.flash} settings={c.doc.settings} go={c.go as (id: string) => void} /> },
   assignments: { render: c => <AssignmentsPage flash={c.flash} settings={c.doc.settings} /> },
   payouts: { render: c => <PayoutsPage flash={c.flash} /> },
+  users: soon('users', ['team']),
   /* Pinned and top-bar pages */
   settings: { render: c => <SettingsPage doc={c.doc} update={c.update} flash={c.flash} tab={c.settingsTab} onTab={c.onSettingsTab} onLogout={c.onLogout} go={id => c.go(id)} /> },
   'whats-new': { render: c => <WhatsNewPage doc={c.doc} /> },
+  // Phase 2 and 3 areas (src/admin/<area>/module.tsx): their pages replace the soon(…) cards above.
+  ...KNOWLEDGE_PAGES, ...COMMUNITY_PAGES, ...SHOP_PAGES, ...USERS_PAGES, ...PORTAL_PAGES, ...CONNECT_PAGES, ...OUTREACH_PAGES, ...EXPORT_PAGES,
 };
 
 const initialDoc = (saved: any): SiteDocT => {

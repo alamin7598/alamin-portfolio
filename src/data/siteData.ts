@@ -51,7 +51,7 @@ export type SiteSettings = {
   /** Old switch list (before the Modules Store); read only when `features` is missing. */
   modulesOff?: string[];
   /** Modules Store: module and part ids switched off (shared/features.ts). */
-  features?: { off: string[] };
+  features?: { off: string[]; v?: number };
   /** Who the site is for; the dashboard's and the website's wording follows it (shared/features.ts). */
   identity?: 'person' | 'organization';
   email: string;

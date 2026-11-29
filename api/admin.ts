@@ -1,5 +1,5 @@
 import { cleanModulesOff } from '../shared/modules.js';
-import { cleanFeaturesOff } from '../shared/features.js';
+import { cleanFeatures } from '../shared/features.js';
 import { cleanControlSettings } from '../shared/controls.js';
 import { cleanLegal } from '../shared/legal.js';
 import { deleteLead, listLeads } from './_lib/leads.js';
@@ -45,6 +45,7 @@ import { servicesAction } from './_lib/services.js';
 import { cleanServicesSettings } from '../shared/services.js';
 import { tutoringAction } from './_lib/tutoring/actions.js';
 import { siteCtx } from './_lib/tutoring/common.js';
+import { adminModuleFor } from './_lib/modulesApi.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -225,7 +226,7 @@ export default handle(async (req: Req, res: Res) => {
     const settings = site.settings && typeof site.settings === 'object' ? { ...site.settings, modulesOff: cleanModulesOff(site.settings.modulesOff), ...cleanPromoSettings(site.settings) } : site.settings;
     // Modules Store (shared/features.ts): only known module / part ids; who the site is for
     if (settings && typeof settings === 'object') {
-      if ('features' in settings) settings.features = { off: cleanFeaturesOff(settings.features?.off) };
+      if ('features' in settings) settings.features = cleanFeatures(settings.features);
       if ('identity' in settings) settings.identity = settings.identity === 'organization' ? 'organization' : 'person';
       // Settings → Team: roles, pay kinds, payout day, notify on new task (shared/team.ts)
       if ('team' in settings) settings.team = cleanTeamSettings(settings.team);
@@ -345,6 +346,9 @@ export default handle(async (req: Req, res: Res) => {
   if (action.startsWith('svc_')) return json(res, 200, await servicesAction(req, action, String(req.method), req.method === 'POST' ? await readBody(req, 200_000) : {}));
   /* ---- Tutoring: enquiries, programs, attendance, schedule, fees, certificates (api/_lib/tutoring/actions.ts) ---- */
   if (action.startsWith('tut_')) return json(res, 200, await tutoringAction(action, req));
+  // Phase 2 and 3 modules (knowledge, community, shop, users, portal, connect, outreach, export): api/_lib/modulesApi.ts
+  const mod = adminModuleFor(action);
+  if (mod) return json(res, 200, await mod.run(req, action, String(req.method), req.method === 'POST' ? await readBody(req, mod.maxBody ?? 200_000) : {}, req.query as Record<string, unknown>));
 
   /* ---- Settings → Integrations hub: status, WhatsApp automation, social posting (api/_lib/integrationsHub.ts) ---- */
   if (action.startsWith('hub_')) return json(res, 200, await hubAction(action, String(req.method), req.method === 'POST' ? await readBody(req) : {}, origin(req)));

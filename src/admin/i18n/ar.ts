@@ -18,8 +18,16 @@ import { ar as team } from './ar-team';
 import { ar as tutoring } from './ar-tutoring';
 import { ar as version } from './ar-version';
 import { ar as website } from './ar-website';
+import { ar as knowledgeArea } from './ar-knowledge';
+import { ar as communityArea } from './ar-community';
+import { ar as shopArea } from './ar-shop';
+import { ar as usersArea } from './ar-users';
+import { ar as portalArea } from './ar-portal';
+import { ar as connectArea } from './ar-connect';
+import { ar as outreachArea } from './ar-outreach';
+import { ar as exportArea } from './ar-export';
 
-const parts: Record<string, string>[] = [errors, shell, pages, billing, content, audit, integrations, landing, menu, money, services, settings2, shell2, sky, team, tutoring, version, website];
+const parts: Record<string, string>[] = [errors, shell, pages, billing, content, audit, integrations, landing, menu, money, services, settings2, shell2, sky, team, tutoring, version, website, knowledgeArea, communityArea, shopArea, usersArea, portalArea, connectArea, outreachArea, exportArea];
 
 /** All Arabic dashboard strings. */
 export const AR: Record<string, string> = Object.assign({}, ...parts);

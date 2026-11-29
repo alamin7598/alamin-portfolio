@@ -172,12 +172,16 @@ test('pipeline helpers: enquiry status, unpaid and received sums by currency', (
 /* ------------------------------------------------------------------ menu */
 
 test('menu: groups in order, switched-off pages and empty groups hidden, old page ids mapped', () => {
-  assert.deepEqual(NAV_GROUPS.map(g => g.id), ['dashboard', 'tutoring', 'services', 'portfolio', 'store', 'money', 'marketing', 'team', 'settings']);
+  assert.deepEqual(NAV_GROUPS.map(g => g.id), ['dashboard', 'tutoring', 'services', 'portfolio', 'knowledge', 'community', 'store', 'money', 'marketing', 'team', 'settings']);
   const ids = NAV_GROUPS.flatMap(g => g.items.map(i => i.id));
   assert.equal(new Set(ids).size, ids.length, 'each page once');
   const all = visibleGroups({ features: { off: [] } });
   assert.ok(!all.flatMap(g => g.items).some(i => i.id === 'orders'), 'orders (phase 2) not shown');
   assert.deepEqual(all.find(g => g.id === 'store')!.items.map(i => i.id), ['catalog']);
+  assert.ok(!all.some(g => g.id === 'knowledge' || g.id === 'community'), 'phase 2 groups stay hidden on a site saved before them');
+  const chosen = visibleGroups({ features: { off: [], v: 3 } });
+  assert.deepEqual(chosen.find(g => g.id === 'store')!.items.map(i => i.id), ['catalog', 'orders', 'courses']);
+  assert.deepEqual(chosen.find(g => g.id === 'knowledge')!.items.map(i => i.id), ['books', 'lectures', 'events', 'questions']);
   const teacher = visibleGroups({ features: { off: ['services', 'team.pay'] } });
   assert.ok(!teacher.some(g => g.id === 'services'), 'a module off hides its whole group');
   assert.ok(!teacher.find(g => g.id === 'team')!.items.some(i => i.id === 'payouts'));
