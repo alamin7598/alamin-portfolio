@@ -307,3 +307,32 @@ test('audit log: sign-ins and deletes in api/admin.ts are named, failed sign-ins
   assert.equal(adminAuditDetail('lead_delete', { id: 'l1' }, true)?.id, 'l1');
   assert.equal(adminAuditDetail('booking_update', { id: 'bk_1', action: 'verify_payment' }, true)?.summary, 'Payment verified');
 });
+
+/* ------------------------------------------------------------------ review fixes */
+
+test('a promo discount on a quotation follows the package the client accepts (50% of the cheaper one, not of the first)', async () => {
+  const { acceptQuotation } = await import('../api/_lib/billing.js');
+  const client = await saveClient({ name: 'Package Client' });
+  await savePromo(null, { code: 'HALF-PKG', kind: 'percent', percent: 50, scope: 'all' });
+  const lines = [{ id: 'basic', title: 'Basic site', qty: 1, price: 1000_00 }, { id: 'pro', title: 'Pro site', qty: 1, price: 2000_00 }];
+  const packages = [{ id: 'p1', name: 'Basic', lineIds: ['basic'] }, { id: 'p2', name: 'Pro', lineIds: ['pro'], recommended: true }];
+  const { line } = await promoLineFor({ code: 'HALF-PKG', doc: { currency: 'BDT', lines, packages } });
+  assert.equal(line.price, -1000_00, 'worked out on the package shown first (Pro)');
+  const q = await issueDoc((await saveDoc({ kind: 'quotation', clientId: client.id, currency: 'BDT', lines: [...lines, line], packages })).id);
+  const { doc } = await acceptQuotation({ k: `${q.id}.${q.token}`, name: 'Package Client', packageId: 'p1' }, 'https://example.test');
+  assert.equal(doc.chosenPackage, 'p1');
+  assert.equal(computeTotals(doc).total, 500_00, 'half of the Basic package, not free');
+  assert.equal(doc.lines.find(l => l.promo)?.price, -500_00);
+});
+
+test('a verified booking payment stays in payments and reports when the session is cancelled later', async () => {
+  const { paymentRows } = await import('../api/_lib/reports.js');
+  const b = {
+    id: 'bk_cancelpaid01', status: 'cancelled', name: 'Paid Then Cancelled', typeId: 'consult', start: '2020-03-02T10:00:00.000Z',
+    payment: { price: 700, amount: '৳700', method: 'bKash', txId: 'TX1', verifiedAt: '2020-03-01T09:00:00.000Z' },
+  } as unknown as Booking;
+  const row = paymentRows([], [b]).find(r => r.id === 'bk_cancelpaid01');
+  assert.ok(row, 'still listed: cancelling refunds nothing');
+  assert.equal(row!.amount, 700_00);
+  assert.match(row!.note || '', /cancelled/i);
+});

@@ -5,7 +5,7 @@ import { loadConfig } from './billing.js';
 import { loadSettings } from './booking.js';
 import { audit } from './audit.js';
 import { catalogCategories, computeTotals, itemCategory, type BillingConfig, type BillingDoc, type Line } from '../../shared/billing.js';
-import { PROMO_SCOPES, dayIn, eligibleAmount, normaliseCode, promoDiscount, promoProblem, roundToWhole, type Promo, type PromoContext, type PromoProblem } from '../../shared/promo.js';
+import { PROMO_SCOPES, dayIn, eligibleAmount, normaliseCode, promoDiscount, promoMatches, promoProblem, roundToWhole, type Promo, type PromoContext, type PromoProblem } from '../../shared/promo.js';
 
 /**
  * Promo codes: one list (billing/promos.json, so the full backup carries it), changed with compare-and-set.
@@ -179,15 +179,16 @@ export const countInvoicePromos = async (d: BillingDoc) => {
 /* ------------------------------------------------------------------ invoices */
 
 /** The priced lines of a document as the code sees them: amount in the document's currency, item and category. */
-const invoiceContext = (doc: Pick<BillingDoc, 'currency' | 'fx' | 'lines' | 'discount' | 'tax' | 'payments' | 'packages' | 'chosenPackage' | 'addons'>, cfg: BillingConfig): PromoContext => {
+const invoiceContext = (doc: Pick<BillingDoc, 'currency' | 'fx' | 'lines' | 'discount' | 'tax' | 'payments' | 'packages' | 'chosenPackage' | 'addons'>, cfg: BillingConfig, opts: { all?: boolean } = {}): PromoContext => {
   const cats = catalogCategories(cfg);
   const t = computeTotals({ ...doc, payments: [] }, cfg.currencies);
   return {
     kind: 'invoice', currency: doc.currency,
-    lines: doc.lines.map((l, i) => ({ l, c: t.lines[i] })).filter(x => !x.l.promo && x.c?.included && x.c.ok).map(({ l, c }) => {
+    // all: every item line, also other packages' lines and add-ons not chosen yet (which lines the code may apply to)
+    lines: doc.lines.map((l, i) => ({ l, c: t.lines[i] })).filter(x => !x.l.promo && (opts.all || (x.c?.included && x.c.ok))).map(({ l, c }) => {
       const item = l.catalogId ? cfg.catalog.find(it => it.id === l.catalogId) : undefined;
       const cat = item ? itemCategory(item, cats) : l.category ? cats.find(k => k.name.en === l.category) : undefined;
-      return { catalogId: l.catalogId, categoryId: cat?.id, amount: c.amount };
+      return { lineId: l.id, catalogId: l.catalogId, categoryId: cat?.id, amount: c?.amount || 0 };
     }),
   };
 };
@@ -208,7 +209,8 @@ export const promoLineFor = async (body: any): Promise<{ line: Line; discount: n
   }));
   const fx = doc.fx && typeof doc.fx === 'object' ? { rates: { ...cfg.fx.rates, ...(doc.fx.rates || {}) }, cardFeePct: Number(doc.fx.cardFeePct) || 0 } : cfg.fx;
   const code = normaliseCode(body?.code);
-  const ctx = invoiceContext({ currency, fx, lines: lines.filter(l => l.promo !== code), discount: { type: 'amount', value: 0 }, tax: { rate: 0, label: '' }, payments: [], packages: doc.packages, chosenPackage: doc.chosenPackage, addons: doc.addons }, cfg);
+  const base = { currency, fx, lines: lines.filter(l => l.promo !== code), discount: { type: 'amount' as const, value: 0 }, tax: { rate: 0, label: '' }, payments: [], packages: doc.packages, chosenPackage: doc.chosenPackage, addons: doc.addons };
+  const ctx = invoiceContext(base, cfg);
   const r = await validatePromo(code, ctx);
   if (!r.valid || !r.promo) {
     const why: Record<string, string> = {
@@ -226,6 +228,11 @@ export const promoLineFor = async (body: any): Promise<{ line: Line; discount: n
       // Bangla and Arabic documents print the line in their own language
       titleAlt: doc.alt === 'bn' ? `প্রোমো কোড ${p.code}${pct}${p.label?.bn ? ` · ${p.label.bn}` : ''}`.slice(0, 200) : doc.alt === 'ar' ? `رمز الخصم ${p.code}${pct}${p.label?.ar ? ` · ${p.label.ar}` : ''}`.slice(0, 200) : undefined,
       qty: 1, price: -r.discount, priceCurrency: currency, promo: p.code,
+      // How to work it out again when the client picks another package or other add-ons on a quotation
+      promoCalc: {
+        kind: p.kind, percent: p.kind === 'percent' ? p.percent : undefined, amount: p.kind === 'fixed' ? Math.round(p.amounts?.[currency] || 0) : undefined,
+        lineIds: (() => { const all = invoiceContext(base, cfg, { all: true }); return all.kind === 'invoice' ? all.lines.filter(l => promoMatches(p, l) && l.lineId).map(l => l.lineId!) : []; })(),
+      },
     },
     discount: r.discount, label: r.label,
   };

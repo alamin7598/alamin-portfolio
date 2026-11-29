@@ -6,6 +6,7 @@
  * limit and an on/off switch. Amounts are minor units (poisha, cents) like the rest of billing.
  * The server always works the price out itself; what a browser sends is never trusted.
  */
+import { computeTotals, type BillingDoc, type Currency, type Line } from './billing.js';
 
 export type PromoScope = 'all' | 'categories' | 'items' | 'bookings';
 export const PROMO_SCOPES: PromoScope[] = ['all', 'categories', 'items', 'bookings'];
@@ -60,7 +61,7 @@ export const PROMO_PARAM = 'promo';
 /** What a code is being used for. Amounts are minor units of `currency`. */
 export type PromoContext =
   | { kind: 'booking'; typeId: string; amount: number; currency: string }
-  | { kind: 'invoice'; currency: string; lines: { catalogId?: string; categoryId?: string; amount: number }[] }
+  | { kind: 'invoice'; currency: string; lines: { lineId?: string; catalogId?: string; categoryId?: string; amount: number }[] }
   /** A landing page asking only whether the code works (no price yet). */
   | { kind: 'landing'; currency?: string };
 
@@ -85,10 +86,12 @@ export const promoProblem = (p: Promo, ctx: PromoContext, today: string): PromoP
 export const eligibleAmount = (p: Pick<Promo, 'scope' | 'categoryIds' | 'itemIds'>, ctx: PromoContext): number => {
   if (ctx.kind === 'landing') return 0;
   if (ctx.kind === 'booking') return Math.max(0, ctx.amount);
-  const match = (l: { catalogId?: string; categoryId?: string }) =>
-    p.scope === 'all' || (p.scope === 'categories' && !!l.categoryId && !!p.categoryIds?.includes(l.categoryId)) || (p.scope === 'items' && !!l.catalogId && !!p.itemIds?.includes(l.catalogId));
-  return Math.max(0, ctx.lines.filter(match).reduce((s, l) => s + l.amount, 0));
+  return Math.max(0, ctx.lines.filter(l => promoMatches(p, l)).reduce((s, l) => s + l.amount, 0));
 };
+
+/** Does the code apply to this document line (its catalog item or category)? */
+export const promoMatches = (p: Pick<Promo, 'scope' | 'categoryIds' | 'itemIds'>, l: { catalogId?: string; categoryId?: string }) =>
+  p.scope === 'all' || (p.scope === 'categories' && !!l.categoryId && !!p.categoryIds?.includes(l.categoryId)) || (p.scope === 'items' && !!l.catalogId && !!p.itemIds?.includes(l.catalogId));
 
 /** Money off (minor units): a percent of what it applies to, or the fixed amount, never more than that. */
 export const promoDiscount = (p: Pick<Promo, 'kind' | 'percent' | 'amounts'>, eligible: number, currency: string): number => {
@@ -118,4 +121,26 @@ export const dayIn = (tz: string, at = Date.now()) => {
   try {
     return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at));
   } catch { return new Date(at).toISOString().slice(0, 10); }
+};
+
+/**
+ * A document's promo lines worked out again for what is chosen now: on a quotation with packages or add-ons the
+ * client can pick something other than what the discount was first worked out on (50% of a ৳2,000 package must not
+ * stay −৳1,000 when the ৳1,000 one is taken). Lines without `promoCalc` (made before it existed) are kept as they are.
+ */
+export const repricePromoLines = (
+  doc: Pick<BillingDoc, 'currency' | 'fx' | 'lines' | 'discount' | 'tax' | 'packages' | 'chosenPackage' | 'addons'>,
+  currencies?: Currency[],
+): Line[] => {
+  if (!doc.lines.some(l => l.promo && l.promoCalc)) return doc.lines;
+  const items = doc.lines.filter(l => !l.promo);
+  const t = computeTotals({ ...doc, lines: items, payments: [] }, currencies);
+  const amountOf = new Map(items.map((l, i) => [l.id, t.lines[i]?.included && t.lines[i]?.ok ? t.lines[i].amount : 0]));
+  return doc.lines.map(l => {
+    if (!l.promo || !l.promoCalc) return l;
+    const c = l.promoCalc;
+    const eligible = Math.max(0, c.lineIds.reduce((sum, id) => sum + (amountOf.get(id) || 0), 0));
+    const off = promoDiscount({ kind: c.kind, percent: c.percent, amounts: { [doc.currency]: c.amount || 0 } }, eligible, doc.currency);
+    return { ...l, price: -off, priceCurrency: doc.currency };
+  });
 };

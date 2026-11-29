@@ -7,8 +7,9 @@ import { sendMail } from './mail.js';
 import { queueWhatsApp } from './whatsapp.js';
 import {
   DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, CATALOG_KINDS, activePackage, catalogCategories, itemCategory, type CatalogCategory, altOfPrint, amountsLocked, defaultTerms as defaultTermsFor, isPrintLang, primaryLang, printOf, secondLang, type PrintLang, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
-  type BillingConfig, type BillingDoc, type CatalogItem, type Pkg, type Stage, type Currency, type Line, type NumberScope, type Party, type Payment, type ReminderSettings,
+  type BillingConfig, type BillingDoc, type CatalogItem, type Pkg, type Stage, type Currency, type Line, type NumberScope, type Party, type PromoCalc, type Payment, type ReminderSettings,
 } from '../../shared/billing.js';
+import { repricePromoLines } from '../../shared/promo.js';
 
 /**
  * Billing storage. Every document is its own record (billing/docs/<id>.json); a small index keeps the
@@ -370,7 +371,17 @@ const cleanLine = (l: any, currencies: string[]): Line => {
     upfront: promo ? undefined : l?.upfront ? true : undefined,
     catalogId: clean(l?.catalogId, 30).replace(/[^\w-]/g, '') || undefined,
     promo,
+    promoCalc: promo ? cleanPromoCalc(l?.promoCalc) : undefined,
   };
+};
+
+/** How a promo line's discount is worked out (shared/promo.ts repricePromoLines); anything else is dropped. */
+const cleanPromoCalc = (v: any): PromoCalc | undefined => {
+  if (!v || typeof v !== 'object' || (v.kind !== 'percent' && v.kind !== 'fixed') || !Array.isArray(v.lineIds)) return undefined;
+  const lineIds = v.lineIds.filter((x: unknown) => typeof x === 'string' && /^[\w-]{1,24}$/.test(x)).slice(0, 100);
+  return v.kind === 'percent'
+    ? { kind: 'percent', percent: num(v.percent, 0, 100, 0), lineIds }
+    : { kind: 'fixed', amount: int(v.amount, 0, 1e13, 0), lineIds };
 };
 
 const cleanPackages = (v: any, lineIds: Set<string>): Pkg[] | undefined => {
@@ -675,6 +686,8 @@ export const acceptQuotation = async (body: any, origin: string) => {
     d.status = 'accepted';
     d.chosenPackage = pk.length ? packageId : undefined;
     d.addons = addons.length ? addons : undefined;
+    // A promo discount follows what the client picked (it was worked out on the package shown first)
+    d.lines = repricePromoLines(d, cfg.currencies);
     d.acceptance = { name, at: new Date().toISOString(), packageId: d.chosenPackage, addons: d.addons, note: clean(body?.note, 500, true) || undefined };
     return d;
   }, cfg);

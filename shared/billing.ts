@@ -74,7 +74,14 @@ export type Line = {
   catalogId?: string;
   /** A promo code's discount line (its price is negative; see shared/promo.ts). */
   promo?: string;
+  /**
+   * How a promo line's discount is worked out, so it follows the client's choice of package and add-ons on a
+   * quotation (shared/promo.ts repricePromoLines): percent, or a fixed amount in the document's currency (minor
+   * units), taken off the lines it applies to.
+   */
+  promoCalc?: PromoCalc;
 };
+export type PromoCalc = { kind: 'percent' | 'fixed'; percent?: number; amount?: number; lineIds: string[] };
 
 /** A package in a quotation (Basic / Standard / Premium). Lines in no package belong to every package. */
 export type Pkg = { id: string; name: string; nameAlt?: string; note?: string; lineIds: string[]; recommended?: boolean };

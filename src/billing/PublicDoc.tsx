@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, Loader2, Receipt, SearchCheck, ShieldCheck, XCircle } from 'lucide-react';
+import { repricePromoLines } from '../../shared/promo';
 import { computeTotals, currencyOf, money, primaryLang, printOf, packageTotals, type BillingConfig, type BillingDoc, type DocLang, type Payment } from '../../shared/billing';
 import { DocumentA4 } from './DocumentA4';
 import { usePrint } from './print';
@@ -71,7 +72,9 @@ const AcceptPanel = ({ doc, cfg, docKey, lang, onDone }: { doc: BillingDoc; cfg:
   const [err, setErr] = useState('');
   const cur = currencyOf(doc.currency, cfg.currencies);
   const bn = lang === 'bn';
-  const total = computeTotals({ ...doc, chosenPackage: pkgId || undefined, addons }, cfg.currencies).total;
+  const picked = { ...doc, chosenPackage: pkgId || undefined, addons };
+  // A promo discount follows the package and add-ons picked here, the same way the server works it out on accept
+  const total = computeTotals({ ...picked, lines: repricePromoLines(picked, cfg.currencies) }, cfg.currencies).total;
   const tx = (k: keyof typeof P) => P[k][lang];
   const title = (l: { title: string; titleAlt?: string }) => (lang !== 'en' && l.titleAlt) || l.title;
   const submit = async (e: React.FormEvent) => {

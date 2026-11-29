@@ -40,8 +40,11 @@ export const bookingPaidTaka = (b: Booking): number => {
   const m = /^৳\s*([\d,]+(?:\.\d+)?)\s*$/.exec(b.payment.amount || '');
   return m ? Number(m[1].replace(/,/g, '')) : 0;
 };
-/** A booking whose payment you verified (the money is in). */
-const bookingPaid = (b: Booking) => b.status === 'confirmed' && !!b.payment?.verifiedAt && bookingPaidTaka(b) > 0;
+/**
+ * A booking whose payment you verified (the money is in). A session cancelled afterwards keeps its payment: cancelling
+ * does not refund anything (bookings have no refund record), so the money still counts as received.
+ */
+const bookingPaid = (b: Booking) => !!b.payment?.verifiedAt && bookingPaidTaka(b) > 0;
 
 /** Receipts of invoices and verified booking payments, newest first. */
 export const paymentRows = (invoices: BillingDoc[], bookings: Booking[]): PaymentRow[] => {
@@ -56,7 +59,7 @@ export const paymentRows = (invoices: BillingDoc[], bookings: Booking[]): Paymen
     rows.push({
       id: b.id, source: 'booking', date: b.payment!.verifiedAt.slice(0, 10), at: b.payment!.verifiedAt, number: b.id, client: b.name,
       method: b.payment!.method || '—', reference: b.payment!.txId || undefined, amount: bookingPaidTaka(b) * 100, currency: 'BDT', typeId: b.typeId,
-      note: b.promo ? `Promo ${b.promo.code}` : undefined,
+      note: [b.promo ? `Promo ${b.promo.code}` : '', b.status === 'cancelled' ? 'Session cancelled' : ''].filter(Boolean).join(' · ') || undefined,
     });
   }
   return rows.sort((a, b) => b.at.localeCompare(a.at));
@@ -158,7 +161,7 @@ export const reportsData = async (q: ReportQuery = {}) => {
     x.total++;
     if (b.status === 'cancelled') x.cancelled++; else if (b.status === 'confirmed') x.confirmed++;
     if (bookingPaid(b)) { x.paid++; x.revenue += bookingPaidTaka(b) * 100; }
-    if (b.promo && b.status !== 'cancelled') x.promoOff += b.promo.off * 100;
+    if (b.promo && (b.status !== 'cancelled' || bookingPaid(b))) x.promoOff += b.promo.off * 100;
     byType.set(b.typeId, x);
   }
   const bookingsByType = [...byType.values()].sort((a, b) => b.total - a.total);
