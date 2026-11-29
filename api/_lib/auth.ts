@@ -31,7 +31,13 @@ export const createFirstPassword = async (password: string) => {
   return doc;
 };
 
-export const verifyPassword = async (password: string, doc: AuthDoc) => {
+/** A new salted scrypt hash (staff logins use the same hashing as the owner, api/_lib/users). */
+export const makePasswordHash = async (password: string) => {
+  const salt = randomBytes(16);
+  return { salt: salt.toString('hex'), hash: await hashWith(password, salt) };
+};
+
+export const verifyPassword = async (password: string, doc: Pick<AuthDoc, 'salt' | 'hash'>) => {
   const h = Buffer.from(await hashWith(password, Buffer.from(doc.salt, 'hex')), 'hex');
   const ref = Buffer.from(doc.hash, 'hex');
   return h.length === ref.length && timingSafeEqual(h, ref);
@@ -95,6 +101,20 @@ export const startSession = async (res: Res, epoch: number) => {
     `${VIEW_COOKIE}=${view}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${TTL}${secure()}`,
   ]);
 };
+/**
+ * A staff login (api/_lib/users): the same HttpOnly SameSite=Strict session cookie on /api, holding a token with the
+ * user and session id. The owner's view cookie is cleared, so a staff member never passes maintenance mode with it.
+ */
+export const startUserSession = async (res: Res, uid: string, sid: string) => {
+  const exp = Math.floor(Date.now() / 1000) + TTL;
+  const token = await signToken({ v: 1, uid, sid, exp });
+  res.setHeader('Set-Cookie', [
+    `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${TTL}${secure()}`,
+    `${VIEW_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure()}`,
+  ]);
+  return exp;
+};
+export const SESSION_TTL = TTL;
 export const endSession = (res: Res) => {
   res.setHeader('Set-Cookie', [
     `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0${secure()}`,
@@ -106,8 +126,9 @@ export const endSession = (res: Res) => {
 const validToken = async (req: Req, cookie: string, use?: string): Promise<boolean> => {
   const t = getCookie(req, cookie);
   if (!t) return false;
-  const p = await verifyToken<{ epoch: number; use?: string }>(t);
-  if (!p || p.use !== use) return false;
+  const p = await verifyToken<{ epoch: number; use?: string; uid?: unknown }>(t);
+  // A staff login's token (it carries `uid`) is never the owner's session
+  if (!p || p.use !== use || p.uid !== undefined) return false;
   const auth = await loadAuth();
   return !!auth && auth.epoch === p.epoch;
 };
@@ -167,13 +188,16 @@ export const assertNotLocked = async (ip = '') => {
 };
 /** A wrong password or key: the attempt is already counted; just slow the caller down. */
 export const recordFail = async () => { await new Promise(r => setTimeout(r, 500)); };
-/** A correct password: forget this address's attempts (others' stay counted) and remember it as the owner's. */
-export const clearFails = async (ip = '') => {
+/**
+ * A correct password: forget this address's attempts (others' stay counted) and remember it as the owner's.
+ * `trust: false` (a staff login) forgets the attempts but does not add the address to the owner's trusted list.
+ */
+export const clearFails = async (ip = '', trust = true) => {
   for (let i = 0; i < 10; i++) {
     const cur = await getDocForUpdate<RateDoc>(RATE);
     const now = Date.now();
     const fails = recentOf(cur?.data, now).filter(f => f.ip !== ip);
-    const trusted = ip ? [{ t: now, ip }, ...trustedOf(cur?.data, now).filter(x => x.ip !== ip)].slice(0, 5) : trustedOf(cur?.data, now);
+    const trusted = ip && trust ? [{ t: now, ip }, ...trustedOf(cur?.data, now).filter(x => x.ip !== ip)].slice(0, 5) : trustedOf(cur?.data, now);
     try {
       if (cur) await putDoc(RATE, { fails, trusted }, { ifMatch: cur.etag }); else await createDoc(RATE, { fails, trusted });
       return;

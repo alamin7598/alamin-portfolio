@@ -7,10 +7,12 @@ import { getDoc, listDocs, putDoc } from './store.js';
  * batches (responses stay far below the platform's size limit) and saves one JSON file in the browser.
  * The same file restores everything, e.g. when moving from Vercel Blob to the Hostinger file store.
  */
-export const BACKUP_PREFIXES = ['config/', 'blog/', 'landing/', 'bookings/', 'students/', 'leads/', 'billing/', 'reviews/', 'gallery/', 'locks/', 'private/', 'audit/', 'pages/', 'team/', 'jobs/', 'amc/', 'tutoring/'] as const;
+export const BACKUP_PREFIXES = ['config/', 'blog/', 'landing/', 'bookings/', 'students/', 'leads/', 'billing/', 'reviews/', 'gallery/', 'locks/', 'private/', 'audit/', 'pages/', 'team/', 'jobs/', 'amc/', 'tutoring/', 'users/'] as const;
 
 /** Rebuilt by each server on its own (a restored session key would sign the owner out mid-restore). */
-const SKIP = new Set(['private/secrets.json', 'private/ratelimit.json', 'private/backup-meta.json']);
+const SKIP = new Set(['private/secrets.json', 'private/ratelimit.json', 'private/backup-meta.json',
+  // Users & roles: sign-in attempts, live sessions and set-password links are never restored (an old backup must not bring back an ended session or a used link)
+  'users/fails.json', 'users/sessions.json', 'users/invites.json']);
 
 /** When the owner last downloaded a full backup (kept out of backups so a restore never rewinds it). */
 const META = 'private/backup-meta.json';

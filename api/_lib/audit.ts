@@ -108,7 +108,8 @@ export const auditEntry = (req: Req | null, action: string, detail: AuditDetail 
   return {
     id: randomBytes(8).toString('hex'),
     at: new Date().toISOString(),
-    who: String(who || (req ? 'owner' : 'system')).slice(0, 40),
+    // A staff login (Users & roles) is named on its requests (api/_lib/users/access.ts); otherwise the owner
+    who: String(who || (req ? (req as Req & { auditWho?: string }).auditWho || 'owner' : 'system')).slice(0, 40),
     action: String(action).slice(0, 60),
     entity: entity ? String(entity).slice(0, 40) : undefined,
     entityId: id ? String(id).slice(0, 80) : undefined,
