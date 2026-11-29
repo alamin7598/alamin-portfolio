@@ -126,7 +126,6 @@ export const SettingsPage = ({ tab: rawTab, onTab, onLogout, go, extra, ...p }: 
       case 'integrations:social': return status ? <SocialPostingCard status={status} flash={p.flash} onSaved={hub.reload} /> : wait;
       case 'integrations:callbacks': return status ? <CallbacksCard status={status} flash={p.flash} /> : wait;
       case 'assistant:whatsapp': return status ? <WhatsAppSection status={status} doc={p.doc} flash={p.flash} onSaved={hub.reload} /> : wait;
-      case 'assistant:website-assistant': return <ComingCard items={[t('An AI chat helper on the website'), t('Answers from your own pages, services and FAQs')]} phase={3} />;
       case 'notifications:notify': return <NotificationsCard {...p} status={status} openTab={open} />;
       case 'audit:audit': return <AuditLogPage flash={p.flash} />;
       case 'security:password': return <SecurityPage flash={p.flash} onLogout={onLogout} />;
