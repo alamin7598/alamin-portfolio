@@ -5,7 +5,7 @@ is a module (shared/features.ts) that can be switched on or off, so a site for a
 teacher, a service business, a shop — is made by choosing modules and exporting them (Settings → Design export).
 Nothing from the owner's other project's business content is ever copied here; only systems.
 
-## Phase 1 (in progress)
+## Phase 1 (done, waiting for the owner's review)
 - Modules Store: modules → required (🔒) and optional (☑) parts, `needs`, presets (Scholar, Teacher, Service
   business, Online shop, Everything), identity (person / organisation) that sets the wording.
 - Dashboard menu by business (option B): Dashboard (Overview, Calendar) · Tutoring · Services & Clients ·

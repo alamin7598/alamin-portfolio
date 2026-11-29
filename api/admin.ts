@@ -36,6 +36,7 @@ import { loadDeploys, stampLive } from './_lib/deploys.js';
 import { loadPageForEdit, loadPagesIndex, removePage, saveMenus, savePage } from './_lib/pages.js';
 import { CURRENT_VERSION } from '../shared/changelog.js';
 import { calendarData } from './_lib/calendar.js';
+import './_lib/moduleHooks.js'; // adds programs, fees, AMC and team tasks to the calendar and the Overview cards
 import { overviewPipeline } from './_lib/pipeline.js';
 import { teamAction } from './_lib/team.js';
 import { cleanTeamSettings } from '../shared/team.js';
