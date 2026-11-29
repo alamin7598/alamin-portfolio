@@ -88,11 +88,18 @@ const reserve = async (r: Range) => {
     try {
       if (cur) await putDoc(lockPath(day), doc, { ifMatch: cur.etag });
       else await createDoc(lockPath(day), doc);
-      return;
     } catch (e) {
       if (e instanceof ConflictError) { await new Promise(res => setTimeout(res, 40 + Math.random() * 120)); continue; }
       throw e;
     }
+    // The neighbouring days were read without a lock: a booking across midnight UTC, stored in the other day, could have
+    // been written at the same moment. Check again now that ours is stored; whoever sees the other one gives way
+    // (at worst both give way and the guest picks again — never two bookings for one time).
+    const [b2, a2] = await Promise.all([getDocForUpdate<LockDoc>(lockPath(prev)), getDocForUpdate<LockDoc>(lockPath(next))]); // fresh reads, not cached
+    const clash = [...(b2?.data.ranges || []), ...(a2?.data.ranges || [])].filter(live).some(x => x.id !== r.id && r.start < x.end && r.end > x.start);
+    if (!clash) return;
+    await release(r.id, r.start);
+    throw new HttpError(409, 'That time was just taken. Please pick another slot.', 'slot_taken');
   }
   throw new HttpError(409, 'Busy right now, please try again.', 'busy');
 };
@@ -207,6 +214,7 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
   const holdUntil = paid ? Math.min(start, Date.now() + Math.max(1, s.payment.holdHours) * 3600_000) : undefined;
   await reserve({ id, start, end: end + s.bufferMinutes * 60_000, ...(holdUntil ? { exp: holdUntil } : {}) });
 
+  let made: Booking['meeting'] | null = null;
   try {
     const integrations = await loadIntegrations();
     const booking: Booking = {
@@ -221,8 +229,9 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
         expiresAt: new Date(holdUntil!).toISOString(),
       } } : {}),
     };
-    booking.meeting = await createMeeting(type, booking, integrations);
+    booking.meeting = made = await createMeeting(type, booking, integrations);
     await createDoc(`bookings/${id}.json`, booking);
+    made = null; // saved: the meeting now belongs to the booking
     if (type.trial) await addFromTrial(booking).catch(e => console.error('student list update failed:', e?.message));
 
     // Best-effort emails (only when Resend is configured; Google Meet also emails via Calendar invites).
@@ -233,6 +242,8 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
     return booking;
   } catch (e) {
     await release(id, start).catch(() => {});
+    // The booking was not saved: remove the calendar event / Zoom meeting made for it, so none is left behind.
+    if (made?.externalId) await deleteMeeting(made, await loadIntegrations()).catch(() => {});
     throw e;
   }
 };
@@ -283,8 +294,10 @@ export const verifyPayment = async (b: Booking, origin: string): Promise<Booking
   return updated;
 };
 
-export const cancelBooking = async (b: Booking, by: 'attendee' | 'admin') => {
+export const cancelBooking = async (b: Booking, by: 'attendee' | 'admin', origin = '') => {
   if (b.status === 'cancelled') return b;
+  // A guest can cancel until the session starts; afterwards only the owner can (e.g. to tidy up a no-show).
+  if (by === 'attendee' && Date.parse(b.start) <= Date.now()) throw new HttpError(409, 'This session has already started, so it cannot be cancelled here. Please contact us.', 'started');
   let changed = false;
   const updated = await mutateBooking(b.id, cur => {
     changed = cur.status !== 'cancelled';
@@ -292,18 +305,47 @@ export const cancelBooking = async (b: Booking, by: 'attendee' | 'admin') => {
   });
   if (!changed) return updated;
   await release(b.id, Date.parse(b.start));
-  await deleteMeeting(b.meeting, await loadIntegrations());
+  const integrations = await loadIntegrations();
+  await deleteMeeting(b.meeting, integrations);
+  // The owner hears about a guest's cancellation (with a reminder to refund when money was paid).
+  if (by === 'attendee' && integrations.resend?.from) {
+    const s = await loadSettings();
+    void sendMail(integrations, integrations.resend.from.replace(/^.*<|>.*$/g, ''), `Cancelled: ${b.name} — ${b.typeTitle.en}`, ownerHtml(updated, s.timezone, `${origin}/#admin`));
+  }
   return updated;
+};
+
+/** One booking by id, for the dashboard (reads only that booking). */
+export const loadBookingById = async (id: unknown): Promise<Booking> => {
+  if (typeof id !== 'string' || !/^bk_[a-z0-9]{8,20}$/.test(id)) throw new HttpError(404, 'Booking not found', 'not_found');
+  const doc = await getDoc<Booking>(`bookings/${id}.json`);
+  if (!doc) throw new HttpError(404, 'Booking not found', 'not_found');
+  return effective(doc.data);
 };
 
 export const saveBooking = (b: Booking) => mutateBooking(b.id, cur => ({ ...cur, adminNotes: b.adminNotes }));
 
 export const icsFor = (b: Booking) => {
-  const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
-  return [
+  // RFC 5545 text: backslash, semicolon and comma are escaped, new lines become \n.
+  const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  return foldIcs([
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Al Amin//Portfolio Appointments//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'BEGIN:VEVENT', `UID:${b.id}@portfolio`, `DTSTAMP:${icsDate(Date.now())}`, `DTSTART:${icsDate(Date.parse(b.start))}`, `DTEND:${icsDate(Date.parse(b.end))}`,
     `SUMMARY:${esc(`${b.typeTitle.en} with Al Amin`)}`, `DESCRIPTION:${esc(`Join: ${b.meeting.joinUrl}`)}`, `LOCATION:${esc(b.meeting.joinUrl)}`, `URL:${b.meeting.joinUrl}`,
     b.status === 'cancelled' ? 'STATUS:CANCELLED' : 'STATUS:CONFIRMED', 'END:VEVENT', 'END:VCALENDAR',
-  ].join('\r\n');
+  ]).join('\r\n');
 };
+
+/** RFC 5545 line folding: lines longer than 75 octets continue on the next line after a space (never inside a character). */
+export const foldIcs = (lines: string[]) => lines.map(line => {
+  const out: string[] = [];
+  let cur = '';
+  let size = 0;
+  for (const ch of line) {
+    const n = Buffer.byteLength(ch);
+    if (size + n > (out.length ? 74 : 75)) { out.push(cur); cur = ''; size = 0; }
+    cur += ch; size += n;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
+});

@@ -108,7 +108,10 @@ const WINDOW = 15 * 60 * 1000;
 const MAX_FAILS = 6; // per IP address in WINDOW
 const MAX_GLOBAL = 30; // from all addresses together in WINDOW (slows a spread-out attack without locking the owner out at once)
 type Attempt = { t: number; ip: string };
-type RateDoc = { fails: (number | Attempt)[] };
+/** `trusted`: addresses that signed in correctly in the last 30 days (newest 5). */
+type RateDoc = { fails: (number | Attempt)[]; trusted?: Attempt[] };
+const TRUST_MS = 30 * 24 * 3600 * 1000;
+const trustedOf = (doc: RateDoc | undefined, now: number) => (doc?.trusted || []).filter(x => x && x.ip && now - x.t < TRUST_MS);
 const recentOf = (doc: RateDoc | undefined, now: number): Attempt[] =>
   (doc?.fails || []).map(f => (typeof f === 'number' ? { t: f, ip: '' } : f)).filter(f => f && now - f.t < WINDOW);
 
@@ -123,12 +126,15 @@ export const assertNotLocked = async (ip = '') => {
     const now = Date.now();
     const recent = recentOf(cur?.data, now);
     const mine = recent.filter(f => f.ip === ip);
-    const over = mine.length >= MAX_FAILS ? mine : recent.length >= MAX_GLOBAL ? recent : null;
+    // The overall limit slows a spread-out attack, but must not lock the owner out: an address that signed in
+    // correctly recently is held only to its own limit.
+    const known = !!ip && trustedOf(cur?.data, now).some(x => x.ip === ip);
+    const over = mine.length >= MAX_FAILS ? mine : recent.length >= MAX_GLOBAL && !known ? recent : null;
     if (over) {
       const wait = Math.ceil((WINDOW - (now - over[0].t)) / 60000);
       throw new HttpError(429, `Too many attempts. Try again in ${wait} minute(s).`, 'locked');
     }
-    const next: RateDoc = { fails: [...recent, { t: now, ip }] };
+    const next: RateDoc = { fails: [...recent, { t: now, ip }], trusted: trustedOf(cur?.data, now) };
     try {
       if (cur) await putDoc(RATE, next, { ifMatch: cur.etag }); else await createDoc(RATE, next);
       return;
@@ -141,12 +147,16 @@ export const assertNotLocked = async (ip = '') => {
 };
 /** A wrong password or key: the attempt is already counted; just slow the caller down. */
 export const recordFail = async () => { await new Promise(r => setTimeout(r, 500)); };
-/** A correct password: forget this address's attempts (others' stay counted). */
+/** A correct password: forget this address's attempts (others' stay counted) and remember it as the owner's. */
 export const clearFails = async (ip = '') => {
   for (let i = 0; i < 10; i++) {
     const cur = await getDocForUpdate<RateDoc>(RATE);
-    if (!cur) return;
-    const fails = recentOf(cur.data, Date.now()).filter(f => f.ip !== ip);
-    try { await putDoc(RATE, { fails }, { ifMatch: cur.etag }); return; } catch (e) { if (!(e instanceof ConflictError)) throw e; }
+    const now = Date.now();
+    const fails = recentOf(cur?.data, now).filter(f => f.ip !== ip);
+    const trusted = ip ? [{ t: now, ip }, ...trustedOf(cur?.data, now).filter(x => x.ip !== ip)].slice(0, 5) : trustedOf(cur?.data, now);
+    try {
+      if (cur) await putDoc(RATE, { fails, trusted }, { ifMatch: cur.etag }); else await createDoc(RATE, { fails, trusted });
+      return;
+    } catch (e) { if (!(e instanceof ConflictError)) throw e; }
   }
 };

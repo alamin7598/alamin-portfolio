@@ -1,4 +1,4 @@
-import { clientIp, handle, HttpError, json, origin, readBody, type Req, type Res, makeThrottle } from './_lib/http.js';
+import { clientIp, handle, hostHeader, HttpError, json, origin, readBody, type Req, type Res, makeThrottle } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
 import { requireAdmin } from './_lib/auth.js';
 import {
@@ -8,7 +8,7 @@ import {
 import { isLiveHost, liveOrigin, maybeRunDaily, reminderStatus, runReminders } from './_lib/reminders.js';
 import { safeEqual } from './_lib/auth.js';
 
-const hostOf = (req: Req) => String(req.headers['x-forwarded-host'] || req.headers.host || '');
+const hostOf = (req: Req) => hostHeader(req);
 
 // in-memory rate limit per address and overall (see makeThrottle)
 const throttle = makeThrottle({ max: 60, windowMs: 10 * 60_000, globalMax: 1500 });

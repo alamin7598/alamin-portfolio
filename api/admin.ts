@@ -6,7 +6,7 @@ import {
   assertNotLocked, clearFails, createFirstPassword, endSession, isAdmin, loadAuth, recordFail, requireAdmin,
   safeEqual, setPassword, signToken, startSession, verifyPassword, verifyToken,
 } from './_lib/auth.js';
-import { SITE, cancelBooking, listBookings, loadBookingByToken, normalizeSettings, saveBooking, verifyPayment, type SiteDoc } from './_lib/booking.js';
+import { SITE, cancelBooking, listBookings, loadBookingById, loadBookingByToken, normalizeSettings, saveBooking, verifyPayment, type SiteDoc } from './_lib/booking.js';
 import { loadIntegrations, maskIntegrations, saveIntegrations } from './_lib/integrations.js';
 import { testGoogle, testZoom } from './_lib/meet.js';
 import { deleteStudent, listStudents, saveStudent } from './_lib/students.js';
@@ -233,9 +233,7 @@ export default handle(async (req: Req, res: Res) => {
 
   if (action === 'booking_update' && req.method === 'POST') {
     const body = await readBody(req);
-    const all = await listBookings();
-    const b = all.find(x => x.id === body?.id);
-    if (!b) throw new HttpError(404, 'Booking not found', 'not_found');
+    const b = await loadBookingById(body?.id);
     if (body.action === 'cancel') return json(res, 200, { booking: await cancelBooking(b, 'admin') });
     if (body.action === 'verify_payment') return json(res, 200, { booking: await verifyPayment(b, origin(req)) });
     if (body.action === 'notes') { const nb = await saveBooking({ ...b, adminNotes: String(body.adminNotes || '').slice(0, 2000) }); return json(res, 200, { booking: nb }); }

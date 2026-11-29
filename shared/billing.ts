@@ -135,6 +135,8 @@ export type BillingDoc = {
   reminders?: ReminderLog[];
   /** The owner paused automatic reminders for this document. */
   remindersOff?: boolean;
+  /** Set while a draft is being deleted, so it cannot be issued at the same moment. */
+  deleting?: boolean;
 };
 
 /** One automatic reminder. `key` makes each reminder go out once (e.g. "before:2026-12-01", "overdue:2026-12-01:2"). */
@@ -284,6 +286,14 @@ export const computeTotals = (doc: Pick<BillingDoc, 'currency' | 'fx' | 'lines' 
 };
 
 /** Invoice status from its payments (draft and void stay as they are). */
+/**
+ * Amounts (lines, prices, currency, discount, tax, rates, packages, add-ons) are fixed once a document counts:
+ * an issued invoice (the client has it, receipts may follow) or a quotation the client accepted or rejected.
+ * A sent quotation stays editable so it can still be revised; to change a locked one, duplicate it.
+ */
+export const amountsLocked = (d: Pick<BillingDoc, 'kind' | 'status' | 'payments'>) =>
+  (d.payments?.length ?? 0) > 0 || (d.kind === 'invoice' ? d.status !== 'draft' : d.status === 'accepted' || d.status === 'rejected' || d.status === 'converted');
+
 export const paymentStatus = (total: number, paid: number): InvoiceStatus => (paid <= 0 ? 'issued' : paid >= total ? 'paid' : 'partially_paid');
 
 /* ------------------------------------------------------------------ numbers */

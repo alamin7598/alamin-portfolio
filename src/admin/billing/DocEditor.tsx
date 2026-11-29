@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowLeft, ChevronDown, Copy, Eye, Loader2, Plus, Save, Send, Sparkles, Trash2 } from 'lucide-react';
-import { PLAN_50_30_20, computeTotals, defaultTerms, docLang, lineFromCatalog, money, packageTotals, stageAmounts, type BillingConfig, type BillingDoc, type CatalogItem, type Line, type Pkg, type Stage } from '../../../shared/billing';
+import { PLAN_50_30_20, amountsLocked, computeTotals, defaultTerms, docLang, lineFromCatalog, money, packageTotals, stageAmounts, type BillingConfig, type BillingDoc, type CatalogItem, type Line, type Pkg, type Stage } from '../../../shared/billing';
 import { DocumentA4 } from '../../billing/DocumentA4';
 import { FitA4 } from '../../billing/PublicDoc';
 import { useT } from '../i18n';
@@ -58,7 +58,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
   const set = (patch: Partial<Draft>) => { setTouched(true); setD(x => ({ ...x, ...patch })); };
   const setLine = (i: number, patch: Partial<Line>) => { setTouched(true); setD(x => ({ ...x, lines: x.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) })); };
   const move = (i: number, by: number) => { const a = [...d.lines]; const [x] = a.splice(i, 1); a.splice(i + by, 0, x); set({ lines: a }); };
-  const locked = !!d.payments?.length;
+  const locked = !!d.status && amountsLocked({ kind: d.kind || 'invoice', status: d.status, payments: d.payments || [] });
   const cur = curOf(d.currency || cfg.defaultCurrency, cfg);
   const client = clients.find(c => c.id === d.clientId);
 
@@ -131,7 +131,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
           <button className={btnGhost} onClick={() => { if (confirmLeave(touched)) onDone(); }} aria-label={t('Back')}><ArrowLeft size={14} /><span className="hidden sm:inline">{t('Back')}</span></button>
           <div className="min-w-0">
             <h1 className="font-display text-xl font-bold text-a-ink sm:text-2xl">{isNew ? (inv ? t('New invoice') : t('New quotation')) : d.number ? t('Edit {number}', { number: d.number }) : inv ? t('Edit draft invoice') : t('Edit draft quotation')}</h1>
-            <p className="text-xs text-a-muted sm:text-sm">{d.status === 'draft' || isNew ? t('The number is given when you issue it, so there are never gaps.') : locked ? t('Payments are recorded, so amounts are locked. You can still change notes, terms and dates.') : t('Issued — changes update the client’s link.')}</p>
+            <p className="text-xs text-a-muted sm:text-sm">{d.status === 'draft' || isNew ? t('The number is given when you issue it, so there are never gaps.') : locked ? t('Amounts are locked because this document was issued or answered. You can still change notes, terms and the due date. To change amounts, duplicate it.') : t('Sent — changes update the client’s link.')}</p>
           </div>
         </div>
         <div className="hidden flex-wrap gap-2 sm:flex">{saveBtn()}{issueBtn}</div>
@@ -161,7 +161,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                   <option value="bn">বাংলা</option><option value="">English</option><option value="ar">العربية (Arabic)</option>
                 </select>
               </Field>
-              <Field label={t('Issue date')} hint={t('Empty = the day you issue it.')}><input type="date" className={input} value={d.issueDate || ''} onChange={e => set({ issueDate: e.target.value || null })} /></Field>
+              <Field label={t('Issue date')} hint={t('Empty = the day you issue it.')}><input type="date" className={input} value={d.issueDate || ''} disabled={!!d.status && d.status !== 'draft'} onChange={e => set({ issueDate: e.target.value || null })} /></Field>
               <Field label={d.kind === 'invoice' ? t('Due date') : t('Valid until')} hint={t('Empty = {n} days after issue.', { n: d.kind === 'invoice' ? cfg.dueDays : cfg.validDays })}><input type="date" className={input} value={d.dueDate || ''} onChange={e => set({ dueDate: e.target.value || null })} /></Field>
               <div className="grid grid-cols-2 gap-4 sm:col-span-1 sm:grid-cols-1">
                 <Field label={t('Reference')}><input className={input} value={d.project?.ref || ''} onChange={e => set({ project: { ...d.project, ref: e.target.value } })} placeholder={t('PO / order no.')} /></Field>
@@ -171,7 +171,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
             {newClient && <div className="mt-5 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/5 p-4"><ClientForm flash={flash} onCancel={() => setNewClient(false)} onSaved={(c, all) => { onClients(all); pickClient(c.id); setNewClient(false); }} /></div>}
           </Card>
 
-          <Card title={t('Items')} hint={locked ? t('Locked because payments are recorded.') : t('Pick services from your catalog, or type your own. Original price + your price shows the discount struck through.')}>
+          <Card title={t('Items')} hint={locked ? t('Locked: this document was issued or answered.') : t('Pick services from your catalog, or type your own. Original price + your price shows the discount struck through.')}>
             {!locked && <CatalogPicker catalog={cfg.catalog} onPick={addFromCatalog} className="mb-4" />}
             <div className="space-y-3">
               {d.lines.map((l, i) => {

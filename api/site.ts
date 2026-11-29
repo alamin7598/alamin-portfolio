@@ -1,4 +1,4 @@
-import { handle, json, type Req, type Res } from './_lib/http.js';
+import { handle, hostHeader, json, type Req, type Res } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
 import { loadSiteDoc, normalizeSettings } from './_lib/booking.js';
 import { applySeeds } from '../shared/projectSeeds.js';
@@ -14,7 +14,7 @@ const CACHE = { 'Cache-Control': 'no-cache', 'Vercel-CDN-Cache-Control': 'max-ag
 /** Public site content. Personal meeting links are never exposed here. */
 export default handle(async (req: Req, res: Res) => {
   // Billing reminders once a day, started by ordinary site traffic when no cron job is set up
-  if (isConfigured()) maybeRunDaily(String(req.headers['x-forwarded-host'] || req.headers.host || ''));
+  if (isConfigured()) maybeRunDaily(hostHeader(req));
   if (!isConfigured()) return json(res, 200, { configured: false, site: null }, CACHE);
   const doc = await loadSiteDoc();
   if (!doc) return json(res, 200, { configured: true, site: null }, CACHE);

@@ -107,7 +107,8 @@ const sendFile = (req, res, file) => {
   const type = TYPES[ext] || 'application/octet-stream';
   res.setHeader('Content-Type', type);
   // Hashed build files never change; everything else is re-checked so a new deploy shows at once.
-  res.setHeader('Cache-Control', file.startsWith(path.join(distDir, 'assets') + path.sep) ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate');
+  // A Cache-Control from vercel.json (e.g. no-store on the client's /i/ link) wins, as on Vercel.
+  if (!res.hasHeader('Cache-Control')) res.setHeader('Cache-Control', file.startsWith(path.join(distDir, 'assets') + path.sep) ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate');
   if (req.method === 'HEAD') { res.end(); return; }
   if (COMPRESS.test(type) && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
     res.setHeader('Content-Encoding', 'gzip');

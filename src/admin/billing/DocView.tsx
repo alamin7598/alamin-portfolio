@@ -171,7 +171,7 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
                         <button className={btnGhost} onClick={() => print(doc({ kind: 'receipt', payment: p }))}><Receipt size={14} />{t('Receipt')}</button>
                         <WaBtn className={btnGhost} text={receiptMsg(p)} label={t('Send on WhatsApp')}><MessageCircle size={14} /></WaBtn>
                         {d.client.email && <button className={btnGhost} disabled={!!busy} onClick={() => emailOne(p)} aria-label={t('Email again')}><Mail size={14} /></button>}
-                        <button className="rounded p-2 text-a-muted hover:bg-a-hover hover:text-red-300" aria-label={t('Remove')} onClick={() => confirm(t('Remove {number}? Use this only for a mistake — for money returned, record a refund.', { number: p.number })) && act('unpay', () => call('unpay', { id: d.id, paymentId: p.id }), t('Removed.'))}><Trash2 size={14} /></button>
+                        {d.status !== 'void' && <button className="rounded p-2 text-a-muted hover:bg-a-hover hover:text-red-300" aria-label={t('Remove')} onClick={() => confirm(t('Remove {number}? Use this only for a mistake — for money returned, record a refund.', { number: p.number })) && act('unpay', () => call('unpay', { id: d.id, paymentId: p.id }), t('Removed.'))}><Trash2 size={14} /></button>}
                       </div>
                     </li>
                   ))}

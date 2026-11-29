@@ -30,7 +30,8 @@ export const confirmationHtml = (b: Booking, manageUrl: string) => `
 
 export const ownerHtml = (b: Booking, tz: string, dashboardUrl: string) => `
 <div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px">
-  <h2>${b.status === 'pending_payment' ? (b.payment?.txId ? 'Payment submitted — please verify' : 'New booking (awaiting payment)') : 'New appointment'}</h2>
+  <h2>${b.status === 'cancelled' ? 'Appointment cancelled by the guest' : b.status === 'pending_payment' ? (b.payment?.txId ? 'Payment submitted — please verify' : 'New booking (awaiting payment)') : 'New appointment'}</h2>
+  ${b.status === 'cancelled' && b.payment?.verifiedAt ? '<p><b>The payment was verified.</b> Arrange the refund with the guest.</p>' : b.status === 'cancelled' && b.payment?.txId ? '<p>A payment was submitted but not verified yet: check it before you refund.</p>' : ''}
   ${b.payment ? `<p>Fee ${esc(b.payment.amount)}${b.payment.txId ? ` · ${esc(b.payment.method)} · Tx <b>${esc(b.payment.txId)}</b>${b.payment.sender ? ` from ${esc(b.payment.sender)}` : ''}` : ''}</p>` : ''}
   <p><b>${esc(b.name)}</b> &lt;${esc(b.email)}&gt;${b.phone ? ' · ' + esc(b.phone) : ''}</p>
   <p>${esc(b.typeTitle.en)} — <b>${esc(fmtWhen(b.start, tz))}</b></p>

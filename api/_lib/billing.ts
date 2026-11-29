@@ -5,7 +5,7 @@ import { loadSiteDoc } from './booking.js';
 import { loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
 import {
-  DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, activePackage, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
+  DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, activePackage, amountsLocked, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
   type BillingConfig, type BillingDoc, type CatalogItem, type Pkg, type Stage, type Currency, type Line, type NumberScope, type Party, type Payment, type ReminderSettings,
 } from '../../shared/billing.js';
 
@@ -108,14 +108,22 @@ const cleanReminders = (r: any): ReminderSettings => {
 };
 
 export const saveConfig = async (input: any): Promise<BillingConfig> => {
-  const d = DEFAULT_BILLING;
   // Parts the request leaves out keep their current values (only what is sent changes).
-  const cur = mergeBilling((await getDoc<Partial<BillingConfig>>(CONFIG))?.data);
+  let saved: BillingConfig | null = null;
+  // Compare-and-set: two tabs saving at once cannot silently undo each other's changes.
+  await update<Partial<BillingConfig>>(CONFIG, {}, stored => (saved = buildConfig(mergeBilling(stored), input)));
+  return saved!;
+};
+
+const buildConfig = (cur: BillingConfig, input: any): BillingConfig => {
+  const d = DEFAULT_BILLING;
   const i = input && typeof input === 'object' ? input : {};
   const body = { ...cur, ...i, company: { ...cur.company, ...(i.company || {}) }, fx: { ...cur.fx, ...(i.fx || {}), rates: { ...cur.fx.rates, ...(i.fx?.rates || {}) } },
     prefixes: { ...cur.prefixes, ...(i.prefixes || {}) }, terms: { ...cur.terms, ...(i.terms || {}) }, tax: { ...cur.tax, ...(i.tax || {}) },
     termsBn: { ...cur.termsBn, ...(i.termsBn || {}) }, termsAr: { ...cur.termsAr, ...(i.termsAr || {}) }, reminders: { ...cur.reminders, ...(i.reminders || {}) } };
   const currencies = (Array.isArray(body?.currencies) ? body.currencies : d.currencies).map(cleanCurrency).filter(Boolean).slice(0, 20) as Currency[];
+  // Amounts are stored in minor units of each currency, so a currency's decimals never change once it exists.
+  for (const c of currencies) { const was = cur.currencies.find(x => x.code === c.code); if (was) c.decimals = was.decimals; }
   if (!currencies.some(c => c.code === 'BDT')) currencies.unshift(d.currencies[0]);
   const rates: Record<string, number> = {};
   for (const c of currencies) if (c.code !== 'BDT') rates[c.code] = num(body?.fx?.rates?.[c.code], 0, 1e6, 0);
@@ -151,7 +159,6 @@ export const saveConfig = async (input: any): Promise<BillingConfig> => {
     validDays: int(body?.validDays, 0, 365, 15),
     reminders: cleanReminders(body?.reminders),
   };
-  await putDoc(CONFIG, cfg);
   return cfg;
 };
 
@@ -193,6 +200,8 @@ export type Summary = {
   renewals: { title: string; date: string }[];
   /** How many receipts (payments and refunds) the document has — a fully refunded invoice still has them. */
   receipts?: number;
+  /** The receipts themselves, so "Is this genuine?" needs no document reads (older index entries lack it). */
+  receiptList?: { number: string; amount: number; date: string }[];
 };
 type Index = { docs: Summary[] };
 
@@ -202,20 +211,29 @@ const summarize = (d: BillingDoc, cfg: BillingConfig): Summary => {
     id: d.id, kind: d.kind, number: d.number, status: d.status, clientId: d.clientId, clientName: d.client.company || d.client.name,
     currency: d.currency, total: t.total, paid: t.paid, issueDate: d.issueDate, dueDate: d.dueDate,
     title: d.project?.title || d.lines[0]?.title || '', updatedAt: d.updatedAt, receipts: d.payments.length,
+    receiptList: d.payments.map(p => ({ number: p.number, amount: p.amount, date: p.paidAt.slice(0, 10) })),
     renewals: d.status === 'void' ? [] : d.lines.filter(l => l.renewsOn && lineIncluded(d, l)).map(l => ({ title: l.title, date: l.renewsOn! })),
   };
 };
 
+/** An entry written before receipt numbers were kept in the index. */
+const legacyEntry = (s: Summary) => s.kind === 'invoice' && (s.receipts ?? (s.paid !== 0 ? 1 : 0)) > 0 && !s.receiptList;
+
 export const listIndex = async (): Promise<Summary[]> => {
   const cur = await getDoc<Index>(INDEX);
-  if (cur) return cur.data.docs;
-  // First run or a lost index: rebuild from the documents themselves.
+  if (cur && !cur.data.docs.some(legacyEntry)) return cur.data.docs;
+  // First run, a lost index or entries from before receiptList: rebuild from the documents themselves (once).
   const cfg = await loadConfig();
   const paths = await listDocs('billing/docs/');
-  const docs = (await Promise.all(paths.map(p => getDoc<BillingDoc>(p)))).filter(Boolean).map(x => summarize(x!.data, cfg));
-  docs.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  if (docs.length) await update<Index>(INDEX, { docs: [] }, () => ({ docs }));
-  return docs;
+  const built = (await Promise.all(paths.map(p => getDoc<BillingDoc>(p)))).filter(Boolean).map(x => summarize(x!.data, cfg));
+  if (!built.length && !cur) return [];
+  // Merge with what was written meanwhile: the newer entry for each id wins, and a document saved during the rebuild is kept.
+  const next = await update<Index>(INDEX, { docs: [] }, now => {
+    const byId = new Map(built.map(s => [s.id, s]));
+    for (const s of now.docs) { const b = byId.get(s.id); if (!b ? !legacyEntry(s) : s.updatedAt > b.updatedAt && !legacyEntry(s)) byId.set(s.id, s); }
+    return { docs: [...byId.values()].sort((x, y) => y.updatedAt.localeCompare(x.updatedAt)) };
+  });
+  return next.docs;
 };
 
 const indexPut = async (d: BillingDoc, cfg: BillingConfig) => {
@@ -334,7 +352,9 @@ export const saveDoc = async (body: any): Promise<BillingDoc> => {
 const buildDoc = (body: any, existing: BillingDoc | null, cfg: BillingConfig, clients: Client[]): BillingDoc => {
   const codes = cfg.currencies.map(c => c.code);
   if (existing && (existing.status === 'void' || existing.status === 'converted')) throw new HttpError(409, 'This document is closed and cannot be changed.', 'closed');
-  const locked = !!existing && existing.payments.length > 0; // money already received: the amounts stay as issued
+  // Issued invoices and answered quotations keep their amounts (shared/billing.ts amountsLocked); notes, terms and the due date stay editable.
+  const locked = !!existing && amountsLocked(existing);
+  const issued = !!existing && existing.status !== 'draft';
   const client = clients.find(c => c.id === body?.clientId);
   if (!client && !existing) throw new HttpError(400, 'Choose a client first.', 'no_client');
   const kind: BillingDoc['kind'] = existing?.kind || (body?.kind === 'quotation' ? 'quotation' : 'invoice');
@@ -348,11 +368,12 @@ const buildDoc = (body: any, existing: BillingDoc | null, cfg: BillingConfig, cl
     kind,
     number: existing?.number || null,
     status: existing?.status || 'draft',
-    clientId: client?.id || existing!.clientId,
-    client: existing && existing.status !== 'draft' && !client ? existing.client : cleanParty(client || existing!.client),
+    // Once issued, the document stays addressed to the client it was sent to.
+    clientId: issued ? existing!.clientId : client?.id || existing!.clientId,
+    client: issued ? existing!.client : cleanParty(client || existing!.client),
     currency: locked ? existing!.currency : currency,
     alt: ['bn', 'ar', ''].includes(body?.alt) ? body.alt : (client?.alt ?? 'bn'),
-    issueDate: ymd(body?.issueDate) || existing?.issueDate || null,
+    issueDate: issued ? existing!.issueDate : ymd(body?.issueDate) || existing?.issueDate || null,
     dueDate: ymd(body?.dueDate) || existing?.dueDate || null,
     project: { title: clean(body?.project?.title, 160) || undefined, ref: clean(body?.project?.ref, 60) || undefined, period: clean(body?.project?.period, 80) || undefined },
     lines: locked ? existing!.lines : lines,
@@ -402,6 +423,7 @@ export const issueDoc = async (id: unknown): Promise<BillingDoc> => {
   const number = numberOnce(kind, cfg);
   return mutateDoc(id, async d => {
     if (d.status !== 'draft') throw new HttpError(409, 'Already issued.', 'issued');
+    if (d.deleting) throw new HttpError(409, 'This draft is being deleted.', 'deleting');
     if (computeTotals(d, cfg.currencies).missingRates.length) throw new HttpError(400, 'An exchange rate is missing.', 'missing_rate');
     const issueDate = d.issueDate || today();
     d.number = await number();
@@ -445,7 +467,16 @@ export const convertQuotation = async (id: unknown): Promise<BillingDoc> => {
     terms: cfg.terms.invoice || q.terms,
     createdAt: now, updatedAt: now, issuedAt: undefined, reminders: undefined, remindersOff: undefined,
   };
-  return createNewDoc(inv, cfg);
+  try {
+    return await createNewDoc(inv, cfg);
+  } catch (e) {
+    // The invoice was not saved: open the quotation again, so it does not point at an invoice that does not exist.
+    await mutateDoc(q.id, d => {
+      if (d.status === 'converted' && d.convertedInvoiceId === invId) { d.status = 'accepted'; d.convertedInvoiceId = undefined; }
+      return d;
+    }, cfg).catch(() => {});
+    throw e;
+  }
 };
 
 export const duplicateDoc = async (id: unknown): Promise<BillingDoc> => {
@@ -454,7 +485,8 @@ export const duplicateDoc = async (id: unknown): Promise<BillingDoc> => {
   return createNewDoc({
     ...src, id: newId(), number: null, status: 'draft', issueDate: null, dueDate: null, payments: [], token: randomBytes(18).toString('base64url'),
     quotationId: undefined, convertedInvoiceId: undefined, voidReason: undefined, createdAt: now, updatedAt: now, issuedAt: undefined,
-    reminders: undefined, remindersOff: undefined,
+    reminders: undefined, remindersOff: undefined, deleting: undefined,
+    acceptance: undefined, // a copy has not been accepted by anyone
     lines: src.lines.map(l => ({ ...l, id: newId() })),
   });
 };
@@ -487,8 +519,13 @@ export const addPayment = async (id: unknown, body: any): Promise<{ doc: Billing
 export const removePayment = async (id: unknown, paymentId: unknown): Promise<BillingDoc> => {
   const cfg = await loadConfig();
   return mutateDoc(id, d => {
+    if (d.status === 'void') throw new HttpError(409, 'This invoice is void; its payments stay as recorded.', 'closed');
+    if (!d.payments.some(p => p.id === paymentId)) throw new HttpError(404, 'Payment not found', 'not_found');
     d.payments = d.payments.filter(p => p.id !== paymentId);
-    if (d.status !== 'void') { const t = computeTotals(d, cfg.currencies); d.status = paymentStatus(t.total, t.paid); }
+    const t = computeTotals(d, cfg.currencies);
+    // Removing a payment must not leave a refund without the money it gave back.
+    if (t.paid < 0) throw new HttpError(409, 'Remove the refund first: it gives back money from this payment.', 'refund_left');
+    d.status = paymentStatus(t.total, t.paid);
     return d;
   }, cfg);
 };
@@ -506,8 +543,12 @@ export const voidDoc = async (id: unknown, reason: unknown) => {
 };
 
 export const deleteDraft = async (id: unknown) => {
-  const d = await loadDoc(id);
-  if (d.status !== 'draft') throw new HttpError(409, 'Only drafts can be deleted. Void an issued invoice instead.', 'bad_state');
+  // Marked first with compare-and-set, so an "Issue" at the same moment cannot give this draft a number and then lose it.
+  const d = await mutateDoc(id, cur => {
+    if (cur.status !== 'draft') throw new HttpError(409, 'Only drafts can be deleted. Void an issued invoice instead.', 'bad_state');
+    cur.deleting = true;
+    return cur;
+  });
   await deleteDoc(docPath(d.id));
   await indexDrop(d.id);
 };
@@ -522,12 +563,14 @@ export const publicView = async (key: unknown) => {
   if (!validId(id) || !secret) throw new HttpError(404, 'Not found', 'not_found');
   const d = await getDoc<BillingDoc>(docPath(id));
   if (!d || d.data.status === 'draft' || !sameSecret(secret, d.data.token)) throw new HttpError(404, 'Not found', 'not_found');
-  const cfg = await loadConfig();
   const { token: _t, ...doc } = d.data;
-  // Only what the client's page shows: never the price catalog (inactive items too), reminder settings or other internals.
+  return { doc: { ...doc, token: '' }, cfg: publicConfig(await loadConfig()) };
+};
+
+/** Only what the client's page shows: never the price catalog (inactive items too), reminder settings or other internals. */
+const publicConfig = (cfg: BillingConfig) => {
   const { company, currencies, defaultCurrency, fx, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax } = cfg;
-  const pub = { company, currencies, defaultCurrency, fx: { ...fx }, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax };
-  return { doc: { ...doc, token: '' }, cfg: pub as typeof cfg };
+  return { company, currencies, defaultCurrency, fx: { ...fx }, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax } as BillingConfig;
 };
 
 /**
@@ -558,7 +601,7 @@ export const acceptQuotation = async (body: any, origin: string) => {
   }, cfg);
   notifyAccepted(doc, cfg, origin).catch(() => false);
   const { token: _t, ...pub } = doc;
-  return { doc: { ...pub, token: '' }, cfg };
+  return { doc: { ...pub, token: '' }, cfg: publicConfig(cfg) };
 };
 
 const notifyAccepted = async (d: BillingDoc, cfg: BillingConfig, origin: string) => {
@@ -591,6 +634,12 @@ export const verifyDocument = async (number: unknown, amount: unknown) => {
     const scale = 10 ** (cur?.decimals ?? 2);
     if (s.number === n && Math.round(a * scale) === s.total) return { kind: s.kind, number: n, date: s.issueDate, amount: s.total / scale, currency: s.currency, status: s.status };
     // Receipts live inside invoices; every invoice with payments is checked, whatever the numbering prefixes are now.
+    if (s.kind === 'invoice' && s.receiptList) {
+      const p = s.receiptList.find(x => x.number === n);
+      if (p && Math.round(Math.abs(a) * scale) === Math.abs(p.amount)) return { kind: 'receipt' as const, number: n, date: p.date, amount: p.amount / scale, currency: s.currency, status: p.amount < 0 ? 'refund' : 'payment' };
+      continue;
+    }
+    // An index entry written before receiptList existed: read the document (once it is saved again, it has the list).
     if (s.kind === 'invoice' && (s.receipts ?? (s.paid !== 0 ? 1 : 0)) > 0) {
       const d = await getDoc<BillingDoc>(docPath(s.id));
       const p = d?.data.payments.find(x => x.number === n);
