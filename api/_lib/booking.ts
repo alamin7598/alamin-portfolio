@@ -96,8 +96,15 @@ const reserve = async (r: Range) => {
     // The neighbouring days were read without a lock: a booking across midnight UTC, stored in the other day, could have
     // been written at the same moment. Check again now that ours is stored; whoever sees the other one gives way
     // (at worst both give way and the guest picks again — never two bookings for one time).
-    const [b2, a2] = await Promise.all([getDocForUpdate<LockDoc>(lockPath(prev)), getDocForUpdate<LockDoc>(lockPath(next))]); // fresh reads, not cached
-    const clash = [...(b2?.data.ranges || []), ...(a2?.data.ranges || [])].filter(live).some(x => x.id !== r.id && r.start < x.end && r.end > x.start);
+    let clash = false;
+    try {
+      const [b2, a2] = await Promise.all([getDocForUpdate<LockDoc>(lockPath(prev)), getDocForUpdate<LockDoc>(lockPath(next))]); // fresh reads, not cached
+      clash = [...(b2?.data.ranges || []), ...(a2?.data.ranges || [])].filter(live).some(x => x.id !== r.id && r.start < x.end && r.end > x.start);
+    } catch (e) {
+      // The check could not be made: give the slot back (a free session's hold never expires), then report the error.
+      await release(r.id, r.start).catch(() => {});
+      throw e;
+    }
     if (!clash) return;
     await release(r.id, r.start);
     throw new HttpError(409, 'That time was just taken. Please pick another slot.', 'slot_taken');
