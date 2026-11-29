@@ -3,15 +3,17 @@ import { fontClass, tl } from '../i18n';
 import { ArrowLeft, FileText, ShieldCheck } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
 
-import { TERMS, UPDATED, UPDATED_AR, UPDATED_BN, isGaId, privacyOpts, privacySections, type LegalKind, type Section } from '../../shared/legal';
+import { UPDATED, UPDATED_AR, UPDATED_BN, customLegal, legalBlocks, type LegalKind } from '../../shared/legal';
 export type { LegalKind };
 
 export const LegalPage = ({ kind, lang, settings, exit, other }: { kind: LegalKind; lang: Lang; settings: SiteSettings; exit: () => void; other: () => void }) => {
-  const bn = lang === 'bn';
-  // Each section in the visitor's language: Arabic has its own text, English and Bangla come in pairs.
-  const head = (s: Section) => (lang === 'ar' ? s.ar?.h ?? s.h[0] : bn ? s.h[1] : s.h[0]);
-  const paras = (s: Section) => (lang === 'ar' ? s.ar?.p ?? s.p[0] : bn ? s.p[1] : s.p[0]);
-  const sections = kind === 'terms' ? TERMS : privacySections(privacyOpts(settings));
+  // Each section in the visitor's language: the owner's own text (Settings → Legal pages) when written for this
+  // language, else the built-in policy (shared/legal.ts).
+  const sections = legalBlocks(settings, kind, lang);
+  const head = (s: { h: string }) => s.h;
+  const paras = (s: { p: string[] }) => s.p;
+  const own = customLegal(settings, kind, lang) && settings.legal?.updated;
+  const ownDate = own ? new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${own}T00:00:00Z`)) : '';
   const Icon = kind === 'terms' ? FileText : ShieldCheck;
   const title = kind === 'terms' ? (tl('Terms & Conditions', 'শর্তাবলি')) : (tl('Privacy Policy', 'গোপনীয়তা নীতি'));
   const otherTitle = kind === 'terms' ? (tl('Privacy Policy', 'গোপনীয়তা নীতি')) : (tl('Terms & Conditions', 'শর্তাবলি'));
@@ -30,7 +32,7 @@ export const LegalPage = ({ kind, lang, settings, exit, other }: { kind: LegalKi
         <div className="rounded-3xl border border-slate-200 bg-white/80 p-6 shadow-xl backdrop-blur dark:border-fuchsia-500/20 dark:bg-[#12042b]/80 sm:p-10">
           <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-900/40"><Icon size={22} /></span>
           <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white sm:text-4xl">{title}</h1>
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{tl(`Last updated: ${UPDATED}`, `সর্বশেষ হালনাগাদ: ${UPDATED_BN}`, `آخر تحديث: ${UPDATED_AR}`)}</p>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{tl(`Last updated: ${ownDate || UPDATED}`, `সর্বশেষ হালনাগাদ: ${ownDate || UPDATED_BN}`, `آخر تحديث: ${ownDate || UPDATED_AR}`)}</p>
 
           <nav aria-label={tl('Contents', 'সূচিপত্র', 'المحتويات')} className="mt-6 rounded-2xl border border-slate-200 p-4 dark:border-white/10">
             <ol className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">

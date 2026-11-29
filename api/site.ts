@@ -8,6 +8,8 @@ import { isTestCopy } from './_lib/integrations.js';
 import { isLiveHost, liveOrigin, maybeRunDaily } from './_lib/reminders.js';
 import { maybeRunWaReminders } from './_lib/whatsapp.js';
 import { listBookings } from './_lib/booking.js';
+import { maintenanceFor } from './_lib/maintenance.js';
+import { maintenanceOf } from '../shared/controls.js';
 
 /**
  * Browsers always re-check (so a reload after saving never shows an old copy); only Vercel's CDN keeps
@@ -24,11 +26,21 @@ export default handle(async (req: Req, res: Res) => {
   if (!isConfigured()) return json(res, 200, { configured: false, site: null }, CACHE);
   const doc = await loadSiteDoc();
   if (!doc) return json(res, 200, { configured: true, site: null }, CACHE);
+  // Settings → Maintenance mode: visitors' app shows "Back soon" (src/components/Maintenance.tsx); the signed-in owner
+  // sees the site. Either answer depends on the cookie, so neither may be kept by a shared cache.
+  let cache: Record<string, string> = CACHE;
+  if (maintenanceOf(doc.data.settings)) {
+    const m = await maintenanceFor(req, doc.data.settings);
+    if (m) return json(res, 200, { configured: true, site: null, maintenance: { message: m.message } }, { 'Cache-Control': 'no-store' });
+    cache = { 'Cache-Control': 'private, no-store', 'Vercel-CDN-Cache-Control': 'no-store' };
+  }
   const { rev: _rev, savedAt: _savedAt, seeds: _seeds, ...site } = applySeeds({ ...doc.data });
   // A test copy never reports visits into the live site's Google Analytics
   if (isTestCopy() && site.settings) site.settings = { ...site.settings, gaId: '', tracking: undefined };
   // The dashboard clock's location (Settings → Profile & business → Dashboard clock) is for the owner only
   if (site.settings && 'sky' in site.settings) { const { sky: _sky, ...rest } = site.settings; site.settings = rest; }
+  // The owner's alert choices and setup checklist are dashboard-only too
+  if (site.settings) { const { notify: _n, setup: _su, ...rest } = site.settings; site.settings = rest; }
   const a = normalizeSettings(site.appointments);
   // Guests see only the payment methods that are set up and meant for bookings (Settings → Payments).
   // Bookings switched off in Settings: the site shows no booking form.
@@ -37,5 +49,5 @@ export default handle(async (req: Req, res: Res) => {
   // Shown only once it has a file; the file itself is only handed out after the visitor fills in the form (api/leads.ts)
   if (site.content?.leadMagnet && !moduleOn(site.settings, 'leads')) site.content = { ...site.content, leadMagnet: { ...site.content.leadMagnet, enabled: false } };
   if (site.content?.leadMagnet) site.content = { ...site.content, leadMagnet: { ...site.content.leadMagnet, enabled: site.content.leadMagnet.enabled === true && !!String(site.content.leadMagnet.fileUrl || '').trim(), fileUrl: '' } };
-  return json(res, 200, { configured: true, site }, CACHE);
+  return json(res, 200, { configured: true, site }, cache);
 });

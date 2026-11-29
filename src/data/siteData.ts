@@ -3,6 +3,8 @@ import type { Promo, ReviewDisplay, SiteLangs, Tracking, WhatsNewDisplay } from 
 export type { Lang } from '../i18n';
 import { SEED_PROJECTS } from '../../shared/projectSeeds.js';
 import type { SkySettings } from '../../shared/sky.js';
+import type { AgentSettings, CallItem, MaintenanceSettings, NotifySettings } from '../../shared/controls.js';
+import type { LegalSettings } from '../../shared/legal.js';
 export type Bi<T = string> = { en: T; bn: T; ar?: T };
 
 /** Project category id. The built-in ones are below; the owner can add more from the dashboard. */
@@ -80,6 +82,22 @@ export type SiteSettings = {
   siteLangs?: SiteLangs;
   /** Settings → Website → What's new. */
   whatsNew?: WhatsNewDisplay;
+  /** Settings → My profile (shared/controls.ts): your name and title (a person) or the brand / company name (an organisation). */
+  profileName?: string;
+  profileTitle?: { en: string; bn: string; ar: string };
+  brandName?: string;
+  /** Settings → My profile → Call menu: numbers and apps people can reach you on (shared/controls.ts). */
+  callMenu?: CallItem[];
+  /** Settings → Notifications: event × channel pairs switched off (shared/controls.ts). */
+  notify?: NotifySettings;
+  /** Settings → Maintenance mode: the public site shows a "Back soon" page (api/_lib/maintenance.ts). */
+  maintenance?: MaintenanceSettings;
+  /** Settings → Search & languages → AI agents: llms.txt, the MCP server, AI training in robots.txt. */
+  agents?: AgentSettings;
+  /** Settings → Legal pages: your own privacy policy and terms (empty = the built-in text, shared/legal.ts). */
+  legal?: LegalSettings;
+  /** Settings → Control Center: setup steps marked as done by hand. */
+  setup?: { done: string[] };
 };
 
 /** Search engine and social preview settings. Every field is optional; see shared/seo.ts for how they are read. */

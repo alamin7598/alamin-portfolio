@@ -3,6 +3,7 @@ import { moduleOn, type ModuleId } from '../shared/modules';
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import profileImg from './profile.jpg';
 import { useSiteData } from './data/store';
+import { MaintenanceScreen } from './components/Maintenance';
 import { LANG_LABEL, arabize, fillAr, fontClass, getLang, initialLang, isRtl, loadAr, nextLang, pickL, setLang, toAr, type Lang, tl } from './i18n';
 import { addressIn, seoDescription, seoTitle } from '../shared/seo';
 import { ProjectsGallery } from './components/ProjectsSection';
@@ -1363,6 +1364,8 @@ export default function App() {
   if (billingKey) return <Suspense fallback={null}><PublicDoc docKey={billingKey} /></Suspense>;
   if (window.location.pathname.replace(/\/+$/, '') === '/verify') return <Suspense fallback={null}><VerifyPage /></Suspense>;
   if (route === '#admin') return <Suspense fallback={null}><AdminApp exit={leave} /></Suspense>;
+  // Settings → Maintenance mode: visitors see "Back soon" (the signed-in owner gets the site from /api/site)
+  if (rawSite.maintenance) return <MaintenanceScreen message={rawSite.maintenance.message} lang={language} />;
   if (route === '#terms' || route === '#privacy') {
     const kind = route === '#terms' ? 'terms' : 'privacy';
     return <Suspense fallback={null}><LegalPage kind={kind} lang={language} settings={site.data.settings} exit={leave} other={() => { window.location.href = kind === 'terms' ? '/privacy' : '/terms'; }} /></Suspense>;

@@ -5,6 +5,7 @@ import { loadSiteDoc } from './booking.js';
 import { loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
 import { queueWhatsApp } from './whatsapp.js';
+import { ownerAlertOn } from './notify.js';
 import {
   DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, CATALOG_KINDS, activePackage, catalogCategories, itemCategory, type CatalogCategory, altOfPrint, amountsLocked, defaultTerms as defaultTermsFor, isPrintLang, primaryLang, printOf, secondLang, type PrintLang, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
   type BillingConfig, type BillingDoc, type CatalogItem, type Pkg, type Stage, type Currency, type Line, type NumberScope, type Party, type PromoCalc, type Payment, type ReminderSettings,
@@ -700,6 +701,7 @@ const notifyAccepted = async (d: BillingDoc, cfg: BillingConfig, origin: string)
   const to = cfg.company.email;
   const integrations = await loadIntegrations();
   if (!to || !integrations.resend?.apiKey) return false;
+  if (!(await ownerAlertOn('quote', 'email'))) return false; // Settings → Notifications
   const t = computeTotals(d, cfg.currencies);
   const cur = currencyOf(d.currency, cfg.currencies);
   const pkg = activePackage(d);

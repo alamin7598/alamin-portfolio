@@ -4,7 +4,7 @@ import { mergeContent } from './content';
 import { defaultAppointmentSettings, type AppointmentSettings } from '../../shared/appointments';
 import type { SiteCtx } from './siteContext';
 
-type Remote = { configured: boolean; site: (Partial<SiteData> & { categories?: ProjectCategory[]; content?: unknown; appointments?: Partial<AppointmentSettings> }) | null };
+type Remote = { configured: boolean; maintenance?: { message: { en: string; bn: string; ar: string } }; site: (Partial<SiteData> & { categories?: ProjectCategory[]; content?: unknown; appointments?: Partial<AppointmentSettings> }) | null };
 
 export const fetchSite = async (): Promise<Remote> => {
   // The owner's browser remembers the last revision it saved, so it asks for that exact version (fresh, not a cached copy).
@@ -43,5 +43,5 @@ export const useSiteData = () => {
     configured: !!remote?.configured,
   }), [remote]);
 
-  return { data, ctx };
+  return { data, ctx, maintenance: remote?.maintenance };
 };

@@ -7,6 +7,8 @@ import { moduleOn, type ModuleId } from '../shared/modules.js';
 import { SITE_PAGES, archivePage, articlePage, homePage, loadShell, notFoundPage, pageLang, rss, sitemap, sitePage } from './_lib/seo.js';
 import { MD_PAGES, blogIndexMarkdown, llmsTxt, loadAgentData, loadLivePosts, pageMarkdown, postMarkdown, toMarkdown, type MdPage } from './_lib/agent.js';
 import { landingRoute, landingSitemapUrls, landingLlms } from './_lib/landingRoute.js';
+import { keepPrivate, maintenanceGate } from './_lib/maintenance.js';
+import { agentsOf, robotsTxt } from '../shared/controls.js';
 
 /**
  * Public blog:
@@ -39,6 +41,17 @@ export default handle(async (req: Req, res: Res) => {
   const on = (m: ModuleId) => moduleOn(settings, m);
   const PAGE_MODULE: Record<string, ModuleId> = { teaching: 'teaching', media: 'media', blog: 'blog', post: 'blog' };
   const pageOff = (key: string) => !!PAGE_MODULE[key] && !on(PAGE_MODULE[key]);
+
+  /* ---- Settings → Maintenance mode and AI agents (api/_lib/maintenance.ts, shared/controls.ts) ---- */
+  // Public pages answer "Back soon" (503) while maintenance is on, except for the signed-in owner; robots.txt,
+  // the sitemap, RSS and llms.txt stay reachable.
+  if (read && ['site', 'page', 'md', 'landing', 'landing_md'].includes(action)) {
+    const gate = await maintenanceGate(req, res, settings, action === 'md' || action === 'landing_md' ? 'md' : 'html');
+    if (gate.handled) return;
+    if (gate.bypass) keepPrivate(res);
+  }
+  if (action === 'robots' && read) return send(res, 200, 'text/plain; charset=utf-8', robotsTxt(site, settings), 'public, max-age=0, s-maxage=300');
+  if (action === 'llms' && read && !agentsOf(settings).llms) return send(res, 404, 'text/plain; charset=utf-8', 'Not found', 'public, max-age=0, s-maxage=60');
 
   /* ---- landing pages: /lp/<slug>, /lp/<slug>.md, visit counting and the enquiry form (api/_lib/landingRoute.ts) ---- */
   if (action.startsWith('landing')) return landingRoute(req, res, action, site, settings);

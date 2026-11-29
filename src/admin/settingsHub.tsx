@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Building2, CalendarClock, CreditCard, FileText, Globe, Loader2, Megaphone, Plug, ShieldCheck, BellRing, UserRound, Palette, ArrowRight } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Clock3, Loader2, Lock } from 'lucide-react';
 import type { BillingConfig } from '../../shared/billing';
+import { featureOn } from '../../shared/features';
 import { BrandingPage } from './brandingAdmin';
 import { SeoPage } from './seoAdmin';
-import { AvailabilityPage, BackupPage, ContactCard, IntegrationsPage, ModulesCard, PaymentMethodsCard, SecurityPage, SocialLinksCard, TypesPage, type SiteDocT } from './pages';
+import { AvailabilityPage, BackupPage, ContactCard, IntegrationsPage, PaymentMethodsCard, SecurityPage, SocialLinksCard, TypesPage, type SiteDocT } from './pages';
 import { BillingSettings, type BillingSection } from './billing/Settings';
 import { billingApi } from './billing/shared';
 import { EmbedCtx } from './ui';
@@ -14,48 +15,27 @@ import { SETTINGS_GO, takePendingSettings, type SettingsGo } from './settingsNav
 import { AiKeysCard, CallbacksCard, IntegrationsOverview, SocialPostingCard, TrackingCard, WhatsAppSection, useHubStatus, type HubSection } from './integrationsAdmin';
 import { PopupCard, ReviewDisplayCard, TickerCard } from './promotionsAdmin';
 import { LanguagesCard, WhatsNewCard } from './websiteSettings';
+import {
+  BUILTIN, COMING, SETTINGS_GROUPS, SETTINGS_SECTIONS, SETTINGS_TABS, normalizeSettingsTab, type SectionInfo, type SettingsTab,
+} from './settings/registry';
+import { ControlCenter, type SearchEntry } from './settings/ControlCenter';
+import { ModulesStore } from './settings/ModulesStore';
+import { CallMenuCard, IdentityCard, NameCard, TimeZoneCard } from './settings/ProfileTab';
+import { NotificationsCard } from './settings/NotificationsTab';
+import { AgentsCard, LegalPagesCard, MaintenanceCard } from './settings/SiteControls';
 
 /**
- * Settings: one place, in tabs, for everything you set once, grouped the way the owner's other project groups them.
- * Each tab has a header (icon, title, one line on what it holds) and chips that jump to its sections.
+ * Settings: the Control Center (tab 'home': search, setup progress, quick switches, health and the settings as
+ * grouped cards), and one detail view per card with its sections: a sub-menu on the left (chips on phones) and the
+ * sections on the right. Tabs, groups and the section registry other areas add to are in src/admin/settings/registry.tsx.
  *
- * Profile vs Website: "Profile & business" is WHO you are and HOW people reach you (contact details, WhatsApp,
- * social links, which parts of the business are switched on); "Website" is HOW THE SITE LOOKS (photo and logo in the
- * header, search and share previews, languages). Promotions are the things you change often (announcement bar,
- * pop-up, how reviews show). Pages that used to be separate menu items keep working: they open their tab here.
+ * Kept for src/admin/Dashboard.tsx and other pages: SETTINGS_TABS (id, label, icon, site), SettingsTab,
+ * normalizeSettingsTab, OLD_PAGE_TAB, and goSettings(tab, section) from ./settingsNav (old tab ids still work).
  */
-export type SettingsTab = 'profile' | 'documents' | 'payments' | 'bookings' | 'reminders' | 'website' | 'promotions' | 'integrations' | 'security';
-
-type TabInfo = { id: SettingsTab; label: string; desc: string; icon: React.ReactNode; site: boolean };
-export const SETTINGS_TABS: TabInfo[] = [
-  { id: 'profile', label: 'Profile & business', desc: 'Who you are and how people reach you: contact details, WhatsApp, social links, and which parts of the business are switched on.', icon: <Building2 size={15} />, site: true },
-  { id: 'documents', label: 'Invoices & documents', desc: 'Your details on quotations and invoices, currencies, numbering and the price list.', icon: <FileText size={15} />, site: false },
-  { id: 'payments', label: 'Payments', desc: 'How clients and students pay you, for bookings and on invoices.', icon: <CreditCard size={15} />, site: true },
-  { id: 'bookings', label: 'Bookings', desc: 'When people can book you, and the kinds of sessions they can book.', icon: <CalendarClock size={15} />, site: true },
-  { id: 'reminders', label: 'Reminders', desc: 'Automatic payment and renewal reminders by email, and your daily summary.', icon: <BellRing size={15} />, site: false },
-  { id: 'website', label: 'Website', desc: 'How the site looks: your photo and logo in the header, search and share previews, languages and the version.', icon: <Globe size={15} />, site: true },
-  { id: 'promotions', label: 'Promotions', desc: 'Announcement bar, offer pop-up and how reviews show: the things you change often.', icon: <Megaphone size={15} />, site: true },
-  { id: 'integrations', label: 'Integrations', desc: 'Email, WhatsApp, meetings, AI, tracking and social accounts. Keys stay on the server and are never shown.', icon: <Plug size={15} />, site: true },
-  { id: 'security', label: 'Security & backup', desc: 'Your password, signed-in devices and backups of all your data.', icon: <ShieldCheck size={15} />, site: true },
-];
-export const isSettingsTab = (v: unknown): v is SettingsTab => SETTINGS_TABS.some(x => x.id === v);
-/** Old tab ids (saved in browsers, bookmarks) → the tab that holds them now. */
-const TAB_ALIAS: Record<string, SettingsTab> = { branding: 'website' };
-/** A saved or linked tab id, mapped to a tab that exists (unknown → Profile & business). */
-export const normalizeSettingsTab = (v: unknown): SettingsTab => (isSettingsTab(v) ? v : TAB_ALIAS[String(v)] || 'profile');
-
-/** Old menu entries → the Settings tab that now holds them (bookmarks, saved last page, links inside pages). */
-export const OLD_PAGE_TAB: Record<string, SettingsTab> = {
-  branding: 'website', seo: 'website', availability: 'bookings', types: 'bookings', 'billing-settings': 'documents',
-  integrations: 'integrations', security: 'security', backup: 'security',
-  // moved in the Settings regrouping (Promotions, Integrations hub)
-  promotions: 'promotions', whatsapp: 'integrations', tracking: 'integrations', profile: 'profile', languages: 'website',
-};
-/** The section an old menu entry scrolls to inside its tab. */
-export const OLD_PAGE_SECTION: Record<string, string> = {
-  branding: 'branding', seo: 'seo', availability: 'availability', types: 'types', backup: 'backup', security: 'password',
-  whatsapp: 'whatsapp', tracking: 'tracking', languages: 'languages',
-};
+export {
+  SETTINGS_TABS, SETTINGS_SECTIONS, SETTINGS_GROUPS, isSettingsTab, normalizeSettingsTab, OLD_PAGE_TAB, OLD_PAGE_SECTION, TAB_ALIAS,
+  type SettingsTab, type TabInfo, type RegisteredSection, type SectionProps,
+} from './settings/registry';
 
 type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT>) => void; flash: (k: 'ok' | 'err', t: string) => void };
 
@@ -70,43 +50,32 @@ const BillingPart = ({ section, doc, flash }: { section: BillingSection; doc: Si
   return <BillingSettings section={section} cfg={cfg} onSaved={setCfg} flash={flash} site={{ email: s.email || '', phone: s.phone || '', address: s.address || '', website: s.website || '' }} />;
 };
 
-/** Profile vs Website, said once at the top of Profile & business (the owner asked how the other project splits them). */
-const ProfileVsWebsite = ({ onWebsite }: { onWebsite: () => void }) => {
-  const t = useT();
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="rounded-2xl border border-fuchsia-400/40 bg-fuchsia-500/[0.04] p-4">
-        <p className="flex items-center gap-2 font-bold text-a-ink"><UserRound size={16} className="text-fuchsia-600" aria-hidden />{t('Profile & business (this tab)')}</p>
-        <p className="mt-1 text-sm text-a-muted">{t('Who you are and how people reach you. Change your number or email once here: the website, invoices, emails and the WhatsApp button all follow.')}</p>
-      </div>
-      <button type="button" onClick={onWebsite} className="rounded-2xl border border-a-line p-4 text-start transition hover:border-fuchsia-400/50">
-        <p className="flex items-center gap-2 font-bold text-a-ink"><Palette size={16} className="text-fuchsia-600" aria-hidden />{t('Website')}<ArrowRight size={14} className="ms-auto text-a-faint rtl:rotate-180" aria-hidden /></p>
-        <p className="mt-1 text-sm text-a-muted">{t('How the site looks: your photo and logo in the header, the phone bar, search and share previews, languages.')}</p>
-      </button>
-    </div>
-  );
-};
+type Section = SectionInfo & { body: React.ReactNode };
 
-/** `group`: the body is a page of several cards, so the section gets its own heading (a single card has its own title). */
-type Section = { id: string; label: string; hint?: string; group?: boolean; body: React.ReactNode };
-
-export const SettingsPage = ({ tab, onTab, onLogout, go, extra, ...p }: P & {
-  tab: SettingsTab; onTab: (t: SettingsTab) => void; onLogout: () => void;
+export const SettingsPage = ({ tab: rawTab, onTab, onLogout, go, extra, ...p }: P & {
+  tab: SettingsTab | string; onTab: (t: SettingsTab) => void; onLogout: () => void;
   /** Opens another dashboard page (Reviews, What's new …). */
   go?: (page: string) => void;
-  /** Extra sections from other areas, e.g. { profile: <SkySettingsCard /> } (shown at the end of that tab). */
+  /** Extra sections from other areas, e.g. { profile: [{ id, label, body }] } (shown at the end of that tab). */
   extra?: Partial<Record<SettingsTab, { id: string; label: string; body: React.ReactNode }[]>>;
 }) => {
   const t = useT();
+  const tab = normalizeSettingsTab(rawTab);
   const cur = SETTINGS_TABS.find(x => x.id === tab) || SETTINGS_TABS[0];
-  const hub = useHubStatus(tab === 'integrations');
+  const needHub = tab === 'home' || tab === 'integrations' || tab === 'assistant' || tab === 'notifications';
+  const hub = useHubStatus(needHub);
   const [scrollTo, setScrollTo] = useState<string | null>(null);
+  const [active, setActive] = useState('');
   const jump = (id: string) => document.getElementById(`set-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const open = (tb: SettingsTab, section?: string) => { if (tb !== tab) onTab(tb); if (section) setScrollTo(section); else window.scrollTo(0, 0); };
+
+  // An old tab id from a saved page or link: show it under its new id.
+  useEffect(() => { if (rawTab !== tab) onTab(tab); }, [rawTab, tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // goSettings(tab, section) from another page: switch tab, then scroll once the section is on screen.
   const onTabRef = useRef(onTab); onTabRef.current = onTab;
   useEffect(() => {
-    const handle = (g: SettingsGo | null) => { if (!g) return; const tb = normalizeSettingsTab(g.tab); onTabRef.current(tb); if (g.section) setScrollTo(g.section); };
+    const handle = (g: SettingsGo | null) => { if (!g) return; onTabRef.current(normalizeSettingsTab(g.tab)); if (g.section) setScrollTo(g.section); };
     handle(takePendingSettings());
     const on = (e: Event) => { takePendingSettings(); handle((e as CustomEvent<SettingsGo>).detail); };
     window.addEventListener(SETTINGS_GO, on);
@@ -114,101 +83,174 @@ export const SettingsPage = ({ tab, onTab, onLogout, go, extra, ...p }: P & {
   }, []);
   useEffect(() => {
     if (!scrollTo) return;
-    const id = window.setTimeout(() => { jump(scrollTo); setScrollTo(null); }, 120);
+    const id = window.setTimeout(() => { jump(scrollTo); setActive(scrollTo); setScrollTo(null); }, 140);
     return () => window.clearTimeout(id);
   }, [scrollTo, tab, hub.status]);
 
-  const openHub = (s: HubSection) => jump(s);
   const status = hub.status;
   const wait = <div className="flex justify-center py-8"><Loader2 className="animate-spin text-fuchsia-400" /></div>;
+  const s = p.doc.settings;
 
-  const sections = (): Section[] => {
-    switch (tab) {
-      case 'profile': return [
-        { id: 'contact', label: t('Contact details'), body: <ContactCard doc={p.doc} update={p.update} /> },
-        { id: 'social', label: t('Social links'), body: <SocialLinksCard doc={p.doc} update={p.update} /> },
-        { id: 'modules', label: t('Modules'), body: <ModulesCard doc={p.doc} update={p.update} /> },
-        { id: 'sky', label: t('Dashboard clock, prayer times and weather'), body: <SkySettingsCard doc={p.doc} update={p.update} /> },
-      ];
-      case 'documents': return [{ id: 'documents', group: true, label: t('Invoices & documents'), body: <BillingPart section="documents" doc={p.doc} flash={p.flash} /> }];
-      case 'payments': return [
-        { id: 'methods', label: t('Payment methods'), body: <PaymentMethodsCard doc={p.doc} update={p.update} /> },
-        { id: 'qr', group: true, label: t('Bangla QR'), body: <BillingPart section="payments" doc={p.doc} flash={p.flash} /> },
-      ];
-      case 'bookings': return [
-        { id: 'availability', group: true, label: t('Availability'), body: <AvailabilityPage {...p} /> },
-        { id: 'types', group: true, label: t('Session types'), body: <TypesPage {...p} /> },
-      ];
-      case 'reminders': return [{ id: 'reminders', group: true, label: t('Reminders'), body: <>
+  const sectionBody = (id: string): React.ReactNode => {
+    switch (`${tab}:${id}`) {
+      case 'profile:identity': return <IdentityCard {...p} />;
+      case 'profile:names': return <NameCard {...p} />;
+      case 'profile:contact': return <ContactCard doc={p.doc} update={p.update} />;
+      case 'profile:callmenu': return <CallMenuCard {...p} />;
+      case 'profile:social': return <SocialLinksCard doc={p.doc} update={p.update} />;
+      case 'profile:timezone': return <TimeZoneCard {...p} />;
+      case 'profile:sky': return <SkySettingsCard doc={p.doc} update={p.update} />;
+      case 'modules:store': return <ModulesStore {...p} />;
+      case 'header-footer:branding': return <BrandingPage {...p} />;
+      case 'search-languages:seo': return <SeoPage {...p} />;
+      case 'search-languages:languages': return <LanguagesCard doc={p.doc} update={p.update} />;
+      case 'search-languages:agents': return <AgentsCard {...p} />;
+      case 'legal:legal': return <LegalPagesCard {...p} />;
+      case 'version:whatsnew': return <WhatsNewCard doc={p.doc} update={p.update} onOpen={go ? () => go('whats-new') : undefined} />;
+      case 'tutoring:availability': case 'services:availability': return <AvailabilityPage {...p} />;
+      case 'tutoring:types': case 'services:types': return <TypesPage {...p} />;
+      case 'marketing:ticker': return <TickerCard doc={p.doc} update={p.update} />;
+      case 'marketing:popup': return <PopupCard doc={p.doc} update={p.update} />;
+      case 'marketing:reviews': return <ReviewDisplayCard doc={p.doc} update={p.update} onOpenReviews={go ? () => go('reviews') : undefined} />;
+      case 'documents:documents': return <BillingPart section="documents" doc={p.doc} flash={p.flash} />;
+      case 'payments:methods': return <PaymentMethodsCard doc={p.doc} update={p.update} />;
+      case 'payments:qr': return <BillingPart section="payments" doc={p.doc} flash={p.flash} />;
+      case 'reminders:reminders': return <>
         <BillingPart section="reminders" doc={p.doc} flash={p.flash} />
-        <p className="mt-4 text-sm text-a-muted">{t('Booking reminders by WhatsApp are set in Integrations → WhatsApp.')} <button type="button" className="font-semibold text-fuchsia-600 hover:underline" onClick={() => { onTab('integrations'); setScrollTo('whatsapp'); }}>{t('Open')}</button></p>
-      </> }];
-      case 'website': return [
-        { id: 'branding', group: true, label: t('Header, photo & logo'), hint: t('Your photo, the mark in the header and footer, and the phone bottom bar. Changes show in the preview straight away.'), body: <BrandingPage {...p} /> },
-        { id: 'seo', group: true, label: t('Search & sharing (SEO)'), hint: t('What Google, Bing, AI assistants and shared links show about your site. Leave a field empty to keep the built-in text.'), body: <SeoPage {...p} /> },
-        { id: 'languages', label: t('Languages'), body: <LanguagesCard doc={p.doc} update={p.update} /> },
-        { id: 'whatsnew', label: t("What's new"), body: <WhatsNewCard doc={p.doc} update={p.update} onOpen={go ? () => go('whats-new') : undefined} /> },
-      ];
-      case 'promotions': return [
-        { id: 'ticker', label: t('Announcement bar'), body: <TickerCard doc={p.doc} update={p.update} /> },
-        { id: 'popup', label: t('Offer pop-up'), body: <PopupCard doc={p.doc} update={p.update} /> },
-        { id: 'reviews', label: t('Reviews display'), body: <ReviewDisplayCard doc={p.doc} update={p.update} onOpenReviews={go ? () => go('reviews') : undefined} /> },
-      ];
-      case 'integrations': return [
-        { id: 'email', label: t('Email'), body: <IntegrationsPage flash={p.flash} only="email" /> },
-        { id: 'whatsapp', group: true, label: 'WhatsApp', body: status ? <WhatsAppSection status={status} doc={p.doc} flash={p.flash} onSaved={hub.reload} /> : wait },
-        { id: 'meet', group: true, label: t('Google Meet & Zoom'), body: <IntegrationsPage flash={p.flash} only="meet" /> },
-        { id: 'ai', label: t('AI keys'), body: status ? <AiKeysCard status={status} /> : wait },
-        { id: 'tracking', label: t('Tracking & ads'), body: <TrackingCard doc={p.doc} update={p.update} /> },
-        { id: 'social', label: t('Social posting'), body: status ? <SocialPostingCard status={status} flash={p.flash} onSaved={hub.reload} /> : wait },
-        { id: 'callbacks', label: t('Callbacks & webhooks'), body: status ? <CallbacksCard status={status} flash={p.flash} /> : wait },
-      ];
-      case 'security': return [
-        { id: 'password', group: true, label: t('Password & sessions'), body: <SecurityPage flash={p.flash} onLogout={onLogout} /> },
-        { id: 'audit', group: true, label: t('Audit log'), body: <AuditLogPage flash={p.flash} /> },
-        { id: 'backup', group: true, label: t('Backup'), body: <BackupPage {...p} /> },
-      ];
+        <p className="mt-4 text-sm text-a-muted">{t('Booking reminders by WhatsApp are set in Assistant & WhatsApp.')} <button type="button" className="font-semibold text-fuchsia-600 hover:underline" onClick={() => open('assistant', 'whatsapp')}>{t('Open')}</button></p>
+      </>;
+      case 'integrations:email': return <IntegrationsPage flash={p.flash} only="email" />;
+      case 'integrations:meet': return <IntegrationsPage flash={p.flash} only="meet" />;
+      case 'integrations:ai': return status ? <AiKeysCard status={status} /> : wait;
+      case 'integrations:tracking': return <TrackingCard doc={p.doc} update={p.update} />;
+      case 'integrations:social': return status ? <SocialPostingCard status={status} flash={p.flash} onSaved={hub.reload} /> : wait;
+      case 'integrations:callbacks': return status ? <CallbacksCard status={status} flash={p.flash} /> : wait;
+      case 'assistant:whatsapp': return status ? <WhatsAppSection status={status} doc={p.doc} flash={p.flash} onSaved={hub.reload} /> : wait;
+      case 'assistant:website-assistant': return <ComingCard items={[t('An AI chat helper on the website'), t('Answers from your own pages, services and FAQs')]} phase={3} />;
+      case 'notifications:notify': return <NotificationsCard {...p} status={status} openTab={open} />;
+      case 'audit:audit': return <AuditLogPage flash={p.flash} />;
+      case 'security:password': return <SecurityPage flash={p.flash} onLogout={onLogout} />;
+      case 'security:backup': return <BackupPage {...p} />;
+      case 'maintenance:maintenance': return <MaintenanceCard {...p} />;
     }
+    return null;
   };
-  const list: Section[] = [...sections(), ...(extra?.[tab] || [])];
 
-  return (
-    <div>
-      <div className="-mx-1 mb-6 overflow-x-auto pb-1">
-        <div role="tablist" aria-label={t('Settings')} className="flex w-max gap-1.5 px-1 lg:w-auto lg:flex-wrap">
-          {SETTINGS_TABS.map(x => (
-            <button key={x.id} role="tab" id={`settings-tab-${x.id}`} aria-controls="settings-panel" aria-selected={tab === x.id} onClick={() => onTab(x.id)}
-              className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors ${tab === x.id ? 'border-fuchsia-500 bg-fuchsia-500/15 text-a-ink' : 'border-a-line bg-a-surface text-a-muted hover:bg-a-hover hover:text-a-ink'}`}>
-              {x.icon}{t(x.label)}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${cur.id}`} key={tab} className="space-y-5">
-        <header className="flex items-start gap-3">
+  // Rebuilt every render: the bodies read the latest doc
+  const list: Section[] = (() => {
+    if (tab === 'home') return [];
+    const own: Section[] = BUILTIN[tab].map(x => ({ ...x, label: t(x.label), hint: x.hint && t(x.hint), body: sectionBody(x.id) }));
+    const reg = SETTINGS_SECTIONS[tab].filter(x => !x.feature || featureOn(s, x.feature)).map(x => ({ id: x.id, label: t(x.label), hint: x.hint && t(x.hint), group: x.group, body: <x.component {...p} /> }));
+    const more = (extra?.[tab] || []).map(x => ({ ...x }));
+    const coming = !reg.length && COMING[tab] ? [{ id: 'coming', label: t('Coming with this update'), body: <ComingCard items={COMING[tab]!.map(x => t(x))} /> }] : [];
+    return [...own, ...reg, ...more, ...coming];
+  })();
+
+  // Search entries for the Control Center: every tab and its sections, in the current language
+  const entries: SearchEntry[] = useMemo(() => SETTINGS_TABS.filter(x => x.id !== 'home').flatMap(x => {
+    const where = x.group ? `${t(SETTINGS_GROUPS.find(g => g.id === x.group)!.label)} › ${t(x.label)}` : t(x.label);
+    const secs = [...BUILTIN[x.id], ...SETTINGS_SECTIONS[x.id]];
+    return [
+      { tab: x.id, label: t(x.label), en: `${x.label} ${x.desc}`, where: t(x.desc) },
+      ...secs.filter(sc => sc.label !== x.label).map(sc => ({ tab: x.id, section: sc.id, label: t(sc.label), en: sc.label, where })),
+    ];
+  }), [t.lang]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Which section is on screen (the left menu marks it)
+  useEffect(() => {
+    if (tab === 'home' || typeof IntersectionObserver === 'undefined') return;
+    const els = list.map(x => document.getElementById(`set-${x.id}`)).filter((x): x is HTMLElement => !!x);
+    const io = new IntersectionObserver(es => {
+      const vis = es.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (vis) setActive(vis.target.id.slice(4));
+    }, { rootMargin: '-90px 0px -60% 0px' });
+    els.forEach(e => io.observe(e));
+    return () => io.disconnect();
+  }, [tab, list.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (tab === 'home') {
+    return (
+      <div>
+        <header className="mb-5 flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-600 text-white shadow-md shadow-fuchsia-900/20 [&>svg]:h-5 [&>svg]:w-5">{cur.icon}</span>
           <div className="min-w-0">
             <h2 className="font-display text-xl font-extrabold tracking-tight text-a-ink">{t(cur.label)}</h2>
             <p className="text-sm text-a-muted">{t(cur.desc)}</p>
           </div>
         </header>
-        {tab === 'profile' && <ProfileVsWebsite onWebsite={() => onTab('website')} />}
-        {tab === 'integrations' && (status ? <IntegrationsOverview status={status} doc={p.doc} onOpen={openHub} /> : hub.err ? <p className="text-sm text-rose-600">{hub.err}</p> : wait)}
-        {list.length > 1 && (
-          <nav aria-label={t('Sections in this tab')} className="flex flex-wrap gap-2">
-            {list.map(s => <button key={s.id} type="button" onClick={() => jump(s.id)} className="rounded-full border border-a-line bg-a-surface px-3 py-1 text-sm font-semibold text-a-ink-2 transition hover:border-fuchsia-400/60 hover:text-a-ink">{s.label}</button>)}
+        <ControlCenter {...p} open={open} status={status} entries={entries} />
+      </div>
+    );
+  }
+
+  const group = SETTINGS_GROUPS.find(g => g.id === cur.group);
+  const moduleOff = !!cur.feature && !featureOn(s, cur.feature);
+  const current = active || list[0]?.id;
+  return (
+    <div>
+      <nav aria-label={t('Breadcrumb')} className="mb-3 flex flex-wrap items-center gap-1.5 text-sm">
+        <button type="button" onClick={() => open('home')} className="inline-flex items-center gap-1.5 rounded-full border border-a-line bg-a-surface px-3 py-1 font-semibold text-a-ink-2 hover:border-fuchsia-400/60 hover:text-fuchsia-600">
+          <ArrowLeft size={14} className="rtl:rotate-180" aria-hidden />{t('Control Center')}
+        </button>
+        {group && <span className="text-a-faint">{t(group.label)} ›</span>}
+        <span className="font-semibold text-a-ink">{t(cur.label)}</span>
+      </nav>
+      <header className="mb-5 flex items-start gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-600 text-white shadow-md shadow-fuchsia-900/20 [&>svg]:h-5 [&>svg]:w-5">{cur.icon}</span>
+        <div className="min-w-0">
+          <h2 className="font-display text-xl font-extrabold tracking-tight text-a-ink">{t(cur.label)}</h2>
+          <p className="text-sm text-a-muted">{t(cur.desc)}</p>
+        </div>
+      </header>
+      {moduleOff && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-fuchsia-400/50 bg-fuchsia-500/[0.05] px-4 py-3">
+          <p className="flex items-center gap-2 text-sm text-a-ink-2"><Lock size={15} className="text-fuchsia-600" aria-hidden />{t('This module is off: its pages and website parts are hidden. Its settings are kept.')}</p>
+          <button type="button" onClick={() => open('modules')} className="rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3.5 py-1.5 text-sm font-semibold text-white">{t('Turn on in Modules')}</button>
+        </div>
+      )}
+      {tab === 'integrations' && <div className="mb-5">{status ? <IntegrationsOverview status={status} doc={p.doc} onOpen={(x: HubSection) => jump(x)} /> : hub.err ? <p className="text-sm text-rose-600">{hub.err}</p> : wait}</div>}
+
+      <div className={list.length > 1 ? 'lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-6' : ''}>
+        {list.length > 1 && <>
+          {/* Phones and tablets: chips that jump to each section */}
+          <nav aria-label={t('Sections in this tab')} className="-mx-1 mb-4 overflow-x-auto pb-1 lg:hidden">
+            <div className="flex w-max gap-2 px-1">
+              {list.map(x => <button key={x.id} type="button" onClick={() => { jump(x.id); setActive(x.id); }} aria-current={current === x.id ? 'true' : undefined}
+                className={`whitespace-nowrap rounded-full border px-3 py-1 text-sm font-semibold transition ${current === x.id ? 'border-fuchsia-500 bg-fuchsia-500/15 text-a-ink' : 'border-a-line bg-a-surface text-a-ink-2 hover:border-fuchsia-400/60'}`}>{x.label}</button>)}
+            </div>
           </nav>
-        )}
-        <EmbedCtx.Provider value={true}>
-          {list.map(s => (
-            <section key={s.id} id={`set-${s.id}`} aria-label={s.label} className="scroll-mt-24">
-              {s.group && list.length > 1 && <h3 className="mb-1 mt-3 font-display text-base font-bold text-a-ink">{s.label}</h3>}
-              {s.hint && <p className="mb-3 max-w-3xl text-sm text-a-muted">{s.hint}</p>}
-              {s.body}
-            </section>
-          ))}
-        </EmbedCtx.Provider>
+          {/* Wide screens: the sub-menu on the side */}
+          <aside className="hidden lg:block">
+            <nav aria-label={t('Sections in this tab')} className="sticky top-24 space-y-0.5 rounded-2xl border border-a-line bg-a-surface p-2 shadow-[var(--a-shadow)]">
+              {list.map(x => <button key={x.id} type="button" onClick={() => { jump(x.id); setActive(x.id); }} aria-current={current === x.id ? 'true' : undefined}
+                className={`block w-full rounded-xl px-3 py-2 text-start text-sm font-semibold transition ${current === x.id ? 'bg-fuchsia-500/12 text-fuchsia-700 [.admin-ui:not(.a-light)_&]:text-fuchsia-200' : 'text-a-ink-2 hover:bg-a-hover'}`}>{x.label}</button>)}
+            </nav>
+          </aside>
+        </>}
+        <div role="region" aria-label={t(cur.label)} className="min-w-0 space-y-6">
+          <EmbedCtx.Provider value={true}>
+            {list.map(x => (
+              <section key={x.id} id={`set-${x.id}`} aria-label={x.label} className="scroll-mt-24">
+                {x.group && list.length > 1 && <h3 className="mb-2 font-display text-base font-bold text-a-ink">{x.label}</h3>}
+                {x.hint && <p className="mb-3 max-w-3xl text-sm text-a-muted">{x.hint}</p>}
+                {x.body}
+              </section>
+            ))}
+          </EmbedCtx.Provider>
+        </div>
       </div>
     </div>
   );
 };
+
+/** "Coming with this update": an empty slot another area fills (src/admin/settings/registry.tsx SETTINGS_SECTIONS). */
+const ComingCard = ({ items, phase }: { items: string[]; phase?: number }) => {
+  const t = useT();
+  return (
+    <div className="rounded-2xl border border-dashed border-fuchsia-400/40 bg-fuchsia-500/[0.04] p-5">
+      <p className="flex items-center gap-2 font-bold text-a-ink"><Clock3 size={17} className="text-fuchsia-600" aria-hidden />{phase ? t('Coming in phase {n}', { n: phase }) : t('Coming with this update')}</p>
+      <ul className="mt-2 list-disc space-y-1 ps-5 text-sm text-a-muted">{items.map(x => <li key={x}>{x}</li>)}</ul>
+    </div>
+  );
+};
+

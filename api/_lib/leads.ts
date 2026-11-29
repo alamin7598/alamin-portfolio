@@ -4,6 +4,7 @@ import { HttpError } from './http.js';
 import { loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
 import { queueWhatsApp } from './whatsapp.js';
+import { ownerAlertOn } from './notify.js';
 
 /** People who downloaded the free guide. One small document, updated with ETag checks so no row is ever lost. */
 export type Lead = { id: string; name: string; email: string; whatsapp: string; guide: string; lang: string; createdAt: string; count: number };
@@ -62,7 +63,7 @@ export const addLead = async (l: { name: string; email: string; whatsapp: string
   if (!repeat) {
     queueWhatsApp('owner_new_lead', { values: [l.name, guide, l.whatsapp, l.email] });
     const i = await loadIntegrations().catch(() => null);
-    if (i?.resend?.from) void sendMail(i, i.resend.from.replace(/^.*<|>.*$/g, ''), `New guide download: ${l.name}`,
+    if (i?.resend?.from && await ownerAlertOn('lead', 'email')) void sendMail(i, i.resend.from.replace(/^.*<|>.*$/g, ''), `New guide download: ${l.name}`,
       `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px"><h2>New free-guide download</h2>
 <p><b>${esc(l.name)}</b> &lt;${esc(l.email)}&gt; · WhatsApp ${esc(l.whatsapp)}</p><p>Guide: ${esc(guide)}</p>
 <p><a href="${esc(origin)}/#admin">Open the dashboard</a></p></div>`);

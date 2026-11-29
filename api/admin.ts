@@ -1,5 +1,7 @@
 import { cleanModulesOff } from '../shared/modules.js';
 import { cleanFeaturesOff } from '../shared/features.js';
+import { cleanControlSettings } from '../shared/controls.js';
+import { cleanLegal } from '../shared/legal.js';
 import { deleteLead, listLeads } from './_lib/leads.js';
 import { clientIp, handle, json, readBody, origin, HttpError, type Req, type Res } from './_lib/http.js';
 import { isConfigured, getDoc, getDocForUpdate, putDoc, createDoc, ConflictError } from './_lib/store.js';
@@ -210,6 +212,8 @@ export default handle(async (req: Req, res: Res) => {
       if ('features' in settings) settings.features = { off: cleanFeaturesOff(settings.features?.off) };
       if ('identity' in settings) settings.identity = settings.identity === 'organization' ? 'organization' : 'person';
     }
+    // Settings Control Center: profile names, call menu, notifications, maintenance, AI agents, legal pages (shared/controls.ts)
+    if (settings && typeof settings === 'object') { cleanControlSettings(settings, cur?.data.settings as Record<string, any> | undefined); if ('legal' in settings) settings.legal = cleanLegal(settings.legal); }
     // Dashboard sky (clock, prayer times, weather): location settings checked in api/_lib/sky.ts
     if (settings && typeof settings === 'object' && 'sky' in settings) { const sky = sanitizeSky(settings.sky); if (sky) settings.sky = sky; else delete settings.sky; }
     const clean: SiteDoc = { ...site, settings, seeds, rev: curRev + 1, savedAt: new Date().toISOString(), appointments: sanitizeAppointments(site.appointments) };
