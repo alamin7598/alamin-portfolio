@@ -112,7 +112,7 @@ h1{font-size:clamp(1.9rem,5vw,3rem);margin:.3rem 0 .7rem}h2{font-size:clamp(1.25
 .hero{padding:2.4rem 0 1.2rem}.sub{font-size:1.08rem;color:var(--muted);max-width:46rem;margin:0}
 .bar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:1rem 0 1.4rem}.bar form{display:flex;gap:.5rem;flex:1 1 260px;min-width:0}.chips{display:flex;gap:.4rem;overflow-x:auto;padding-bottom:.2rem;max-width:100%}
 .chip{flex:none;padding:.4rem .85rem;border-radius:999px;border:1px solid var(--line);color:var(--ink2);text-decoration:none;font-size:.88rem;white-space:nowrap}.chip[aria-current]{background:#fff;color:#12042b;border-color:#fff;font-weight:700}
-.grid{display:grid;gap:1.1rem;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));padding-bottom:3rem}
+.grid{display:grid;gap:1.1rem;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));padding-bottom:3rem}@media(max-width:560px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}.prod .in{padding:.7rem}.prod .row{padding:0 .7rem .7rem}.prod .row .btn{width:100%}.price{font-size:1.05rem}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:1.25rem;backdrop-filter:blur(8px)}.card+.card{margin-top:1.2rem}
 .prod{display:flex;flex-direction:column;padding:0;overflow:hidden}.prod .ph{display:block;aspect-ratio:1/1;background:rgba(255,255,255,.04)}.prod .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .prod .in{padding:1rem;display:grid;gap:.4rem;flex:1;align-content:start}.prod h2{font-size:1.05rem;margin:0}.prod h2 a{color:#fff;text-decoration:none}.prod .row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:auto;padding:0 1rem 1rem;flex-wrap:wrap}
@@ -130,7 +130,7 @@ input,select,textarea{width:100%;padding:.7rem .85rem;border-radius:12px;border:
 input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--f);outline-offset:1px}.two{display:grid;gap:.8rem}@media(min-width:640px){.two{grid-template-columns:1fr 1fr}}
 .cgrid{display:grid;gap:1.4rem;grid-template-columns:1fr;padding:1.4rem 0 3rem}@media(min-width:960px){.cgrid{grid-template-columns:minmax(0,1fr) 380px}.side{position:sticky;top:80px;align-self:start}}
 .lines{list-style:none;margin:0;padding:0;display:grid;gap:.7rem}.line{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:.8rem;align-items:center;padding:.7rem;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
-.line img,.line .ph0{width:64px;height:64px;border-radius:12px;object-fit:cover;font-size:1.3rem;background:rgba(255,255,255,.05)}.line .t{min-width:0}.line .t a{color:#fff;text-decoration:none;font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis}.line .t small{color:var(--muted)}
+.line img,.line .ph0{width:64px;height:64px;border-radius:12px;object-fit:cover;font-size:1.3rem;background:rgba(255,255,255,.05)}.line .t{min-width:0}.line .t a{color:#fff;text-decoration:none;font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis}.line .t small{color:var(--muted);display:block}
 .line .end{display:grid;gap:.35rem;justify-items:end}.link{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;font-size:.82rem;padding:0}
 .sum{display:grid;gap:.35rem;margin:.6rem 0}.sum div{display:flex;justify-content:space-between;gap:1rem}.sum .tot{border-top:1px solid var(--line);padding-top:.5rem;margin-top:.3rem;font-weight:700;color:#fff;font-size:1.1rem}
 .opts{display:grid;gap:.5rem}.opt{display:flex;gap:.6rem;align-items:flex-start;padding:.7rem .85rem;border-radius:14px;border:1px solid var(--line);cursor:pointer;color:var(--ink2)}.opt input{width:auto;margin-top:.3rem}.opt:has(input:checked){border-color:var(--f);background:rgba(217,70,239,.08)}
@@ -301,7 +301,7 @@ function api(action,body){return fetch('/api/blog?action='+action,{method:'POST'
 function load(){var c=C.read();if(!c.length){Q=null;draw();return}var fm=document.getElementById('checkout');if(fm){promo=(fm.promo&&fm.promo.value||'').trim();area=fm.areaId?fm.areaId.value:''}
 api('shop_quote',{lines:c,lang:D.lang,promo:promo,areaId:area}).then(function(q){Q=q;var keep=q.lines.map(function(x){return{id:x.itemId,qty:x.qty}});if(JSON.stringify(keep)!==JSON.stringify(c))C.write(keep);draw()}).catch(function(){L.textContent=U.fail})}
 function row(k,v,cls){return el('div',{cls:cls||''},[el('span',{text:k}),el('span',{text:v,dir:'ltr'})])}
-function draw(){L.textContent='';S.textContent='';var fm=document.getElementById('checkout');
+function draw(){var fm=document.getElementById('checkout');L.textContent='';S.textContent='';
 if(!Q||!Q.lines.length){L.appendChild(el('div',{cls:'card'},[el('p',{text:U.empty}),el('a',{cls:'btn',href:D.shopPath,text:U.keepShopping})]));S.parentNode.hidden=true;if(fm)fm.remove();return}S.parentNode.hidden=false;
 if(Q.problems.length)L.appendChild(el('p',{cls:'msg warn',role:'status',text:U.changed}));
 var ul=el('ul',{cls:'lines'});Q.lines.forEach(function(x){var img=x.image?el('img',{src:x.image,alt:'',width:'64',height:'64'}):el('span',{cls:'ph0',text:(x.name[0]||'•').toUpperCase()});
@@ -344,7 +344,7 @@ ${x.delivery ? `<div><span>${esc(u.delivery)} · ${esc(tx(x.delivery.name, l))}$
   const payBox = waiting ? (x.payment.txId
     ? `<div class="card"><p class="msg ok" style="margin:0">${esc(u.sentWait)}</p><p class="muted">${esc(x.payment.method)} · <span dir="ltr">${esc(x.payment.txId)}</span></p></div>`
     : `<section class="card" aria-labelledby="pay-h"><h2 id="pay-h">${esc(u.payTitle)}</h2>
-<p>${esc(fill(u.payNote, { amount: total }))} <b dir="ltr">${esc(total)}</b> ${copyBtn(String(x.total / 100))}</p>
+<p>${esc(fill(u.payNote, { amount: '@@AMOUNT@@' })).replace('@@AMOUNT@@', `<b dir="ltr">${esc(total)}</b>`)} ${copyBtn(String(x.total / 100))}</p>
 <p class="muted">${esc(u.orNumber)}: <b dir="ltr">${esc(x.number)}</b> ${copyBtn(x.number)} · ${esc(u.reference)}</p>
 ${x.expiresAt ? `<p class="msg warn">${esc(u.payUntil)} ${esc(when(x.expiresAt, l, o.tz))}</p>` : ''}
 ${pay.note ? `<p class="muted">${esc(pay.note)}</p>` : ''}
