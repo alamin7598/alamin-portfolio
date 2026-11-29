@@ -4,9 +4,9 @@ import {
   Contact, CreditCard, Files, FileText, FolderGit2, GraduationCap, HandCoins, Hammer, Inbox, Layers, LayoutDashboard, LayoutTemplate, Magnet,
   Megaphone, MessageSquareQuote, Newspaper, Package, PlayCircle, Presentation, Receipt, ReceiptText, RotateCcw, Route, Settings2, ShieldCheck,
   ShoppingBag, Sparkles, Star, Tag, UserRound, UsersRound, Wallet, Banknote, Library, Mic, CalendarRange, MessagesSquare, HeartHandshake,
-  HandHeart, Handshake, FileBarChart, MonitorPlay, Mail, MessageCircle, KeyRound, type LucideIcon,
+  HandHeart, Handshake, FileBarChart, MonitorPlay, Mail, MessageCircle, KeyRound, ListChecks, type LucideIcon,
 } from 'lucide-react';
-import { identityOf, pageOn, type FeatureSettings } from '../../../shared/features';
+import { featureOn, identityOf, pageOn, type FeatureSettings } from '../../../shared/features';
 
 /**
  * The dashboard menu, grouped by business (docs/ROADMAP.md, option B):
@@ -31,7 +31,7 @@ export type PageId =
   | 'catalog' | 'orders' | 'courses'
   | 'payments' | 'reports'
   | 'blog' | 'media' | 'pages' | 'landing' | 'promos' | 'newsletter' | 'chats'
-  | 'team' | 'assignments' | 'payouts' | 'users'
+  | 'team' | 'assignments' | 'payouts' | 'users' | 'my-work'
   | 'settings' | 'account' | 'search' | 'whats-new';
 
 export type NavItem = { id: PageId; label: string; icon: React.ReactNode };
@@ -123,6 +123,8 @@ export const NAV_GROUPS: NavGroup[] = [
     i('assignments', t('Assignments'), ClipboardList),
     i('payouts', t('Pay & Payouts'), HandCoins),
     i('users', t('Users & Roles'), KeyRound),
+    // A staff login linked to a team member: their own tasks (shown only to such logins, shared/users.ts pageAllowed)
+    i('my-work', t('My work'), ListChecks),
   ] },
   { id: 'settings', label: t('Settings'), Icon: Settings2, collapsible: false, items: [i('settings', t('Settings'), Settings2)] },
 ];
@@ -153,7 +155,7 @@ export const resolvePage = (id: string, s: FeatureSettings): string => {
 };
 
 /** Is this menu item shown? */
-export const itemOn = (s: FeatureSettings, id: string) => pageOn(s, id);
+export const itemOn = (s: FeatureSettings, id: string) => (id === 'my-work' ? featureOn(s, 'team.logins') : pageOn(s, id));
 
 /** The menu with switched-off items and empty groups left out. */
 export const visibleGroups = (s: FeatureSettings): NavGroup[] =>
