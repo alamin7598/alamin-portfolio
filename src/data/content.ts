@@ -3,6 +3,7 @@ import {
   School, Server, ShieldCheck, Sparkles, Star, Terminal, Zap, type LucideIcon
 } from 'lucide-react';
 
+import type { Area } from '../../shared/areas';
 export type Bi<T = string> = { en: T; bn: T; ar?: T };
 
 export const iconMap = {
@@ -77,9 +78,10 @@ export type TeachingData = { settings: TeachingSettings; courses: TeachingCourse
 
 /** Admin-defined group for videos or photos. Order in the array = order on the site. */
 export type MediaCategory = { id: string; name: Bi };
-export type MediaItem = { id: string; category: string; title: Bi; desc: Bi; url: string; duration: string };
+/** `area`: the business it belongs to (shared/areas.ts; missing = general). */
+export type MediaItem = { id: string; category: string; title: Bi; desc: Bi; url: string; duration: string; area?: Area };
 /** `src` is a URL served by /api/gallery (uploaded from the dashboard) or any https image link. */
-export type PhotoItem = { id: string; category: string; title: Bi; src: string };
+export type PhotoItem = { id: string; category: string; title: Bi; src: string; area?: Area };
 
 /** Header mark, profile photo framing and the phone bottom bar — edited under Dashboard › Branding. */
 export type BrandMark = 'photo' | 'logo' | 'initials';
@@ -102,7 +104,7 @@ export type Branding = {
   status: boolean;
   showName: boolean;
 };
-export const MOBILE_NAV_KEYS = ['home', 'classes', 'book', 'blog', 'contact', 'services', 'projects', 'media', 'reviews', 'profile', 'whatsapp'] as const;
+export const MOBILE_NAV_KEYS = ['home', 'classes', 'book', 'blog', 'contact', 'services', 'projects', 'media', 'reviews', 'profile', 'whatsapp', 'call'] as const;
 export type MobileNavKey = typeof MOBILE_NAV_KEYS[number];
 /** Bottom bar on phones. The middle item is drawn as a raised, highlighted button. */
 export type MobileNav = { enabled: boolean; items: MobileNavKey[]; /** Floating "Book" button on larger screens. */ desktopButton?: boolean };

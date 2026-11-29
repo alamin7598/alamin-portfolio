@@ -80,22 +80,42 @@ export const verifyToken = async <T = Record<string, any>>(token: string): Promi
 
 const secure = () => (process.env.INSECURE_COOKIES ? '' : '; Secure');
 
+/**
+ * The admin session cookie lives on /api only. A second cookie (VIEW_COOKIE, the whole site) lets the signed-in owner
+ * see the public pages while maintenance mode is on (api/_lib/maintenance.ts); it carries `use: 'view'`, is checked
+ * like the session (signature, expiry, password epoch) and can never be used as the session itself.
+ */
+export const VIEW_COOKIE = 'pf_view';
 export const startSession = async (res: Res, epoch: number) => {
-  const token = await signToken({ v: 1, epoch, exp: Math.floor(Date.now() / 1000) + TTL });
-  res.setHeader('Set-Cookie', `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${TTL}${secure()}`);
+  const exp = Math.floor(Date.now() / 1000) + TTL;
+  const token = await signToken({ v: 1, epoch, exp });
+  const view = await signToken({ v: 1, epoch, exp, use: 'view' });
+  res.setHeader('Set-Cookie', [
+    `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${TTL}${secure()}`,
+    `${VIEW_COOKIE}=${view}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${TTL}${secure()}`,
+  ]);
 };
 export const endSession = (res: Res) => {
-  res.setHeader('Set-Cookie', `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0${secure()}`);
+  res.setHeader('Set-Cookie', [
+    `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0${secure()}`,
+    `${VIEW_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure()}`,
+  ]);
 };
 
-export const isAdmin = async (req: Req): Promise<boolean> => {
-  const t = getCookie(req, COOKIE);
+/** A token from `cookie` that is signed, unexpired, of this kind (`use`) and from the current password epoch. */
+const validToken = async (req: Req, cookie: string, use?: string): Promise<boolean> => {
+  const t = getCookie(req, cookie);
   if (!t) return false;
-  const p = await verifyToken<{ epoch: number }>(t);
-  if (!p) return false;
+  const p = await verifyToken<{ epoch: number; use?: string }>(t);
+  if (!p || p.use !== use) return false;
   const auth = await loadAuth();
   return !!auth && auth.epoch === p.epoch;
 };
+
+export const isAdmin = (req: Req): Promise<boolean> => validToken(req, COOKIE);
+
+/** The signed-in owner looking at the website (the session cookie on /api, or the view cookie on the pages). */
+export const isAdminViewer = async (req: Req): Promise<boolean> => (await validToken(req, VIEW_COOKIE, 'view')) || isAdmin(req);
 
 /** Throws 401 unless the caller holds a valid admin session. Mutations also need the custom header (CSRF guard). */
 export const requireAdmin = async (req: Req) => {
@@ -108,7 +128,10 @@ const WINDOW = 15 * 60 * 1000;
 const MAX_FAILS = 6; // per IP address in WINDOW
 const MAX_GLOBAL = 30; // from all addresses together in WINDOW (slows a spread-out attack without locking the owner out at once)
 type Attempt = { t: number; ip: string };
-type RateDoc = { fails: (number | Attempt)[] };
+/** `trusted`: addresses that signed in correctly in the last 30 days (newest 5). */
+type RateDoc = { fails: (number | Attempt)[]; trusted?: Attempt[] };
+const TRUST_MS = 30 * 24 * 3600 * 1000;
+const trustedOf = (doc: RateDoc | undefined, now: number) => (doc?.trusted || []).filter(x => x && x.ip && now - x.t < TRUST_MS);
 const recentOf = (doc: RateDoc | undefined, now: number): Attempt[] =>
   (doc?.fails || []).map(f => (typeof f === 'number' ? { t: f, ip: '' } : f)).filter(f => f && now - f.t < WINDOW);
 
@@ -123,12 +146,15 @@ export const assertNotLocked = async (ip = '') => {
     const now = Date.now();
     const recent = recentOf(cur?.data, now);
     const mine = recent.filter(f => f.ip === ip);
-    const over = mine.length >= MAX_FAILS ? mine : recent.length >= MAX_GLOBAL ? recent : null;
+    // The overall limit slows a spread-out attack, but must not lock the owner out: an address that signed in
+    // correctly recently is held only to its own limit.
+    const known = !!ip && trustedOf(cur?.data, now).some(x => x.ip === ip);
+    const over = mine.length >= MAX_FAILS ? mine : recent.length >= MAX_GLOBAL && !known ? recent : null;
     if (over) {
       const wait = Math.ceil((WINDOW - (now - over[0].t)) / 60000);
       throw new HttpError(429, `Too many attempts. Try again in ${wait} minute(s).`, 'locked');
     }
-    const next: RateDoc = { fails: [...recent, { t: now, ip }] };
+    const next: RateDoc = { fails: [...recent, { t: now, ip }], trusted: trustedOf(cur?.data, now) };
     try {
       if (cur) await putDoc(RATE, next, { ifMatch: cur.etag }); else await createDoc(RATE, next);
       return;
@@ -141,12 +167,16 @@ export const assertNotLocked = async (ip = '') => {
 };
 /** A wrong password or key: the attempt is already counted; just slow the caller down. */
 export const recordFail = async () => { await new Promise(r => setTimeout(r, 500)); };
-/** A correct password: forget this address's attempts (others' stay counted). */
+/** A correct password: forget this address's attempts (others' stay counted) and remember it as the owner's. */
 export const clearFails = async (ip = '') => {
   for (let i = 0; i < 10; i++) {
     const cur = await getDocForUpdate<RateDoc>(RATE);
-    if (!cur) return;
-    const fails = recentOf(cur.data, Date.now()).filter(f => f.ip !== ip);
-    try { await putDoc(RATE, { fails }, { ifMatch: cur.etag }); return; } catch (e) { if (!(e instanceof ConflictError)) throw e; }
+    const now = Date.now();
+    const fails = recentOf(cur?.data, now).filter(f => f.ip !== ip);
+    const trusted = ip ? [{ t: now, ip }, ...trustedOf(cur?.data, now).filter(x => x.ip !== ip)].slice(0, 5) : trustedOf(cur?.data, now);
+    try {
+      if (cur) await putDoc(RATE, { fails, trusted }, { ifMatch: cur.etag }); else await createDoc(RATE, { fails, trusted });
+      return;
+    } catch (e) { if (!(e instanceof ConflictError)) throw e; }
   }
 };

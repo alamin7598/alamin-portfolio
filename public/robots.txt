@@ -1,6 +1,0 @@
-# Content signals (https://contentsignals.org): search and AI answers may use this site; AI model training may not.
-User-agent: *
-Content-Signal: search=yes, ai-input=yes, ai-train=no
-Allow: /
-
-Sitemap: https://portfolio.alamin.us/sitemap.xml

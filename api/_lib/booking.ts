@@ -4,10 +4,15 @@ import { HttpError } from './http.js';
 import { loadIntegrations } from './integrations.js';
 import { createMeeting, deleteMeeting, inviteGuest } from './meet.js';
 import { confirmationHtml, ownerHtml, paymentPendingHtml, sendMail } from './mail.js';
+import { bookingValues, queueWhatsApp } from './whatsapp.js';
+import { ownerAlertOn } from './notify.js';
 import { icsDate, ownerDateOf, slotsForDate, zonedToUtc, type Range } from './schedule.js';
 import { safeEqual } from './auth.js';
-import { addFromTrial } from './students.js';
-import { LEGACY_PLAN_TYPE_IDS, defaultAppointmentSettings, isPaidType, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
+import { moduleOn } from '../../shared/modules.js';
+import { categoryOn } from '../../shared/siteLook.js';
+import { enquiryFromTrial } from './tutoring/enquiries.js';
+import { releasePromo, takePromoForBooking } from './promo.js';
+import { LEGACY_PLAN_TYPE_IDS, bookingMethod, defaultAppointmentSettings, isPaidType, typeCategory, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
 
 export type SiteDoc = {
   version: 1; settings?: any; projects?: any[]; testimonials?: any[]; categories?: any[]; content?: any; appointments?: AppointmentSettings;
@@ -88,11 +93,25 @@ const reserve = async (r: Range) => {
     try {
       if (cur) await putDoc(lockPath(day), doc, { ifMatch: cur.etag });
       else await createDoc(lockPath(day), doc);
-      return;
     } catch (e) {
       if (e instanceof ConflictError) { await new Promise(res => setTimeout(res, 40 + Math.random() * 120)); continue; }
       throw e;
     }
+    // The neighbouring days were read without a lock: a booking across midnight UTC, stored in the other day, could have
+    // been written at the same moment. Check again now that ours is stored; whoever sees the other one gives way
+    // (at worst both give way and the guest picks again — never two bookings for one time).
+    let clash = false;
+    try {
+      const [b2, a2] = await Promise.all([getDocForUpdate<LockDoc>(lockPath(prev)), getDocForUpdate<LockDoc>(lockPath(next))]); // fresh reads, not cached
+      clash = [...(b2?.data.ranges || []), ...(a2?.data.ranges || [])].filter(live).some(x => x.id !== r.id && r.start < x.end && r.end > x.start);
+    } catch (e) {
+      // The check could not be made: give the slot back (a free session's hold never expires), then report the error.
+      await release(r.id, r.start).catch(() => {});
+      throw e;
+    }
+    if (!clash) return;
+    await release(r.id, r.start);
+    throw new HttpError(409, 'That time was just taken. Please pick another slot.', 'slot_taken');
   }
   throw new HttpError(409, 'Busy right now, please try again.', 'busy');
 };
@@ -135,7 +154,7 @@ export const toPublic = (b: Booking, s?: AppointmentSettings): PublicBooking => 
   meeting: { provider: b.meeting.provider, joinUrl: b.status === 'confirmed' ? b.meeting.joinUrl : '' },
   ...(b.payment ? { payment: {
     amount: b.payment.amount, method: b.payment.method, txId: b.payment.txId, submittedAt: b.payment.submittedAt, expiresAt: b.payment.expiresAt,
-    methods: (s?.payment.methods || []).filter(m => m.account.trim()), note: s?.payment.note || { en: '', bn: '' },
+    methods: (s?.payment.methods || []).filter(bookingMethod), note: s?.payment.note || { en: '', bn: '' },
   } } : {}),
 });
 
@@ -181,9 +200,14 @@ export const listBookings = async (): Promise<Booking[]> => {
 /* ---------- create / cancel ---------- */
 export const createBooking = async (input: any, origin: string): Promise<Booking> => {
   const s = await loadSettings();
-  if (!s.enabled) throw new HttpError(403, 'Bookings are closed right now.', 'closed');
+  // Closed in Settings → Bookings, or the Bookings module switched off in Settings → Profile & business
+  const siteSettings = (await loadSiteDoc().catch(() => null))?.data.settings;
+  if (!s.enabled || !moduleOn(siteSettings, 'bookings')) throw new HttpError(403, 'Bookings are closed right now.', 'closed');
   const type = s.types.find(t => t.id === input?.typeId && t.active);
   if (!type) throw new HttpError(400, 'Unknown appointment type', 'bad_type');
+  // Class bookings and service bookings switch off on their own (Modules Store): the same rule api/site.ts uses to
+  // leave those types out of the booking form, checked here before a slot is reserved or a meeting is made.
+  if (!categoryOn(siteSettings, typeCategory(type))) throw new HttpError(403, 'Bookings are closed right now.', 'closed');
 
   const start = Date.parse(String(input?.start || ''));
   if (!Number.isFinite(start)) throw new HttpError(400, 'Invalid start time', 'bad_start');
@@ -203,36 +227,53 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
 
   const id = 'bk_' + randomBytes(6).toString('hex');
   const end = start + type.duration * 60_000;
-  const paid = isPaidType(type) && s.payment.enabled;
+  // A promo code (typed, or from a landing page link) on a session with a price: checked and one use taken here,
+  // on the server. A code on a free session is ignored, so a link that adds one never blocks a free booking.
+  const promoCode = clean(input?.promo, 40);
+  const promo = promoCode && type.price > 0 ? await takePromoForBooking(promoCode, type.id, Math.round(type.price) * 100) : null;
+  const price = Math.max(0, Math.round(type.price) - (promo ? promo.off / 100 : 0));
+  const paid = isPaidType(type) && s.payment.enabled && !(promo && price === 0);
   const holdUntil = paid ? Math.min(start, Date.now() + Math.max(1, s.payment.holdHours) * 3600_000) : undefined;
-  await reserve({ id, start, end: end + s.bufferMinutes * 60_000, ...(holdUntil ? { exp: holdUntil } : {}) });
+  try { await reserve({ id, start, end: end + s.bufferMinutes * 60_000, ...(holdUntil ? { exp: holdUntil } : {}) }); }
+  catch (e) { if (promo) await releasePromo(promo.code, promo.off).catch(() => {}); throw e; }
 
+  let made: Booking['meeting'] | null = null;
   try {
     const integrations = await loadIntegrations();
     const booking: Booking = {
-      id, token: newToken(id), status: paid ? 'pending_payment' : 'confirmed', typeId: type.id, typeTitle: type.title,
+      id, token: newToken(id), status: paid ? 'pending_payment' : 'confirmed', typeId: type.id, typeTitle: type.title, category: typeCategory(type),
       start: new Date(start).toISOString(), end: new Date(end).toISOString(), timezone: tz,
       name, email, phone, notes, adminNotes: '',
       ...(type.trial && clean(input?.plan, 60) ? { plan: clean(input.plan, 60) } : {}),
       meeting: { provider: type.provider, joinUrl: '', hostUrl: '', externalId: '', fallback: false, error: '' },
       createdAt: new Date().toISOString(), cancelledAt: '', cancelledBy: '',
       ...(paid ? { payment: {
-        amount: type.priceText?.en || (type.price ? `৳${type.price}` : ''), method: '', txId: '', sender: '', submittedAt: '', verifiedAt: '',
+        amount: promo ? `৳${price}` : type.priceText?.en || (type.price ? `৳${type.price}` : ''), method: '', txId: '', sender: '', submittedAt: '', verifiedAt: '',
         expiresAt: new Date(holdUntil!).toISOString(),
+        ...(type.price > 0 ? { price } : {}),
       } } : {}),
+      ...(promo ? { promo: { code: promo.code, off: promo.off / 100, price: Math.round(type.price) } } : {}),
     };
-    booking.meeting = await createMeeting(type, booking, integrations);
+    booking.meeting = made = await createMeeting(type, booking, integrations);
     await createDoc(`bookings/${id}.json`, booking);
-    if (type.trial) await addFromTrial(booking).catch(e => console.error('student list update failed:', e?.message));
+    made = null; // saved: the meeting now belongs to the booking
+    // A trial class makes the guest an enquiry (Tutoring → Enquiries; with Enquiries off they join Students as before)
+    if (type.trial) await enquiryFromTrial(booking).catch(e => console.error('enquiry update failed:', e?.message));
 
     // Best-effort emails (only when Resend is configured; Google Meet also emails via Calendar invites).
     const manageUrl = `${origin}/#booking/${booking.token}`;
     if (paid) void sendMail(integrations, booking.email, `Complete your payment — ${type.title.en}`, paymentPendingHtml(booking, manageUrl, s));
     else void sendMail(integrations, booking.email, `Appointment confirmed — ${type.title.en}`, confirmationHtml(booking, manageUrl));
-    if (integrations.resend?.from) void sendMail(integrations, integrations.resend.from.replace(/^.*<|>.*$/g, ''), `New appointment: ${booking.name}`, ownerHtml(booking, s.timezone, `${origin}/#admin`));
+    if (integrations.resend?.from && await ownerAlertOn('booking', 'email')) void sendMail(integrations, integrations.resend.from.replace(/^.*<|>.*$/g, ''), `New appointment: ${booking.name}`, ownerHtml(booking, s.timezone, `${origin}/#admin`));
+    // WhatsApp (Settings → Integrations → WhatsApp; nothing happens while it is off)
+    if (!paid) queueWhatsApp('booking_confirmed', { to: booking.phone, values: bookingValues(booking, origin) });
+    queueWhatsApp('owner_new_booking', { values: bookingValues(booking, origin, true) });
     return booking;
   } catch (e) {
     await release(id, start).catch(() => {});
+    if (promo) await releasePromo(promo.code, promo.off).catch(() => {});
+    // The booking was not saved: remove the calendar event / Zoom meeting made for it, so none is left behind.
+    if (made?.externalId) await deleteMeeting(made, await loadIntegrations()).catch(() => {});
     throw e;
   }
 };
@@ -259,7 +300,7 @@ const mustAwaitPayment = (b: Booking) => { if (b.status !== 'pending_payment' ||
 export const submitPayment = async (b: Booking, input: any, origin: string): Promise<Booking> => {
   mustAwaitPayment(b);
   const s = await loadSettings();
-  const method = s.payment.methods.find(m => m.id === input?.method && m.account.trim());
+  const method = s.payment.methods.find(m => m.id === input?.method && bookingMethod(m));
   const txId = clean(input?.txId, 40);
   if (!method) throw new HttpError(400, 'Choose how you paid.', 'bad_method');
   if (txId.length < 4) throw new HttpError(400, 'Enter the transaction ID from your payment message.', 'bad_tx');
@@ -269,7 +310,8 @@ export const submitPayment = async (b: Booking, input: any, origin: string): Pro
   });
   await setHold(b.id, Date.parse(b.start), Date.parse(b.end)); // keep the slot until the session while you verify
   const integrations = await loadIntegrations();
-  if (integrations.resend?.from) void sendMail(integrations, integrations.resend.from.replace(/^.*<|>.*$/g, ''), `Payment submitted: ${b.name} (${method.label} ${txId})`, ownerHtml(updated, s.timezone, `${origin}/#admin`));
+  if (integrations.resend?.from && await ownerAlertOn('payment', 'email')) void sendMail(integrations, integrations.resend.from.replace(/^.*<|>.*$/g, ''), `Payment submitted: ${b.name} (${method.label} ${txId})`, ownerHtml(updated, s.timezone, `${origin}/#admin`));
+  queueWhatsApp('owner_payment', { values: [b.name, b.payment?.amount || '', `${method.label} · ${txId}`, b.typeTitle.en] });
   return updated;
 };
 
@@ -280,11 +322,14 @@ export const verifyPayment = async (b: Booking, origin: string): Promise<Booking
   const integrations = await loadIntegrations();
   await inviteGuest(updated, integrations); // Google Meet: the guest gets the calendar invite (with the link) only now
   void sendMail(integrations, b.email, `Payment received — your meeting link for ${b.typeTitle.en}`, confirmationHtml(updated, `${origin}/#booking/${b.token}`));
+  queueWhatsApp('booking_confirmed', { to: updated.phone, values: bookingValues(updated, origin) });
   return updated;
 };
 
-export const cancelBooking = async (b: Booking, by: 'attendee' | 'admin') => {
+export const cancelBooking = async (b: Booking, by: 'attendee' | 'admin', origin = '') => {
   if (b.status === 'cancelled') return b;
+  // A guest can cancel until the session starts; afterwards only the owner can (e.g. to tidy up a no-show).
+  if (by === 'attendee' && Date.parse(b.start) <= Date.now()) throw new HttpError(409, 'This session has already started, so it cannot be cancelled here. Please contact us.', 'started');
   let changed = false;
   const updated = await mutateBooking(b.id, cur => {
     changed = cur.status !== 'cancelled';
@@ -292,18 +337,47 @@ export const cancelBooking = async (b: Booking, by: 'attendee' | 'admin') => {
   });
   if (!changed) return updated;
   await release(b.id, Date.parse(b.start));
-  await deleteMeeting(b.meeting, await loadIntegrations());
+  const integrations = await loadIntegrations();
+  await deleteMeeting(b.meeting, integrations);
+  // The owner hears about a guest's cancellation (with a reminder to refund when money was paid).
+  if (by === 'attendee' && integrations.resend?.from && await ownerAlertOn('booking', 'email')) {
+    const s = await loadSettings();
+    void sendMail(integrations, integrations.resend.from.replace(/^.*<|>.*$/g, ''), `Cancelled: ${b.name} — ${b.typeTitle.en}`, ownerHtml(updated, s.timezone, `${origin}/#admin`));
+  }
   return updated;
+};
+
+/** One booking by id, for the dashboard (reads only that booking). */
+export const loadBookingById = async (id: unknown): Promise<Booking> => {
+  if (typeof id !== 'string' || !/^bk_[a-z0-9]{8,20}$/.test(id)) throw new HttpError(404, 'Booking not found', 'not_found');
+  const doc = await getDoc<Booking>(`bookings/${id}.json`);
+  if (!doc) throw new HttpError(404, 'Booking not found', 'not_found');
+  return effective(doc.data);
 };
 
 export const saveBooking = (b: Booking) => mutateBooking(b.id, cur => ({ ...cur, adminNotes: b.adminNotes }));
 
 export const icsFor = (b: Booking) => {
-  const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
-  return [
+  // RFC 5545 text: backslash, semicolon and comma are escaped, new lines become \n.
+  const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  return foldIcs([
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Al Amin//Portfolio Appointments//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'BEGIN:VEVENT', `UID:${b.id}@portfolio`, `DTSTAMP:${icsDate(Date.now())}`, `DTSTART:${icsDate(Date.parse(b.start))}`, `DTEND:${icsDate(Date.parse(b.end))}`,
     `SUMMARY:${esc(`${b.typeTitle.en} with Al Amin`)}`, `DESCRIPTION:${esc(`Join: ${b.meeting.joinUrl}`)}`, `LOCATION:${esc(b.meeting.joinUrl)}`, `URL:${b.meeting.joinUrl}`,
     b.status === 'cancelled' ? 'STATUS:CANCELLED' : 'STATUS:CONFIRMED', 'END:VEVENT', 'END:VCALENDAR',
-  ].join('\r\n');
+  ]).join('\r\n');
 };
+
+/** RFC 5545 line folding: lines longer than 75 octets continue on the next line after a space (never inside a character). */
+export const foldIcs = (lines: string[]) => lines.map(line => {
+  const out: string[] = [];
+  let cur = '';
+  let size = 0;
+  for (const ch of line) {
+    const n = Buffer.byteLength(ch);
+    if (size + n > (out.length ? 74 : 75)) { out.push(cur); cur = ''; size = 0; }
+    cur += ch; size += n;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
+});

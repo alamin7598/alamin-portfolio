@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, Loader2, Receipt, SearchCheck, ShieldCheck, XCircle } from 'lucide-react';
-import { computeTotals, currencyOf, docLang, money, packageTotals, type BillingConfig, type BillingDoc, type DocLang, type Payment } from '../../shared/billing';
+import { repricePromoLines } from '../../shared/promo';
+import { computeTotals, currencyOf, money, primaryLang, printOf, packageTotals, type BillingConfig, type BillingDoc, type DocLang, type Payment } from '../../shared/billing';
 import { DocumentA4 } from './DocumentA4';
 import { usePrint } from './print';
 import './document.css';
@@ -71,7 +72,9 @@ const AcceptPanel = ({ doc, cfg, docKey, lang, onDone }: { doc: BillingDoc; cfg:
   const [err, setErr] = useState('');
   const cur = currencyOf(doc.currency, cfg.currencies);
   const bn = lang === 'bn';
-  const total = computeTotals({ ...doc, chosenPackage: pkgId || undefined, addons }, cfg.currencies).total;
+  const picked = { ...doc, chosenPackage: pkgId || undefined, addons };
+  // A promo discount follows the package and add-ons picked here, the same way the server works it out on accept
+  const total = computeTotals({ ...picked, lines: repricePromoLines(picked, cfg.currencies) }, cfg.currencies).total;
   const tx = (k: keyof typeof P) => P[k][lang];
   const title = (l: { title: string; titleAlt?: string }) => (lang !== 'en' && l.titleAlt) || l.title;
   const submit = async (e: React.FormEvent) => {
@@ -150,7 +153,7 @@ export const PublicDoc = ({ docKey }: { docKey: string }) => {
   const verify = `${window.location.host}/verify`;
   const cur = currencyOf(doc.currency, cfg.currencies);
   const t = computeTotals(doc, cfg.currencies);
-  const lang = docLang(doc.alt);
+  const lang = primaryLang(printOf(doc));
   const tx = (k: keyof typeof P) => P[k][lang];
   const today = new Date().toISOString().slice(0, 10);
   const canAccept = doc.kind === 'quotation' && doc.status === 'sent' && !receipt;

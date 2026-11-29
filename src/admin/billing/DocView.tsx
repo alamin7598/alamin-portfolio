@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Ban, BellRing, Check, Copy, CopyPlus, FileText, Link2, Loader2, Mail, MessageCircle, Pencil, Printer, Receipt, Trash2, X } from 'lucide-react';
-import { activePackage, computeTotals, docLang, money, stagePlan, waNumber, type BillingConfig, type BillingDoc, type Payment } from '../../../shared/billing';
+import { activePackage, computeTotals, dueNowAmount, money, primaryLang, printOf, stagePlan, waNumber, type BillingConfig, type BillingDoc, type Payment } from '../../../shared/billing';
 import { DocumentA4 } from '../../billing/DocumentA4';
 import { usePrint } from '../../billing/print';
 import { FitA4 } from '../../billing/PublicDoc';
 import { useT } from '../i18n';
 import { Card, Field, Pill, Toggle, btnGhost, btnPrimary, input } from '../ui';
 import { MoneyInput, STATUS_LABEL, billingApi, curOf, fmtDate, isOverdue, publicLink, today, type Flash } from './shared';
+import { QuotationJobButton } from '../services/links';
 
 export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
   doc: BillingDoc; cfg: BillingConfig; onBack: () => void; onEdit: (d: BillingDoc) => void; onOpen: (d: BillingDoc) => void; flash: Flash;
@@ -39,9 +40,12 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
   const WaBtn = ({ text, className, children, label }: { text: string; className: string; children: React.ReactNode; label?: string }) => phone
     ? <a className={className} href={wa(text)} target="_blank" rel="noopener" aria-label={label}>{children}</a>
     : <button type="button" className={`${className} cursor-not-allowed opacity-50`} disabled title={noPhone} aria-label={label ? `${label} — ${noPhone}` : noPhone}>{children}</button>;
-  const lang = docLang(d.alt);
+  const lang = primaryLang(printOf(d)); // messages go in the document's main language (English for bilingual ones)
   const m = (x: number) => money(x, cur, { bn: lang === 'bn' });
-  const plan = stagePlan(d.schedule, tot.total, d.kind === 'invoice' ? tot.paid : 0);
+  const now = d.kind === 'invoice' ? dueNowAmount(d, tot) : 0;
+  const steps = stagePlan(d.schedule, tot.total, d.kind === 'invoice' ? tot.paid : 0);
+  // "Due now" in messages: the advance or the next plan step (shared/billing.ts dueNowAmount)
+  const plan = { ...steps, next: now > 0 && now < tot.balance ? { remaining: now } : null };
   const pkg = activePackage(d);
   const proj = d.project?.title || '';
   /** The message to the client, written in the document's language only. */
@@ -62,8 +66,8 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
     const r = await billingApi<{ result: string }>('email_doc', { id: d.id });
     const why: Record<string, string> = {
       no_email: t('This client has no email address. Add one under Clients.'),
-      not_set_up: t('Email is not set up yet (Dashboard → Meet / Zoom / Email → Resend). The Email app button below still works.'),
-      failed: t('The email service refused it. Check the Resend key and sender on the Meet / Zoom / Email page.'),
+      not_set_up: t('Email is not set up yet (Settings → Integrations → Resend). The Email app button below still works.'),
+      failed: t('The email service refused it. Check the Resend key and sender in Settings → Integrations.'),
       draft: t('Issue it first.'),
     };
     if (r.result !== 'sent') throw new Error(why[r.result] || t('Not sent.'));
@@ -95,7 +99,7 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
   };
   const emailOne = (p: Payment) => act('mail', async () => {
     const r = await billingApi<{ emailed: boolean }>('email_receipt', { id: d.id, paymentId: p.id });
-    if (!r.emailed) throw new Error(t('Not sent: the email service (Meet / Zoom / Email page) is not set up, or the client has no email.'));
+    if (!r.emailed) throw new Error(t('Not sent: the email service (Settings → Integrations) is not set up, or the client has no email.'));
   }, t('Receipt {number} emailed to {email}.', { number: p.number, email: d.client.email || '' }));
 
   return (
@@ -144,6 +148,8 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
                   {d.acceptance.note && <div className="mt-1 text-xs italic">“{d.acceptance.note}”</div>}
                 </div>
               )}
+              {/* Services → Active jobs: an accepted quotation becomes a job in one click */}
+              {(d.status === 'accepted' || d.status === 'converted') && <div className="mb-3"><QuotationJobButton quotationId={d.id} flash={flash} /></div>}
               {d.status === 'converted' ? <p className="text-sm text-emerald-300">{t('Turned into an invoice.')}</p> : (
                 <div className="flex flex-wrap gap-2">
                   <button className={btnPrimary} disabled={!!busy} onClick={() => act('convert', async () => { const inv = await call('convert', { id: d.id }); onOpen(inv); }, t('Draft invoice created from the quotation.'))}><FileText size={14} />{t('Accepted → make invoice')}</button>
@@ -158,7 +164,7 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
             <Card title={t('Payments & receipts')} hint={t('Paid {paid} of {total}.', { paid: money(tot.paid, cur), total: money(tot.total, cur) })}>
               {sent && (() => { const p = d.payments.find(x => x.id === sent.paymentId); return p ? (
                 <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
-                  <b>{p.number}</b> {t('saved.')} {sent.emailed ? t('Emailed to {email} ✓', { email: d.client.email || '' }) : d.client.email ? t('Not emailed (set up email under Meet / Zoom / Email).') : t('No email on file for this client.')}
+                  <b>{p.number}</b> {t('saved.')} {sent.emailed ? t('Emailed to {email} ✓', { email: d.client.email || '' }) : d.client.email ? t('Not emailed (set up email in Settings → Integrations).') : t('No email on file for this client.')}
                   <WaBtn className={`${btnPrimary} mt-2`} text={receiptMsg(p)}><MessageCircle size={14} />{t('Send on WhatsApp')}</WaBtn>
                 </div>
               ) : null; })()}
@@ -171,7 +177,7 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
                         <button className={btnGhost} onClick={() => print(doc({ kind: 'receipt', payment: p }))}><Receipt size={14} />{t('Receipt')}</button>
                         <WaBtn className={btnGhost} text={receiptMsg(p)} label={t('Send on WhatsApp')}><MessageCircle size={14} /></WaBtn>
                         {d.client.email && <button className={btnGhost} disabled={!!busy} onClick={() => emailOne(p)} aria-label={t('Email again')}><Mail size={14} /></button>}
-                        <button className="rounded p-2 text-a-muted hover:bg-a-hover hover:text-red-300" aria-label={t('Remove')} onClick={() => confirm(t('Remove {number}? Use this only for a mistake — for money returned, record a refund.', { number: p.number })) && act('unpay', () => call('unpay', { id: d.id, paymentId: p.id }), t('Removed.'))}><Trash2 size={14} /></button>
+                        {d.status !== 'void' && <button className="rounded p-2 text-a-muted hover:bg-a-hover hover:text-red-300" aria-label={t('Remove')} onClick={() => confirm(t('Remove {number}? Use this only for a mistake — for money returned, record a refund.', { number: p.number })) && act('unpay', () => call('unpay', { id: d.id, paymentId: p.id }), t('Removed.'))}><Trash2 size={14} /></button>}
                       </div>
                     </li>
                   ))}

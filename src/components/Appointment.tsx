@@ -1,10 +1,12 @@
+import { trackConversion } from './SiteAnalytics';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getLang, localeOf, pickL, toAr, tl } from '../i18n';
 import { motion } from 'motion/react';
-import { CalendarDays, CalendarPlus, CheckCircle2, Check, Star, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Globe2, Loader2, MessageCircle, Send, Video, XCircle } from 'lucide-react';
+import { CalendarDays, CalendarPlus, CheckCircle2, Check, Star, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Globe2, Loader2, MessageCircle, Send, Tag, Video, XCircle } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
 import { useSite } from '../data/siteContext';
-import { isPaidType, type AppointmentType, type Provider, type PublicBooking } from '../../shared/appointments';
+import { capturePromo } from '../promoLink';
+import { isPaidType, typeCategory, type AppointmentType, type BookingCategory, type Provider, type PublicBooking } from '../../shared/appointments';
 
 const providerLabel = (p: Provider, bn: boolean) =>
   p === 'google_meet' ? 'Google Meet' : p === 'zoom' ? 'Zoom' : p === 'static' ? (tl('Online meeting', 'অনলাইন মিটিং')) : (tl('Video call', 'ভিডিও কল'));
@@ -26,6 +28,8 @@ const api = async <T,>(url: string, body?: unknown): Promise<T> => {
   if (!r.ok) throw Object.assign(new Error((j as ApiErr).error || 'Request failed'), { code: (j as ApiErr).code, status: r.status });
   return j as T;
 };
+
+type PromoAnswer = { valid: boolean; label: string; discount: null | { off?: number; total?: number; price?: number } };
 
 const ymd = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const todayIn = (tz: string) => {
@@ -238,7 +242,11 @@ export const PaymentPanel = ({ lang, booking, token, settings, onChange }: { lan
 };
 
 /** Open the booking flow from anywhere on the page with a service (and optionally a plan) already chosen. */
-export const startBooking = (typeId: string, plan = '') => window.dispatchEvent(new CustomEvent('start-booking', { detail: { typeId, plan } }));
+export const startBooking = (typeId: string, plan = '') => {
+  // Bookings switched off (or closed): no booking form on the page, so take the visitor to the contact details.
+  if (!document.getElementById('appointment')) { document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }); return; }
+  window.dispatchEvent(new CustomEvent('start-booking', { detail: { typeId, plan } }));
+};
 
 /* ---------- booking wizard: 1 service → 2 date & time → 3 details ---------- */
 const Steps = ({ step, bn, go, paid = false }: { step: number; bn: boolean; go: (n: number) => void; paid?: boolean }) => {
@@ -298,10 +306,14 @@ const SelectedService = ({ t, lang, plan, onChange }: { t: AppointmentType; lang
 export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: Lang; settings: SiteSettings; heading?: React.ReactNode; bare?: boolean }) => {
   const bn = lang === 'bn';
   const { appointments: cfg, configured } = useSite();
-  const types = useMemo(() => cfg.types.filter(t => t.active), [cfg.types]);
+  const allTypes = useMemo(() => cfg.types.filter(t => t.active), [cfg.types]);
+  // The booking chooser (Tutoring / Service) narrows the list to one kind of session; null = every kind.
+  const [category, setCategory] = useState<BookingCategory | null>(null);
+  const types = useMemo(() => (category ? allTypes.filter(t => typeCategory(t) === category) : allTypes), [allTypes, category]);
+  const kinds = useMemo(() => (['tutoring', 'service'] as BookingCategory[]).filter(c => allTypes.some(t => typeCategory(t) === c)), [allTypes]);
   const [step, setStep] = useState(1);
   const [typeId, setTypeId] = useState('');
-  const type: AppointmentType | undefined = types.find(t => t.id === typeId);
+  const type: AppointmentType | undefined = allTypes.find(t => t.id === typeId);
   const today = todayIn(cfg.timezone);
   const [ty, tm] = today.split('-').map(Number);
   const [cursor, setCursor] = useState({ y: ty, m: tm });
@@ -318,20 +330,39 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
   const [unavailable, setUnavailable] = useState(false);
   const [done, setDone] = useState<{ booking: PublicBooking; token: string; fallback: boolean } | null>(null);
   const [plan, setPlan] = useState('');
+  // Promo code: filled in from a ?promo= link, checked with the server; the server checks it again when booking
+  const [promo, setPromo] = useState(() => (typeof window === 'undefined' ? '' : capturePromo()));
+  const [promoOk, setPromoOk] = useState<PromoAnswer | null>(null);
+  const [promoBusy, setPromoBusy] = useState(false);
   const tz = attendeeTz();
   const topRef = useRef<HTMLDivElement>(null);
+  const fromLink = useRef(false);
   const go = (n: number) => { setStep(n); requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })); };
 
   useEffect(() => {
     const onStart = (e: Event) => {
-      const { typeId: id, plan: p } = (e as CustomEvent<{ typeId: string; plan: string }>).detail;
-      const t = types.find(x => x.id === id) || types.find(x => x.trial);
+      const { typeId: id, plan: p, category: c } = (e as CustomEvent<{ typeId: string; plan: string; category?: BookingCategory }>).detail;
       setDone(null); setPlan(p || '');
+      // From the chooser: only that kind of session; one session of that kind opens its calendar straight away.
+      if (c) {
+        const list = allTypes.filter(x => typeCategory(x) === c);
+        setCategory(c); setTypeId(''); setDate(''); setSlot('');
+        if (list.length === 1) { setTypeId(list[0].id); setDays({}); setCursor({ y: ty, m: tm }); go(2); } else go(1);
+        return;
+      }
+      setCategory(null);
+      const t = allTypes.find(x => x.id === id) || allTypes.find(x => x.trial);
       if (t) { setTypeId(t.id); setDate(''); setSlot(''); setDays({}); setCursor({ y: ty, m: tm }); go(2); } else go(1);
     };
     window.addEventListener('start-booking', onStart);
+    // A link from a landing page (/?book=<type>#appointment) opens that service's calendar once.
+    const want = new URLSearchParams(window.location.search).get('book');
+    if (want && allTypes.some(x => x.id === want) && !fromLink.current) {
+      fromLink.current = true;
+      onStart(new CustomEvent('start-booking', { detail: { typeId: want, plan: '' } }));
+    }
     return () => window.removeEventListener('start-booking', onStart);
-  }, [types, ty, tm]);
+  }, [allTypes, ty, tm]);
 
   const month = `${cursor.y}-${String(cursor.m).padStart(2, '0')}`;
   useEffect(() => {
@@ -368,15 +399,26 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
   }, [date, type?.id, monthSlots, loadingDays]);
 
   const pickType = (t: AppointmentType) => { if (!t.trial) setPlan(''); setTypeId(t.id); setDate(''); setSlot(''); setDays({}); setCursor({ y: ty, m: tm }); go(2); };
-  const reset = () => { setDone(null); setSlot(''); setDate(''); setTypeId(''); setForm({ name: '', email: '', phone: '', notes: '' }); setErr(''); setCursor({ y: ty, m: tm }); go(1); };
+  const reset = () => { setCategory(null); setDone(null); setSlot(''); setDate(''); setTypeId(''); setForm({ name: '', email: '', phone: '', notes: '' }); setErr(''); setCursor({ y: ty, m: tm }); go(1); };
+
+  const checkPromo = async (code = promo) => {
+    if (!type || !code.trim()) { setPromoOk(null); return; }
+    setPromoBusy(true);
+    try { setPromoOk(await api<PromoAnswer>(`/api/billing?action=promo&code=${encodeURIComponent(code.trim())}&type=${encodeURIComponent(type.id)}&lang=${getLang()}`)); }
+    catch { setPromoOk({ valid: false, label: '', discount: null }); }
+    finally { setPromoBusy(false); }
+  };
+  // A code from a link is checked as soon as a paid session is chosen
+  useEffect(() => { setPromoOk(null); if (type && type.price > 0 && promo) checkPromo(); }, [type?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!type || !slot) return;
     setBusy(true); setErr('');
     try {
-      const r = await api<{ booking: PublicBooking; token: string; fallback: boolean }>('/api/appointments?action=book', { typeId: type.id, start: slot, timezone: tz, ...form, plan: type.trial ? plan : '' });
+      const r = await api<{ booking: PublicBooking; token: string; fallback: boolean }>('/api/appointments?action=book', { typeId: type.id, start: slot, timezone: tz, ...form, plan: type.trial ? plan : '', promo: type.price > 0 && promoOk?.valid ? promo.trim() : '' });
       setDone(r);
+      trackConversion('booking');
       monthCache.clear();
       requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     } catch (e2) {
@@ -423,7 +465,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
     <Wrap bare={bare}>
       {heading}
       <div ref={topRef} className="scroll-mt-28" />
-      {!configured || !cfg.enabled || unavailable || !types.length ? fallbackCard : done ? (<>
+      {!configured || !cfg.enabled || unavailable || !allTypes.length ? fallbackCard : done ? (<>
         {done.booking.status === 'pending_payment' && <div className="mx-auto max-w-2xl"><Steps step={4} bn={bn} go={() => { /* finished steps */ }} paid /></div>}
         <Confirmation lang={lang} booking={done.booking} token={done.token} fallback={done.fallback} settings={settings} onAnother={reset} onChange={b => setDone(d => d && { ...d, booking: b })} />
       </>) : (
@@ -433,6 +475,16 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
           {step === 1 && (
             <div className="space-y-6">
               <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-300">{cfg.intro[lang]}</p>
+              {kinds.length > 1 && (
+                <div role="group" aria-label={tl('Kind of session', 'সেশনের ধরন', 'نوع الجلسة')} className="flex flex-wrap gap-2" data-testid="booking-kinds">
+                  {([null, ...kinds] as (BookingCategory | null)[]).map(c => (
+                    <button key={c || 'all'} type="button" aria-pressed={category === c} onClick={() => setCategory(c)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-bold transition ${category === c ? 'border-transparent bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow' : 'border-slate-200 text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300'}`}>
+                      {c === 'tutoring' ? <>🎓 {tl('Tutoring', 'টিউটরিং', 'التدريس')}</> : c === 'service' ? <>💼 {tl('Service', 'সার্ভিস', 'الخدمات')}</> : tl('All', 'সব', 'الكل')}
+                    </button>
+                  ))}
+                </div>
+              )}
               {groups.map(g => (
                 <div key={g.key}>
                   <div className={label}>{g.title}</div>
@@ -530,6 +582,20 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                 <input required type="email" autoComplete="email" aria-label={tl('Email (the link is sent here)', 'ইমেইল (লিংক এখানে যাবে)')} className={inputCls} placeholder={tl('Email (the link is sent here)', 'ইমেইল (লিংক এখানে যাবে)')} value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} maxLength={120} />
                 <input type="tel" autoComplete="tel" aria-label={tl('Phone / WhatsApp', 'ফোন / হোয়াটসঅ্যাপ')} required={cfg.requirePhone || paid} className={inputCls} placeholder={tl(`Phone / WhatsApp${cfg.requirePhone || paid ? '' : ' (optional)'}`, `ফোন / হোয়াটসঅ্যাপ${cfg.requirePhone || paid ? '' : ' (ঐচ্ছিক)'}`, `الهاتف / واتساب${cfg.requirePhone || paid ? '' : ' (اختياري)'}`)} value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} maxLength={30} />
                 <textarea rows={3} aria-label={tl('What would you like to discuss? (optional)', 'কী নিয়ে কথা বলতে চান? (ঐচ্ছিক)')} className={inputCls} placeholder={tl('What would you like to discuss? (optional)', 'কী নিয়ে কথা বলতে চান? (ঐচ্ছিক)')} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} maxLength={1000} />
+                {paid && type.price > 0 && (
+                  <div className="rounded-xl border border-dashed border-fuchsia-300/60 p-3 dark:border-fuchsia-500/30">
+                    <div className="flex gap-2">
+                      <div className="relative flex-1"><Tag size={14} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-fuchsia-500" />
+                        <input aria-label={tl('Promo code (optional)', 'প্রোমো কোড (ঐচ্ছিক)', 'رمز الخصم (اختياري)')} className={`${inputCls} ps-9 font-mono uppercase`} dir="ltr" placeholder={tl('Promo code (optional)', 'প্রোমো কোড (ঐচ্ছিক)', 'رمز الخصم (اختياري)')} value={promo} maxLength={32}
+                          onChange={e => { setPromo(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '')); setPromoOk(null); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); checkPromo(); } }} /></div>
+                      <button type="button" onClick={() => checkPromo()} disabled={promoBusy || !promo.trim()} className="shrink-0 rounded-xl border border-fuchsia-400/60 px-4 text-sm font-bold text-fuchsia-700 hover:bg-fuchsia-500/10 disabled:opacity-50 dark:text-fuchsia-300">{promoBusy ? <Loader2 size={16} className="animate-spin" /> : tl('Apply', 'প্রয়োগ', 'تطبيق')}</button>
+                    </div>
+                    {promoOk?.valid && promoOk.discount?.off !== undefined && (
+                      <p role="status" className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700 dark:text-emerald-300"><Check size={14} />{promoOk.label}: −৳{num(promoOk.discount.off / 100, bn)} · {tl('you pay', 'আপনি দেবেন', 'تدفع')} <b>{promoOk.discount.total ? `৳${num(promoOk.discount.total / 100, bn)}` : tl('nothing', 'কিছুই না', 'لا شيء')}</b></p>
+                    )}
+                    {promoOk && !promoOk.valid && <p role="alert" className="mt-2 text-[13px] text-red-600 dark:text-red-300">{tl('This code does not work for this session.', 'এই কোডটি এই সেশনের জন্য প্রযোজ্য নয়।', 'هذا الرمز لا ينطبق على هذه الجلسة.')}</p>}
+                  </div>
+                )}
                 {err && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300"><XCircle size={14} className="mt-0.5 shrink-0" />{err}</div>}
                 <button type="submit" disabled={busy}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">

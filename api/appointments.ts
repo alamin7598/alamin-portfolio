@@ -10,10 +10,12 @@ const throttle = makeThrottle({ max: 8, windowMs: 10 * 60_000, globalMax: 120 })
 const lookups = makeThrottle({ max: 120, windowMs: 10 * 60_000, globalMax: 4000 });
 
 export default handle(async (req: Req, res: Res) => {
+  // Read-only actions answer HEAD like GET (CLAUDE.md §1); the server sends no body for HEAD.
+  const get = req.method === 'GET' || req.method === 'HEAD';
   if (!isConfigured()) throw new HttpError(503, 'Booking is not available yet.', 'not_configured');
   const action = String(req.query.action || '');
 
-  if (action === 'availability' && req.method === 'GET') {
+  if (action === 'availability' && get) {
     lookups(clientIp(req));
     const s = await loadSettings();
     const type = s.types.find(t => t.id === String(req.query.type) && t.active);
@@ -55,7 +57,7 @@ export default handle(async (req: Req, res: Res) => {
     return json(res, 201, { booking: toPublic(b, await loadSettings()), token: b.token, fallback: b.meeting.fallback });
   }
 
-  if (action === 'booking' && req.method === 'GET') {
+  if (action === 'booking' && get) {
     const b = await loadBookingByToken(String(req.query.token || ''));
     return json(res, 200, { booking: toPublic(b, await loadSettings()) });
   }
@@ -64,7 +66,7 @@ export default handle(async (req: Req, res: Res) => {
     throttle(clientIp(req), 20);
     const body = await readBody(req);
     const b = await loadBookingByToken(String(body?.token || ''));
-    const done = await cancelBooking(b, 'attendee');
+    const done = await cancelBooking(b, 'attendee', origin(req));
     return json(res, 200, { booking: toPublic(done, await loadSettings()) });
   }
 
@@ -76,7 +78,7 @@ export default handle(async (req: Req, res: Res) => {
     return json(res, 200, { booking: toPublic(done, await loadSettings()) });
   }
 
-  if (action === 'ics' && req.method === 'GET') {
+  if (action === 'ics' && get) {
     const b = await loadBookingByToken(String(req.query.token || ''));
     if (b.status === 'pending_payment') throw new HttpError(409, 'The calendar file is available once payment is verified.', 'not_confirmed');
     res.status(200);

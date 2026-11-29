@@ -106,6 +106,8 @@ html, body { overflow-x: clip; }
   .hero-stats { margin-top: 1.25rem !important; }
   .hero-stat-sub { display: none; }
   .hero-card { padding-bottom: 1.5rem !important; }
+  .hero-ctas { margin-top: 0.75rem !important; }
+  .hero-ctas a { padding-block: 0.6rem !important; }
 }
 
 body {
@@ -272,8 +274,16 @@ body {
     radial-gradient(120% 60% at 0% 0%, rgb(147 51 234 / .32), transparent 60%),
     radial-gradient(90% 50% at 100% 100%, rgb(217 70 239 / .12), transparent 60%),
     linear-gradient(180deg, #1a0840 0%, #0d0326 100%);
-  border-right: 1px solid rgb(255 255 255 / .06);
+  border-inline-end: 1px solid rgb(255 255 255 / .06);
 }
+/* Sidebar list: a thin scroll bar that only shows on the dark menu when needed */
+.admin-scroll { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .18) transparent; }
+/* Phone menu drawer slides in from its own side (left, or right in Arabic) */
+@keyframes admin-drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes admin-drawer-in-rtl { from { transform: translateX(100%); } to { transform: none; } }
+.admin-drawer { animation: admin-drawer-in .22s ease-out; }
+[dir="rtl"] .admin-drawer { animation-name: admin-drawer-in-rtl; }
+@media (prefers-reduced-motion: reduce) { .admin-drawer { animation: none; } }
 .admin-hero {
   background:
     radial-gradient(60% 80% at 100% 0%, rgb(251 191 36 / .18), transparent 60%),
@@ -286,3 +296,17 @@ body {
 .admin-ui.admin-bn { font-family: 'Hind Siliguri', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; }
 .admin-ui.admin-bn .font-display { font-family: 'Hind Siliguri', 'Outfit', ui-sans-serif, sans-serif; }
 .admin-ui.admin-bn :is(.uppercase, [class*="tracking-"]) { text-transform: none; letter-spacing: 0; }
+/* Dashboard in Arabic: Arabic font first, no letter-spacing or capitals (they break joined Arabic letters) */
+.admin-ui.admin-ar { font-family: 'Noto Kufi Arabic', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; }
+.admin-ui.admin-ar .font-display { font-family: 'Noto Kufi Arabic', 'Outfit', ui-sans-serif, sans-serif; }
+.admin-ui.admin-ar :is(.uppercase, [class*="tracking-"]) { text-transform: none; letter-spacing: 0; }
+
+/* Settings → Promotions: the announcement bar (src/components/Promotions.tsx). Scrolls slowly, pauses on hover and
+   keyboard focus, runs the other way in Arabic, and stands still for visitors who prefer reduced motion. */
+@keyframes promo-ticker { from { transform: translateX(0); } to { transform: translateX(calc(-50% - 2rem)); } }
+@keyframes promo-ticker-rtl { from { transform: translateX(0); } to { transform: translateX(calc(50% + 2rem)); } }
+.promo-ticker-track { animation: promo-ticker 32s linear infinite; }
+.promo-ticker-track.promo-ticker-rtl { animation-name: promo-ticker-rtl; }
+.promo-ticker:hover .promo-ticker-track, .promo-ticker:focus-within .promo-ticker-track { animation-play-state: paused; }
+.promo-ticker-mask { mask-image: linear-gradient(90deg, transparent, #000 2rem, #000 calc(100% - 2rem), transparent); }
+@media (prefers-reduced-motion: reduce) { .promo-ticker-track { animation: none; } .promo-ticker-track > span[aria-hidden] { display: none; } }

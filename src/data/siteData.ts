@@ -1,6 +1,12 @@
+import type { TeamSettings } from '../../shared/team';
 import { SAMPLE_REVIEWS } from '../../shared/reviews.js';
+import type { Promo, ReviewDisplay, SiteLangs, Tracking, WhatsNewDisplay } from '../../shared/promotions.js';
 export type { Lang } from '../i18n';
 import { SEED_PROJECTS } from '../../shared/projectSeeds.js';
+import type { SkySettings } from '../../shared/sky.js';
+import type { AgentSettings, MaintenanceSettings, NotifySettings } from '../../shared/controls.js';
+import type { LegalSettings } from '../../shared/legal.js';
+import type { CallItem, SiteLook } from '../../shared/siteLook.js';
 export type Bi<T = string> = { en: T; bn: T; ar?: T };
 
 /** Project category id. The built-in ones are below; the owner can add more from the dashboard. */
@@ -41,6 +47,13 @@ export type Project = {
 export const hasStory = (p: Project) => !!p.story && [p.story.problem, p.story.solution, p.story.result].some(b => b?.en?.trim() || b?.bn?.trim());
 
 export type SiteSettings = {
+  /** Modules switched off in Settings → Profile & business (shared/modules.ts); missing = all on. */
+  /** Old switch list (before the Modules Store); read only when `features` is missing. */
+  modulesOff?: string[];
+  /** Modules Store: module and part ids switched off (shared/features.ts). */
+  features?: { off: string[] };
+  /** Who the site is for; the dashboard's and the website's wording follows it (shared/features.ts). */
+  identity?: 'person' | 'organization';
   email: string;
   phone: string;
   whatsapp: string;
@@ -59,6 +72,38 @@ export type SiteSettings = {
   addressAr?: string;
   /** Search and link-preview text set in the dashboard (Site settings & SEO). Empty fields keep the built-in text. */
   seo?: SiteSeo;
+  /** Dashboard clock, prayer times and weather (place, method, display). Missing = Dhaka defaults (shared/sky.ts). Never sent to visitors. */
+  sky?: SkySettings;
+  /** Settings → Promotions: announcement ticker and pop-up (shared/promotions.ts). */
+  promo?: Promo;
+  /** Settings → Promotions → Reviews display. */
+  reviewDisplay?: ReviewDisplay;
+  /** Settings → Integrations → Tracking: tag IDs besides GA4 (gaId). */
+  tracking?: Tracking;
+  /** Settings → Website → Languages: Bangla / Arabic in the visitor's language button. */
+  siteLangs?: SiteLangs;
+  /** Settings → Website → What's new. */
+  whatsNew?: WhatsNewDisplay;
+  /** Settings → Team: roles, pay kinds, default payout day, WhatsApp on a new task (shared/team.ts). Never sent to visitors. */
+  team?: TeamSettings;
+  /** Settings → My profile (shared/controls.ts): your name and title (a person) or the brand / company name (an organisation). */
+  profileName?: string;
+  profileTitle?: { en: string; bn: string; ar: string };
+  brandName?: string;
+  /** Settings → Notifications: event × channel pairs switched off (shared/controls.ts). */
+  notify?: NotifySettings;
+  /** Settings → Maintenance mode: the public site shows a "Back soon" page (api/_lib/maintenance.ts). */
+  maintenance?: MaintenanceSettings;
+  /** Settings → Search & languages → AI agents: llms.txt, the MCP server, AI training in robots.txt. */
+  agents?: AgentSettings;
+  /** Settings → Legal pages: your own privacy policy and terms (empty = the built-in text, shared/legal.ts). */
+  legal?: LegalSettings;
+  /** Settings → Control Center: setup steps marked as done by hand. */
+  setup?: { done: string[] };
+  /** Settings → Site look / Header & footer / Home & portfolio (shared/siteLook.ts). Missing = today's look. */
+  site?: SiteLook;
+  /** Settings → Header & footer → Call menu: numbers and apps in the call menu (shared/siteLook.ts). */
+  callMenu?: { items: CallItem[] };
 };
 
 /** Search engine and social preview settings. Every field is optional; see shared/seo.ts for how they are read. */
@@ -84,6 +129,8 @@ export type Testimonial = {
   quote: Bi;
   /** Which service the review is about (see shared/reviews.ts). */
   service?: string;
+  /** Student or client review (missing: worked out by reviewAudience in shared/reviews.ts). */
+  audience?: 'student' | 'client';
   /** Uploaded reviewer photo (/api/gallery?id=…). */
   photo?: string;
   /** Built-in sample, shown with a "Sample" tag. */

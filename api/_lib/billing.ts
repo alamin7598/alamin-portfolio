@@ -1,13 +1,19 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { ConflictError, createDoc, deleteDoc, getDoc, getDocForUpdate, listDocs, putDoc } from './store.js';
 import { HttpError } from './http.js';
-import { loadSiteDoc } from './booking.js';
+import { loadSiteDoc, normalizeSettings } from './booking.js';
+import { mergeContent } from '../../src/data/content.js';
 import { loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
+import { queueWhatsApp } from './whatsapp.js';
+import { ownerAlertOn } from './notify.js';
 import {
-  DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, activePackage, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
-  type BillingConfig, type BillingDoc, type CatalogItem, type Pkg, type Stage, type Currency, type Line, type NumberScope, type Party, type Payment, type ReminderSettings,
+  DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, normKind, activePackage, catalogCategories, itemCategory, type CatalogCategory, altOfPrint, amountsLocked, defaultTerms as defaultTermsFor, isPrintLang, primaryLang, printOf, secondLang, type PrintLang, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
+  type BillingConfig, type BillingDoc, type CatalogItem, type Pkg, type Stage, type Currency, type Line, type NumberScope, type Party, type PromoCalc, type Payment, type ReminderSettings,
 } from '../../shared/billing.js';
+import { repricePromoLines } from '../../shared/promo.js';
+import { featureOn } from '../../shared/features.js';
+import { linkedCatalog } from '../../shared/services.js';
 
 /**
  * Billing storage. Every document is its own record (billing/docs/<id>.json); a small index keeps the
@@ -58,11 +64,22 @@ const update = async <T>(path: string, fallback: T, fn: (cur: T) => T): Promise<
 export const loadConfig = async (): Promise<BillingConfig> => {
   const cfg = mergeBilling((await getDoc<Partial<BillingConfig>>(CONFIG))?.data);
   const c = cfg.company;
-  if (!c.phone || !c.email || !c.address || !c.website) {
-    // Until billing settings are saved, documents use the contact details from the site's settings.
-    const s = (await loadSiteDoc().catch(() => null))?.data.settings || {};
-    cfg.company = { ...c, phone: c.phone || s.phone || '', email: c.email || s.email || '', address: c.address || s.address || '', website: c.website || s.website || '' };
-  }
+  // One source (Settings → Profile & business, Branding, Payments): documents take the site's contact details,
+  // its logo when billing has none of its own, and the payment accounts marked for invoices.
+  const site = (await loadSiteDoc().catch(() => null))?.data;
+  const s = site?.settings || {};
+  cfg.company = { ...c, phone: s.phone || c.phone || '', email: s.email || c.email || '', address: s.address || c.address || '', website: s.website || c.website || '' };
+  const brand = site?.content?.branding;
+  // Kept apart from company.logo, so saving billing settings never turns the Branding logo into an override.
+  cfg.brandLogo = brand?.mark === 'logo' && typeof brand.logo === 'string' && brand.logo ? brand.logo : undefined;
+  cfg.accounts = (site?.appointments?.payment?.methods || [])
+    .filter((m: any) => typeof m?.account === 'string' && m.account.trim() && m.onInvoices !== false)
+    .slice(0, 8).map((m: any) => ({ label: String(m.label || '').slice(0, 60), account: String(m.account).slice(0, 120) }));
+  // Services → catalog: tutoring plans and session types, offered in the picker and edited where they come from (never stored)
+  const st = site?.settings;
+  cfg.linked = linkedCatalog(mergeContent(site?.content).teaching, normalizeSettings(site?.appointments).types, {
+    tutoring: featureOn(st, 'tutoring.plans'), serviceSessions: featureOn(st, 'services.service-bookings'), tutoringSessions: featureOn(st, 'tutoring.class-bookings'),
+  });
   return cfg;
 };
 
@@ -81,14 +98,52 @@ const cleanCurrency = (c: any): Currency | null => {
 const cleanCatalogItem = (x: any, currencies: Currency[]): CatalogItem | null => {
   const title = clean(x?.title, 200);
   if (!title) return null;
-  const cur = currencies.find(c => c.code === clean(x?.currency, 3).toUpperCase())?.code || 'BDT';
+  const codes = currencies.map(c => c.code);
+  const cur = codes.find(c => c === clean(x?.currency, 3).toUpperCase()) || 'BDT';
+  const price = int(x?.price, 0, 1e13, 0);
+  // Own prices in other currencies; the main price is always one of them
+  const prices: Record<string, number> = {};
+  if (x?.prices && typeof x.prices === 'object') for (const c of codes) { const v = x.prices[c]; if (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))) prices[c] = int(v, 0, 1e13, 0); }
+  prices[cur] = price;
   return {
     id: clean(x?.id, 30).replace(/[^\w-]/g, '') || newId(),
     category: clean(x?.category, 40) || 'Other',
-    title, titleAlt: clean(x?.titleAlt, 200) || undefined, detail: clean(x?.detail, 400) || undefined, detailAlt: clean(x?.detailAlt, 400) || undefined,
-    price: int(x?.price, 0, 1e13, 0), currency: cur, unit: clean(x?.unit, 20) || undefined,
+    categoryId: clean(x?.categoryId, 40).replace(/[^\w-]/g, '') || undefined,
+    kind: normKind(x?.kind),
+    title, titleAlt: clean(x?.titleAlt, 200) || undefined, titleAr: clean(x?.titleAr, 200) || undefined,
+    detail: clean(x?.detail, 400) || undefined, detailAlt: clean(x?.detailAlt, 400) || undefined, detailAr: clean(x?.detailAr, 400) || undefined,
+    price, currency: cur, prices: Object.keys(prices).length > 1 ? prices : undefined, unit: clean(x?.unit, 20) || undefined,
     yearly: x?.yearly ? true : undefined, cardPurchase: x?.cardPurchase ? true : undefined, active: x?.active !== false,
   };
+};
+
+const cleanCategory = (x: any, i: number): CatalogCategory | null => {
+  const en = clean(x?.name?.en, 60);
+  if (!en) return null;
+  return {
+    id: clean(x?.id, 40).toLowerCase().replace(/[^a-z0-9-]/g, '') || newId(),
+    kind: normKind(x?.kind) || 'service',
+    name: { en, bn: clean(x?.name?.bn, 60) || undefined, ar: clean(x?.name?.ar, 60) || undefined },
+    order: i,
+    active: x?.active !== false,
+  };
+};
+
+/**
+ * Categories and items together: every item points at a category that exists (an unknown group name gets a
+ * category of its own), and its `category` name follows the category's English name.
+ */
+const cleanCatalog = (rawItems: unknown, rawCats: unknown, currencies: Currency[], cur: BillingConfig) => {
+  const items = (Array.isArray(rawItems) ? rawItems : cur.catalog).slice(0, 300).map((x: any) => cleanCatalogItem(x, currencies)).filter(Boolean) as CatalogItem[];
+  const sent = Array.isArray(rawCats) ? rawCats : cur.categories;
+  const seen = new Set<string>();
+  const cats = (Array.isArray(sent) ? sent : []).slice(0, 60).map(cleanCategory).filter((c): c is CatalogCategory => !!c && !seen.has(c.id) && !!seen.add(c.id));
+  const all = catalogCategories({ catalog: items, categories: cats }).slice(0, 80).map((c, i) => ({ ...c, order: i }));
+  for (const it of items) {
+    const c = itemCategory(it, all);
+    if (c) { it.categoryId = c.id; it.category = c.name.en; }
+  }
+  return { catalog: items, categories: all };
 };
 
 const cleanReminders = (r: any): ReminderSettings => {
@@ -108,14 +163,22 @@ const cleanReminders = (r: any): ReminderSettings => {
 };
 
 export const saveConfig = async (input: any): Promise<BillingConfig> => {
-  const d = DEFAULT_BILLING;
   // Parts the request leaves out keep their current values (only what is sent changes).
-  const cur = mergeBilling((await getDoc<Partial<BillingConfig>>(CONFIG))?.data);
+  let saved: BillingConfig | null = null;
+  // Compare-and-set: two tabs saving at once cannot silently undo each other's changes.
+  await update<Partial<BillingConfig>>(CONFIG, {}, stored => (saved = buildConfig(mergeBilling(stored), input)));
+  return saved!;
+};
+
+const buildConfig = (cur: BillingConfig, input: any): BillingConfig => {
+  const d = DEFAULT_BILLING;
   const i = input && typeof input === 'object' ? input : {};
   const body = { ...cur, ...i, company: { ...cur.company, ...(i.company || {}) }, fx: { ...cur.fx, ...(i.fx || {}), rates: { ...cur.fx.rates, ...(i.fx?.rates || {}) } },
     prefixes: { ...cur.prefixes, ...(i.prefixes || {}) }, terms: { ...cur.terms, ...(i.terms || {}) }, tax: { ...cur.tax, ...(i.tax || {}) },
     termsBn: { ...cur.termsBn, ...(i.termsBn || {}) }, termsAr: { ...cur.termsAr, ...(i.termsAr || {}) }, reminders: { ...cur.reminders, ...(i.reminders || {}) } };
   const currencies = (Array.isArray(body?.currencies) ? body.currencies : d.currencies).map(cleanCurrency).filter(Boolean).slice(0, 20) as Currency[];
+  // Amounts are stored in minor units of each currency, so a currency's decimals never change once it exists.
+  for (const c of currencies) { const was = cur.currencies.find(x => x.code === c.code); if (was) c.decimals = was.decimals; }
   if (!currencies.some(c => c.code === 'BDT')) currencies.unshift(d.currencies[0]);
   const rates: Record<string, number> = {};
   for (const c of currencies) if (c.code !== 'BDT') rates[c.code] = num(body?.fx?.rates?.[c.code], 0, 1e6, 0);
@@ -123,7 +186,9 @@ export const saveConfig = async (input: any): Promise<BillingConfig> => {
     company: {
       name: clean(body?.company?.name, 80) || d.company.name, nameAlt: clean(body?.company?.nameAlt, 80),
       tagline: clean(body?.company?.tagline, 120), taglineAlt: clean(body?.company?.taglineAlt, 120),
-      phone: clean(body?.company?.phone, 60), email: clean(body?.company?.email, 120), website: clean(body?.company?.website, 120), address: clean(body?.company?.address, 200),
+      // Contact details come from Settings → Profile & business (loadConfig); the stored ones are only a fallback
+      // for an empty profile field, so a billing save keeps them as they were instead of copying the profile's in.
+      phone: clean(cur.company.phone, 60), email: clean(cur.company.email, 120), website: clean(cur.company.website, 120), address: clean(cur.company.address, 200),
       logo: url(body?.company?.logo), initials: clean(body?.company?.initials, 3) || 'AA', signature: url(body?.company?.signature),
       addressAlt: clean(body?.company?.addressAlt, 200) || undefined,
       nameAr: clean(body?.company?.nameAr, 80) || undefined, taglineAr: clean(body?.company?.taglineAr, 120) || undefined, addressAr: clean(body?.company?.addressAr, 200) || undefined,
@@ -139,7 +204,7 @@ export const saveConfig = async (input: any): Promise<BillingConfig> => {
     methods: (Array.isArray(body?.methods) ? body.methods : d.methods).slice(0, 12).map((m: any) => ({ id: clean(m?.id, 30) || newId(), label: clean(m?.label, 40), labelAlt: clean(m?.labelAlt, 40), active: m?.active !== false })).filter((m: any) => m.label),
     qrs: (Array.isArray(body?.qrs) ? body.qrs : []).slice(0, 1).map((q: any) => ({ id: clean(q?.id, 30) || newId(), label: clean(q?.label, 40) || 'Bangla QR', image: url(q?.image), caption: clean(q?.caption, 60) })).filter((q: any) => q.image),
     bankDetails: clean(body?.bankDetails, 400, true),
-    catalog: (Array.isArray(body?.catalog) ? body.catalog : d.catalog).slice(0, 300).map((x: any) => cleanCatalogItem(x, currencies)).filter(Boolean) as CatalogItem[],
+    ...cleanCatalog(body?.catalog, i.categories, currencies, cur),
     terms: { quotation: clean(body?.terms?.quotation, 1200, true), invoice: clean(body?.terms?.invoice, 1200, true) },
     termsBn: { quotation: clean(body?.termsBn?.quotation, 1200, true), invoice: clean(body?.termsBn?.invoice, 1200, true) },
     termsAr: { quotation: clean(body?.termsAr?.quotation, 1200, true), invoice: clean(body?.termsAr?.invoice, 1200, true) },
@@ -150,14 +215,15 @@ export const saveConfig = async (input: any): Promise<BillingConfig> => {
     dueDays: int(body?.dueDays, 0, 365, 7),
     validDays: int(body?.validDays, 0, 365, 15),
     reminders: cleanReminders(body?.reminders),
+    defaultPrint: isPrintLang(body?.defaultPrint) ? body.defaultPrint : 'en',
   };
-  await putDoc(CONFIG, cfg);
   return cfg;
 };
 
 /* ------------------------------------------------------------------ clients */
 
-export type Client = Party & { id: string; currency?: string; alt?: 'bn' | 'ar' | ''; notes?: string; createdAt: string };
+/** `print`: this client's document language; missing = the default from Billing settings. (`alt` is from before and is not used for new documents.) */
+export type Client = Party & { id: string; currency?: string; alt?: 'bn' | 'ar' | ''; print?: PrintLang; notes?: string; createdAt: string };
 type ClientList = { clients: Client[] };
 
 export const listClients = async () => (await getDoc<ClientList>(CLIENTS))?.data.clients || [];
@@ -174,7 +240,7 @@ export const saveClient = async (body: any): Promise<Client> => {
   let saved: Client | null = null;
   await update<ClientList>(CLIENTS, { clients: [] }, cur => {
     const old = cur.clients.find(c => c.id === id);
-    saved = { ...p, id, currency: clean(body?.currency, 3).toUpperCase() || undefined, alt: ['bn', 'ar', ''].includes(body?.alt) ? body.alt : 'bn', notes: clean(body?.notes, 600, true), createdAt: old?.createdAt || new Date().toISOString() };
+    saved = { ...p, id, currency: clean(body?.currency, 3).toUpperCase() || undefined, alt: ['bn', 'ar', ''].includes(body?.alt) ? body.alt : old?.alt, print: isPrintLang(body?.print) ? body.print : undefined, notes: clean(body?.notes, 600, true), createdAt: old?.createdAt || new Date().toISOString() };
     return { clients: old ? cur.clients.map(c => (c.id === id ? saved! : c)) : [saved, ...cur.clients].slice(0, 5000) };
   });
   return saved!;
@@ -193,6 +259,8 @@ export type Summary = {
   renewals: { title: string; date: string }[];
   /** How many receipts (payments and refunds) the document has — a fully refunded invoice still has them. */
   receipts?: number;
+  /** The receipts themselves, so "Is this genuine?" needs no document reads (older index entries lack it). */
+  receiptList?: { number: string; amount: number; date: string }[];
 };
 type Index = { docs: Summary[] };
 
@@ -202,20 +270,29 @@ const summarize = (d: BillingDoc, cfg: BillingConfig): Summary => {
     id: d.id, kind: d.kind, number: d.number, status: d.status, clientId: d.clientId, clientName: d.client.company || d.client.name,
     currency: d.currency, total: t.total, paid: t.paid, issueDate: d.issueDate, dueDate: d.dueDate,
     title: d.project?.title || d.lines[0]?.title || '', updatedAt: d.updatedAt, receipts: d.payments.length,
+    receiptList: d.payments.map(p => ({ number: p.number, amount: p.amount, date: p.paidAt.slice(0, 10) })),
     renewals: d.status === 'void' ? [] : d.lines.filter(l => l.renewsOn && lineIncluded(d, l)).map(l => ({ title: l.title, date: l.renewsOn! })),
   };
 };
 
+/** An entry written before receipt numbers were kept in the index. */
+const legacyEntry = (s: Summary) => s.kind === 'invoice' && (s.receipts ?? (s.paid !== 0 ? 1 : 0)) > 0 && !s.receiptList;
+
 export const listIndex = async (): Promise<Summary[]> => {
   const cur = await getDoc<Index>(INDEX);
-  if (cur) return cur.data.docs;
-  // First run or a lost index: rebuild from the documents themselves.
+  if (cur && !cur.data.docs.some(legacyEntry)) return cur.data.docs;
+  // First run, a lost index or entries from before receiptList: rebuild from the documents themselves (once).
   const cfg = await loadConfig();
   const paths = await listDocs('billing/docs/');
-  const docs = (await Promise.all(paths.map(p => getDoc<BillingDoc>(p)))).filter(Boolean).map(x => summarize(x!.data, cfg));
-  docs.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  if (docs.length) await update<Index>(INDEX, { docs: [] }, () => ({ docs }));
-  return docs;
+  const built = (await Promise.all(paths.map(p => getDoc<BillingDoc>(p)))).filter(Boolean).map(x => summarize(x!.data, cfg));
+  if (!built.length && !cur) return [];
+  // Merge with what was written meanwhile: the newer entry for each id wins, and a document saved during the rebuild is kept.
+  const next = await update<Index>(INDEX, { docs: [] }, now => {
+    const byId = new Map(built.map(s => [s.id, s]));
+    for (const s of now.docs) { const b = byId.get(s.id); if (!b ? !legacyEntry(s) : s.updatedAt > b.updatedAt && !legacyEntry(s)) byId.set(s.id, s); }
+    return { docs: [...byId.values()].sort((x, y) => y.updatedAt.localeCompare(x.updatedAt)) };
+  });
+  return next.docs;
 };
 
 const indexPut = async (d: BillingDoc, cfg: BillingConfig) => {
@@ -276,9 +353,14 @@ export const mutateDoc = async (id: unknown, fn: (d: BillingDoc) => BillingDoc |
 /** Takes a number from the counter at most once, even when the write around it is retried. */
 const numberOnce = (scope: NumberScope, cfg: BillingConfig) => { let n: Promise<string> | null = null; return () => (n ??= nextNumber(scope, cfg)); };
 
+/** Promo codes: letters, digits and dashes (shared/promo.ts CODE_RE). */
+const PROMO_RE = /^[A-Z0-9][A-Z0-9-]{2,31}$/;
+
 const cleanLine = (l: any, currencies: string[]): Line => {
   const pc = clean(l?.priceCurrency, 3).toUpperCase();
-  const price = int(l?.price, 0, 1e13, 0);
+  // A promo code's line takes money off (negative price); every other line is 0 or more.
+  const promo = PROMO_RE.test(String(l?.promo || '')) ? String(l.promo) : undefined;
+  const price = promo ? int(l?.price, -1e13, 0, 0) : int(l?.price, 0, 1e13, 0);
   const listPrice = int(l?.listPrice, 0, 1e13, 0);
   return {
     id: clean(l?.id, 24) || newId(),
@@ -294,8 +376,21 @@ const cleanLine = (l: any, currencies: string[]): Line => {
     cardPurchase: !!l?.cardPurchase && !!pc,
     renewsOn: ymd(l?.renewsOn) || undefined,
     unit: clean(l?.unit, 20) || undefined,
-    optional: l?.optional ? true : undefined,
+    optional: promo ? undefined : l?.optional ? true : undefined,
+    upfront: promo ? undefined : l?.upfront ? true : undefined,
+    catalogId: clean(l?.catalogId, 30).replace(/[^\w-]/g, '') || undefined,
+    promo,
+    promoCalc: promo ? cleanPromoCalc(l?.promoCalc) : undefined,
   };
+};
+
+/** How a promo line's discount is worked out (shared/promo.ts repricePromoLines); anything else is dropped. */
+const cleanPromoCalc = (v: any): PromoCalc | undefined => {
+  if (!v || typeof v !== 'object' || (v.kind !== 'percent' && v.kind !== 'fixed') || !Array.isArray(v.lineIds)) return undefined;
+  const lineIds = v.lineIds.filter((x: unknown) => typeof x === 'string' && /^[\w-]{1,24}$/.test(x)).slice(0, 100);
+  return v.kind === 'percent'
+    ? { kind: 'percent', percent: num(v.percent, 0, 100, 0), lineIds }
+    : { kind: 'fixed', amount: int(v.amount, 0, 1e13, 0), lineIds };
 };
 
 const cleanPackages = (v: any, lineIds: Set<string>): Pkg[] | undefined => {
@@ -334,7 +429,9 @@ export const saveDoc = async (body: any): Promise<BillingDoc> => {
 const buildDoc = (body: any, existing: BillingDoc | null, cfg: BillingConfig, clients: Client[]): BillingDoc => {
   const codes = cfg.currencies.map(c => c.code);
   if (existing && (existing.status === 'void' || existing.status === 'converted')) throw new HttpError(409, 'This document is closed and cannot be changed.', 'closed');
-  const locked = !!existing && existing.payments.length > 0; // money already received: the amounts stay as issued
+  // Issued invoices and answered quotations keep their amounts (shared/billing.ts amountsLocked); notes, terms and the due date stay editable.
+  const locked = !!existing && amountsLocked(existing);
+  const issued = !!existing && existing.status !== 'draft';
   const client = clients.find(c => c.id === body?.clientId);
   if (!client && !existing) throw new HttpError(400, 'Choose a client first.', 'no_client');
   const kind: BillingDoc['kind'] = existing?.kind || (body?.kind === 'quotation' ? 'quotation' : 'invoice');
@@ -348,11 +445,19 @@ const buildDoc = (body: any, existing: BillingDoc | null, cfg: BillingConfig, cl
     kind,
     number: existing?.number || null,
     status: existing?.status || 'draft',
-    clientId: client?.id || existing!.clientId,
-    client: existing && existing.status !== 'draft' && !client ? existing.client : cleanParty(client || existing!.client),
+    // Once issued, the document stays addressed to the client it was sent to.
+    clientId: issued ? existing!.clientId : client?.id || existing!.clientId,
+    client: issued ? existing!.client : cleanParty(client || existing!.client),
     currency: locked ? existing!.currency : currency,
-    alt: ['bn', 'ar', ''].includes(body?.alt) ? body.alt : (client?.alt ?? 'bn'),
-    issueDate: ymd(body?.issueDate) || existing?.issueDate || null,
+    ...(() => {
+      // New documents: English unless the editor, the client or Billing settings say otherwise.
+      // A document saved before print languages existed keeps printing as it did until a language is picked.
+      const print: PrintLang | undefined = isPrintLang(body?.print) ? body.print : existing ? existing.print : (client?.print || cfg.defaultPrint || 'en');
+      return print
+        ? { print, alt: altOfPrint(print) }
+        : { print: undefined, alt: (['bn', 'ar', ''].includes(body?.alt) ? body.alt : existing!.alt) as BillingDoc['alt'] };
+    })(),
+    issueDate: issued ? existing!.issueDate : ymd(body?.issueDate) || existing?.issueDate || null,
     dueDate: ymd(body?.dueDate) || existing?.dueDate || null,
     project: { title: clean(body?.project?.title, 160) || undefined, ref: clean(body?.project?.ref, 60) || undefined, period: clean(body?.project?.period, 80) || undefined },
     lines: locked ? existing!.lines : lines,
@@ -362,6 +467,7 @@ const buildDoc = (body: any, existing: BillingDoc | null, cfg: BillingConfig, cl
     showBdt: body?.showBdt !== false,
     notes: clean(body?.notes, 1500, true) || undefined,
     terms: clean(body?.terms, 1500, true) || undefined,
+    termsAlt: clean(body?.termsAlt, 1500, true) || undefined,
     scope: clean(body?.scope, 3000, true) || undefined,
     timeline: clean(body?.timeline, 1500, true) || undefined,
     ...(() => {
@@ -392,6 +498,7 @@ const buildDoc = (body: any, existing: BillingDoc | null, cfg: BillingConfig, cl
   if (!draft.lines.length) throw new HttpError(400, 'Add at least one line.', 'no_lines');
   const t = computeTotals(draft, cfg.currencies);
   if (t.missingRates.length) throw new HttpError(400, `Add the exchange rate for ${t.missingRates.join(', ')} (BDT per 1 unit).`, 'missing_rate');
+  if (t.subtotal < 0) throw new HttpError(400, 'The promo discount is more than the items. Remove it or add the items first.', 'negative_total');
   return draft;
 };
 
@@ -402,6 +509,7 @@ export const issueDoc = async (id: unknown): Promise<BillingDoc> => {
   const number = numberOnce(kind, cfg);
   return mutateDoc(id, async d => {
     if (d.status !== 'draft') throw new HttpError(409, 'Already issued.', 'issued');
+    if (d.deleting) throw new HttpError(409, 'This draft is being deleted.', 'deleting');
     if (computeTotals(d, cfg.currencies).missingRates.length) throw new HttpError(400, 'An exchange rate is missing.', 'missing_rate');
     const issueDate = d.issueDate || today();
     d.number = await number();
@@ -427,8 +535,11 @@ export const convertQuotation = async (id: unknown): Promise<BillingDoc> => {
   const cfg = await loadConfig();
   const invId = newId();
   // Mark the quotation first (compare-and-set), so converting twice at once cannot make two invoices.
+  // Its status before (sent, accepted or rejected) is kept from the attempt that won, to restore it if the invoice fails.
+  let before: BillingDoc['status'] = 'sent';
   const q = await mutateDoc(id, d => {
     if (d.kind !== 'quotation' || d.status === 'draft' || d.status === 'converted') throw new HttpError(409, 'Send the quotation first.', 'bad_state');
+    before = d.status;
     d.status = 'converted';
     d.convertedInvoiceId = invId;
     return d;
@@ -442,20 +553,47 @@ export const convertQuotation = async (id: unknown): Promise<BillingDoc> => {
     packages: undefined, chosenPackage: undefined, addons: undefined, acceptance: undefined,
     project: { ...q.project, ref: q.project?.ref || q.number || undefined, title: q.project?.title ? `${q.project.title}${pkg ? ` · ${pkg.name}` : ''}` : pkg?.name },
     token: randomBytes(18).toString('base64url'), quotationId: q.id, convertedInvoiceId: undefined,
-    terms: cfg.terms.invoice || q.terms,
+    terms: (q.print ? defaultTermsFor(cfg, 'invoice', primaryLang(q.print)) : cfg.terms.invoice) || q.terms,
+    termsAlt: (q.print && secondLang(q.print) ? defaultTermsFor(cfg, 'invoice', secondLang(q.print)!) : '') || q.termsAlt,
     createdAt: now, updatedAt: now, issuedAt: undefined, reminders: undefined, remindersOff: undefined,
   };
-  return createNewDoc(inv, cfg);
+  try {
+    return await createNewDoc(inv, cfg);
+  } catch (e) {
+    // createNewDoc saves the invoice, then lists it. If the invoice was saved and only the list failed, the
+    // conversion stands (reopening the quotation would let a second invoice be made): list it again and carry on.
+    const saved = await getDoc<BillingDoc>(docPath(invId)).catch(() => null);
+    if (saved) {
+      await indexPut(saved.data, cfg).catch(err => console.error('billing index update failed:', err?.message));
+      return saved.data;
+    }
+    // The invoice was not saved: put the quotation back as it was, so it does not point at an invoice that does not exist.
+    await mutateDoc(q.id, d => {
+      if (d.status === 'converted' && d.convertedInvoiceId === invId) { d.status = before; d.convertedInvoiceId = undefined; }
+      return d;
+    }, cfg).catch(() => {});
+    throw e;
+  }
 };
 
+/**
+ * A draft copy. Its lines get new ids, so everything that points at lines follows them: a promo line's
+ * promoCalc.lineIds (else repricing on "accept" finds no lines and the discount drops to 0), the packages' lines
+ * and the chosen add-ons. (Converting a quotation to an invoice keeps the line ids, so nothing changes there.)
+ */
 export const duplicateDoc = async (id: unknown): Promise<BillingDoc> => {
   const src = await loadDoc(id);
   const now = new Date().toISOString();
+  const newIds = new Map(src.lines.map(l => [l.id, newId()] as const));
+  const remap = (ids: string[]) => ids.map(x => newIds.get(x)).filter((x): x is string => !!x);
   return createNewDoc({
     ...src, id: newId(), number: null, status: 'draft', issueDate: null, dueDate: null, payments: [], token: randomBytes(18).toString('base64url'),
     quotationId: undefined, convertedInvoiceId: undefined, voidReason: undefined, createdAt: now, updatedAt: now, issuedAt: undefined,
-    reminders: undefined, remindersOff: undefined,
-    lines: src.lines.map(l => ({ ...l, id: newId() })),
+    reminders: undefined, remindersOff: undefined, deleting: undefined,
+    acceptance: undefined, // a copy has not been accepted by anyone
+    lines: src.lines.map(l => ({ ...l, id: newIds.get(l.id)!, ...(l.promoCalc ? { promoCalc: { ...l.promoCalc, lineIds: remap(l.promoCalc.lineIds) } } : {}) })),
+    packages: src.packages?.map(p => ({ ...p, lineIds: remap(p.lineIds) })),
+    addons: src.addons ? remap(src.addons) : undefined,
   });
 };
 
@@ -487,8 +625,13 @@ export const addPayment = async (id: unknown, body: any): Promise<{ doc: Billing
 export const removePayment = async (id: unknown, paymentId: unknown): Promise<BillingDoc> => {
   const cfg = await loadConfig();
   return mutateDoc(id, d => {
+    if (d.status === 'void') throw new HttpError(409, 'This invoice is void; its payments stay as recorded.', 'closed');
+    if (!d.payments.some(p => p.id === paymentId)) throw new HttpError(404, 'Payment not found', 'not_found');
     d.payments = d.payments.filter(p => p.id !== paymentId);
-    if (d.status !== 'void') { const t = computeTotals(d, cfg.currencies); d.status = paymentStatus(t.total, t.paid); }
+    const t = computeTotals(d, cfg.currencies);
+    // Removing a payment must not leave a refund without the money it gave back.
+    if (t.paid < 0) throw new HttpError(409, 'Remove the refund first: it gives back money from this payment.', 'refund_left');
+    d.status = paymentStatus(t.total, t.paid);
     return d;
   }, cfg);
 };
@@ -506,8 +649,12 @@ export const voidDoc = async (id: unknown, reason: unknown) => {
 };
 
 export const deleteDraft = async (id: unknown) => {
-  const d = await loadDoc(id);
-  if (d.status !== 'draft') throw new HttpError(409, 'Only drafts can be deleted. Void an issued invoice instead.', 'bad_state');
+  // Marked first with compare-and-set, so an "Issue" at the same moment cannot give this draft a number and then lose it.
+  const d = await mutateDoc(id, cur => {
+    if (cur.status !== 'draft') throw new HttpError(409, 'Only drafts can be deleted. Void an issued invoice instead.', 'bad_state');
+    cur.deleting = true;
+    return cur;
+  });
   await deleteDoc(docPath(d.id));
   await indexDrop(d.id);
 };
@@ -522,12 +669,16 @@ export const publicView = async (key: unknown) => {
   if (!validId(id) || !secret) throw new HttpError(404, 'Not found', 'not_found');
   const d = await getDoc<BillingDoc>(docPath(id));
   if (!d || d.data.status === 'draft' || !sameSecret(secret, d.data.token)) throw new HttpError(404, 'Not found', 'not_found');
-  const cfg = await loadConfig();
   const { token: _t, ...doc } = d.data;
-  // Only what the client's page shows: never the price catalog (inactive items too), reminder settings or other internals.
-  const { company, currencies, defaultCurrency, fx, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax } = cfg;
-  const pub = { company, currencies, defaultCurrency, fx: { ...fx }, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax };
-  return { doc: { ...doc, token: '' }, cfg: pub as typeof cfg };
+  return { doc: { ...doc, token: '' }, cfg: publicConfig(await loadConfig()) };
+};
+
+/** Only what the client's page shows: never the price catalog (inactive items too), reminder settings or other internals. */
+const publicConfig = (cfg: BillingConfig) => {
+  const { company, currencies, defaultCurrency, fx, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax, accounts, brandLogo } = cfg;
+  // Category names only (they print on the lines), never the items or their prices
+  const categories = catalogCategories(cfg).map(c => ({ id: c.id, kind: c.kind, name: c.name, order: c.order, active: c.active }));
+  return { company, currencies, defaultCurrency, fx: { ...fx }, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax, accounts, brandLogo, categories } as BillingConfig;
 };
 
 /**
@@ -553,18 +704,21 @@ export const acceptQuotation = async (body: any, origin: string) => {
     d.status = 'accepted';
     d.chosenPackage = pk.length ? packageId : undefined;
     d.addons = addons.length ? addons : undefined;
+    // A promo discount follows what the client picked (it was worked out on the package shown first)
+    d.lines = repricePromoLines(d, cfg.currencies);
     d.acceptance = { name, at: new Date().toISOString(), packageId: d.chosenPackage, addons: d.addons, note: clean(body?.note, 500, true) || undefined };
     return d;
   }, cfg);
   notifyAccepted(doc, cfg, origin).catch(() => false);
   const { token: _t, ...pub } = doc;
-  return { doc: { ...pub, token: '' }, cfg };
+  return { doc: { ...pub, token: '' }, cfg: publicConfig(cfg) };
 };
 
 const notifyAccepted = async (d: BillingDoc, cfg: BillingConfig, origin: string) => {
   const to = cfg.company.email;
   const integrations = await loadIntegrations();
   if (!to || !integrations.resend?.apiKey) return false;
+  if (!(await ownerAlertOn('quote', 'email'))) return false; // Settings → Notifications
   const t = computeTotals(d, cfg.currencies);
   const cur = currencyOf(d.currency, cfg.currencies);
   const pkg = activePackage(d);
@@ -591,6 +745,12 @@ export const verifyDocument = async (number: unknown, amount: unknown) => {
     const scale = 10 ** (cur?.decimals ?? 2);
     if (s.number === n && Math.round(a * scale) === s.total) return { kind: s.kind, number: n, date: s.issueDate, amount: s.total / scale, currency: s.currency, status: s.status };
     // Receipts live inside invoices; every invoice with payments is checked, whatever the numbering prefixes are now.
+    if (s.kind === 'invoice' && s.receiptList) {
+      const p = s.receiptList.find(x => x.number === n);
+      if (p && Math.round(Math.abs(a) * scale) === Math.abs(p.amount)) return { kind: 'receipt' as const, number: n, date: p.date, amount: p.amount / scale, currency: s.currency, status: p.amount < 0 ? 'refund' : 'payment' };
+      continue;
+    }
+    // An index entry written before receiptList existed: read the document (once it is saved again, it has the list).
     if (s.kind === 'invoice' && (s.receipts ?? (s.paid !== 0 ? 1 : 0)) > 0) {
       const d = await getDoc<BillingDoc>(docPath(s.id));
       const p = d?.data.payments.find(x => x.number === n);
@@ -640,7 +800,8 @@ const ML: Record<string, Record<Lang, string>> = {
   part: { en: 'Partly paid', bn: 'আংশিক পরিশোধিত', ar: 'مدفوعة جزئياً' },
   rest: { en: 'The remaining amount can be paid with the Bangla QR on the invoice.', bn: 'বাকি টাকা ইনভয়েসের বাংলা QR দিয়ে পরিশোধ করা যাবে।', ar: 'يمكن دفع المبلغ المتبقي عبر رمز QR في الفاتورة.' },
 };
-const langOf = (d: BillingDoc): Lang => (d.alt === 'bn' ? 'bn' : d.alt === 'ar' ? 'ar' : 'en');
+/** Emails and messages go in the document's main language (English for bilingual documents). */
+const langOf = (d: BillingDoc): Lang => primaryLang(printOf(d));
 export const bnNum = (s: string) => s.replace(/\d/g, x => '০১২৩৪৫৬৭৮৯'[Number(x)]);
 
 /** The shared email frame: brand header, a table of facts, one button. */
@@ -702,6 +863,11 @@ export const emailReceipt = async (d: BillingDoc, paymentId: string, origin: str
  */
 export const emailDocument = async (d: BillingDoc, origin: string): Promise<'sent' | 'no_email' | 'not_set_up' | 'draft' | 'failed'> => {
   if (d.status === 'draft') return 'draft';
+  // WhatsApp notice to the client with the link (Settings → Integrations → WhatsApp; off unless switched on)
+  if (d.kind === 'invoice' && d.client.phone) {
+    const c = await loadConfig();
+    queueWhatsApp('invoice_sent', { to: d.client.phone, values: [d.client.name, d.number || '', money(computeTotals(d, c.currencies).total, currencyOf(d.currency, c.currencies)), docLink(origin, d)] });
+  }
   const to = d.client.email;
   if (!to) return 'no_email';
   const integrations = await loadIntegrations();

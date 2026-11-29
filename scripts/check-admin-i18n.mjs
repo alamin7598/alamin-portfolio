@@ -1,4 +1,4 @@
-// Fails when a t('…') / t("…") / t(`…`) in the dashboard has no Bangla in src/admin/i18n/*.ts.
+// Fails when a t('…') / t("…") / t(`…`) in the dashboard has no Bangla (bn-*.ts) or no Arabic (ar-*.ts) in src/admin/i18n.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -14,12 +14,20 @@ for (const f of files) {
     if (!used.has(key)) used.set(key, f);
   }
 }
-const dict = new Set();
-for (const f of readdirSync('src/admin/i18n').filter(f => f.startsWith('bn-'))) {
-  const src = readFileSync(join('src/admin/i18n', f), 'utf8');
-  for (const m of src.matchAll(/^\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1\s*:/gm)) dict.add(m[2].replace(/\\(['"`\\])/g, '$1'));
+const dictOf = prefix => {
+  const dict = new Set();
+  for (const f of readdirSync('src/admin/i18n').filter(f => f.startsWith(prefix))) {
+    const src = readFileSync(join('src/admin/i18n', f), 'utf8');
+    for (const m of src.matchAll(/^\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1\s*:/gm)) dict.add(m[2].replace(/\\(['"`\\])/g, '$1'));
+  }
+  return dict;
+};
+let total = 0;
+for (const [prefix, name] of [['bn-', 'Bangla'], ['ar-', 'Arabic']]) {
+  const dict = dictOf(prefix);
+  const missing = [...used].filter(([k]) => !dict.has(k));
+  for (const [k, f] of missing) console.error(`missing ${name}: "${k}"  (${f})`);
+  console.log(`${name}: ${used.size} strings, ${missing.length} missing`);
+  total += missing.length;
 }
-const missing = [...used].filter(([k]) => !dict.has(k));
-for (const [k, f] of missing) console.error(`missing Bangla: "${k}"  (${f})`);
-console.log(`${used.size} strings, ${missing.length} missing`);
-if (missing.length) process.exitCode = 1;
+if (total) process.exitCode = 1;

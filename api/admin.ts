@@ -1,3 +1,7 @@
+import { cleanModulesOff } from '../shared/modules.js';
+import { cleanFeaturesOff } from '../shared/features.js';
+import { cleanControlSettings } from '../shared/controls.js';
+import { cleanLegal } from '../shared/legal.js';
 import { deleteLead, listLeads } from './_lib/leads.js';
 import { clientIp, handle, json, readBody, origin, HttpError, type Req, type Res } from './_lib/http.js';
 import { isConfigured, getDoc, getDocForUpdate, putDoc, createDoc, ConflictError } from './_lib/store.js';
@@ -6,23 +10,48 @@ import {
   assertNotLocked, clearFails, createFirstPassword, endSession, isAdmin, loadAuth, recordFail, requireAdmin,
   safeEqual, setPassword, signToken, startSession, verifyPassword, verifyToken,
 } from './_lib/auth.js';
-import { SITE, cancelBooking, listBookings, loadBookingByToken, normalizeSettings, saveBooking, verifyPayment, type SiteDoc } from './_lib/booking.js';
+import { SITE, cancelBooking, listBookings, loadBookingById, loadBookingByToken, normalizeSettings, saveBooking, verifyPayment, type SiteDoc } from './_lib/booking.js';
 import { loadIntegrations, maskIntegrations, saveIntegrations } from './_lib/integrations.js';
 import { testGoogle, testZoom } from './_lib/meet.js';
 import { deleteStudent, listStudents, saveStudent } from './_lib/students.js';
 import { apiKeyInfo, loadIndex, loadPostForEdit, newApiKey, removePost, revokeApiKey, savePost } from './_lib/blog.js';
 import { isDateStr } from './_lib/schedule.js';
+import { typeCategory } from '../shared/appointments.js';
 import type { AppointmentSettings, AppointmentType, Provider } from '../shared/appointments.js';
 import { applySeeds } from '../shared/projectSeeds.js';
 import { approvePending, listPending, rejectPending } from './_lib/reviews.js';
 import { backupList, backupMeta, backupRead, backupWrite, markBackup } from './_lib/backup.js';
+import { sanitizeSky, skyWeather } from './_lib/sky.js';
+import { accountInfo, saveDisplayName } from './_lib/account.js';
+import { markAllRead, notificationFeed } from './_lib/notifications.js';
+import { searchEverything } from './_lib/search.js';
+import { duplicateLanding, listWithStats, loadLanding, loadStats, removeLanding, saveLanding, sanitizeLanding } from './_lib/landing.js';
+import { loadLandingCtx, renderLanding } from './_lib/landingPage.js';
+import { hubAction } from './_lib/integrationsHub.js';
+import { cleanPromoSettings } from '../shared/promotions.js';
+import { adminAuditAction, adminAuditDetail, auditOnFinish, listAudit } from './_lib/audit.js';
+import { paymentsData, reportsData } from './_lib/reports.js';
+import { deletePromo, promoLineFor, promoListData, savePromo } from './_lib/promo.js';
+import { loadDeploys, stampLive } from './_lib/deploys.js';
+import { loadPageForEdit, loadPagesIndex, removePage, saveMenus, savePage } from './_lib/pages.js';
+import { CURRENT_VERSION } from '../shared/changelog.js';
+import { calendarData } from './_lib/calendar.js';
+import './_lib/moduleHooks.js'; // adds programs, fees, AMC and team tasks to the calendar and the Overview cards
+import { overviewPipeline } from './_lib/pipeline.js';
+import { teamAction } from './_lib/team.js';
+import { cleanTeamSettings } from '../shared/team.js';
+import { sanitizeSiteSettings } from './_lib/siteLook.js';
+import { servicesAction } from './_lib/services.js';
+import { cleanServicesSettings } from '../shared/services.js';
+import { tutoringAction } from './_lib/tutoring/actions.js';
+import { siteCtx } from './_lib/tutoring/common.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
 const RESTORE_MAX_BYTES = 4_000_000;
 const slug = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
-const sanitizeAppointments = (raw: any): AppointmentSettings => {
+export const sanitizeAppointments = (raw: any): AppointmentSettings => {
   const s = normalizeSettings(raw);
   const clampN = (v: any, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : d; };
   const tzOk = (() => { try { new Intl.DateTimeFormat('en', { timeZone: s.timezone }); return true; } catch { return false; } })();
@@ -47,6 +76,7 @@ const sanitizeAppointments = (raw: any): AppointmentSettings => {
       ...(t.group?.en || t.group?.bn ? { group: { en: String(t.group.en || '').slice(0, 60), bn: String(t.group.bn || t.group.en || '').slice(0, 60), ...(t.group.ar ? { ar: String(t.group.ar).slice(0, 60) } : {}) } } : {}),
       staticLink: /^https?:\/\//i.test(t.staticLink || '') ? String(t.staticLink).slice(0, 400) : '',
       ...(t.trial ? { trial: true } : {}),
+      category: typeCategory(t),
       color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#d946ef',
     };
   });
@@ -70,6 +100,9 @@ const sanitizeAppointments = (raw: any): AppointmentSettings => {
         label: String(m?.label || 'Payment').slice(0, 60),
         account: String(m?.account || '').slice(0, 120),
         instructions: { en: String(m?.instructions?.en || '').slice(0, 300), bn: String(m?.instructions?.bn || '').slice(0, 300), ...(m?.instructions?.ar ? { ar: String(m?.instructions.ar).slice(0, 300) } : {}) },
+        // Settings → Payments: where the method shows (missing = everywhere)
+        ...(m?.forBookings === false ? { forBookings: false } : {}),
+        ...(m?.onInvoices === false ? { onInvoices: false } : {}),
       })),
       note: { en: String(s.payment.note?.en || '').slice(0, 400), bn: String(s.payment.note?.bn || '').slice(0, 400), ...(s.payment.note?.ar ? { ar: String(s.payment.note.ar).slice(0, 400) } : {}) },
     },
@@ -79,6 +112,9 @@ const sanitizeAppointments = (raw: any): AppointmentSettings => {
 export default handle(async (req: Req, res: Res) => {
   const action = String(req.query.action || '');
   const configured = isConfigured();
+
+  /* ---- money: audit log of sign-ins, settings saves and deletes, written with their outcome (api/_lib/audit.ts) ---- */
+  if (configured && adminAuditAction(action, req.method)) auditOnFinish(req, res, adminAuditAction(action, req.method)!, ok => adminAuditDetail(action, req.body, ok));
 
   /* ---- public: status ---- */
   if (action === 'status') {
@@ -143,6 +179,20 @@ export default handle(async (req: Req, res: Res) => {
   /* ---- everything below needs an admin session ---- */
   await requireAdmin(req);
 
+  /* ---- money: payments, reports, promo codes, audit log (api/_lib/reports.ts, promo.ts, audit.ts) ---- */
+  const read = req.method === 'GET' || req.method === 'HEAD';
+  if (action === 'money_payments' && read) return json(res, 200, await paymentsData());
+  if (action === 'money_reports' && read) return json(res, 200, await reportsData({ from: String(req.query.from || ''), to: String(req.query.to || '') }));
+  if (action === 'promo_list' && read) return json(res, 200, await promoListData());
+  if (action === 'promo_save' && req.method === 'POST') return json(res, 200, { promo: await savePromo(req, (await readBody(req))?.promo) });
+  if (action === 'promo_delete' && req.method === 'POST') { await deletePromo(req, (await readBody(req))?.id); return json(res, 200, { ok: true }); }
+  if (action === 'promo_line' && req.method === 'POST') return json(res, 200, await promoLineFor(await readBody(req)));
+  /* ---- shell: Calendar and the Overview pipeline cards (api/_lib/calendar.ts, pipeline.ts), read only ---- */
+  if (action === 'calendar' && read) return json(res, 200, await calendarData({ from: String(req.query.from || ''), to: String(req.query.to || '') }));
+  if (action === 'overview_pipeline' && read) return json(res, 200, await overviewPipeline());
+  // The action filter is sent as `area` (`action` is this route's own parameter)
+  if (action === 'audit_list' && read) return json(res, 200, await listAudit({ ...Object.fromEntries(['from', 'to', 'entity', 'who', 'q', 'page'].map(k => [k, String(req.query[k] || '')])), action: String(req.query.area || '') }));
+
   if (action === 'google_connect' && req.method === 'GET') {
     const g = (await loadIntegrations()).google;
     if (!g?.clientId || !g.clientSecret) throw new HttpError(400, 'Save your Google client ID and secret first.', 'no_google');
@@ -172,7 +222,23 @@ export default handle(async (req: Req, res: Res) => {
     const curRev = cur?.data.rev || 0;
     if (baseRev !== null && baseRev !== curRev) throw stale();
     const seeds = [...new Set([...(cur?.data.seeds || []), ...(Array.isArray(site.seeds) ? site.seeds.filter((x: unknown) => typeof x === 'string') : [])])];
-    const clean: SiteDoc = { ...site, seeds, rev: curRev + 1, savedAt: new Date().toISOString(), appointments: sanitizeAppointments(site.appointments) };
+    const settings = site.settings && typeof site.settings === 'object' ? { ...site.settings, modulesOff: cleanModulesOff(site.settings.modulesOff), ...cleanPromoSettings(site.settings) } : site.settings;
+    // Modules Store (shared/features.ts): only known module / part ids; who the site is for
+    if (settings && typeof settings === 'object') {
+      if ('features' in settings) settings.features = { off: cleanFeaturesOff(settings.features?.off) };
+      if ('identity' in settings) settings.identity = settings.identity === 'organization' ? 'organization' : 'person';
+      // Settings → Team: roles, pay kinds, payout day, notify on new task (shared/team.ts)
+      if ('team' in settings) settings.team = cleanTeamSettings(settings.team);
+      // Settings → Services: job stages and AMC defaults (shared/services.ts)
+      if ('services' in settings) settings.services = cleanServicesSettings(settings.services);
+    }
+    // Settings Control Center: profile names, call menu, notifications, maintenance, AI agents, legal pages (shared/controls.ts)
+    if (settings && typeof settings === 'object') { cleanControlSettings(settings, cur?.data.settings as Record<string, any> | undefined); if ('legal' in settings) settings.legal = cleanLegal(settings.legal); }
+    /* ---- website: look, header, footer, home sections, booking chooser and call menu (api/_lib/siteLook.ts) ---- */
+    if (settings && typeof settings === 'object') sanitizeSiteSettings(settings);
+    // Dashboard sky (clock, prayer times, weather): location settings checked in api/_lib/sky.ts
+    if (settings && typeof settings === 'object' && 'sky' in settings) { const sky = sanitizeSky(settings.sky); if (sky) settings.sky = sky; else delete settings.sky; }
+    const clean: SiteDoc = { ...site, settings, seeds, rev: curRev + 1, savedAt: new Date().toISOString(), appointments: sanitizeAppointments(site.appointments) };
     if (JSON.stringify(clean).length > 950_000) throw new HttpError(413, 'Site data is too large (remove big images).', 'too_large');
     try {
       if (cur) await putDoc(SITE, clean, { ifMatch: cur.etag });
@@ -182,6 +248,11 @@ export default handle(async (req: Req, res: Res) => {
       throw e;
     }
     return json(res, 200, { ok: true, site: clean });
+  }
+
+  /* ---- dashboard sky: current weather for the Overview banner (Open-Meteo, cached 15 minutes) ---- */
+  if (action === 'sky_weather' && (req.method === 'GET' || req.method === 'HEAD')) {
+    return json(res, 200, { weather: await skyWeather({ lat: req.query.lat, lng: req.query.lng, tz: req.query.tz, units: req.query.units }) });
   }
 
   /* ---- gallery images: stored as their own docs (kept out of the site JSON), served by /api/gallery ---- */
@@ -205,7 +276,7 @@ export default handle(async (req: Req, res: Res) => {
   if (action === 'lead_delete' && req.method === 'POST') { await deleteLead(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
 
   if (action === 'students' && req.method === 'GET') return json(res, 200, { students: await listStudents() });
-  if (action === 'student_save' && req.method === 'POST') return json(res, 200, { student: await saveStudent((await readBody(req))?.student) });
+  if (action === 'student_save' && req.method === 'POST') return json(res, 200, { student: await saveStudent((await readBody(req))?.student, (await siteCtx()).today) });
   if (action === 'student_delete' && req.method === 'POST') { await deleteStudent(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
 
   /* ---- blog ---- */
@@ -222,6 +293,36 @@ export default handle(async (req: Req, res: Res) => {
     return json(res, 200, { key: await newApiKey() });
   }
 
+  /* ---- landing pages (api/_lib/landing.ts; the public page is api/_lib/landingPage.ts) ---- */
+  if (action === 'landing_list' && req.method === 'GET') return json(res, 200, { pages: await listWithStats((await loadLandingCtx()).tz) });
+  if (action === 'landing_get' && req.method === 'GET') {
+    const page = await loadLanding(String(req.query.id || ''));
+    if (!page) throw new HttpError(404, 'Landing page not found', 'not_found');
+    return json(res, 200, { page, stats: await loadStats(page.id) });
+  }
+  if (action === 'landing_save' && req.method === 'POST') return json(res, 200, { page: await saveLanding((await readBody(req))?.page) });
+  if (action === 'landing_duplicate' && req.method === 'POST') return json(res, 200, { page: await duplicateLanding(String((await readBody(req))?.id || '')) });
+  if (action === 'landing_delete' && req.method === 'POST') { await removeLanding(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
+  if (action === 'landing_preview' && req.method === 'POST') {
+    const b = await readBody(req);
+    const now = new Date().toISOString();
+    const page = { ...sanitizeLanding(b?.page), id: 'lp_000000000000', slug: String(b?.page?.slug || '').replace(/[^a-z0-9-]/g, '').slice(0, 60) || 'preview', createdAt: now, updatedAt: now };
+    const l = b?.lang === 'bn' || b?.lang === 'ar' ? b.lang : 'en';
+    return json(res, 200, { html: renderLanding(page, await loadLandingCtx(), origin(req), l, { preview: 'embed' }) });
+  }
+
+  /* ---- version & pages: What's new timeline with live stamps, Pages manager (api/_lib/deploys.ts, api/_lib/pages.ts) ---- */
+  if (action === 'whats_new' && read) { await stampLive(origin(req)); return json(res, 200, { version: CURRENT_VERSION, deploys: await loadDeploys() }); }
+  if (action === 'pages_list' && read) return json(res, 200, await loadPagesIndex());
+  if (action === 'pages_get' && read) {
+    const page = await loadPageForEdit(String(req.query.id || ''));
+    if (!page) throw new HttpError(404, 'Page not found', 'not_found');
+    return json(res, 200, { page });
+  }
+  if (action === 'pages_save' && req.method === 'POST') { const b = await readBody(req, 400_000); return json(res, 200, await savePage(b?.page, b?.menu)); }
+  if (action === 'pages_delete' && req.method === 'POST') { await removePage(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
+  if (action === 'pages_menus' && req.method === 'POST') return json(res, 200, { menus: await saveMenus((await readBody(req, 20_000))?.menus) });
+
   /* ---- full backup / restore (the dashboard reads and writes it in small batches) ---- */
   if (action === 'backup_meta' && req.method === 'GET') return json(res, 200, { meta: await backupMeta() });
   if (action === 'backup_done' && req.method === 'POST') return json(res, 200, { meta: await markBackup((await readBody(req))?.items) });
@@ -233,14 +334,20 @@ export default handle(async (req: Req, res: Res) => {
 
   if (action === 'booking_update' && req.method === 'POST') {
     const body = await readBody(req);
-    const all = await listBookings();
-    const b = all.find(x => x.id === body?.id);
-    if (!b) throw new HttpError(404, 'Booking not found', 'not_found');
+    const b = await loadBookingById(body?.id);
     if (body.action === 'cancel') return json(res, 200, { booking: await cancelBooking(b, 'admin') });
     if (body.action === 'verify_payment') return json(res, 200, { booking: await verifyPayment(b, origin(req)) });
     if (body.action === 'notes') { const nb = await saveBooking({ ...b, adminNotes: String(body.adminNotes || '').slice(0, 2000) }); return json(res, 200, { booking: nb }); }
     throw new HttpError(400, 'Unknown action', 'bad_action');
   }
+
+  /* ---- Services & clients: leads → clients, service bookings → clients, active jobs, AMC plans (api/_lib/services.ts) ---- */
+  if (action.startsWith('svc_')) return json(res, 200, await servicesAction(req, action, String(req.method), req.method === 'POST' ? await readBody(req, 200_000) : {}));
+  /* ---- Tutoring: enquiries, programs, attendance, schedule, fees, certificates (api/_lib/tutoring/actions.ts) ---- */
+  if (action.startsWith('tut_')) return json(res, 200, await tutoringAction(action, req));
+
+  /* ---- Settings → Integrations hub: status, WhatsApp automation, social posting (api/_lib/integrationsHub.ts) ---- */
+  if (action.startsWith('hub_')) return json(res, 200, await hubAction(action, String(req.method), req.method === 'POST' ? await readBody(req) : {}, origin(req)));
 
   if (action === 'integrations' && req.method === 'GET') {
     return json(res, 200, { integrations: maskIntegrations(await loadIntegrations()), redirectUri: `${origin(req)}/api/admin?action=google_callback` });
@@ -293,6 +400,17 @@ export default handle(async (req: Req, res: Res) => {
     await startSession(res, auth.epoch + 1);
     return json(res, 200, { ok: true });
   }
+
+  /* ---- team: members, assignments, hours, commissions, payouts (api/_lib/team.ts; each change is audited there) ---- */
+  if (action.startsWith('team_')) return json(res, 200, await teamAction(req, action, String(req.method), req.method === 'POST' ? await readBody(req) : {}, req.query as Record<string, unknown>));
+
+  /* ---- dashboard shell: account menu, notification bell, search (api/_lib/account.ts, notifications.ts, search.ts) ---- */
+  const readOnly = req.method === 'GET' || req.method === 'HEAD';
+  if (action === 'account' && readOnly) return json(res, 200, { account: await accountInfo(clientIp(req)) });
+  if (action === 'account_save' && req.method === 'POST') return json(res, 200, { displayName: await saveDisplayName((await readBody(req, 4_000))?.displayName) });
+  if (action === 'notifications' && readOnly) return json(res, 200, await notificationFeed());
+  if (action === 'notifications_read' && req.method === 'POST') { await markAllRead(); return json(res, 200, await notificationFeed()); }
+  if (action === 'search' && readOnly) return json(res, 200, { groups: await searchEverything(req.query.q, { limit: Number(req.query.limit) || 6 }) });
 
   throw new HttpError(404, 'Not found', 'not_found');
 });

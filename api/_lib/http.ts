@@ -39,8 +39,11 @@ export const readBody = async (req: Req, maxBytes = 1_500_000): Promise<any> => 
     chunks.push(b);
   }
   const raw = Buffer.concat(chunks).toString('utf8');
-  if (!raw) return {};
-  try { return JSON.parse(raw); } catch { throw new HttpError(400, 'Invalid JSON'); }
+  let parsed: any = {};
+  if (raw) { try { parsed = JSON.parse(raw); } catch { throw new HttpError(400, 'Invalid JSON'); } }
+  // Kept on the request (as on Vercel), so a second read (the audit log) gets the same body
+  if (parsed && typeof parsed === 'object') req.body = parsed;
+  return parsed;
 };
 
 export class HttpError extends Error {
@@ -97,10 +100,15 @@ export const clientIp = (req: Req): string => {
 export const origin = (req: Req): string => {
   const fixed = String(process.env.SITE_URL || '').trim().replace(/\/+$/, '');
   if (/^https?:\/\/[^/\s]+$/i.test(fixed)) return fixed;
-  const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0];
-  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
-  return `${proto}://${host}`;
+  const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim() === 'http' ? 'http' : 'https';
+  return `${proto}://${hostHeader(req)}`;
 };
+
+/**
+ * The address the visitor asked for. Only the Host header: X-Forwarded-Host can be sent by anyone on our own Node
+ * server, and would put their domain into the links we email (Vercel and Hostinger both pass the real Host).
+ */
+export const hostHeader = (req: Req): string => String(req.headers.host || '').trim().toLowerCase().replace(/[^a-z0-9.:\[\]-]/g, '');
 
 export const handle = (fn: (req: Req, res: Res) => Promise<void>) => async (req: Req, res: Res) => {
   try {

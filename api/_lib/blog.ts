@@ -1,9 +1,11 @@
+import { queueSocialPost } from './social.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { ConflictError, createDoc, deleteDoc, getDoc, getDocCached, getDocForUpdate, putDoc } from './store.js';
 import { HttpError } from './http.js';
 import { safeEqual } from './auth.js';
 import { readingMinutes, type BlogPost, type PostSummary } from '../../shared/blog.js';
 import { BLOG_AR } from './blog-ar.js';
+import { inferArea, isArea } from '../../shared/areas.js';
 
 /**
  * Posts are stored one per document (posts can be long), plus a small index of summaries
@@ -126,9 +128,13 @@ export const savePost = async (input: any, source: BlogPost['source']): Promise<
     featured: !!input?.featured,
     author: clean(input?.author, 60) || existing?.author || 'Al Amin',
     source: existing?.source || source,
+    // Blog & media by business (shared/areas.ts): chosen in the editor, else worked out from the category.
+    area: isArea(input?.area) ? input.area : inferArea(input?.category),
   };
   await putDoc(postPath(post.id), post);
   await updateIndex(posts => [...posts.filter(p => p.id !== post.id), summary(post)]);
+  // Settings → Integrations → Social posting: a newly published article goes to the Facebook Page once (off unless set up)
+  if (post.status === 'published' && existing?.status !== 'published') queueSocialPost(post);
   return post;
 };
 

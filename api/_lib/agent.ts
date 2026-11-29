@@ -6,13 +6,16 @@
  *  - /llms.txt
  *  - the read-only tools behind /mcp and the in-browser WebMCP tools (shared/agentTools.ts)
  */
+import { moduleOn, type ModuleId } from '../../shared/modules.js';
+import { identityOf } from '../../shared/features.js';
 import { isConfigured } from './store.js';
 import { loadSettings, loadSiteDoc, takenForOwnerRange } from './booking.js';
 import { loadPublicIndex, loadPublicPost } from './blog.js';
 import { ownerDateOf, slotsForDate } from './schedule.js';
 import { isLive, pick, type BlogPost, type PostSummary } from '../../shared/blog.js';
 import { applySeeds } from '../../shared/projectSeeds.js';
-import { TERMS, UPDATED, UPDATED_AR, UPDATED_BN, isGaId, privacySections, type Section } from '../../shared/legal.js';
+import { UPDATED, UPDATED_AR, UPDATED_BN, isGaId, customLegal, legalBlocks, type LegalBlock, type LegalKind } from '../../shared/legal.js';
+import { agentsOf } from '../../shared/controls.js';
 import { AR } from '../../src/i18n/ar.js';
 import { AGENT_TOOLS } from '../../shared/agentTools.js';
 import { mergeContent, withServiceExtras, type SiteContent } from '../../src/data/content.js';
@@ -59,17 +62,28 @@ const en = (b: { en: string; bn: string } | undefined) => (b ? pick(b, 'en') : '
 
 /* ---------------- JSON-LD ---------------- */
 
+/**
+ * The site's owner in structured data: a Person (this site, a scholar, a teacher) or, when Settings → Modules says the
+ * site is for an organisation, an Organization. Other nodes point at it by this id.
+ */
+export const ownerId = (origin: string, s: Pick<SiteSettings, 'identity'> | null | undefined) => `${origin}/#${identityOf(s) === 'organization' ? 'organization' : 'person'}`;
+
 export const homeJsonLd = (origin: string, d: AgentData) => {
   const s = d.settings;
   const id = (k: string) => `${origin}/#${k}`;
+  const org = identityOf(s) === 'organization';
+  const owner = ownerId(origin, s);
   const address = { '@type': 'PostalAddress', streetAddress: s.address || undefined, addressLocality: 'Dhaka', addressCountry: 'BD' };
   const sameAs = d.sameAs.length ? d.sameAs : undefined;
   const services = d.content.services.map(withServiceExtras);
   const courses = d.content.teaching.courses.filter(c => c.visible);
   const faqs = d.content.faqs.filter(f => en(f.q) && en(f.a));
   const graph: Record<string, unknown>[] = [
-    {
-      '@type': 'Person', '@id': id('person'), name: NAME, alternateName: 'আল আমিন', url: `${origin}/`, image: `${origin}/profile.jpg`,
+    org ? {
+      '@type': 'Organization', '@id': owner, name: NAME, alternateName: 'আল আমিন', url: `${origin}/`, logo: `${origin}/icon-512.png`, image: seoImage(s.seo, origin),
+      description: summaryOf(s), email: s.email || undefined, telephone: telOf(s) || undefined, address, knowsLanguage: ['bn', 'en', 'ar'], sameAs,
+    } : {
+      '@type': 'Person', '@id': owner, name: NAME, alternateName: 'আল আমিন', url: `${origin}/`, image: `${origin}/profile.jpg`,
       jobTitle: 'Hafez, Quran & Tajweed Instructor and AI Technologist', description: summaryOf(s),
       email: s.email ? `mailto:${s.email}` : undefined, telephone: telOf(s) || undefined, address,
       knowsAbout: ['Quran recitation', 'Tajweed', 'Islamic education', 'AI agents', 'Custom GPTs', 'Web development', 'Digital marketing', 'IT operations'],
@@ -80,7 +94,7 @@ export const homeJsonLd = (origin: string, d: AgentData) => {
       image: seoImage(s.seo, origin), logo: `${origin}/icon-512.png`, description: summaryOf(s),
       email: s.email || undefined, telephone: telOf(s) || undefined, address,
       areaServed: [{ '@type': 'Country', name: 'Bangladesh' }, { '@type': 'Place', name: 'Worldwide (online)' }],
-      founder: { '@id': id('person') }, knowsLanguage: ['bn', 'en', 'ar'], sameAs,
+      ...(org ? { parentOrganization: { '@id': owner } } : { founder: { '@id': owner } }), knowsLanguage: ['bn', 'en', 'ar'], sameAs,
       contactPoint: [{
         '@type': 'ContactPoint', contactType: 'customer service', email: s.email || undefined, telephone: telOf(s) || undefined,
         url: `${origin}/contact`, availableLanguage: ['English', 'Bengali', 'Arabic'],
@@ -93,10 +107,10 @@ export const homeJsonLd = (origin: string, d: AgentData) => {
         })),
       },
     },
-    { '@type': 'WebSite', '@id': id('website'), name: NAME, url: `${origin}/`, inLanguage: ['en', 'bn', 'ar'], publisher: { '@id': id('person') } },
+    { '@type': 'WebSite', '@id': id('website'), name: NAME, url: `${origin}/`, inLanguage: ['en', 'bn', 'ar'], publisher: { '@id': owner } },
     {
       '@type': 'WebPage', '@id': `${origin}/#webpage`, url: `${origin}/`, name: seoTitle(s.seo), description: seoDescription(s.seo),
-      isPartOf: { '@id': id('website') }, about: { '@id': id('business') }, mainEntity: { '@id': id('person') },
+      isPartOf: { '@id': id('website') }, about: { '@id': id('business') }, mainEntity: { '@id': owner },
       primaryImageOfPage: seoImage(s.seo, origin), inLanguage: 'en',
     },
     ...courses.map(c => ({
@@ -247,6 +261,10 @@ const PAGE_LINKS_L: Record<MdLang, [string, string, string][]> = {
   ],
 };
 const PAGE_LINKS = PAGE_LINKS_L.en;
+
+/** Pages of modules switched off in the dashboard (shared/modules.ts) are not advertised to agents or crawlers. */
+const PATH_MODULE: Record<string, ModuleId> = { '/teaching': 'teaching', '/media': 'media', '/blog': 'blog' };
+const shown = (d: AgentData, path: string) => !PATH_MODULE[path] || moduleOn(d.settings, PATH_MODULE[path]);
 const mdPath = (path: string) => (path === '/' ? '/index.md' : `${path}.md`);
 
 const contactLines = (origin: string, s: SiteSettings, sameAs: string[], l: MdLang = 'en') => {
@@ -281,11 +299,15 @@ const coursesMd = (d: AgentData, l: MdLang = 'en') => {
     t.settings.profileUrl ? `\n${m.tutor}: [${t.settings.profileUrl}](${t.settings.profileUrl})` : '',
   ].filter(Boolean).join('\n');
 };
-const legalMd = (sections: Section[], l: MdLang = 'en') => sections.map(sec => {
-  const h = l === 'ar' ? sec.ar?.h || sec.h[0] : l === 'bn' ? sec.h[1] || sec.h[0] : sec.h[0];
-  const p = l === 'ar' ? (sec.ar?.p?.length ? sec.ar.p : sec.p[0]) : l === 'bn' ? (sec.p[1]?.length ? sec.p[1] : sec.p[0]) : sec.p[0];
-  return `## ${h}\n\n${p.join('\n\n')}`;
-}).join('\n\n');
+/** Settings → Legal pages: the owner's own text in this language, else the built-in policy (shared/legal.ts). */
+/** "Last updated": the date the owner set with their own text, else the built-in text's date. */
+const legalUpdated = (s: SiteSettings, kind: LegalKind, l: MdLang, fallback: string) => {
+  const d = (s as { legal?: { updated?: string } }).legal?.updated;
+  if (!d || !customLegal(s, kind, l) || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return fallback;
+  const day = new Intl.DateTimeFormat(l === 'bn' ? 'bn-BD' : l === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+  return fallback.replace(/:\s.*$/, `: ${day}`);
+};
+const legalMd = (blocks: LegalBlock[]) => blocks.map(b => [b.h && `## ${b.h}`, b.p.join('\n\n')].filter(Boolean).join('\n\n')).join('\n\n');
 
 export const pageMarkdown = (origin: string, page: MdPage, d: AgentData, posts: PostSummary[] = [], l: MdLang = 'en'): { title: string; body: string } => {
   const s = d.settings;
@@ -302,10 +324,10 @@ export const pageMarkdown = (origin: string, page: MdPage, d: AgentData, posts: 
             const u = abs(origin, sv.link || '/services');
             return `- [${tx(sv.title, l)}](${/^https?:\/\//i.test(sv.link || '') ? u : inLang(u, l)}): ${tx(sv.desc, l)}`;
           }).join('\n')}`,
-          `## ${m.classes}\n\n${m.classesText} [${teaching}](${teaching})`,
-          posts.length ? `## ${m.latest}\n\n${posts.slice(0, 6).map(p => `- [${pick(p.title, l)}](${inLang(`${origin}/blog/${p.slug}`, l)})`).join('\n')}` : '',
+          moduleOn(d.settings, 'teaching') ? `## ${m.classes}\n\n${m.classesText} [${teaching}](${teaching})` : '',
+          posts.length && moduleOn(d.settings, 'blog') ? `## ${m.latest}\n\n${posts.slice(0, 6).map(p => `- [${pick(p.title, l)}](${inLang(`${origin}/blog/${p.slug}`, l)})`).join('\n')}` : '',
           contact,
-          `## ${m.pages}\n\n${PAGE_LINKS_L[l].map(([t, p, why]) => `- [${t}](${inLang(`${origin}${p}`, l)}): ${why}`).join('\n')}`,
+          `## ${m.pages}\n\n${PAGE_LINKS_L[l].filter(([, p]) => shown(d, p)).map(([t, p, why]) => `- [${t}](${inLang(`${origin}${p}`, l)}): ${why}`).join('\n')}`,
           d.content.faqs.length ? `## ${m.faq}\n\n${d.content.faqs.map(f => `### ${tx(f.q, l)}\n\n${tx(f.a, l)}`).join('\n\n')}` : '',
         ].filter(Boolean).join('\n\n'),
       };
@@ -352,8 +374,8 @@ export const pageMarkdown = (origin: string, page: MdPage, d: AgentData, posts: 
       };
     }
     case 'contact': return { title: m.contactTitle, body: `${m.contactText}\n\n${contactLines(origin, s, d.sameAs, l).join('\n')}\n\n## ${m.hours}\n\n${m.hoursText}` };
-    case 'privacy': return { title: m.privacy, body: `${m.updated}\n\n${legalMd(privacySections({ ga: isGaId(s.gaId) }), l)}\n\n## ${m.contact}\n\n${contactLines(origin, s, [], l).join('\n')}` };
-    case 'terms': return { title: m.terms, body: `${m.updated}\n\n${legalMd(TERMS, l)}\n\n## ${m.contact}\n\n${contactLines(origin, s, [], l).join('\n')}` };
+    case 'privacy': return { title: m.privacy, body: `${legalUpdated(s, 'privacy', l, m.updated)}\n\n${legalMd(legalBlocks(s, 'privacy', l))}\n\n## ${m.contact}\n\n${contactLines(origin, s, [], l).join('\n')}` };
+    case 'terms': return { title: m.terms, body: `${legalUpdated(s, 'terms', l, m.updated)}\n\n${legalMd(legalBlocks(s, 'terms', l))}\n\n## ${m.contact}\n\n${contactLines(origin, s, [], l).join('\n')}` };
   }
 };
 
@@ -378,15 +400,18 @@ export const postMarkdown = (origin: string, post: BlogPost) => {
 
 /* ---------------- llms.txt ---------------- */
 
-export const llmsTxt = (origin: string, d: AgentData, posts: PostSummary[]) => [
+/** `offers`: published landing pages (api/_lib/landingRoute.ts), each with its Markdown address; `pages`: the owner's own pages and What's new (api/_lib/pagesPublic.ts). */
+export const llmsTxt = (origin: string, d: AgentData, posts: PostSummary[], offers: { title: string; url: string; about: string }[] = [], pages: { title: string; url: string; about: string }[] = []) => [
   `# ${NAME}`,
   `> ${summaryOf(d.settings)}`,
-  `This site is available in English, Bangla and Arabic. Every page below also has a Markdown version (append .md, or send "Accept: text/markdown"). Read-only tools for agents are served over MCP at ${origin}/mcp (server card: ${origin}/.well-known/mcp/server-card.json).`,
-  `## Pages\n\n${PAGE_LINKS.map(([t, p, why]) => `- [${t}](${origin}${mdPath(p)}): ${why}`).join('\n')}`,
+  `This site is available in English, Bangla and Arabic. Every page below also has a Markdown version (append .md, or send "Accept: text/markdown").${agentsOf(d.settings).mcp ? ` Read-only tools for agents are served over MCP at ${origin}/mcp (server card: ${origin}/.well-known/mcp/server-card.json).` : ''}`,
+  `## Pages\n\n${PAGE_LINKS.filter(([, p]) => shown(d, p)).map(([t, p, why]) => `- [${t}](${origin}${mdPath(p)}): ${why}`).join('\n')}`,
   `## Services\n\n${d.content.services.map(withServiceExtras).map(sv => `- [${en(sv.title)}](${abs(origin, sv.link || '/services')}): ${en(sv.desc)}`).join('\n')}`,
   `## Contact\n\n${contactLines(origin, d.settings, d.sameAs).join('\n')}`,
-  posts.length ? `## Blog\n\n${posts.slice(0, 50).map(p => `- [${en(p.title)}](${origin}/blog/${p.slug}.md): ${en(p.excerpt)}`).join('\n')}` : '',
-  `## Optional\n\n- [Sitemap](${origin}/sitemap.xml)\n- [RSS feed](${origin}/rss.xml)\n- [MCP server card](${origin}/.well-known/mcp/server-card.json)`,
+  pages.length ? `## More pages\n\n${pages.slice(0, 50).map(o => `- [${o.title}](${o.url}): ${o.about}`).join('\n')}` : '',
+  offers.length ? `## Offers\n\n${offers.slice(0, 50).map(o => `- [${o.title}](${o.url}): ${o.about}`).join('\n')}` : '',
+  posts.length && moduleOn(d.settings, 'blog') ? `## Blog\n\n${posts.slice(0, 50).map(p => `- [${en(p.title)}](${origin}/blog/${p.slug}.md): ${en(p.excerpt)}`).join('\n')}` : '',
+  `## Optional\n\n- [Sitemap](${origin}/sitemap.xml)${moduleOn(d.settings, 'blog') ? `\n- [RSS feed](${origin}/rss.xml)` : ''}${agentsOf(d.settings).mcp ? `\n- [MCP server card](${origin}/.well-known/mcp/server-card.json)` : ''}`,
 ].filter(Boolean).join('\n\n') + '\n';
 
 /* ---------------- read-only tools (MCP + WebMCP) ---------------- */

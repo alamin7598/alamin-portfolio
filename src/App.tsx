@@ -1,6 +1,9 @@
+import type { MobileNavKey } from './data/content';
+import { moduleOn, type ModuleId } from '../shared/modules';
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import profileImg from './profile.jpg';
 import { useSiteData } from './data/store';
+import { MaintenanceScreen } from './components/Maintenance';
 import { LANG_LABEL, arabize, fillAr, fontClass, getLang, initialLang, isRtl, loadAr, nextLang, pickL, setLang, toAr, type Lang, tl } from './i18n';
 import { addressIn, seoDescription, seoTitle } from '../shared/seo';
 import { ProjectsGallery } from './components/ProjectsSection';
@@ -27,12 +30,21 @@ const PublicDoc = lazy(() => import('./billing/PublicDoc').then(m => ({ default:
 const VerifyPage = lazy(() => import('./billing/PublicDoc').then(m => ({ default: m.VerifyPage })));
 const ReviewFormPage = lazy(() => import('./components/ReviewForm').then(m => ({ default: m.ReviewFormPage })));
 import { ContactSection } from './components/ContactSection';
+import { VersionBadge } from './components/VersionBadge';
+import { TeamPage, TeamSection, teamTitle } from './components/TeamSection';
 import { Background3D } from './components/Background3D';
 import { ToolkitRings, TechOrbit, Icon3D } from './components/Showcase';
 import { GreetingPill, ArabicSalam, WelcomePill, HeroStats, HeroCardFx } from './components/HeroExtras';
 import { ServicesSection, FaqSection } from './components/Services';
-import { useGoogleAnalytics } from './components/SiteAnalytics';
+import { setConversionTracking, useGoogleAnalytics, useSiteTracking } from './components/SiteAnalytics';
+import { AnnouncementBar, BAR_H, PromoPopup, useAnnouncement } from './components/Promotions';
+import { applyReviewDisplay, reviewDisplayOf, siteLangList } from '../shared/promotions';
 import { AtAGlance, ServiceFinder, FloatingBook, FreeGuide } from './components/HomeExtras';
+import { ActionLink, BookChooser, CallDialog, CallMenu, HeaderTools, WhatsAppGlyph, buttonText, byWho, openBookChooser } from './components/SiteChrome';
+import { HOME_SECTION_RENDERERS } from './components/homeSections';
+import { useLookStyle, useSiteTheme, useTextSize } from './components/useSiteLook';
+import { callChannelsOf, hueOf, linkHref, lookColours, lookCss, pickTri, siteLookOf, visibleSections, type MenuLink } from '../shared/siteLook';
+import { featureOn, identityOf, type Identity } from '../shared/features';
 import type { SiteSettings } from './data/siteData';
 import { motion, useScroll, useSpring, animate, useInView, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
@@ -617,8 +629,8 @@ const eduIcons: [typeof Briefcase, string, string][] = [
 ];
 
 // --- Sub-components ---
-const PAGE_TEXT: Record<Exclude<PageKey, 'home'>, () => { title: string; sub: string }> = {
-  about: () => ({ title: tl('About me', 'আমার পরিচিতি', 'نبذة عني'), sub: tl('Hafez, educator and AI technologist — my story, education, experience, skills and tools.', 'হাফেজ, শিক্ষক ও এআই টেকনোলজিস্ট — আমার গল্প, শিক্ষা, অভিজ্ঞতা, দক্ষতা ও টুলস।', 'حافظ ومعلّم وتقني ذكاء اصطناعي — قصتي وتعليمي وخبرتي ومهاراتي وأدواتي.') }),
+const PAGE_TEXT: Record<Exclude<PageKey, 'home'>, (who?: Identity) => { title: string; sub: string }> = {
+  about: (who = 'person') => ({ title: byWho(who, tl('About me', 'আমার পরিচিতি', 'نبذة عني'), tl('About us', 'আমাদের পরিচিতি', 'من نحن')), sub: tl('Hafez, educator and AI technologist — my story, education, experience, skills and tools.', 'হাফেজ, শিক্ষক ও এআই টেকনোলজিস্ট — আমার গল্প, শিক্ষা, অভিজ্ঞতা, দক্ষতা ও টুলস।', 'حافظ ومعلّم وتقني ذكاء اصطناعي — قصتي وتعليمي وخبرتي ومهاراتي وأدواتي.') }),
   teaching: () => ({ title: tl('Quran & Islamic teaching', 'কুরআন ও ইসলামী শিক্ষা', 'تعليم القرآن والعلوم الإسلامية'), sub: tl('Online Quran, Tajweed and Islamic studies classes — courses, monthly plans and a free trial class.', 'অনলাইনে কুরআন, তাজবীদ ও ইসলামী শিক্ষার ক্লাস — কোর্স, মাসিক প্ল্যান ও ফ্রি ট্রায়াল ক্লাস।', 'دروس القرآن والتجويد والعلوم الإسلامية عبر الإنترنت — دورات وخطط شهرية ودرس تجريبي مجاني.') }),
   services: () => ({ title: tl('Services', 'সার্ভিস', 'الخدمات'), sub: tl('AI-driven websites, AI agents and automation, IT and admin operations — and the platforms I work with.', 'এআই-চালিত ওয়েবসাইট, এআই এজেন্ট ও অটোমেশন, আইটি ও অ্যাডমিন অপারেশনস — আর যেসব প্ল্যাটফর্মে কাজ করি।', 'مواقع مدعومة بالذكاء الاصطناعي، ووكلاء ذكاء اصطناعي وأتمتة، وعمليات تقنية وإدارية — والمنصات التي أعمل عليها.') }),
   projects: () => ({ title: tl('Projects', 'প্রজেক্ট', 'المشاريع'), sub: tl('Live websites and tools I have built, with what each one does.', 'আমার তৈরি লাইভ ওয়েবসাইট ও টুলস, প্রতিটি কী কাজ করে তা সহ।', 'مواقع وأدوات حيّة بنيتها، مع ما يقدّمه كل منها.') }),
@@ -626,8 +638,8 @@ const PAGE_TEXT: Record<Exclude<PageKey, 'home'>, () => { title: string; sub: st
 };
 
 /** Title block for the detail pages (the home page has the hero instead). */
-const PageIntro = ({ page }: { page: Exclude<PageKey, 'home'> }) => {
-  const { title, sub } = PAGE_TEXT[page]();
+const PageIntro = ({ page, who }: { page: Exclude<PageKey, 'home'>; who: Identity }) => {
+  const { title, sub } = PAGE_TEXT[page](who);
   return (
     <section className="relative gutter-x pt-[calc(var(--nav-h)_+_2.5rem)] pb-4">
       <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-fuchsia-300/30 via-transparent to-transparent dark:from-fuchsia-600/20" />
@@ -850,7 +862,7 @@ const Spotlight = () => {
 
 
 
-const WhatsAppWidget = ({ language, phoneNumber }: { language: string, phoneNumber: string }) => {
+const WhatsAppWidget = ({ language, phoneNumber, who }: { language: string, phoneNumber: string, who: Identity }) => {
   const [isOpen, setIsOpen] = useState(false);
   
   const templates = language === "bn" ? [
@@ -888,7 +900,7 @@ const WhatsAppWidget = ({ language, phoneNumber }: { language: string, phoneNumb
             <div className="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
               <MessageCircle size={18} className="text-green-500" />
               <span className="font-bold text-slate-800 dark:text-white text-sm">
-                {tl('How can I help you?', 'কিভাবে সাহায্য করতে পারি?', 'كيف يمكنني مساعدتك؟')}
+                {byWho(who, tl('How can I help you?', 'কিভাবে সাহায্য করতে পারি?', 'كيف يمكنني مساعدتك؟'), tl('How can we help you?', 'কিভাবে সাহায্য করতে পারি?', 'كيف يمكننا مساعدتك؟'))}
               </span>
             </div>
             <div className="space-y-2">
@@ -1082,6 +1094,9 @@ const moveOldBlogLink = () => {
 
 export default function App() {
   const rawSite = useSiteData();
+  // Settings → Website: colours, theme, background, header, footer, home sections, booking chooser (shared/siteLook.ts)
+  const look = useMemo(() => siteLookOf(rawSite.data.settings), [rawSite.data.settings]);
+  const who = identityOf(rawSite.data.settings);
   const [route, setRoute] = useState(() => { moveContactPath(); moveOldBlogLink(); movePageHash(); return currentRoute(); });
   useEffect(() => {
     const onNav = () => setRoute(currentRoute());
@@ -1112,7 +1127,9 @@ export default function App() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useEffect(() => { if (!mobileMenuOpen) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileMenuOpen(false); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [mobileMenuOpen]);
-  const [isDarkMode, setIsDarkMode] = useState(true); // default to dark mode
+  // Light / dark / same as the device: the visitor's pick, else the owner's default (dark unless changed)
+  const theme = useSiteTheme(look.look.theme, rawSite.ctx.configured);
+  const isDarkMode = theme.dark;
   const [language, setLanguageState] = useState<Lang>(initialLang);
   // Switching to Arabic first loads the Arabic dictionary (a separate file), then shows the page in Arabic.
   const setLanguage = (l: Lang) => { if (l === 'ar') loadAr().then(() => setLanguageState('ar'), () => setLanguageState('ar')); else setLanguageState(l); };
@@ -1120,6 +1137,17 @@ export default function App() {
   // Arabic: every { en, bn } value also gets its Arabic (stored, else the built-in dictionary, else English)
   const site = useMemo(() => (language === 'ar' ? { ...rawSite, data: fillAr(rawSite.data), ctx: fillAr(rawSite.ctx) } : rawSite), [rawSite, language]);
   useGoogleAnalytics(rawSite.data.settings.gaId);
+  // Settings → Integrations → Tracking (Tag Manager, Meta Pixel, Clarity, Google Ads), same rules as Analytics
+  useSiteTracking(rawSite.data.settings.tracking);
+  setConversionTracking(rawSite.data.settings.tracking);
+  // Settings → Website → Languages: the language button offers only the languages switched on
+  const siteLangs = siteLangList(rawSite.data.settings);
+  const nextSiteLang = (l: Lang): Lang => siteLangs[(siteLangs.indexOf(l) + 1) % siteLangs.length] || 'en';
+  useEffect(() => { if (!siteLangs.includes(language)) setLanguageState('en'); }, [siteLangs.join(), language]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Settings → Promotions: announcement bar (moves the fixed menu down while it shows) and the offer pop-up
+  const promoTz = rawSite.ctx.appointments.timezone || 'Asia/Dhaka';
+  const bar = useAnnouncement(rawSite.data.settings, language, promoTz);
+  const reviewDisplay = reviewDisplayOf(rawSite.data.settings);
   const siteCtx = site.ctx;
   const page: PageKey = pageFromPath() ?? 'home';
   // Home page tab title and description in the visitor's language (Dashboard → Site settings & SEO).
@@ -1157,18 +1185,15 @@ export default function App() {
   useEffect(() => {
     if (page === 'home') return;
     const prev = document.title;
-    document.title = `${PAGE_TEXT[page]().title} | ${tl('Al Amin', 'আল আমিন', 'الأمين')}`;
+    document.title = `${PAGE_TEXT[page](who).title} | ${tl('Al Amin', 'আল আমিন', 'الأمين')}`;
     return () => { document.title = prev; };
-  }, [page, language]);
+  }, [page, language, who]);
   const brand = siteCtx.content.branding;
   const navOn = siteCtx.content.mobileNav.enabled;
-  const [fontSizeIndex, setFontSizeIndex] = useState(1); // 0 = Small, 1 = Normal, 2 = Large
+  const [fontSizeIndex, setFontSizeIndex] = useTextSize(); // 0 = Small, 1 = Normal, 2 = Large
   const [showScroll, setShowScroll] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   
-  useEffect(() => {
-    document.documentElement.style.setProperty('--fs-scale', String([0.9, 1, 1.12][fontSizeIndex]));
-  }, [fontSizeIndex]);
 
   useEffect(() => {
     if (toastMessage) {
@@ -1237,6 +1262,8 @@ export default function App() {
   
   const handleResume = async (e: React.MouseEvent) => {
     e.preventDefault();
+    // Settings → Home & portfolio → CV / resume: the owner's own link first
+    if (look.cvUrl) { window.open(look.cvUrl, '_blank', 'noopener'); return; }
     try {
       const r = await fetch('/Al_Amin_Resume.pdf', { method: 'HEAD' });
       if (r.ok && (r.headers.get('content-type') || '').includes('pdf')) {
@@ -1247,92 +1274,60 @@ export default function App() {
     window.print();
   };
 
-
-  const content = {
-    en: {
-        nav: [
-            { name: 'Home', href: '/' },
-            { name: 'About', href: '/about' },
-            { name: 'Teaching', href: '/teaching' },
-            { name: 'Services', href: '/services' },
-            { name: 'Projects', href: '/projects' },
-            { name: 'Media', href: '/media' },
-            { name: 'Blog', href: '/blog' },
-            { name: 'Contact', href: '#contact' }
-        ],
-        hero: {
-            greeting: "I'm",
-            cta: "{t.hero.cta}",
-            subtitle: "{t.hero.subtitle}"
-        }
-    },
-    bn: {
-    hero: {
-      roles: [
-        'কুরআন তিলাওয়াতকারী',
-        'কুরআন ও তাজবীদ প্রশিক্ষক',
-        'ইসলামিক ধর্মীয় ও নৈতিক প্রশিক্ষক',
-        'কর্পোরেট অ্যাডমিন এবং অপারেশন প্রফেশনাল',
-        'এআই এজেন্ট ইন্টিগ্রেটর এবং কাস্টম জিপিটি বিল্ডার',
-        'সোশ্যাল মিডিয়া ও ডিজিটাল মার্কেটিং স্পেশালিস্ট',
-        'এআই চালিত গ্রাফিক্স ডিজাইনার',
-        'এআই চালিত ফুল-স্ট্যাক ওয়েব ইঞ্জিনিয়ার'
-      ],
-      downloadCV: "রিজিউমি ডাউনলোড",
-      printPortfolio: "পোর্টফোলিও প্রিন্ট",
-      exploreProfile: "প্রোফাইল দেখুন",
-      viewProfile: "প্রোফাইল দেখুন",
-      name: "আল আমিন",
-      greeting: "আমি",
-      subtitle: "ইসলামিক নির্দেশনা, আইটি ম্যানেজমেন্ট এবং ডিজিটাল ইঞ্জিনিয়ারিংয়ে পেশাদারিত্ব প্রদান করছি।"
-    },
-    nav: [
-            { name: 'হোম', href: '/' },
-            { name: 'পরিচিতি', href: '/about' },
-            { name: 'শিক্ষকতা', href: '/teaching' },
-            { name: 'সার্ভিস', href: '/services' },
-            { name: 'প্রজেক্ট', href: '/projects' },
-            { name: 'মিডিয়া', href: '/media' },
-            { name: 'ব্লগ', href: '/blog' },
-            { name: 'যোগাযোগ', href: '#contact' }
-        ],
-        
-    }
+  // Modules switched off in the dashboard (Settings → Modules) leave the menu, footer and page.
+  const mod = (m: ModuleId) => moduleOn(site.data.settings as { modulesOff?: unknown }, m);
+  const fset = site.data.settings as Parameters<typeof featureOn>[0];
+  // Settings → Header & footer → Header menu: Home plus up to five links (pages, sections or addresses)
+  const PAGE_NAME: Record<string, () => string> = {
+    home: () => tl('Home', 'হোম', 'الرئيسية'), about: () => tl('About', 'পরিচিতি', 'نبذة'), teaching: () => tl('Teaching', 'শিক্ষকতা', 'التدريس'),
+    services: () => tl('Services', 'সার্ভিস', 'الخدمات'), projects: () => tl('Projects', 'প্রজেক্ট', 'المشاريع'), media: () => tl('Media', 'মিডিয়া', 'الوسائط'),
+    blog: () => tl('Blog', 'ব্লগ', 'المدونة'), contact: () => tl('Contact', 'যোগাযোগ', 'تواصل'), privacy: () => tl('Privacy Policy', 'গোপনীয়তা নীতি', 'سياسة الخصوصية'),
+    terms: () => tl('Terms & Conditions', 'শর্তাবলি', 'الشروط والأحكام'), appointment: () => tl('Book', 'বুক করুন', 'احجز'),
+    testimonials: () => tl('Reviews', 'রিভিউ', 'التقييمات'), faq: () => tl('FAQ', 'প্রশ্নোত্তর', 'الأسئلة الشائعة'), profile: () => tl('Profile', 'প্রোফাইল', 'الملف الشخصي'),
+    resume: () => tl('Resume', 'রেজুমে', 'السيرة الذاتية'), journey: () => tl('Journey', 'যাত্রা', 'المسيرة'), skills: () => tl('Skills', 'দক্ষতা', 'المهارات'),
+    platforms: () => tl('Platforms', 'প্ল্যাটফর্ম', 'المنصات'), automations: () => tl('Automations', 'অটোমেশন', 'الأتمتة'),
   };
-  // Arabic: only the link names are translated (the addresses stay as they are)
-  const t = language === 'ar' ? { ...content.en, nav: content.en.nav.map(l => ({ ...l, name: toAr(l.name) })) } : content[language];
+  type NavLink = { name: string; href: string; newTab?: boolean };
+  const toNav = (l: MenuLink): NavLink => ({ name: pickTri(l.label, language) || PAGE_NAME[l.value]?.() || l.value, href: linkHref(l, fset), newTab: l.newTab });
+  const nav: NavLink[] = [
+    ...(look.header.home ? [{ name: PAGE_NAME.home(), href: '/' }] : []),
+    ...look.header.links.map(toNav),
+  ].filter(l => l.href);
+  const footerLinks: NavLink[] = look.footer.links.map(toNav).filter(l => l.href);
+  const linkAttrs = (l: NavLink) => (l.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {});
+  // The phone's bottom bar drops buttons of switched-off modules (and the floating "Book" button when bookings are off).
+  const NAV_KEY_MODULE: Partial<Record<MobileNavKey, ModuleId>> = { classes: 'teaching', book: 'bookings', blog: 'blog', media: 'media', reviews: 'reviews' };
+  const mobileNavCfg = { ...siteCtx.content.mobileNav, items: siteCtx.content.mobileNav.items.filter(k => !NAV_KEY_MODULE[k] || mod(NAV_KEY_MODULE[k]!)), desktopButton: siteCtx.content.mobileNav.desktopButton !== false && mod('bookings') };
+  const callChannels = callChannelsOf(site.data.settings as Parameters<typeof callChannelsOf>[0]);
+  const bookingAction = (a: string) => a === 'chooser' || a === 'tutoring' || a === 'service';
+  // A button is left out when what it opens is switched off (tutoring classes, bookings, a WhatsApp number, the call list).
+  const buttonOn = (b: { show: boolean; action: string }) => b.show
+    && !(bookingAction(b.action) && !mod('bookings'))
+    && !(b.action === 'tutoring' && !featureOn(fset, 'tutoring'))
+    && !(b.action === 'whatsapp' && !site.data.settings.whatsapp.replace(/\D/g, ''))
+    && !(b.action === 'call' && !callChannels.length);
+  const hb = look.header;
+  const waHref = `https://wa.me/${site.data.settings.whatsapp.replace(/\D/g, '')}`;
 
-
-  const navLinks = [
-    { name: 'Home', href: '#home' },
-    { name: 'Profile', href: '#profile' },
-    { name: 'Resume', href: '#resume' },
-    { name: 'Journey', href: '#journey' },
-    { name: 'Skills', href: '#skills' },
-    { name: 'Projects', href: '#projects' },
-    { name: 'Feedback', href: '#testimonials' },
-    { name: 'Contact', href: '#contact' },
-  ];
-
-  // Display controls: one pill holding three round buttons, each icon in its own accent (same pattern in both themes)
+  // Display controls: language · text size · theme menus in one pill (Settings → Header & footer → Header buttons)
   const prefBtn = 'flex h-[34px] w-[34px] items-center justify-center rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.06] shadow-sm transition-all hover:scale-105 hover:border-fuchsia-300 dark:hover:border-fuchsia-400/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400';
   const adminLabel = tl('Admin login', 'অ্যাডমিন লগইন');
-  const toolsPill = (withAdmin: boolean) => (
-    <div role="group" aria-label={tl('Display settings', 'প্রদর্শন সেটিংস')} className="flex items-center gap-1 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 p-1 backdrop-blur">
-      <button type="button" onClick={() => setLanguage(nextLang(language))} className={prefBtn} title={LANG_LABEL[nextLang(language)]} aria-label={`${tl('Language', 'ভাষা', 'اللغة')}: ${LANG_LABEL[language]} → ${LANG_LABEL[nextLang(language)]}`}><Languages size={15} className="text-amber-500 dark:text-amber-400" /></button>
-      <button type="button" onClick={() => setFontSizeIndex((prev) => (prev + 1) % 3)} className={prefBtn} title={tl('Text size', 'লেখার আকার', 'حجم الخط')} aria-label={tl('Change text size', 'লেখার আকার বদলান', 'تغيير حجم الخط')}><Type size={15} className="text-fuchsia-600 dark:text-fuchsia-300" /></button>
-      <button type="button" onClick={() => setIsDarkMode(!isDarkMode)} className={prefBtn} title={isDarkMode ? tl('Light mode', 'লাইট মোড', 'الوضع الفاتح') : tl('Dark mode', 'ডার্ক মোড', 'الوضع الداكن')} aria-label={tl('Toggle dark mode', 'ডার্ক মোড চালু/বন্ধ', 'تبديل الوضع الداكن')}>{isDarkMode ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-fuchsia-600" />}</button>
-      {withAdmin && (
+  const toolsPill = (withAdmin: boolean, id: string) => (
+    <HeaderTools id={id} lang={language} langs={siteLangs} onLang={setLanguage} theme={theme.choice} onTheme={theme.set} dark={isDarkMode}
+      size={fontSizeIndex} onSize={setFontSizeIndex} show={{ language: hb.language.show, theme: hb.theme.show, textSize: hb.textSize.show }}
+      extra={withAdmin && (
         <>
           {/* Admin sits in the same pill on tablet/desktop; phones get it in the menu to keep the bar uncluttered */}
           <span aria-hidden="true" className="mx-0.5 hidden h-5 w-px bg-slate-300 dark:bg-white/15 sm:block" />
           <a href="#admin" className={`${prefBtn} hidden sm:flex`} title={adminLabel} aria-label={adminLabel}><ShieldCheck size={15} className="text-sky-500 dark:text-sky-400" /></a>
         </>
-      )}
-    </div>
+      )} />
   );
-  const prefTools = toolsPill(false);
-  const headerTools = toolsPill(true);
+  const prefTools = toolsPill(false, 'page-tools');
+  // Colours and background for the public site only (removed while the dashboard is open)
+  const lookStyle = useMemo(() => lookCss(look.look), [look.look]);
+  useLookStyle(lookStyle, route !== '#admin');
+  const lookHues = useMemo(() => { const c = lookColours(look.look); return [hueOf(c.primary), hueOf(c.secondary)] as [number, number]; }, [look.look]);
 
   const leave = () => { if (legalPath()) { window.location.href = '/'; return; } window.location.hash = ''; window.scrollTo(0, 0); };
   // Client links to invoices / quotations, and the public "is this genuine?" check
@@ -1340,31 +1335,177 @@ export default function App() {
   if (billingKey) return <Suspense fallback={null}><PublicDoc docKey={billingKey} /></Suspense>;
   if (window.location.pathname.replace(/\/+$/, '') === '/verify') return <Suspense fallback={null}><VerifyPage /></Suspense>;
   if (route === '#admin') return <Suspense fallback={null}><AdminApp exit={leave} /></Suspense>;
+  // Settings → Maintenance mode: visitors see "Back soon" (the signed-in owner gets the site from /api/site)
+  if (rawSite.maintenance) return <MaintenanceScreen message={rawSite.maintenance.message} lang={language} />;
   if (route === '#terms' || route === '#privacy') {
     const kind = route === '#terms' ? 'terms' : 'privacy';
     return <Suspense fallback={null}><LegalPage kind={kind} lang={language} settings={site.data.settings} exit={leave} other={() => { window.location.href = kind === 'terms' ? '/privacy' : '/terms'; }} /></Suspense>;
   }
-  if (route.startsWith('#blog/')) {
+  if (route.startsWith('#blog/') && moduleOn(site.data.settings as { modulesOff?: unknown }, 'blog')) {
     const toBlog = () => { window.location.href = '/#blog'; };
-    return <BlogPage route={route} lang={language} exit={toBlog} tools={prefTools} nav={navOn ? <MobileNav cfg={siteCtx.content.mobileNav} whatsapp={site.data.settings.whatsapp} onHome={false} activeKey="blog" /> : null} />;
+    return <BlogPage route={route} lang={language} exit={toBlog} tools={prefTools} nav={navOn ? <MobileNav cfg={mobileNavCfg} whatsapp={site.data.settings.whatsapp} onHome={false} activeKey="blog" /> : null} />;
   }
-  if (route === '#review') {
+  if (route === '#review' && moduleOn(site.data.settings as { modulesOff?: unknown }, 'reviews')) {
     const toReviews = () => { window.location.hash = '#testimonials'; setTimeout(() => document.getElementById('testimonials')?.scrollIntoView(), 80); };
     return <Suspense fallback={null}><ReviewFormPage lang={language} exit={toReviews} tools={prefTools} /></Suspense>;
   }
   if (route.startsWith('#booking/')) return <BookingPage token={route.slice(9)} lang={language} exit={leave} settings={site.data.settings} />;
+  // Team → "My team on the website": /team (server-rendered by api/team.ts; the members come with /api/site only while it is on)
+  if (window.location.pathname.replace(/\/+$/, '') === '/team') return <TeamPage members={siteCtx.team} lang={language} settings={site.data.settings} exit={() => { window.location.href = '/'; }} />;
 
+  // ---------- page blocks (the home page draws them in the owner's order: Settings → Home & portfolio → Sections & order)
+  const heading = (subtitle: string, title: string) => <SectionHeading subtitle={subtitle} title={title} />;
+  const actionIcon = (a: string) => a === 'tutoring' ? <GraduationCap size={18} /> : a === 'service' ? <Briefcase size={18} /> : a === 'contact' ? <Mail size={18} /> : a === 'whatsapp' ? <WhatsAppGlyph size={18} /> : a === 'call' ? <Phone size={18} /> : a === 'link' ? <ChevronRight size={18} /> : <CalendarCheck size={18} />;
+  const heroButtons = look.heroButtons.map((b, i) => ({ b, i })).filter(x => buttonOn(x.b));
+  const heroSection = (
+    <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="home" className="relative min-h-[100svh] flex flex-col items-center justify-center pt-[calc(var(--nav-h)_+_0.75rem)] pb-10 gutter-x">
+      <div className="absolute inset-0 z-0">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-fuchsia-300/40 via-transparent to-transparent dark:from-fuchsia-500/20"></div>
+      </div>
+      
+      <div className="z-10 container-site flex flex-col items-center">
+        <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 hero-card px-5 pt-5 pb-8 sm:px-10 lg:px-14 lg:pt-6 lg:pb-10 rounded-[2rem] lg:rounded-[2.5rem] shadow-2xl relative isolate overflow-hidden"><HeroCardFx />
+          <div className="mb-3 w-full flex justify-center"><GreetingPill lang={language} /></div>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-5 flex flex-col items-center gap-2.5"><ArabicSalam lang={language} /><WelcomePill lang={language} /></motion.div>
+
+          <motion.div
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1, y: [0, -10, 0] }}
+          transition={{ opacity: { duration: 0.5 }, scale: { duration: 0.5 }, y: { repeat: Infinity, duration: 4, ease: "easeInOut" } }}
+          className="hero-photo mb-6 relative mx-auto w-32 h-32 sm:w-40 sm:h-40 lg:w-44 lg:h-44"
+        >
+          <div className="absolute -inset-5 rounded-full bg-fuchsia-500/30 blur-2xl" />
+          <div className="absolute -inset-[5px] rounded-full motion-safe:animate-[spin_8s_linear_infinite]" style={{ background: 'conic-gradient(from 0deg, var(--look-a, #d946ef), var(--look-b, #6366f1), #22d3ee, var(--look-a, #d946ef))' }} />
+          <div className="absolute inset-0 rounded-full overflow-hidden bg-white ring-4 ring-white dark:ring-[#090226] shadow-2xl">
+            <CropImg src={brandPhoto(brand)} crop={brand.heroCrop} alt={currentLangData.hero.name} />
+          </div>
+        </motion.div>
+
+        
+        <motion.h1 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="hero-title text-[clamp(2.5rem,1.6rem+3.2vw,4.5rem)] font-display font-bold tracking-tight text-slate-900 dark:text-white mb-3 leading-none"
+        >
+          {currentLangData.hero.greeting} <span className="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-purple-400 to-amber-300">{currentLangData.hero.name}</span>
+        </motion.h1>
+
+        <motion.p
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="hero-identity text-sm sm:text-base font-semibold sm:uppercase tracking-wide sm:tracking-[0.2em] text-slate-600 dark:text-slate-300"
+        >
+          {tl('Hafez, Educator & AI Technologist', 'হাফেজ, শিক্ষক ও এআই টেকনোলজিস্ট')}
+        </motion.p>
+
+        <RoleCarousel roles={siteCtx.content.heroRoles[language]} />
+        {/* Settings → Home & portfolio → Home page top: two big buttons (Book a Class · Hire Me for a Project) */}
+        {heroButtons.length > 0 && (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} className="hero-ctas mt-5 flex w-full max-w-xl flex-col items-stretch justify-center gap-3 sm:w-auto sm:max-w-none sm:flex-row sm:items-center">
+            {heroButtons.map(({ b, i }) => (
+              <ActionLink key={i} b={b} whatsapp={site.data.settings.whatsapp} testId={`hero-btn-${i + 1}`}
+                className={i === 0
+                  ? 'group inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-6 py-3.5 text-[15px] font-bold text-white shadow-lg shadow-fuchsia-900/30 transition hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-fuchsia-400/40'
+                  : 'group inline-flex items-center justify-center gap-2 rounded-full border-2 border-fuchsia-400/70 bg-white/70 px-6 py-3 text-[15px] font-bold text-fuchsia-700 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:border-fuchsia-500 hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-fuchsia-400/40 dark:border-fuchsia-400/40 dark:bg-white/[0.06] dark:text-fuchsia-100 dark:hover:bg-white/10'}>
+                {actionIcon(b.action)}{buttonText(b, language, who)}
+              </ActionLink>
+            ))}
+          </motion.div>
+        )}
+        <HeroStats lang={language} projects={site.data.projects.filter(p => p.visible).length} categories={new Set(site.data.projects.filter(p => p.visible).map(p => p.category)).size} />
+        </div>
+      </div>
+    </motion.section>
+  );
+  const servicesSection = <ServicesSection lang={language} whatsapp={site.data.settings.whatsapp} heading={heading(byWho(who, tl('What I do', 'আমি যা করি', 'ما أقدّمه'), tl('What we do', 'আমরা যা করি', 'ما نقدّمه')), tl('Services & Expertise', 'আমার সার্ভিসসমূহ'))} />;
+  const projectsSection = (
+    <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="projects" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
+      <div className="container-site">
+        <SectionHeading subtitle={currentLangData.projects.subtitle} title={currentLangData.projects.title} />
+
+        <ProjectsGallery projects={site.data.projects} categories={site.data.categories} lang={language} limit={page === 'home' ? 3 : undefined} />
+        {page === 'home' && <div className="mt-8 text-center"><a href={PAGE_PATH.projects} className="inline-flex items-center gap-2 rounded-full border border-fuchsia-300 px-6 py-3 text-sm font-bold text-fuchsia-700 transition hover:bg-fuchsia-50 dark:border-fuchsia-500/40 dark:text-fuchsia-200 dark:hover:bg-fuchsia-500/10">{tl('See all projects', 'সব প্রজেক্ট দেখুন', 'عرض كل المشاريع')}<ChevronRight size={16} /></a></div>}
+
+        {/* How I Work: one process for every service */}
+        {page === 'projects' && <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.5 }} className="mt-16">
+          <div className="mb-8 text-center">
+            <h3 className="font-display text-xl font-bold uppercase tracking-widest text-slate-900 dark:text-white">{currentLangData.projects.howTitle}</h3>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{currentLangData.projects.howSub}</p>
+          </div>
+          <ol className="relative grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+            <span aria-hidden="true" className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-[3.25rem] hidden h-px bg-gradient-to-r from-fuchsia-500/0 via-fuchsia-500/50 to-fuchsia-500/0 lg:block" />
+            {[
+              [MessagesSquare, currentLangData.projects.how1, currentLangData.projects.how1Desc],
+              [ClipboardList, currentLangData.projects.how2, currentLangData.projects.how2Desc],
+              [Rocket, currentLangData.projects.how3, currentLangData.projects.how3Desc],
+              [LifeBuoy, currentLangData.projects.how4, currentLangData.projects.how4Desc],
+            ].map(([Icon, title, desc], idx) => {
+              const I = Icon as typeof Rocket;
+              return (
+                <li key={idx} className="relative flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm transition-colors hover:border-fuchsia-400/60 dark:border-white/10 dark:bg-[#12042b]/80">
+                  <span className="relative z-10 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-900/30">
+                    <I size={24} />
+                    <span className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-slate-900 ring-2 ring-white dark:ring-[#12042b]">{idx + 1}</span>
+                  </span>
+                  <h4 className="mt-4 font-bold text-slate-900 dark:text-white">{title as string}</h4>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{desc as string}</p>
+                </li>
+              );
+            })}
+          </ol>
+        </motion.div>}
+
+      </div>
+    </motion.section>
+  );
+  const reviewsSection = (reviewDisplay.pages as string[]).includes(page) && mod('reviews') ? <ReviewsCarousel lang={language} items={applyReviewDisplay(site.data.testimonials, reviewDisplay)} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} /> : null;
+  const contactSection = <ContactSection booking={mod('bookings') ? <AppointmentSection bare lang={language} settings={site.data.settings} /> : undefined} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />;
+  const homeBlock = (k: string): React.ReactNode => {
+    switch (k) {
+      case 'hero': return heroSection;
+      case 'finder': return <ServiceFinder lang={language} whatsapp={site.data.settings.whatsapp} />;
+      case 'glance': return <AtAGlance lang={language} projects={site.data.projects.filter(p => p.visible).length} onResume={handleResume} />;
+      case 'services': return servicesSection;
+      case 'teaching': return <TeachingTeaser lang={language} />;
+      case 'projects': return projectsSection;
+      case 'about': return (
+        <section id="about" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30">
+          <div className="container-site">
+            {heading(currentLangData.profile.subtitle, currentLangData.profile.title)}
+            <ProfileCard lang={language} settings={site.data.settings} photo={brandPhoto(brand)} name={currentLangData.hero.name} onResume={handleResume} social={<SocialLinks s={site.data.settings} size={15} className="flex items-center gap-2" />} />
+            <div className="mt-6 text-center"><a href={PAGE_PATH.about} className="inline-flex items-center gap-2 rounded-full border border-fuchsia-300 px-6 py-3 text-sm font-bold text-fuchsia-700 transition hover:bg-fuchsia-50 dark:border-fuchsia-500/40 dark:text-fuchsia-200 dark:hover:bg-fuchsia-500/10">{PAGE_TEXT.about(who).title}<ChevronRight size={16} /></a></div>
+          </div>
+        </section>
+      );
+      case 'journey': return <JourneySection lang={language} />;
+      case 'platforms': return <PlatformCards lang={language} heading={heading(tl('Where I work', 'আমার কাজের ক্ষেত্র'), tl('Platforms & Workflows', 'প্ল্যাটফর্ম ও ওয়ার্কফ্লো'))} />;
+      case 'automations': return <AutomationsSection lang={language} />;
+      case 'media': return <Suspense fallback={<div className="min-h-[40vh]" />}><MediaSection lang={language} settings={site.data.settings} heading={heading(tl('Media', 'মিডিয়া'), siteCtx.content.media.heading[language])} /></Suspense>;
+      case 'reviews': return reviewsSection;
+      case 'blog': return <BlogSection lang={language} heading={heading(tl('Blog', 'ব্লগ'), tl('Articles & Insights', 'লেখা ও ভাবনা'))} />;
+      case 'faq': return <FaqSection lang={language} heading={heading(tl('Good to know', 'জানতে চান?'), tl('Frequently Asked Questions', 'সচরাচর জিজ্ঞাসিত প্রশ্ন'))} />;
+      case 'leadMagnet': return <FreeGuide lang={language} />;
+      case 'contact': return contactSection;
+      case 'team': return <TeamSection members={siteCtx.team} lang={language} heading={heading(tl('Who I work with', 'যাঁদের সাথে কাজ করি', 'من أعمل معهم'), teamTitle(site.data.settings))} />;
+      // Sections added by other parts of the site (Programs, My team, Community …): src/components/homeSections.tsx
+      default: return HOME_SECTION_RENDERERS[k]?.({ lang: language, settings: site.data.settings, heading }) ?? null;
+    }
+  };
+  const homeKeys = visibleSections(look.sections, fset, k => k === 'team' || !!HOME_SECTION_RENDERERS[k]);
   return (
     <SiteContext.Provider value={siteCtx}>
-    <div className={`min-h-screen bg-transparent text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${fontClass(language)} ${navOn ? mobileNavPad : ''}`}>
+    <div className={`min-h-screen bg-transparent text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${fontClass(language)} ${navOn ? mobileNavPad : ''}`} style={bar.visible ? { paddingTop: BAR_H } : undefined}>
       
-      <Background3D dark={isDarkMode} />
+      {look.look.background === 'aurora' && <Background3D dark={isDarkMode} hues={lookHues} />}
+      <AnnouncementBar {...bar} lang={language} />
       <motion.div className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-fuchsia-400 to-purple-600 z-[100] origin-left" style={{ scaleX }} />
       
-      {/* Navigation */}
-      <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white dark:bg-[#05011a]/95 backdrop-blur-md border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 shadow-lg' : 'bg-transparent py-6'}`}>
+      {/* Navigation (Settings → Header & footer) */}
+      <nav style={bar.visible ? { top: BAR_H } : undefined} className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white dark:bg-[#05011a]/95 backdrop-blur-md border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 shadow-lg' : 'bg-transparent py-6'}`}>
         <div className="container-site gutter-x !max-w-[calc(var(--container)_+_2_*_var(--gutter))] flex justify-between items-center gap-4">
-          <a href="#home" className="flex items-center gap-3 shrink-0 mr-2 sm:mr-6">
+          <a href="#home" className="flex items-center gap-3 shrink-0 me-2 sm:me-6">
             <BrandMark b={brand} capOnPhone alt={`${currentLangData.hero.name} logo`} />
             <div className={`flex flex-col leading-none ${brand.showName ? '' : 'sr-only'}`}>
               <div className="flex items-center gap-2">
@@ -1372,25 +1513,26 @@ export default function App() {
               </div>
             </div>
           </a>
-          
+
           {/* Desktop Nav */}
           <div className="hidden xl:flex items-center gap-4 2xl:gap-6">
-            {t.nav.map((link) => (
-              <a 
-                key={link.name} 
-                href={link.href}
-                className={`text-[12.5px] font-bold text-slate-600 dark:text-slate-300 hover:text-fuchsia-400 transition-colors uppercase tracking-wider 2xl:tracking-widest whitespace-nowrap`}
-              >
+            {nav.map((link) => (
+              <a key={link.href + link.name} href={link.href} {...linkAttrs(link)}
+                className="text-[12.5px] font-bold text-slate-600 dark:text-slate-300 hover:text-fuchsia-400 transition-colors uppercase tracking-wider 2xl:tracking-widest whitespace-nowrap">
                 {link.name}
               </a>
             ))}
-            <a href="#appointment" className="ml-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2 text-[12.5px] font-bold text-white shadow-md shadow-fuchsia-900/25 transition hover:brightness-110"><CalendarCheck size={14} />{tl('Book a Call', 'কল বুক করুন')}</a>
-            <div className="ml-1">{headerTools}</div>
+            {buttonOn(hb.book) && <ActionLink b={hb.book} whatsapp={site.data.settings.whatsapp} testId="header-book" className="ms-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2 text-[12.5px] font-bold text-white shadow-md shadow-fuchsia-900/25 transition hover:brightness-110"><CalendarCheck size={14} />{buttonText(hb.book, language, who, 'header')}</ActionLink>}
+            {hb.call.show && <CallMenu id="header-call" channels={callChannels} lang={language} who={who} label={pickTri(hb.call.label, language)} withText={!!pickTri(hb.call.label, language)}
+              buttonClassName="inline-flex h-[38px] min-w-[38px] items-center justify-center gap-1.5 rounded-full border border-fuchsia-300/70 bg-white/70 px-2.5 text-[12.5px] font-bold text-fuchsia-700 shadow-sm transition hover:border-fuchsia-400 dark:border-fuchsia-400/30 dark:bg-white/[0.06] dark:text-fuchsia-200 aria-expanded:border-fuchsia-500" />}
+            {hb.whatsapp.show && site.data.settings.whatsapp.replace(/\D/g, '') && <a href={waHref} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp" className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#25D366] text-white shadow-md shadow-green-900/20 transition hover:scale-105"><WhatsAppGlyph size={18} /></a>}
+            <div className="ms-1">{toolsPill(true, 'tools')}</div>
           </div>
 
           {/* Mobile Nav Toggle */}
           <div className="xl:hidden flex items-center gap-3">
-            {headerTools}
+            {hb.call.show && <span className="hidden sm:block"><CallMenu id="header-call-m" channels={callChannels} lang={language} who={who} buttonClassName="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-fuchsia-300/70 bg-white/70 text-fuchsia-700 dark:border-fuchsia-400/30 dark:bg-white/[0.06] dark:text-fuchsia-200" /></span>}
+            {toolsPill(true, 'tools-m')}
             <button 
               className="-m-2 flex h-11 w-11 items-center justify-center text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-white"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -1416,18 +1558,22 @@ export default function App() {
             <motion.div id="mobile-menu" 
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-            className="xl:hidden absolute top-full left-0 w-full bg-white dark:bg-[#05011a] border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 px-6 flex flex-col gap-4 shadow-xl z-50 rounded-b-2xl"
+            className="xl:hidden absolute top-full left-0 w-full max-h-[calc(100svh-6rem)] overflow-y-auto bg-white dark:bg-[#05011a] border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 px-6 flex flex-col gap-4 shadow-xl z-50 rounded-b-2xl"
           >
-            {t.nav.map((link) => (
-              <a 
-                key={link.name} 
-                href={link.href}
+            {/* The header links, then the footer's (so every page stays one tap away on a phone) */}
+            {[...nav, ...footerLinks.filter(f => !nav.some(n => n.href === f.href))].map((link) => (
+              <a key={link.href + link.name} href={link.href} {...linkAttrs(link)}
                 onClick={() => setMobileMenuOpen(false)}
                 className="text-[12.5px] font-bold uppercase tracking-widest py-2 text-slate-600 dark:text-slate-300 hover:text-fuchsia-400 transition-colors"
               >
                 {link.name}
               </a>
             ))}
+            <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-4 dark:border-white/10">
+              {buttonOn(hb.book) && <ActionLink b={hb.book} whatsapp={site.data.settings.whatsapp} onDone={() => setMobileMenuOpen(false)} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2.5 text-[13px] font-bold text-white"><CalendarCheck size={15} />{buttonText(hb.book, language, who, 'header')}</ActionLink>}
+              {hb.whatsapp.show && site.data.settings.whatsapp.replace(/\D/g, '') && <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-[#25D366] px-4 py-2.5 text-[13px] font-bold text-white"><WhatsAppGlyph size={15} />WhatsApp</a>}
+              {hb.call.show && callChannels.length > 0 && <button type="button" onClick={() => { setMobileMenuOpen(false); window.dispatchEvent(new CustomEvent('open-call-menu')); }} className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-300 px-4 py-2.5 text-[13px] font-bold text-fuchsia-700 dark:border-fuchsia-400/40 dark:text-fuchsia-200"><Phone size={15} />{pickTri(hb.call.label, language) || byWho(who, tl('Call me', 'কল করুন', 'اتصل بي'), tl('Call us', 'কল করুন', 'اتصل بنا'))}</button>}
+            </div>
             <a href="#admin" onClick={() => setMobileMenuOpen(false)} className="sm:hidden mt-1 inline-flex items-center gap-2 border-t border-slate-200 dark:border-white/10 pt-4 text-[12.5px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 hover:text-fuchsia-400 transition-colors">
               <ShieldCheck size={15} className="text-sky-500 dark:text-sky-400" />{adminLabel}
             </a>
@@ -1436,59 +1582,7 @@ export default function App() {
         )}
       </nav>
 
-      {page === 'home' ? (<>
-      {/* Hero Section */}
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="home" className="relative min-h-[100svh] flex flex-col items-center justify-center pt-[calc(var(--nav-h)_+_0.75rem)] pb-10 gutter-x">
-        <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-fuchsia-300/40 via-transparent to-transparent dark:from-fuchsia-500/20"></div>
-        </div>
-        
-        <div className="z-10 container-site flex flex-col items-center">
-          <div className="w-full text-center flex flex-col items-center bg-white/40 dark:bg-[#090226]/40 backdrop-blur-xl border border-white/20 dark:border-white/10 hero-card px-5 pt-5 pb-8 sm:px-10 lg:px-14 lg:pt-6 lg:pb-10 rounded-[2rem] lg:rounded-[2.5rem] shadow-2xl relative isolate overflow-hidden"><HeroCardFx />
-            <div className="mb-3 w-full flex justify-center"><GreetingPill lang={language} /></div>
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mb-5 flex flex-col items-center gap-2.5"><ArabicSalam lang={language} /><WelcomePill lang={language} /></motion.div>
-
-            <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1, y: [0, -10, 0] }}
-            transition={{ opacity: { duration: 0.5 }, scale: { duration: 0.5 }, y: { repeat: Infinity, duration: 4, ease: "easeInOut" } }}
-            className="hero-photo mb-6 relative mx-auto w-32 h-32 sm:w-40 sm:h-40 lg:w-44 lg:h-44"
-          >
-            <div className="absolute -inset-5 rounded-full bg-fuchsia-500/30 blur-2xl" />
-            <div className="absolute -inset-[5px] rounded-full motion-safe:animate-[spin_8s_linear_infinite]" style={{ background: 'conic-gradient(from 0deg, #d946ef, #6366f1, #22d3ee, #d946ef)' }} />
-            <div className="absolute inset-0 rounded-full overflow-hidden bg-white ring-4 ring-white dark:ring-[#090226] shadow-2xl">
-              <CropImg src={brandPhoto(brand)} crop={brand.heroCrop} alt={currentLangData.hero.name} />
-            </div>
-          </motion.div>
-
-          
-          <motion.h1 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="hero-title text-[clamp(2.5rem,1.6rem+3.2vw,4.5rem)] font-display font-bold tracking-tight text-slate-900 dark:text-white mb-3 leading-none"
-          >
-            {currentLangData.hero.greeting} <span className="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-purple-400 to-amber-300">{currentLangData.hero.name}</span>
-          </motion.h1>
-
-          <motion.p
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="hero-identity text-sm sm:text-base font-semibold sm:uppercase tracking-wide sm:tracking-[0.2em] text-slate-600 dark:text-slate-300"
-          >
-            {tl('Hafez, Educator & AI Technologist', 'হাফেজ, শিক্ষক ও এআই টেকনোলজিস্ট')}
-          </motion.p>
-
-          <RoleCarousel roles={siteCtx.content.heroRoles[language]} />
-          <HeroStats lang={language} projects={site.data.projects.filter(p => p.visible).length} categories={new Set(site.data.projects.filter(p => p.visible).map(p => p.category)).size} />
-          </div>
-        </div>
-      </motion.section>
-
-      <ServiceFinder lang={language} whatsapp={site.data.settings.whatsapp} />
-      <AtAGlance lang={language} projects={site.data.projects.filter(p => p.visible).length} onResume={handleResume} />
-      </>) : <PageIntro page={page} />}
+      {page === 'home' ? homeKeys.map(k => <React.Fragment key={k}>{homeBlock(k)}</React.Fragment>) : <PageIntro page={page} who={who} />}
 
       {page === 'about' && (<>
       {/* Profile & Highlights Section */}
@@ -1597,87 +1691,41 @@ export default function App() {
       </>)}
 
       {/* ===== Services ===== */}
-      {(page === 'home' || page === 'services') && <ServicesSection lang={language} whatsapp={site.data.settings.whatsapp} heading={<SectionHeading subtitle={tl('What I do', 'আমি যা করি')} title={tl('Services & Expertise', 'আমার সার্ভিসসমূহ')} />} />}
+      {page === 'services' && servicesSection}
       {page === 'services' && <PlatformCards lang={language} heading={<SectionHeading subtitle={tl('Where I work', 'আমার কাজের ক্ষেত্র')} title={tl('Platforms & Workflows', 'প্ল্যাটফর্ম ও ওয়ার্কফ্লো')} />} />}
       {page === 'services' && <AutomationsSection lang={language} />}
 
       {/* ===== Teaching ===== */}
-      {page === 'home' && <TeachingTeaser lang={language} />}
-      {page === 'teaching' && <Suspense fallback={<div className="min-h-[60vh]" />}><TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Quran & Islamic Studies', 'কুরআন ও ইসলামিক স্টাডিজ')} title={tl('Teaching Experience', 'শিক্ষকতার অভিজ্ঞতা')} />} /></Suspense>}
+      {page === 'teaching' && mod('teaching') && <Suspense fallback={<div className="min-h-[60vh]" />}><TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Quran & Islamic Studies', 'কুরআন ও ইসলামিক স্টাডিজ')} title={tl('Teaching Experience', 'শিক্ষকতার অভিজ্ঞতা')} />} /></Suspense>}
 
       {/* ===== Projects ===== */}
-      {(page === 'home' || page === 'projects') && (
-      <motion.section initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} id="projects" className="section-pad border-t border-fuchsia-200 dark:border-fuchsia-900/30 bg-slate-50 dark:bg-[#12042b]/50">
-        <div className="container-site">
-          <SectionHeading subtitle={currentLangData.projects.subtitle} title={currentLangData.projects.title} />
-
-          <ProjectsGallery projects={site.data.projects} categories={site.data.categories} lang={language} limit={page === 'home' ? 3 : undefined} />
-          {page === 'home' && <div className="mt-8 text-center"><a href={PAGE_PATH.projects} className="inline-flex items-center gap-2 rounded-full border border-fuchsia-300 px-6 py-3 text-sm font-bold text-fuchsia-700 transition hover:bg-fuchsia-50 dark:border-fuchsia-500/40 dark:text-fuchsia-200 dark:hover:bg-fuchsia-500/10">{tl('See all projects', 'সব প্রজেক্ট দেখুন', 'عرض كل المشاريع')}<ChevronRight size={16} /></a></div>}
-
-          {/* How I Work: one process for every service */}
-          {page === 'projects' && <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.5 }} className="mt-16">
-            <div className="mb-8 text-center">
-              <h3 className="font-display text-xl font-bold uppercase tracking-widest text-slate-900 dark:text-white">{currentLangData.projects.howTitle}</h3>
-              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{currentLangData.projects.howSub}</p>
-            </div>
-            <ol className="relative grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
-              <span aria-hidden="true" className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-[3.25rem] hidden h-px bg-gradient-to-r from-fuchsia-500/0 via-fuchsia-500/50 to-fuchsia-500/0 lg:block" />
-              {[
-                [MessagesSquare, currentLangData.projects.how1, currentLangData.projects.how1Desc],
-                [ClipboardList, currentLangData.projects.how2, currentLangData.projects.how2Desc],
-                [Rocket, currentLangData.projects.how3, currentLangData.projects.how3Desc],
-                [LifeBuoy, currentLangData.projects.how4, currentLangData.projects.how4Desc],
-              ].map(([Icon, title, desc], idx) => {
-                const I = Icon as typeof Rocket;
-                return (
-                  <li key={idx} className="relative flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm transition-colors hover:border-fuchsia-400/60 dark:border-white/10 dark:bg-[#12042b]/80">
-                    <span className="relative z-10 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-900/30">
-                      <I size={24} />
-                      <span className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-slate-900 ring-2 ring-white dark:ring-[#12042b]">{idx + 1}</span>
-                    </span>
-                    <h4 className="mt-4 font-bold text-slate-900 dark:text-white">{title as string}</h4>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{desc as string}</p>
-                  </li>
-                );
-              })}
-            </ol>
-          </motion.div>}
-
-        </div>
-      </motion.section>
-      )}
+      {page === 'projects' && projectsSection}
       {/* ===== Media (photos & videos) ===== */}
-      {page === 'media' && <Suspense fallback={<div className="min-h-[60vh]" />}><MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} /></Suspense>}
+      {page === 'media' && mod('media') && <Suspense fallback={<div className="min-h-[60vh]" />}><MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} /></Suspense>}
 
       {/* ===== Social proof & answers ===== */}
-      {(page === 'home' || page === 'teaching' || page === 'projects') && <ReviewsCarousel lang={language} items={site.data.testimonials} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />}
       {/* ===== Blog ===== */}
-      {page === 'home' && <BlogSection lang={language} heading={<SectionHeading subtitle={tl('Blog', 'ব্লগ')} title={tl('Articles & Insights', 'লেখা ও ভাবনা')} />} />}
+      {(page === 'teaching' || page === 'projects') && reviewsSection}
 
-      {page === 'home' && <FaqSection lang={language} heading={<SectionHeading subtitle={tl('Good to know', 'জানতে চান?')} title={tl('Frequently Asked Questions', 'সচরাচর জিজ্ঞাসিত প্রশ্ন')} />} />}
-      {page === 'home' && <FreeGuide lang={language} />}
 
       {/* ===== Contact & booking ===== */}
-      <ContactSection booking={<AppointmentSection bare lang={language} settings={site.data.settings} />} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />
+      {page !== 'home' && contactSection}
 
 
-      {/* Footer */}
+      {/* Footer (Settings → Header & footer → Footer) */}
       <motion.footer initial={{opacity: 0, y: 50}} whileInView={{opacity: 1, y: 0}} viewport={{once: true, margin: "-50px"}} transition={{duration: 0.6}} className="gutter-x pt-14 pb-8 bg-slate-100 dark:bg-[#07011a]/80 border-t border-slate-200 dark:border-fuchsia-900/30 relative overflow-hidden">
         <div className="container-site">
           {(() => {
-            const bn = language === 'bn';
             const set = site.data.settings;
+            const ft = look.footer;
             const head = 'text-[12.5px] font-bold uppercase tracking-widest text-fuchsia-600 dark:text-fuchsia-400 mb-4';
             const lnk = 'hover:text-fuchsia-500 transition-colors';
-            // Footer columns follow the same order as the main menu, then the extra reading/proof pages.
-            const groups: { title: string; links: { label: string; href: string }[] }[] = [
-              { title: tl('Explore', 'এক্সপ্লোর'), links: t.nav.filter(l => !['/media', '/blog', '#contact'].includes(l.href)).map(l => ({ label: l.name, href: l.href })) },
-              { title: tl('Resources', 'রিসোর্স'), links: [
-                { label: tl('Media (photos & videos)', 'মিডিয়া (ছবি ও ভিডিও)'), href: '#media' }, { label: tl('Blog', 'ব্লগ'), href: '#blog' },
-                { label: tl('Experience & education', 'অভিজ্ঞতা ও শিক্ষা'), href: '#resume' }, { label: tl('Testimonials', 'মতামত'), href: '#testimonials' },
-                { label: tl('FAQ', 'প্রশ্নোত্তর'), href: '#faq' },
-              ] },
-            ];
+            // First column: the header menu (without Contact, it has its own column); second: the footer's own links.
+            const groups: { title: string; links: NavLink[] }[] = [
+              { title: tl('Explore', 'এক্সপ্লোর', 'استكشف'), links: nav.filter(l => l.href !== '#contact') },
+              { title: tl('Resources', 'রিসোর্স', 'مصادر'), links: footerLinks },
+            ].filter(g => g.links.length);
+            const contactCol = ft.showContact || (ft.showCallMenu && callChannels.length > 0);
             return (
               <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
                 <div className="lg:col-span-4">
@@ -1689,36 +1737,47 @@ export default function App() {
                     </div>
                   </div>
                   <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-600 dark:text-slate-300">{tl('Delivering professional excellence across Islamic instruction, IT operations and AI-driven web development.', 'ইসলামী শিক্ষা, আইটি অপারেশনস ও এআই-চালিত ওয়েব ডেভেলপমেন্টে পেশাদারিত্বের সাথে সেবা দিচ্ছি।')}</p>
-                  <SocialLinks s={set} size={16} className="mt-5 flex flex-wrap gap-3" />
+                  {ft.showSocial && <SocialLinks s={set} size={16} className="mt-5 flex flex-wrap gap-3" />}
                 </div>
                 {groups.map(g => (
                   <nav key={g.title} aria-label={g.title} className="lg:col-span-2">
                     <h5 className={head}>{g.title}</h5>
                     <ul className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
-                      {g.links.map(l => <li key={l.href}><a href={l.href} className={lnk}>{l.label}</a></li>)}
+                      {g.links.map(l => <li key={l.href + l.name}><a href={l.href} {...linkAttrs(l)} className={lnk}>{l.name}</a></li>)}
                     </ul>
                   </nav>
                 ))}
-                <div className="lg:col-span-4">
-                  <h5 className={head}>{tl('Contact', 'যোগাযোগ')}</h5>
-                  <ul className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
-                    <li className="flex items-start gap-2"><Phone size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`tel:${set.phone.replace(/[^\d+]/g, '')}`} className={lnk}>{set.phone}</a></li>
-                    <li className="flex items-start gap-2"><Mail size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`mailto:${set.email}`} className={`break-all ${lnk}`}>{set.email}</a></li>
-                    <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><span>{addressIn(set, getLang())}</span></li>
-                  </ul>
-                  <a href="#appointment" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-fuchsia-900/30 hover:opacity-90"><CalendarCheck size={15} />{tl('Book a session', 'সেশন বুক করুন')}</a>
-                </div>
+                {contactCol && (
+                  <div className="lg:col-span-4">
+                    <h5 className={head}>{tl('Contact', 'যোগাযোগ', 'تواصل')}</h5>
+                    {ft.showContact && (
+                      <ul className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
+                        {set.phone && <li className="flex items-start gap-2"><Phone size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`tel:${set.phone.replace(/[^\d+]/g, '')}`} className={lnk}>{set.phone}</a></li>}
+                        {set.email && <li className="flex items-start gap-2"><Mail size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`mailto:${set.email}`} className={`break-all ${lnk}`}>{set.email}</a></li>}
+                        {set.address && <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><span>{addressIn(set, getLang())}</span></li>}
+                      </ul>
+                    )}
+                    <div className="mt-5 flex flex-wrap items-center gap-2">
+                      {mod('bookings') && <a href="#appointment" onClick={e => { e.preventDefault(); openBookChooser(); }} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-fuchsia-900/30 hover:opacity-90"><CalendarCheck size={15} />{tl('Book a session', 'সেশন বুক করুন')}</a>}
+                      {ft.showCallMenu && <CallMenu id="footer-call" channels={callChannels} lang={language} who={who} side="top" align="start" withText
+                        buttonClassName="inline-flex items-center gap-2 rounded-xl border border-fuchsia-300 bg-white/70 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-fuchsia-700 transition hover:border-fuchsia-500 dark:border-fuchsia-400/30 dark:bg-white/[0.04] dark:text-fuchsia-200 aria-expanded:border-fuchsia-500" />}
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })()}
           <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-200 dark:border-white/10 pt-6 lg:flex-row">
-            <div className="flex flex-col items-center gap-2 text-center lg:items-start lg:text-left">
-              <div className="text-[12.5px] font-bold uppercase tracking-wider text-slate-500">© {new Date().getFullYear()} {tl('Al Amin', 'আল আমিন', 'الأمين')} • {currentLangData.footer.designed}</div>
+            <div className="flex flex-col items-center gap-2 text-center lg:items-start lg:text-start">
+              <div className="text-[12.5px] font-bold uppercase tracking-wider text-slate-500" data-testid="footer-copyright">{pickTri(look.footer.copyright, language).replace(/\{year\}/g, String(new Date().getFullYear())) || `© ${new Date().getFullYear()} ${tl('Al Amin', 'আল আমিন', 'الأمين')} • ${currentLangData.footer.designed}`}</div>
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] font-semibold text-slate-600 dark:text-slate-300 lg:justify-start">
                 <a href="/terms" className="hover:text-fuchsia-500 transition-colors">{tl('Terms & Conditions', 'শর্তাবলি')}</a>
                 <span aria-hidden className="text-slate-400">•</span>
                 <a href="/privacy" className="hover:text-fuchsia-500 transition-colors">{tl('Privacy Policy', 'গোপনীয়তা নীতি')}</a>
               </div>
+              {/* Version badge (p1-version): v0.6.0 · What's new → /whats-new; Settings → Version → Website */}
+              <VersionBadge settings={site.data.settings} />
+              {/* /Version badge */}
             </div>
           </div>
         </div>
@@ -1740,7 +1799,7 @@ export default function App() {
 
       {/* Floating Action Buttons */}
       <div className={`fixed ${navOn ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))]' : 'bottom-4'} right-3 sm:right-6 md:bottom-6 z-[100] flex flex-col-reverse gap-2.5 sm:gap-3 items-end pointer-events-none rtl:left-3 rtl:right-auto rtl:items-start sm:rtl:left-6`}>
-        <WhatsAppWidget language={language} phoneNumber={site.data.settings.whatsapp} />
+        <WhatsAppWidget language={language} phoneNumber={site.data.settings.whatsapp} who={who} />
         <AiChatbotWidget language={language} settings={site.data.settings} />
         <AnimatePresence>
           {showScroll && (
@@ -1760,8 +1819,12 @@ export default function App() {
           )}
         </AnimatePresence>
       </div>
-      <FloatingBook enabled={siteCtx.content.mobileNav.desktopButton !== false} />
-      <MobileNav cfg={siteCtx.content.mobileNav} whatsapp={site.data.settings.whatsapp} onHome />
+      <FloatingBook enabled={mobileNavCfg.desktopButton} />
+      {/* "Book" anywhere opens the Tutoring / Service chooser; a "call" button opens the call sheet */}
+      <BookChooser types={siteCtx.appointments.types} settings={fset} look={look} lang={language} />
+      <CallDialog channels={callChannels} lang={language} who={who} />
+      <MobileNav cfg={mobileNavCfg} whatsapp={site.data.settings.whatsapp} onHome />
+      <PromoPopup settings={rawSite.data.settings} lang={language} tz={promoTz} bookingsOn={mod('bookings')} />
     </div>
     </SiteContext.Provider>
   );
