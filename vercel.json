@@ -59,6 +59,16 @@
       "destination": "/api/blog?action=program_md&slug=:slug&neg=1"
     },
     {
+      "source": "/shop",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=shop_md&neg=1"
+    },
+    {
+      "source": "/shop/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=shop_item_md&slug=:slug&neg=1"
+    },
+    {
       "source": "/index.md",
       "destination": "/api/blog?action=md&p=home"
     },
@@ -89,6 +99,14 @@
     {
       "source": "/programs/:slug([a-z0-9-]+).md",
       "destination": "/api/blog?action=program_md&slug=:slug"
+    },
+    {
+      "source": "/shop.md",
+      "destination": "/api/blog?action=shop_md"
+    },
+    {
+      "source": "/shop/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=shop_item_md&slug=:slug"
     },
     {
       "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms).md",
@@ -137,6 +155,30 @@
     {
       "source": "/certificates/:n(CERT-[0-9]{4}-[0-9]{4,6})",
       "destination": "/api/blog?action=certificate&n=:n"
+    },
+    {
+      "source": "/shop",
+      "destination": "/api/blog?action=shop"
+    },
+    {
+      "source": "/shop/cart",
+      "destination": "/api/blog?action=shop_cart"
+    },
+    {
+      "source": "/shop/checkout",
+      "destination": "/api/blog?action=shop_checkout"
+    },
+    {
+      "source": "/shop/order/:token([A-Za-z0-9._-]+)",
+      "destination": "/api/blog?action=shop_order_page&token=:token"
+    },
+    {
+      "source": "/shop/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=shop_item&slug=:slug"
+    },
+    {
+      "source": "/download/:token([A-Za-z0-9._-]+)",
+      "destination": "/api/blog?action=shop_download&token=:token"
     },
     {
       "source": "/sitemap.xml",
@@ -246,6 +288,36 @@
         { "key": "Link", "value": "</p/:slug.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
         { "key": "Vary", "value": "Accept" }
       ]
+    },
+    {
+      "source": "/shop",
+      "headers": [
+        { "key": "Link", "value": "</shop.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/shop/:slug([a-z0-9-]+)",
+      "headers": [
+        { "key": "Link", "value": "</shop/:slug.md>; rel=\"alternate\"; type=\"text/markdown\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/shop/order/:token([A-Za-z0-9._-]+)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/download/:token([A-Za-z0-9._-]+)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
     }
   ],
   "redirects": [
@@ -273,6 +345,11 @@
     {
       "source": "/whats-new/",
       "destination": "/whats-new",
+      "permanent": true
+    },
+    {
+      "source": "/shop/",
+      "destination": "/shop",
       "permanent": true
     },
     {

@@ -9,6 +9,7 @@ import { useLeaveGuard } from '../leaveGuard';
 import { Card, Empty, Field, PageHead, Pill, Toggle, btnGhost, btnPrimary, input } from '../ui';
 import { MoneyInput, billingApi, type Flash } from '../billing/shared';
 import { kindLabel, useBillingConfig } from './shared';
+import { ProductPanel } from '../shop/ProductPanel';
 
 type Patch = { catalog: CatalogItem[]; categories: CatalogCategory[] };
 const newId = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -130,6 +131,8 @@ const ItemEditor = ({ it, cats, cfg, put }: { it: CatalogItem; cats: CatalogCate
         <Toggle checked={!!it.cardPurchase} onChange={cardPurchase => put({ cardPurchase: cardPurchase || undefined })}>{t('Paid with my card abroad (card rate + card fee)')}</Toggle>
         <Toggle checked={it.active} onChange={active => put({ active })}>{t('Show in the picker')}</Toggle>
       </div>
+      {/* Store → shop: photos, address, stock or the private file (src/admin/shop; hidden while the shop is off) */}
+      {kind !== 'service' && <ProductPanel itemId={it.id} title={it.title} />}
     </div>
   );
 };

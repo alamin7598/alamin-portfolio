@@ -6,7 +6,9 @@
  */
 export const WA_EVENTS = ['booking_confirmed', 'booking_reminder', 'owner_new_booking', 'owner_new_lead', 'owner_payment', 'invoice_sent', 'team_assignment',
   // Tutoring (api/_lib/tutoring/*)
-  'owner_new_enquiry', 'program_registered', 'program_reminder', 'fee_reminder'] as const;
+  'owner_new_enquiry', 'program_registered', 'program_reminder', 'fee_reminder',
+  // Store (api/_lib/shop/*)
+  'owner_new_order'] as const;
 export type WaEvent = typeof WA_EVENTS[number];
 export const isWaEvent = (v: unknown): v is WaEvent => (WA_EVENTS as readonly unknown[]).includes(v);
 
@@ -33,6 +35,7 @@ export const WA_EVENT_INFO: Record<WaEvent, { to: 'client' | 'owner' | 'member';
   program_registered: { to: 'client', params: ['Name', 'Program', 'Starts', 'Join or status link'], template: 'program_registered' },
   program_reminder: { to: 'client', params: ['Name', 'Program', 'Date and time', 'Join link'], template: 'program_reminder' },
   fee_reminder: { to: 'client', params: ['Student name', 'Month', 'Amount due', 'Due date'], template: 'fee_reminder' },
+  owner_new_order: { to: 'owner', params: ['Buyer name', 'Order number', 'Total', 'Items'], template: 'owner_new_order' },
 };
 
 /** Example values for the preview and the test message. */
@@ -48,6 +51,7 @@ export const WA_SAMPLE: Record<WaEvent, string[]> = {
   program_registered: ['Rahim', 'Tajweed in 30 days', 'Sat, 5 Dec 2026, 8:00 PM', 'https://meet.google.com/…'],
   program_reminder: ['Rahim', 'Tajweed in 30 days', 'Sat, 5 Dec 2026, 8:00 PM', 'https://meet.google.com/…'],
   fee_reminder: ['Rahim', 'December 2026', '৳3,000', '5 Dec 2026'],
+  owner_new_order: ['Rahim', 'ORD-2026-0001', '৳1,560', '2 × Tajweed book'],
 };
 
 export const defaultWaSettings = (): WaSettings => ({
