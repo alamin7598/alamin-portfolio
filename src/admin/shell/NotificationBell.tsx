@@ -6,7 +6,7 @@ import { currencyOf, money } from '../../../shared/billing';
 import { HoverMenu } from './HoverMenu';
 
 /** One event from the server (api/_lib/notifications.ts). */
-export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry';
+export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry' | 'course_enrolment' | 'course_payment' | 'fee_claim';
 export type Note = { key: string; kind: NoteKind; name: string; ref: string; page: string; docId?: string; amount?: number; currency?: string; at: string; unread: boolean };
 type Feed = { items: Note[]; unread: number };
 
@@ -21,6 +21,9 @@ const ICON: Record<NoteKind, [LucideIcon, string]> = {
   assignment_overdue: [ClipboardList, 'bg-rose-500/12 text-rose-600'],
   amc_renewal: [RotateCcw, 'bg-amber-500/12 text-amber-600'],
   enquiry: [UserPlus, 'bg-sky-500/12 text-sky-600'],
+  course_enrolment: [UserPlus, 'bg-purple-500/12 text-purple-600'],
+  course_payment: [Wallet, 'bg-amber-500/12 text-amber-600'],
+  fee_claim: [Wallet, 'bg-amber-500/12 text-amber-600'],
 };
 
 const amountOf = (n: Note) => (n.amount !== undefined && n.currency ? money(n.amount, currencyOf(n.currency)) : '');
@@ -37,6 +40,9 @@ export const noteText = (n: Note, t: T) => {
     case 'assignment_overdue': return t('Task "{ref}" for {name} is past its due date', v);
     case 'amc_renewal': return t('Maintenance plan {ref} for {name} is ending soon', v);
     case 'enquiry': return t('New enquiry from {name} ({ref})', v);
+    case 'course_enrolment': return t('{name} enrolled in the course {ref}', v);
+    case 'course_payment': return t('{name} sent a course payment to check ({amount})', v);
+    case 'fee_claim': return t('{name} says a fee is paid ({amount}): check it', v);
   }
 };
 

@@ -11,6 +11,7 @@ import type { Student } from '../../../shared/appointments';
 import { STUDENT_STATES, studentState, summarize, type AttMark, type StudentSchedule, type StudentState, type TutoringSettings } from '../../../shared/tutoring';
 import { CURRENCIES, Chips, ContactButtons, Modal, dayNames, fmtDay, money, monthLabel, plansOf, shortDay, studentStateLabel, type PageProps } from './shared';
 import { CertificatesPanel } from './certificates';
+import { StudentPortalBox } from '../portal/PortalAccess';
 
 /** Weekly classes: days + start time + length + meeting link (the owner's timezone). */
 export const ScheduleEditor = ({ value, onChange }: { value?: StudentSchedule; onChange: (v: StudentSchedule | undefined) => void }) => {
@@ -110,6 +111,7 @@ const Editor = ({ initial, doc, settings, onClose, onSaved, flash }: { initial: 
       {s.id && doc && featureOn(doc.settings, 'tutoring.certificates') && (
         <div className="mt-4"><CertificatesPanel student={s as Student} flash={flash} plans={plans.map(p => p.name)} /></div>
       )}
+      <StudentPortalBox student={s} doc={doc} flash={flash} />
       <div className="mt-5 flex flex-wrap gap-2">
         <button className={btnPrimary} disabled={busy} onClick={save}>{busy && <Loader2 size={14} className="animate-spin" />}{t('Save')}</button>
         <button className={btnGhost} onClick={onClose}>{t('Cancel')}</button>

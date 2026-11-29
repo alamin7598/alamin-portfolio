@@ -67,7 +67,7 @@ const build = (input: any, prev: Student | undefined, today: string): Student =>
     phone: clean(input?.phone, 30),
     plan: clean(input?.plan, 60),
     status,
-    source: prev?.source || (['enquiry', 'program', 'trial'].includes(input?.source) ? input.source : 'manual'),
+    source: prev?.source || (['enquiry', 'program', 'trial', 'course'].includes(input?.source) ? input.source : 'manual'),
     bookingId: prev?.bookingId || clean(input?.bookingId, 40),
     trialAt: iso(input?.trialAt) || prev?.trialAt || '',
     startedAt: iso(input?.startedAt),

@@ -4,6 +4,7 @@ import { MCP_PROTOCOL_VERSIONS, MCP_SERVER, runTool, serverCard, ToolInputError 
 import { isConfigured } from './_lib/store.js';
 import { loadSiteDoc } from './_lib/booking.js';
 import { agentsOf } from '../shared/controls.js';
+import { coursesForAgents } from './_lib/portal/route.js';
 
 /**
  * Read-only MCP server (Streamable HTTP, stateless, JSON responses) at /mcp, and its server card at
@@ -45,7 +46,8 @@ const answer = async (site: string, m: Rpc) => {
       const name = String(m.params?.name || '');
       const args = m.params?.arguments && typeof m.params.arguments === 'object' ? m.params.arguments : {};
       try {
-        const data = await runTool(site, name, args);
+        // Online courses come from their own area (api/_lib/portal); every other tool from api/_lib/agent.ts
+        const data = name === 'list_online_courses' ? await coursesForAgents(site) : await runTool(site, name, args);
         const text = typeof (data as any)?.markdown === 'string' ? (data as any).markdown : JSON.stringify(data, null, 2);
         return ok(m.id, { content: [{ type: 'text', text }], structuredContent: Array.isArray(data) ? { items: data } : data, isError: false });
       } catch (e: any) {

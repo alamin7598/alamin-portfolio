@@ -15,7 +15,7 @@ import { listEnquiries } from './tutoring/enquiries.js';
  * quotations a client accepted. Built from the records themselves; the only thing stored is what was already seen
  * (one small document, so "Mark all read" holds on every device).
  */
-export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry';
+export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry' | 'course_enrolment' | 'course_payment' | 'fee_claim';
 export type NoteItem = {
   key: string;
   kind: NoteKind;
@@ -33,6 +33,9 @@ export type NoteItem = {
   at: string;
 };
 export type Feed = { items: (NoteItem & { unread: boolean })[]; unread: number; seenAt: string };
+
+/** Phase 2 and 3 areas add their own events here from their api/_lib/<area> files (read-only; one that fails is left out). */
+export const NOTE_SOURCES: ((since: string, now: number) => Promise<NoteItem[]>)[] = [];
 
 const SEEN = 'private/notifications-seen.json';
 type SeenDoc = { seenAt: string; keys: string[] };
@@ -104,6 +107,7 @@ export const collectEvents = async (now = Date.now(), fresh = false): Promise<No
   parts.push(newest(amc.map(a => ({ key: `a:${a.id}:${a.endDate}`, kind: 'amc_renewal' as const, name: a.clientName, ref: `${a.number} · ${a.endDate}`, page: 'amc', at: dayIso(a.from) < since ? since : dayIso(a.from) }))));
   // Tutoring: a new enquiry (a trial class booked, a program registration, or one added by hand); `ref` says where from
   parts.push(newest(enquiries.filter(e => e.status === 'new' && recent(e.createdAt)).map(e => ({ key: `e:${e.id}`, kind: 'enquiry' as const, name: e.name, ref: e.sourceTitle || e.source, page: 'enquiries', at: e.createdAt }))));
+  for (const src of NOTE_SOURCES) parts.push(newest(await src(since, now).catch(() => [])));
   return parts.flat().sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key)).slice(0, MAX);
 };
 

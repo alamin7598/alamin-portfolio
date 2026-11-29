@@ -73,12 +73,12 @@ const UI = {
 } satisfies Record<TLang, Record<string, string>>;
 type U = typeof UI.en;
 
-const fonts = (l: TLang) => {
+export const fonts = (l: TLang) => {
   const fam = ['Outfit:wght@600;700;800', 'Plus+Jakarta+Sans:wght@400;600;700', ...(l === 'bn' ? ['Hind+Siliguri:wght@400;500;600;700'] : []), ...(l === 'ar' ? ['Noto+Kufi+Arabic:wght@400;600;700'] : [])];
   return `<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fam.map(f => `family=${f}`).join('&')}&display=swap" />`;
 };
 
-const CSS = `:root{--bg:#030014;--card:rgba(18,4,43,.8);--line:rgba(255,255,255,.1);--ink:#fff;--ink2:#e2e8f0;--muted:#a5a3c4;--f:#d946ef;--p:#9333ea;--ok:#34d399;--warn:#fbbf24;--bad:#fb7185;--r:20px}
+export const CSS = `:root{--bg:#030014;--card:rgba(18,4,43,.8);--line:rgba(255,255,255,.1);--ink:#fff;--ink2:#e2e8f0;--muted:#a5a3c4;--f:#d946ef;--p:#9333ea;--ok:#34d399;--warn:#fbbf24;--bad:#fb7185;--r:20px}
 *{box-sizing:border-box}html{overflow-x:hidden}body{margin:0;background:var(--bg);color:var(--ink2);font:400 17px/1.7 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:hidden}
 :lang(bn) body,body:lang(bn){font-family:"Hind Siliguri","Plus Jakarta Sans",system-ui,sans-serif}
 body:lang(ar),body:lang(ar) h1,body:lang(ar) h2,body:lang(ar) h3{font-family:"Noto Kufi Arabic",system-ui,sans-serif;letter-spacing:0!important}
