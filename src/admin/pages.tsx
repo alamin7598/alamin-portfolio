@@ -7,7 +7,7 @@ import { BiField, BiLines, Card, Empty, Field, ListEditor, PageHead, Pill, Stat,
 import { ProjectEditor, ReviewEditor, blankProject, blankReview } from './editors';
 import { iconOptions, defaultContent, defaultGlance, mergeContent, withServiceExtras, type Glance, type SiteContent, type TeachingData } from '../data/content';
 import { defaultSiteData, type Project, type ProjectCategory, type SiteSettings, type Testimonial } from '../data/siteData';
-import type { AppointmentSettings, AppointmentType, Booking, PaymentMethod, Provider } from '../../shared/appointments';
+import { bookingCategory, type AppointmentSettings, type AppointmentType, type Booking, type BookingCategory, type PaymentMethod, type Provider } from '../../shared/appointments';
 import { SERVICE_LABEL, type ReviewService } from '../../shared/reviews';
 import { currencyOf, money } from '../../shared/billing';
 import { billingApi, isOverdue, type Summary as BillingSummary } from './billing/shared';
@@ -187,23 +187,25 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
 };
 
 /* ============ Bookings ============ */
-export const AppointmentsPage = ({ flash }: Flash) => {
+/** `category`: only tutoring or only service bookings (Class bookings / Service bookings); `actions`: extra buttons per booking. */
+export const AppointmentsPage = ({ flash, category, actions, title }: Flash & { category?: BookingCategory; actions?: (b: Booking, reload: () => void) => React.ReactNode; title?: string }) => {
   const t = useT();
   const [list, setList] = useState<Booking[] | null>(null);
   const [tz, setTz] = useState('Asia/Dhaka');
+  const [types, setTypes] = useState<AppointmentType[]>([]);
   const [filter, setFilter] = useState<'payments' | 'upcoming' | 'past' | 'cancelled' | 'all'>('upcoming');
   const [open, setOpen] = useState<string | null>(null);
   const load = useCallback(() => {
     adminApi<{ bookings: Booking[] }>('bookings').then(r => setList(r.bookings)).catch(e => flash('err', e.message));
-    adminApi<{ site: any }>('site').then(r => r.site?.appointments?.timezone && setTz(r.site.appointments.timezone)).catch(() => undefined);
+    adminApi<{ site: any }>('site').then(r => { if (r.site?.appointments?.timezone) setTz(r.site.appointments.timezone); setTypes(r.site?.appointments?.types || []); }).catch(() => undefined);
   }, [flash]);
   useEffect(load, [load]);
   const now = Date.now();
-  const rows = useMemo(() => (list || []).filter(b => {
+  const rows = useMemo(() => (list || []).filter(b => !category || bookingCategory(b, types) === category).filter(b => {
     const over = new Date(b.end).getTime() < now;
     if (filter === 'payments') return b.status === 'pending_payment';
     return filter === 'all' ? true : filter === 'cancelled' ? b.status === 'cancelled' : filter === 'past' ? b.status === 'confirmed' && over : b.status !== 'cancelled' && !over;
-  }).sort((a, b) => (filter === 'upcoming' ? a.start.localeCompare(b.start) : b.start.localeCompare(a.start))), [list, filter, now]);
+  }).sort((a, b) => (filter === 'upcoming' ? a.start.localeCompare(b.start) : b.start.localeCompare(a.start))), [list, filter, now, category, types]);
 
   const cancel = async (b: Booking) => {
     if (!confirm(t("Cancel {name}'s appointment? They will be notified if email is set up.", { name: b.name }))) return;
@@ -213,7 +215,7 @@ export const AppointmentsPage = ({ flash }: Flash) => {
     if (!confirm(t("Mark {name}'s payment ({method} {tx}) as received? The meeting link is then emailed to them.", { name: b.name, method: b.payment?.method ?? '', tx: b.payment?.txId ?? '' }))) return;
     try { await adminApi('booking_update', { id: b.id, action: 'verify_payment' }); flash('ok', t('Payment verified — booking confirmed.')); load(); } catch (e: any) { flash('err', e.message); }
   };
-  const pendingCount = (list || []).filter(b => b.status === 'pending_payment').length;
+  const pendingCount = (list || []).filter(b => (!category || bookingCategory(b, types) === category) && b.status === 'pending_payment').length;
   const saveNotes = async (b: Booking, adminNotes: string) => { try { await adminApi('booking_update', { id: b.id, action: 'notes', adminNotes }); flash('ok', t('Notes saved.')); load(); } catch (e: any) { flash('err', e.message); } };
   const filterLabel = { payments: t('Awaiting payment') + (pendingCount ? ` (${pendingCount})` : ''), upcoming: t('Upcoming'), past: t('Past'), cancelled: t('Cancelled'), all: t('All') };
   const statusLabel = (b: Booking) => b.status === 'pending_payment' ? (b.payment?.txId ? t('verify payment') : t('awaiting payment'))
@@ -221,7 +223,7 @@ export const AppointmentsPage = ({ flash }: Flash) => {
 
   return (
     <>
-      <PageHead title={t('Bookings')} sub={t('Times are shown in your timezone ({tz}).', { tz })} />
+      <PageHead title={title || t('Bookings')} sub={t('Times are shown in your timezone ({tz}).', { tz })} />
       <div className="mb-4 flex flex-wrap gap-2">
         {(['payments', 'upcoming', 'past', 'cancelled', 'all'] as const).map(f => (
           <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize ${filter === f ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-a-soft text-a-muted hover:text-a-ink'}`}>{filterLabel[f]}</button>
@@ -262,6 +264,7 @@ export const AppointmentsPage = ({ flash }: Flash) => {
                     <button className={btnGhost} onClick={() => navigator.clipboard.writeText(b.meeting.joinUrl).then(() => flash('ok', t('Guest link copied')))}><Copy size={14} />{t('Copy guest link')}</button>
                     {b.status === 'pending_payment' && <button className={btnPrimary} onClick={() => verify(b)}><Check size={14} />{t('Payment received — confirm')}</button>}
                     {b.status !== 'cancelled' && <button className={`${btnGhost} !border-red-500/40 !text-red-300`} onClick={() => cancel(b)}><CalendarX2 size={14} />{t('Cancel')}</button>}
+                    {actions?.(b, load)}
                   </div>
                   <Notes b={b} onSave={saveNotes} />
                 </div>

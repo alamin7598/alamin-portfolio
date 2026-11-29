@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BarChart3, CheckCircle2, FileText, Loader2, Receipt, RefreshCw, Wallet } from 'lucide-react';
-import { categoryName } from '../../../shared/billing';
+import { categoryName, normKind } from '../../../shared/billing';
 import { AGING_BUCKETS, currenciesOf, csvAmount, presetRange, type AgingBucket, type OpenInvoice, type PerCurrency } from '../../../shared/money';
 import type { Bi } from '../../../shared/appointments';
 import { adminApi } from '../api';
 import { useT } from '../i18n';
 import { Card, PageHead, Pill, Stat, btnGhost } from '../ui';
 import type { Flash } from '../billing/shared';
-import { BarChart, Breakdown, countText, CsvButton, CurrencyTabs, PerCur, RangePicker, TableToggle, downloadCsv, fmtMoney, localToday, monthName, perCurText, td, th, useBillingConfig } from './shared';
+import { BarChart, Breakdown, countText, CsvButton, CurrencyTabs, PerCur, RangePicker, TableToggle, downloadCsv, fmtMoney, kindLabel, localToday, monthName, perCurText, td, th, useBillingConfig } from './shared';
 
 type Report = {
   from: string; to: string; today: string; defaultCurrency: string;
@@ -120,7 +120,7 @@ export const ReportsPage = ({ flash }: { flash: Flash }) => {
         <Card title={t('Sales by category')} hint={t('Invoice lines issued in this period, {code}, before tax. From your catalog categories.', { code: c })}
           action={<CsvButton label={t('Sales by category')} onClick={() => downloadCsv(csvName('sales-by-category'), ['Category', 'Kind', ...codes], [...r.byCategory.map(x => [catLabel(x), x.kind || '', ...codes.map(k => csvAmount(x.amounts[k] || 0, dec(k)))]), ...(Object.keys(r.promoOff).length ? [['Promo discounts', '', ...codes.map(k => csvAmount(-(r.promoOff[k] || 0), dec(k)))]] : [])])} />}>
           <Breakdown empty={t('No invoices issued in this period.')} rows={[
-            ...cats.map(x => ({ key: x.id || 'none', label: catLabel(x), extra: x.kind ? (x.kind === 'product' ? t('Product') : t('Service')) : undefined, value: x.amounts[c] || 0, display: fmtMoney(x.amounts[c] || 0, c, cfg) })),
+            ...cats.map(x => ({ key: x.id || 'none', label: catLabel(x), extra: x.kind ? kindLabel(normKind(x.kind), t) : undefined, value: x.amounts[c] || 0, display: fmtMoney(x.amounts[c] || 0, c, cfg) })),
             ...(r.promoOff[c] ? [{ key: 'promo', label: t('Promo discounts'), value: -(r.promoOff[c] || 0), display: fmtMoney(-(r.promoOff[c] || 0), c, cfg) }] : []),
           ]} />
         </Card>

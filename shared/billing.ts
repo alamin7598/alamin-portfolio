@@ -457,9 +457,16 @@ export const amountInWords = (minor: number, c: Currency, lang: 'en' | 'bn' | 'a
 
 export type PaymentMethod = { id: string; label: string; labelAlt?: string; active: boolean };
 
-/** Services are work you do; products are things you supply (phones, licences, subscriptions). */
-export type CatalogKind = 'service' | 'product';
-export const CATALOG_KINDS: CatalogKind[] = ['service', 'product'];
+/**
+ * Services are work you do; physical products are things you deliver (phones, devices); digital products are files,
+ * licences and subscriptions. Settings saved before digital products existed used 'product' for a physical one.
+ */
+export type CatalogKind = 'service' | 'physical' | 'digital';
+export const CATALOG_KINDS: CatalogKind[] = ['service', 'physical', 'digital'];
+/** A stored kind as it is read now ('product' from older settings → 'physical'); anything unknown → undefined. */
+export const normKind = (k: unknown): CatalogKind | undefined => (k === 'product' ? 'physical' : CATALOG_KINDS.includes(k as CatalogKind) ? (k as CatalogKind) : undefined);
+/** True for both product kinds. */
+export const isProductKind = (k: CatalogKind | undefined) => k === 'physical' || k === 'digital';
 
 /** A price category in the catalog (Website, Telephone, Tools …), in the dashboard's three languages. */
 export type CatalogCategory = {
@@ -583,6 +590,11 @@ export type BillingConfig = {
   accounts?: { label: string; account: string }[];
   /** Read only, from Settings → Branding: printed when billing has no logo of its own (never stored here). */
   brandLogo?: string;
+  /**
+   * Read only, never stored: rows made from other parts of the site (tutoring plans, booking session types), shown in
+   * the catalog and offered in the quotation and invoice picker, edited where they come from (shared/services.ts).
+   */
+  linked?: { categories: (CatalogCategory & { source: 'tutoring' | 'sessions' })[]; items: CatalogItem[] };
 };
 
 export const DEFAULT_BILLING: BillingConfig = {
@@ -634,7 +646,9 @@ export const mergeBilling = (s?: Partial<BillingConfig> | null): BillingConfig =
     prefixes: { ...d.prefixes, ...(s.prefixes || {}) },
     methods: Array.isArray(s.methods) ? s.methods : d.methods,
     qrs: Array.isArray(s.qrs) ? s.qrs : d.qrs,
-    catalog: Array.isArray(s.catalog) ? s.catalog : d.catalog,
+    // Kinds saved before digital products existed ('product') are read as physical products.
+    catalog: (Array.isArray(s.catalog) ? s.catalog : d.catalog).map(it => (it && it.kind && normKind(it.kind) !== it.kind ? { ...it, kind: normKind(it.kind) } : it)),
+    ...(Array.isArray(s.categories) ? { categories: s.categories.map(c => (c && normKind(c.kind) !== c.kind ? { ...c, kind: normKind(c.kind) || 'service' } : c)) } : {}),
     terms: { ...d.terms, ...(s.terms || {}) },
     termsBn: { ...d.termsBn, ...(s.termsBn || {}) },
     termsAr: { ...d.termsAr, ...(s.termsAr || {}) },
@@ -682,14 +696,14 @@ export const DEFAULT_CATEGORY_NAMES: Record<string, { bn: string; ar: string }> 
   Domain: { bn: 'ডোমেইন', ar: 'النطاق' },
   Other: { bn: 'অন্যান্য', ar: 'أخرى' },
 };
-/** Built-in groups that hold things you supply rather than work you do. */
+/** Built-in groups that hold things you supply rather than work you do (software subscriptions: digital). */
 const PRODUCT_GROUPS = new Set(['Tools & AI subscriptions']);
 
 /** "Telephone (IP-PBX)" → "telephone-ip-pbx" (ids of categories made from names). */
 export const categorySlug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'other';
 
 const categoryFromName = (name: string, order: number): CatalogCategory => ({
-  id: categorySlug(name), kind: PRODUCT_GROUPS.has(name) ? 'product' : 'service', order, active: true,
+  id: categorySlug(name), kind: PRODUCT_GROUPS.has(name) ? 'digital' : 'service', order, active: true,
   name: { en: name, bn: DEFAULT_CATEGORY_NAMES[name]?.bn, ar: DEFAULT_CATEGORY_NAMES[name]?.ar },
 });
 
@@ -699,7 +713,7 @@ const categoryFromName = (name: string, order: number): CatalogCategory => ({
  * Any item whose group has no category yet adds one at the end.
  */
 export const catalogCategories = (cfg: Pick<BillingConfig, 'catalog' | 'categories'>): CatalogCategory[] => {
-  const list = [...(cfg.categories || [])].sort((a, b) => a.order - b.order);
+  const list = [...(cfg.categories || [])].map(c => (normKind(c.kind) === c.kind ? c : { ...c, kind: normKind(c.kind) || 'service' })).sort((a, b) => a.order - b.order);
   const ids = new Set(list.map(c => c.id));
   const names = new Set(list.map(c => c.name.en.toLowerCase()));
   for (const it of cfg.catalog || []) {
@@ -720,8 +734,8 @@ export const itemCategory = (it: Pick<CatalogItem, 'categoryId' | 'category'>, c
 /** A category's name in a language (English when that language has none). */
 export const categoryName = (c: Pick<CatalogCategory, 'name'> | undefined, lang: 'en' | 'bn' | 'ar') => (c ? (lang !== 'en' && c.name[lang]?.trim()) || c.name.en : '');
 
-/** An item's kind (older items are services, except the tools bought with your card). */
-export const itemKind = (it: Pick<CatalogItem, 'kind' | 'cardPurchase'>, cat?: CatalogCategory): CatalogKind => it.kind || cat?.kind || (it.cardPurchase ? 'product' : 'service');
+/** An item's kind (older items are services, except the tools bought with your card: digital; 'product' → physical). */
+export const itemKind = (it: Pick<CatalogItem, 'kind' | 'cardPurchase'>, cat?: CatalogCategory): CatalogKind => normKind(it.kind) || normKind(cat?.kind) || (it.cardPurchase ? 'digital' : 'service');
 
 /** "Label: value" lines → rows (used for the bank account and the timeline). */
 export const labelRows = (text?: string) => (text || '').split('\n').map(l => l.trim()).filter(Boolean)

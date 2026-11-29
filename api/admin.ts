@@ -30,6 +30,8 @@ import { cleanPromoSettings } from '../shared/promotions.js';
 import { adminAuditAction, adminAuditDetail, auditOnFinish, listAudit } from './_lib/audit.js';
 import { paymentsData, reportsData } from './_lib/reports.js';
 import { deletePromo, promoLineFor, promoListData, savePromo } from './_lib/promo.js';
+import { servicesAction } from './_lib/services.js';
+import { cleanServicesSettings } from '../shared/services.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -209,6 +211,8 @@ export default handle(async (req: Req, res: Res) => {
     if (settings && typeof settings === 'object') {
       if ('features' in settings) settings.features = { off: cleanFeaturesOff(settings.features?.off) };
       if ('identity' in settings) settings.identity = settings.identity === 'organization' ? 'organization' : 'person';
+      // Settings → Services: job stages and AMC defaults (shared/services.ts)
+      if ('services' in settings) settings.services = cleanServicesSettings(settings.services);
     }
     // Dashboard sky (clock, prayer times, weather): location settings checked in api/_lib/sky.ts
     if (settings && typeof settings === 'object' && 'sky' in settings) { const sky = sanitizeSky(settings.sky); if (sky) settings.sky = sky; else delete settings.sky; }
@@ -302,6 +306,9 @@ export default handle(async (req: Req, res: Res) => {
     if (body.action === 'notes') { const nb = await saveBooking({ ...b, adminNotes: String(body.adminNotes || '').slice(0, 2000) }); return json(res, 200, { booking: nb }); }
     throw new HttpError(400, 'Unknown action', 'bad_action');
   }
+
+  /* ---- Services & clients: leads → clients, service bookings → clients, active jobs, AMC plans (api/_lib/services.ts) ---- */
+  if (action.startsWith('svc_')) return json(res, 200, await servicesAction(req, action, String(req.method), req.method === 'POST' ? await readBody(req, 200_000) : {}));
 
   /* ---- Settings → Integrations hub: status, WhatsApp automation, social posting (api/_lib/integrationsHub.ts) ---- */
   if (action.startsWith('hub_')) return json(res, 200, await hubAction(action, String(req.method), req.method === 'POST' ? await readBody(req) : {}, origin(req)));

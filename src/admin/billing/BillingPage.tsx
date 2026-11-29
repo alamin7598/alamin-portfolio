@@ -9,6 +9,7 @@ import { DocEditor } from './DocEditor';
 import { DocView } from './DocView';
 import { STATUS_LABEL, billingApi, daysUntil, fmtDate, isOverdue, type Client, type Flash, type Summary } from './shared';
 import '../../billing/document.css';
+import { AmcRenewalRows } from '../services/links';
 
 export type BillingTab = 'invoices' | 'quotations' | 'receipts' | 'clients' | 'renewals' | 'settings';
 type Tab = BillingTab;
@@ -218,6 +219,8 @@ export const BillingPage = ({ flash, site, tab: initialTab, onTab }: { flash: Fl
               })}
             </ul>
           )}
+          {/* Services → AMC plans ending soon (nothing when AMC plans are off) */}
+          <AmcRenewalRows />
         </Card>
       )}
 

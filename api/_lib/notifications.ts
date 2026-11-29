@@ -2,6 +2,7 @@ import { getDoc, listDocs, putDoc } from './store.js';
 import { effective } from './booking.js';
 import { listLeads } from './leads.js';
 import { listIndex } from './billing.js';
+import { amcBellEvents } from './amc.js';
 import type { Booking } from '../../shared/appointments.js';
 import type { PendingReview } from '../../shared/reviews.js';
 
@@ -11,7 +12,7 @@ import type { PendingReview } from '../../shared/reviews.js';
  * quotations a client accepted. Built from the records themselves; the only thing stored is what was already seen
  * (one small document, so "Mark all read" holds on every device).
  */
-export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted';
+export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'amc_renewal';
 export type NoteItem = {
   key: string;
   kind: NoteKind;
@@ -69,11 +70,12 @@ export const collectEvents = async (now = Date.now(), fresh = false): Promise<No
   const since = new Date(now - DAYS * 86_400_000).toISOString();
   const today = new Date(now).toISOString().slice(0, 10);
   const recent = (iso: string) => valid(iso) && iso >= since && iso <= new Date(now + 60_000).toISOString();
-  const [bookings, leads, reviews, docs] = await Promise.all([
+  const [bookings, leads, reviews, docs, amc] = await Promise.all([
     readBookings(fresh).catch(() => [] as Booking[]),
     listLeads().catch(() => []),
     readPendingReviews().catch(() => []),
     listIndex().catch(() => []),
+    amcBellEvents(today).catch(() => []),
   ]);
   const parts: NoteItem[][] = [];
   parts.push(newest(bookings.filter(b => recent(b.createdAt)).map(b => ({ key: `b:${b.id}`, kind: 'booking' as const, name: b.name, ref: '', page: 'appointments', at: b.createdAt }))));
@@ -92,6 +94,8 @@ export const collectEvents = async (now = Date.now(), fresh = false): Promise<No
     .map(p => ({ key: `p:${d.id}:${p.number}`, kind: 'payment' as const, name: d.clientName, ref: p.number, page: 'invoices', docId: d.id, amount: p.amount, currency: d.currency, at: dayIso(p.date) })))));
   parts.push(newest(docs.filter(d => d.kind === 'quotation' && d.status === 'accepted' && recent(d.updatedAt))
     .map(d => ({ key: `q:${d.id}`, kind: 'quote_accepted' as const, name: d.clientName, ref: d.number || '', page: 'quotations', docId: d.id, at: d.updatedAt }))));
+  // Services → AMC plans: a contract entered its renewal reminder window (api/_lib/amc.ts)
+  parts.push(newest(amc.map(a => ({ key: `a:${a.id}:${a.endDate}`, kind: 'amc_renewal' as const, name: a.clientName, ref: `${a.number} · ${a.endDate}`, page: 'amc', at: dayIso(a.from) < since ? since : dayIso(a.from) }))));
   return parts.flat().sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key)).slice(0, MAX);
 };
 

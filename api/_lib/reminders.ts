@@ -7,6 +7,7 @@ import { isTestCopy, loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
 import { ownerDateOf } from './schedule.js';
 import { bnNum, docLink, escHtml, listIndex, loadConfig, loadDoc, mailFrame, mutateDoc } from './billing.js';
+import { amcDaily, amcEndingSoon } from './amc.js';
 import { computeTotals, currencyOf, lineIncluded, money, primaryLang, printOf, waNumber, type BillingConfig, type BillingDoc, type ReminderLog } from '../../shared/billing.js';
 
 /**
@@ -184,6 +185,11 @@ export const runReminders = async (opts: { origin: string; dryRun?: boolean; now
     }
   }
 
+  // Services → AMC plans: renewal reminders to clients and the monthly draft invoices (api/_lib/amc.ts)
+  const amc = await amcDaily({ day, dryRun: !!opts.dryRun, now, origin: opts.origin, cfg, emailReady, send: (to, subject, html) => io.sendMail(integrations, to, subject, html) })
+    .catch(e => { console.error('AMC reminders failed:', e?.message || e); result.readErrors++; return { sent: [], drafts: 0 }; });
+  result.sent.push(...amc.sent);
+
   result.digest = await ownerDigest(cfg, index, day, result, opts, emailReady, integrations);
   if (!opts.dryRun) await saveState(s => ({ ...s, lastRunAt: new Date(opts.now ?? Date.now()).toISOString(), last: { sent: result.sent.filter(x => x.ok).length, failed: result.sent.filter(x => !x.ok).length + result.readErrors, digest: result.digest } }));
   return result;
@@ -254,6 +260,10 @@ const ownerDigest = async (cfg: BillingConfig, index: Awaited<ReturnType<typeof 
       if (left < 0 || left > renewWindow) continue;
       lines.push({ section: 'renew', html: `${escHtml(rn.title)} · ${escHtml(s.clientName)} · ${escHtml(rn.date)} (${escHtml(left === 0 ? tx('today') : tx('inDays', { n: String(left) }))})` });
     }
+  }
+  // Maintenance contracts (AMC plans) ending within their reminder window
+  for (const a of await amcEndingSoon(day).catch(() => [])) {
+    lines.push({ section: 'renew', html: `${escHtml(a.title)} · ${escHtml(a.client)} · ${escHtml(a.date)} (${escHtml(a.left === 0 ? tx('today') : tx('inDays', { n: String(a.left) }))})` });
   }
   for (const s of index.filter(x => x.kind === 'quotation' && x.status === 'sent' && x.dueDate)) {
     const left = daysBetween(day, s.dueDate!);

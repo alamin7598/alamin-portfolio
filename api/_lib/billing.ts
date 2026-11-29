@@ -1,15 +1,18 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { ConflictError, createDoc, deleteDoc, getDoc, getDocForUpdate, listDocs, putDoc } from './store.js';
 import { HttpError } from './http.js';
-import { loadSiteDoc } from './booking.js';
+import { loadSiteDoc, normalizeSettings } from './booking.js';
+import { mergeContent } from '../../src/data/content.js';
 import { loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
 import { queueWhatsApp } from './whatsapp.js';
 import {
-  DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, CATALOG_KINDS, activePackage, catalogCategories, itemCategory, type CatalogCategory, altOfPrint, amountsLocked, defaultTerms as defaultTermsFor, isPrintLang, primaryLang, printOf, secondLang, type PrintLang, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
+  DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, normKind, activePackage, catalogCategories, itemCategory, type CatalogCategory, altOfPrint, amountsLocked, defaultTerms as defaultTermsFor, isPrintLang, primaryLang, printOf, secondLang, type PrintLang, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
   type BillingConfig, type BillingDoc, type CatalogItem, type Pkg, type Stage, type Currency, type Line, type NumberScope, type Party, type PromoCalc, type Payment, type ReminderSettings,
 } from '../../shared/billing.js';
 import { repricePromoLines } from '../../shared/promo.js';
+import { featureOn } from '../../shared/features.js';
+import { linkedCatalog } from '../../shared/services.js';
 
 /**
  * Billing storage. Every document is its own record (billing/docs/<id>.json); a small index keeps the
@@ -71,6 +74,11 @@ export const loadConfig = async (): Promise<BillingConfig> => {
   cfg.accounts = (site?.appointments?.payment?.methods || [])
     .filter((m: any) => typeof m?.account === 'string' && m.account.trim() && m.onInvoices !== false)
     .slice(0, 8).map((m: any) => ({ label: String(m.label || '').slice(0, 60), account: String(m.account).slice(0, 120) }));
+  // Services → catalog: tutoring plans and session types, offered in the picker and edited where they come from (never stored)
+  const st = site?.settings;
+  cfg.linked = linkedCatalog(mergeContent(site?.content).teaching, normalizeSettings(site?.appointments).types, {
+    tutoring: featureOn(st, 'tutoring.plans'), serviceSessions: featureOn(st, 'services.service-bookings'), tutoringSessions: featureOn(st, 'tutoring.class-bookings'),
+  });
   return cfg;
 };
 
@@ -100,7 +108,7 @@ const cleanCatalogItem = (x: any, currencies: Currency[]): CatalogItem | null =>
     id: clean(x?.id, 30).replace(/[^\w-]/g, '') || newId(),
     category: clean(x?.category, 40) || 'Other',
     categoryId: clean(x?.categoryId, 40).replace(/[^\w-]/g, '') || undefined,
-    kind: CATALOG_KINDS.includes(x?.kind) ? x.kind : undefined,
+    kind: normKind(x?.kind),
     title, titleAlt: clean(x?.titleAlt, 200) || undefined, titleAr: clean(x?.titleAr, 200) || undefined,
     detail: clean(x?.detail, 400) || undefined, detailAlt: clean(x?.detailAlt, 400) || undefined, detailAr: clean(x?.detailAr, 400) || undefined,
     price, currency: cur, prices: Object.keys(prices).length > 1 ? prices : undefined, unit: clean(x?.unit, 20) || undefined,
@@ -113,7 +121,7 @@ const cleanCategory = (x: any, i: number): CatalogCategory | null => {
   if (!en) return null;
   return {
     id: clean(x?.id, 40).toLowerCase().replace(/[^a-z0-9-]/g, '') || newId(),
-    kind: CATALOG_KINDS.includes(x?.kind) ? x.kind : 'service',
+    kind: normKind(x?.kind) || 'service',
     name: { en, bn: clean(x?.name?.bn, 60) || undefined, ar: clean(x?.name?.ar, 60) || undefined },
     order: i,
     active: x?.active !== false,
