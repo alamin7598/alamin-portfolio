@@ -460,8 +460,11 @@ export const convertQuotation = async (id: unknown): Promise<BillingDoc> => {
   const cfg = await loadConfig();
   const invId = newId();
   // Mark the quotation first (compare-and-set), so converting twice at once cannot make two invoices.
+  // Its status before (sent, accepted or rejected) is kept from the attempt that won, to restore it if the invoice fails.
+  let before: BillingDoc['status'] = 'sent';
   const q = await mutateDoc(id, d => {
     if (d.kind !== 'quotation' || d.status === 'draft' || d.status === 'converted') throw new HttpError(409, 'Send the quotation first.', 'bad_state');
+    before = d.status;
     d.status = 'converted';
     d.convertedInvoiceId = invId;
     return d;
@@ -482,9 +485,16 @@ export const convertQuotation = async (id: unknown): Promise<BillingDoc> => {
   try {
     return await createNewDoc(inv, cfg);
   } catch (e) {
-    // The invoice was not saved: open the quotation again, so it does not point at an invoice that does not exist.
+    // createNewDoc saves the invoice, then lists it. If the invoice was saved and only the list failed, the
+    // conversion stands (reopening the quotation would let a second invoice be made): list it again and carry on.
+    const saved = await getDoc<BillingDoc>(docPath(invId)).catch(() => null);
+    if (saved) {
+      await indexPut(saved.data, cfg).catch(err => console.error('billing index update failed:', err?.message));
+      return saved.data;
+    }
+    // The invoice was not saved: put the quotation back as it was, so it does not point at an invoice that does not exist.
     await mutateDoc(q.id, d => {
-      if (d.status === 'converted' && d.convertedInvoiceId === invId) { d.status = 'accepted'; d.convertedInvoiceId = undefined; }
+      if (d.status === 'converted' && d.convertedInvoiceId === invId) { d.status = before; d.convertedInvoiceId = undefined; }
       return d;
     }, cfg).catch(() => {});
     throw e;
