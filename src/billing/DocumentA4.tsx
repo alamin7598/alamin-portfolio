@@ -210,7 +210,7 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
       <header className="hdr">
         <Waves />
         <div className="brand">
-          <div className="mark">{c.logo ? <img src={c.logo} alt="" /> : c.initials}</div>
+          <div className="mark">{c.logo || cfg.brandLogo ? <img src={c.logo || cfg.brandLogo} alt="" /> : c.initials}</div>
           <div><div className="name">{co.name}</div><div className="tag">{co.tagline}</div></div>
         </div>
         <div className="title"><div className="doc-title">{tr(L[kind])}</div></div>

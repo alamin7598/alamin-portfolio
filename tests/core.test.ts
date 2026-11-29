@@ -211,3 +211,18 @@ test('payment methods keep where they show when saved, and invoices print the ac
   assert.deepEqual(cfg.accounts?.map(a => a.label), ['bKash', 'Bank']); // Nagad is not for invoices, Rocket has no account
   assert.equal(cfg.company.phone, '+880 1711-111111'); // contact details come from Profile & business
 });
+
+test('saving billing settings does not freeze the Branding logo or the profile contact details', async () => {
+  await createDoc('config/site.json', { version: 1, settings: { phone: '+880 1722-222222', email: 'site@example.com' }, content: { branding: { mark: 'logo', logo: 'https://cdn.example/logo.png' } } }).catch(async () => {
+    const { putDoc } = await import('../api/_lib/store.js');
+    await putDoc('config/site.json', { version: 1, settings: { phone: '+880 1722-222222', email: 'site@example.com' }, content: { branding: { mark: 'logo', logo: 'https://cdn.example/logo.png' } } });
+  });
+  const cfg = await loadConfig();
+  assert.equal(cfg.brandLogo, 'https://cdn.example/logo.png');
+  assert.equal(cfg.company.logo || '', ''); // no billing logo of its own
+  assert.equal(cfg.company.phone, '+880 1722-222222');
+  await saveConfig({ ...cfg, footer: 'Thanks' }); // what the settings screen sends back
+  const stored = (await getDoc<any>('billing/config.json'))!.data;
+  assert.equal(stored.company.logo || '', '');
+  assert.notEqual(stored.company.phone, '+880 1722-222222');
+});

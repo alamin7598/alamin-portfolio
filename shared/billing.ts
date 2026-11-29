@@ -545,6 +545,8 @@ export type BillingConfig = {
   defaultPrint?: PrintLang;
   /** Read only, from Settings → Payments: accounts printed in the invoice's payment box (never stored here). */
   accounts?: { label: string; account: string }[];
+  /** Read only, from Settings → Branding: printed when billing has no logo of its own (never stored here). */
+  brandLogo?: string;
 };
 
 export const DEFAULT_BILLING: BillingConfig = {
