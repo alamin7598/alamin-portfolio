@@ -1,6 +1,6 @@
 import { renderMarkdown } from '../../shared/markdown.js';
 import { pick, type BlogPost, type PostSummary } from '../../shared/blog.js';
-import { homeJsonLd, pageMarkdown, type AgentData, type MdPage } from './agent.js';
+import { homeJsonLd, ownerId, pageMarkdown, type AgentData, type MdPage } from './agent.js';
 import { addressIn, cleanVerify, seoDescription, seoImage, seoTitle } from '../../shared/seo.js';
 import { UPDATED_ISO } from '../../shared/legal.js';
 
@@ -259,7 +259,7 @@ export const sitePage = (html: string, origin: string, key: string, d: AgentData
   const url = `${origin}/${key}`;
   const page = pageMarkdown(origin, key as MdPage, d, [], lang);
   const ld = { '@context': 'https://schema.org', '@graph': [
-    { '@type': 'WebPage', name: m.title, url: withLang(url, lang), inLanguage: lang, description: m.description, isPartOf: { '@id': `${origin}/#website` }, about: { '@id': `${origin}/#person` } },
+    { '@type': 'WebPage', name: m.title, url: withLang(url, lang), inLanguage: lang, description: m.description, isPartOf: { '@id': `${origin}/#website` }, about: { '@id': ownerId(origin, d.settings) } },
     crumbs(origin, [{ name: HOME_BLOG[lang].home, url: withLang(origin, lang) }, { name: m.name, url: withLang(url, lang) }]),
   ] };
   return withBody(

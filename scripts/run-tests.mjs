@@ -19,6 +19,8 @@ try {
   await build({
     entryPoints: tests.map(f => path.join(root, 'tests', f)), outdir: path.join(work, 'out'), bundle: true, platform: 'node',
     format: 'esm', target: 'node20', packages: 'external', outExtension: { '.js': '.mjs' }, logLevel: 'warning',
+    // Tests that import dashboard code reach images (src/profile.jpg …): they are not needed in Node
+    loader: { '.jpg': 'empty', '.jpeg': 'empty', '.png': 'empty', '.webp': 'empty', '.svg': 'empty', '.css': 'empty' },
   });
   const files = readdirSync(path.join(work, 'out')).filter(f => f.endsWith('.mjs')).map(f => path.join(work, 'out', f));
   const env = { ...process.env, DB_DRIVER: 'file', LOCAL_STORE_DIR: store, TEST_COPY: '1', SITE_URL: '' };

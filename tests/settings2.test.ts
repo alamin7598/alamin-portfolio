@@ -278,7 +278,8 @@ test('site_save cleans the Control Center settings', async () => {
   assert.equal(s.profileName, 'Al Amin');
   assert.deepEqual(s.profileTitle, { en: 'Teacher', bn: '', ar: '' });
   assert.equal(s.brandName.length, 80);
-  assert.deepEqual(s.callMenu, [{ id: 'q', label: 'Viber', type: 'viber', value: '+971501234567' }]);
+  // One call menu for the profile and the website (shared/siteLook.ts); an older list with plain labels is read too
+  assert.deepEqual(s.callMenu, { items: [{ type: 'viber', value: '+971 50 123 4567', label: { en: 'Viber', bn: '', ar: '' } }] });
   assert.deepEqual(s.notify, { off: ['lead.bell'] });
   assert.equal(s.maintenance.on, true);
   assert.ok(s.maintenance.since);

@@ -6,7 +6,7 @@ import { CalendarDays, CalendarPlus, CheckCircle2, Check, Star, ChevronDown, Che
 import type { Lang, SiteSettings } from '../data/siteData';
 import { useSite } from '../data/siteContext';
 import { capturePromo } from '../promoLink';
-import { isPaidType, type AppointmentType, type Provider, type PublicBooking } from '../../shared/appointments';
+import { isPaidType, typeCategory, type AppointmentType, type BookingCategory, type Provider, type PublicBooking } from '../../shared/appointments';
 
 const providerLabel = (p: Provider, bn: boolean) =>
   p === 'google_meet' ? 'Google Meet' : p === 'zoom' ? 'Zoom' : p === 'static' ? (tl('Online meeting', 'অনলাইন মিটিং')) : (tl('Video call', 'ভিডিও কল'));
@@ -306,10 +306,14 @@ const SelectedService = ({ t, lang, plan, onChange }: { t: AppointmentType; lang
 export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: Lang; settings: SiteSettings; heading?: React.ReactNode; bare?: boolean }) => {
   const bn = lang === 'bn';
   const { appointments: cfg, configured } = useSite();
-  const types = useMemo(() => cfg.types.filter(t => t.active), [cfg.types]);
+  const allTypes = useMemo(() => cfg.types.filter(t => t.active), [cfg.types]);
+  // The booking chooser (Tutoring / Service) narrows the list to one kind of session; null = every kind.
+  const [category, setCategory] = useState<BookingCategory | null>(null);
+  const types = useMemo(() => (category ? allTypes.filter(t => typeCategory(t) === category) : allTypes), [allTypes, category]);
+  const kinds = useMemo(() => (['tutoring', 'service'] as BookingCategory[]).filter(c => allTypes.some(t => typeCategory(t) === c)), [allTypes]);
   const [step, setStep] = useState(1);
   const [typeId, setTypeId] = useState('');
-  const type: AppointmentType | undefined = types.find(t => t.id === typeId);
+  const type: AppointmentType | undefined = allTypes.find(t => t.id === typeId);
   const today = todayIn(cfg.timezone);
   const [ty, tm] = today.split('-').map(Number);
   const [cursor, setCursor] = useState({ y: ty, m: tm });
@@ -337,20 +341,28 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
 
   useEffect(() => {
     const onStart = (e: Event) => {
-      const { typeId: id, plan: p } = (e as CustomEvent<{ typeId: string; plan: string }>).detail;
-      const t = types.find(x => x.id === id) || types.find(x => x.trial);
+      const { typeId: id, plan: p, category: c } = (e as CustomEvent<{ typeId: string; plan: string; category?: BookingCategory }>).detail;
       setDone(null); setPlan(p || '');
+      // From the chooser: only that kind of session; one session of that kind opens its calendar straight away.
+      if (c) {
+        const list = allTypes.filter(x => typeCategory(x) === c);
+        setCategory(c); setTypeId(''); setDate(''); setSlot('');
+        if (list.length === 1) { setTypeId(list[0].id); setDays({}); setCursor({ y: ty, m: tm }); go(2); } else go(1);
+        return;
+      }
+      setCategory(null);
+      const t = allTypes.find(x => x.id === id) || allTypes.find(x => x.trial);
       if (t) { setTypeId(t.id); setDate(''); setSlot(''); setDays({}); setCursor({ y: ty, m: tm }); go(2); } else go(1);
     };
     window.addEventListener('start-booking', onStart);
     // A link from a landing page (/?book=<type>#appointment) opens that service's calendar once.
     const want = new URLSearchParams(window.location.search).get('book');
-    if (want && types.some(x => x.id === want) && !fromLink.current) {
+    if (want && allTypes.some(x => x.id === want) && !fromLink.current) {
       fromLink.current = true;
       onStart(new CustomEvent('start-booking', { detail: { typeId: want, plan: '' } }));
     }
     return () => window.removeEventListener('start-booking', onStart);
-  }, [types, ty, tm]);
+  }, [allTypes, ty, tm]);
 
   const month = `${cursor.y}-${String(cursor.m).padStart(2, '0')}`;
   useEffect(() => {
@@ -387,7 +399,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
   }, [date, type?.id, monthSlots, loadingDays]);
 
   const pickType = (t: AppointmentType) => { if (!t.trial) setPlan(''); setTypeId(t.id); setDate(''); setSlot(''); setDays({}); setCursor({ y: ty, m: tm }); go(2); };
-  const reset = () => { setDone(null); setSlot(''); setDate(''); setTypeId(''); setForm({ name: '', email: '', phone: '', notes: '' }); setErr(''); setCursor({ y: ty, m: tm }); go(1); };
+  const reset = () => { setCategory(null); setDone(null); setSlot(''); setDate(''); setTypeId(''); setForm({ name: '', email: '', phone: '', notes: '' }); setErr(''); setCursor({ y: ty, m: tm }); go(1); };
 
   const checkPromo = async (code = promo) => {
     if (!type || !code.trim()) { setPromoOk(null); return; }
@@ -453,7 +465,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
     <Wrap bare={bare}>
       {heading}
       <div ref={topRef} className="scroll-mt-28" />
-      {!configured || !cfg.enabled || unavailable || !types.length ? fallbackCard : done ? (<>
+      {!configured || !cfg.enabled || unavailable || !allTypes.length ? fallbackCard : done ? (<>
         {done.booking.status === 'pending_payment' && <div className="mx-auto max-w-2xl"><Steps step={4} bn={bn} go={() => { /* finished steps */ }} paid /></div>}
         <Confirmation lang={lang} booking={done.booking} token={done.token} fallback={done.fallback} settings={settings} onAnother={reset} onChange={b => setDone(d => d && { ...d, booking: b })} />
       </>) : (
@@ -463,6 +475,16 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
           {step === 1 && (
             <div className="space-y-6">
               <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-300">{cfg.intro[lang]}</p>
+              {kinds.length > 1 && (
+                <div role="group" aria-label={tl('Kind of session', 'সেশনের ধরন', 'نوع الجلسة')} className="flex flex-wrap gap-2" data-testid="booking-kinds">
+                  {([null, ...kinds] as (BookingCategory | null)[]).map(c => (
+                    <button key={c || 'all'} type="button" aria-pressed={category === c} onClick={() => setCategory(c)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-bold transition ${category === c ? 'border-transparent bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow' : 'border-slate-200 text-slate-600 hover:border-fuchsia-400 dark:border-white/10 dark:text-slate-300'}`}>
+                      {c === 'tutoring' ? <>🎓 {tl('Tutoring', 'টিউটরিং', 'التدريس')}</> : c === 'service' ? <>💼 {tl('Service', 'সার্ভিস', 'الخدمات')}</> : tl('All', 'সব', 'الكل')}
+                    </button>
+                  ))}
+                </div>
+              )}
               {groups.map(g => (
                 <div key={g.key}>
                   <div className={label}>{g.title}</div>

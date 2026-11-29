@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarCheck, FolderGit2, GraduationCap, Home, Layers, MessageCircle, Newspaper, PlayCircle, Phone, Star, UserRound, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, FolderGit2, GraduationCap, Headset, Home, Layers, MessageCircle, Newspaper, PlayCircle, Phone, Star, UserRound, type LucideIcon } from 'lucide-react';
+import { openBookChooser, openCallMenu } from './SiteChrome';
 import type { MobileNav as MobileNavCfg, MobileNavKey } from '../data/content';
 import { tl } from '../i18n';
 
@@ -21,12 +22,14 @@ export const MOBILE_NAV_ITEMS: Record<MobileNavKey, Item> = {
   reviews: { icon: Star, label: () => tl('Reviews', 'রিভিউ', 'التقييمات'), section: 'testimonials' },
   profile: { icon: UserRound, label: () => tl('About', 'পরিচিতি', 'نبذة'), page: '/about' },
   whatsapp: { icon: MessageCircle, label: () => 'WhatsApp', href: w => `https://wa.me/${w.replace(/\D/g, '')}` },
+  call: { icon: Headset, label: () => tl('Call', 'কল', 'اتصال'), section: 'contact' },
 };
 
 /** Labels for the dashboard's item picker. */
 export const MOBILE_NAV_LABELS: Record<MobileNavKey, string> = {
   home: 'Home', classes: 'Classes (Teaching)', book: 'Book a session', blog: 'Blog', contact: 'Contact', services: 'Services',
   projects: 'Projects', media: 'Videos & photos', reviews: 'Reviews', profile: 'About / profile', whatsapp: 'WhatsApp chat',
+  call: 'Call menu',
 };
 
 /** Which home-page section is on screen, for the highlighted tab. */
@@ -71,7 +74,10 @@ export const MobileNav = ({ cfg, whatsapp, onHome, activeKey }: { cfg: MobileNav
   const mid = Math.floor(items.length / 2);
 
   const here = window.location.pathname.replace(/\/+$/, '') || '/';
-  const go = (e: React.MouseEvent<HTMLAnchorElement>, section?: string, page?: string) => {
+  const go = (e: React.MouseEvent<HTMLAnchorElement>, section?: string, page?: string, key?: MobileNavKey) => {
+    // "Book" opens the Tutoring / Service chooser and "Call" the call menu on the main pages (the blog links back to them).
+    if (key === 'book' && onHome) { e.preventDefault(); openBookChooser(); return; }
+    if (key === 'call' && onHome) { e.preventDefault(); openCallMenu(); return; }
     // Tapping the page you are on goes back to its top
     if (page && page === here && !activeSection) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (!onHome || !section) return;
@@ -94,7 +100,7 @@ export const MobileNav = ({ cfg, whatsapp, onHome, activeKey }: { cfg: MobileNav
           const label = it.label();
           if (i === mid) return (
             <li key={it.key} className="relative flex justify-center">
-              <a href={href} onClick={e => go(e, it.section, it.page)} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              <a href={href} onClick={e => go(e, it.section, it.page, it.key)} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                 className="absolute -top-5 flex flex-col items-center gap-1" aria-label={label}>
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-purple-600 via-fuchsia-600 to-pink-500 text-white shadow-lg shadow-fuchsia-600/40 ring-4 ring-white transition active:scale-95 dark:ring-[#07011a]">
                   <Icon size={24} strokeWidth={2.2} />
@@ -105,7 +111,7 @@ export const MobileNav = ({ cfg, whatsapp, onHome, activeKey }: { cfg: MobileNav
           );
           return (
             <li key={it.key} className="flex">
-              <a href={href} onClick={e => go(e, it.section, it.page)} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              <a href={href} onClick={e => go(e, it.section, it.page, it.key)} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                 aria-current={isActive ? 'page' : undefined}
                 className={`relative flex flex-1 flex-col items-center justify-center gap-1 text-[10.5px] font-bold leading-none transition active:scale-95 ${isActive ? 'text-fuchsia-600 dark:text-fuchsia-300' : 'text-slate-500 dark:text-slate-400'}`}>
                 {isActive && <span className="absolute top-0 h-[3px] w-8 rounded-b-full bg-gradient-to-r from-purple-600 to-fuchsia-500" />}

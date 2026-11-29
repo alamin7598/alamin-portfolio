@@ -8,6 +8,7 @@ import { useSite } from '../data/siteContext';
 import { withServiceExtras, type ServiceItem } from '../data/content';
 import { startBooking } from './Appointment';
 import { CropImg, brandPhoto } from './Brand';
+import { openBookChooser } from './SiteChrome';
 
 const bnNum = (s: string) => s.replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)]);
 const num = (s: string, lang: Lang) => (lang === 'bn' ? bnNum(s) : s);
@@ -181,6 +182,7 @@ export const ServiceFinder = ({ lang, whatsapp }: { lang: Lang; whatsapp: string
 };
 
 /* ---------- desktop floating "Book" button ---------- */
+/** Computers: a floating "Book" button (Settings → Header & footer → Floating Book button); opens the Tutoring / Service chooser. */
 export const FloatingBook = ({ enabled }: { enabled: boolean }) => {
   const [show, setShow] = useState(false);
   useEffect(() => {
@@ -200,7 +202,7 @@ export const FloatingBook = ({ enabled }: { enabled: boolean }) => {
     <AnimatePresence>
       {show && (
         <motion.a href="#appointment" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}
-          onClick={e => { const el = document.getElementById('appointment'); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }}
+          onClick={e => { e.preventDefault(); openBookChooser(); }}
           className="fixed bottom-6 left-6 z-[90] hidden items-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3.5 text-sm font-bold text-white shadow-xl shadow-fuchsia-900/40 hover:brightness-110 md:inline-flex rtl:left-auto rtl:right-6">
           <CalendarCheck size={18} />{tl('Book a session', 'সেশন বুক করুন', 'احجز جلسة')}
         </motion.a>

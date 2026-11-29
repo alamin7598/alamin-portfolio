@@ -46,7 +46,9 @@ const Framing = ({ src, crop, shape, onChange, onReset, round = false }: { src: 
   );
 };
 
-export const BrandingPage = ({ doc, update, flash }: P) => {
+/** `parts="brand"`: only the photo, header mark and framing (Settings → Site look → Logo & photo); the phone bar and
+ * the floating Book button are edited in Settings → Header & footer. */
+export const BrandingPage = ({ doc, update, flash, parts = 'all' }: P & { parts?: 'all' | 'brand' }) => {
   const t = useT();
   const b = doc.content.branding;
   const nav = doc.content.mobileNav;
@@ -160,6 +162,7 @@ export const BrandingPage = ({ doc, update, flash }: P) => {
           <Framing src={brandPhoto(b)} crop={b.heroCrop} shape="circle" round onChange={heroCrop => set({ heroCrop })} onReset={() => set({ heroCrop: defaultBranding.heroCrop })} />
         </Card>
 
+        {parts === 'all' && <>
         <Card title={t('Phone bottom bar')} hint={t('A fixed bar at the bottom of the screen on phones, like an app. The middle button is raised and highlighted — use it for your most important action.')}>
           <div className="space-y-5">
             <Toggle checked={nav.enabled} onChange={enabled => setNav({ enabled })}>{t('Show the bottom bar on phones')}</Toggle>
@@ -189,6 +192,7 @@ export const BrandingPage = ({ doc, update, flash }: P) => {
         <Card title={t('Computer: floating “Book” button')} hint={t('A small button at the bottom-left on laptops and desktops. It appears after the visitor scrolls past the top of the page and hides when the booking form is on screen.')}>
           <Toggle checked={nav.desktopButton !== false} onChange={desktopButton => setNav({ desktopButton })}>{t('Show the floating “Book a session” button on computers')}</Toggle>
         </Card>
+        </>}
       </div>
     </>
   );

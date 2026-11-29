@@ -13,8 +13,9 @@ import { bn as shell2 } from './bn-shell2';
 import { bn as sky } from './bn-sky';
 import { bn as team } from './bn-team';
 import { bn as version } from './bn-version';
+import { bn as website } from './bn-website';
 
 export { AR } from './ar';
 
 /** All Bangla dashboard strings (one file per area so they can be edited side by side). */
-export const BN: Record<string, string> = { ...errors, ...shell, ...pages, ...billing, ...content, ...audit, ...integrations, ...landing, ...menu, ...money, ...settings2, ...shell2, ...sky, ...team, ...version };
+export const BN: Record<string, string> = { ...errors, ...shell, ...pages, ...billing, ...content, ...audit, ...integrations, ...landing, ...menu, ...money, ...settings2, ...shell2, ...sky, ...team, ...version, ...website };

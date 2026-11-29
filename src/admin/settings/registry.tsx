@@ -1,5 +1,6 @@
 import React from 'react';
 import { TeamNotifyCard, TeamPayCard, TeamRolesCard } from '../team/TeamSettings';
+import { WEBSITE_SETTINGS_SECTIONS } from '../website';
 import {
   Bell, BellRing, Bot, Briefcase, Building2, CreditCard, FileText, GraduationCap, History, House, Languages, LayoutTemplate,
   Megaphone, PanelsTopLeft, Palette, Plug, Puzzle, Scale, ScrollText, Settings2, ShieldCheck, ShoppingBag, UserRound, UsersRound, Wrench,
@@ -100,7 +101,7 @@ export const BUILTIN: Record<SettingsTab, SectionInfo[]> = {
   ],
   modules: [{ id: 'store', label: 'Modules', group: true }],
   'site-look': [],
-  'header-footer': [{ id: 'branding', group: true, label: 'Header, photo & logo', hint: 'Your photo, the mark in the header and footer, and the phone bottom bar. Changes show in the preview straight away.' }],
+  'header-footer': [],
   'home-portfolio': [],
   'search-languages': [
     { id: 'seo', group: true, label: 'Search & sharing (SEO)', hint: 'What Google, Bing, AI assistants and shared links show about your site. Leave a field empty to keep the built-in text.' },
@@ -159,11 +160,15 @@ export type RegisteredSection = {
  * They are shown after the tab's own sections. While a tab listed in COMING has no section yet, it shows a
  * "Coming with this update" card that names what is coming.
  */
+/** Website look, header & footer and home sections (src/admin/website). */
+const fromWebsite = (tab: keyof typeof WEBSITE_SETTINGS_SECTIONS): RegisteredSection[] =>
+  WEBSITE_SETTINGS_SECTIONS[tab].map(x => ({ id: x.id, label: x.label, group: x.group, component: x.Component }));
+
 export const SETTINGS_SECTIONS: Record<SettingsTab, RegisteredSection[]> = {
   home: [], profile: [], modules: [],
-  'site-look': [], // SITE LOOK: colours, gradient, theme
-  'header-footer': [], // HEADER & FOOTER: menu links, buttons, phone bar, footer links
-  'home-portfolio': [], // HOME & PORTFOLIO: home sections and order, hero buttons
+  'site-look': fromWebsite('site-look'), // SITE LOOK: colours, gradient, theme
+  'header-footer': fromWebsite('header-footer'), // HEADER & FOOTER: menu links, buttons, phone bar, footer links
+  'home-portfolio': fromWebsite('home-portfolio'), // HOME & PORTFOLIO: home sections and order, hero buttons
   'search-languages': [], legal: [],
   version: [], // VERSION: timeline by day, live stamp, footer badge
   tutoring: [], // TUTORING: programs, enrolment window, class settings
@@ -180,9 +185,6 @@ export const SETTINGS_SECTIONS: Record<SettingsTab, RegisteredSection[]> = {
 
 /** What each empty slot is waiting for (English, shown through t()). */
 export const COMING: Partial<Record<SettingsTab, string[]>> = {
-  'site-look': ['Colours and gradient', 'Light and dark theme', 'Fonts and corners'],
-  'header-footer': ['Menu links (up to 5) and buttons', 'Phone bar', 'Footer links and text'],
-  'home-portfolio': ['Home page sections and their order', 'Two hero buttons', 'Portfolio display'],
   tutoring: ['Programs & seminars defaults', 'Enrolment window and seats', 'Meet / Zoom links and reminders'],
   services: ['Lead and quotation defaults', 'Active jobs and AMC plans'],
   store: ['Shop pages and cart', 'Delivery charges and areas', 'Secure downloads'],

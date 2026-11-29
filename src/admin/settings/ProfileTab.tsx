@@ -81,45 +81,8 @@ export const NameCard = ({ doc, update }: SectionProps) => {
 const typeLabel = (t: T): Record<CallType, string> => ({ phone: t('Phone call'), whatsapp: 'WhatsApp', telegram: 'Telegram', imo: 'IMO', viber: 'Viber' });
 const TYPE_ICON: Record<CallType, React.ReactNode> = { phone: <Phone size={15} />, whatsapp: <MessageCircle size={15} />, telegram: <Send size={15} />, imo: <MessageCircle size={15} />, viber: <Phone size={15} /> };
 
-export const CallMenuCard = ({ doc, update }: SectionProps) => {
-  const t = useT();
-  const list: CallItem[] = doc.settings.callMenu || [];
-  const set = (callMenu: CallItem[]) => update({ settings: { ...doc.settings, callMenu } });
-  const row = (i: number, patch: Partial<CallItem>) => set(list.map((x, j) => (j === i ? { ...x, ...patch } : x)));
-  const valid = useMemo(() => new Set(cleanCallMenu(list).filter(callUsable).map(x => x.id)), [list]);
-  const add = () => set([...list, { id: `c${Date.now().toString(36)}`, label: '', type: list.length ? 'whatsapp' : 'phone', value: doc.settings.phone || '' }]);
-  return (
-    <Card title={t('Call menu')} hint={t('The numbers and apps people can reach you on. The website shows them in its call button and phone bar.')}
-      action={list.length < CALL_MAX ? <button type="button" className={btnGhost} onClick={add}><Plus size={14} />{t('Add a number')}</button> : undefined}>
-      {list.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-a-line p-4 text-sm text-a-muted">{t('No numbers yet: the website uses the phone and WhatsApp numbers from Contact details.')}</p>
-      ) : (
-        <ul className="space-y-3">
-          {list.map((c, i) => {
-            const ok = valid.has(c.id);
-            return (
-              <li key={c.id} className="grid gap-3 rounded-xl border border-a-line p-3 sm:grid-cols-[minmax(0,1fr)_10rem_minmax(0,1.2fr)_auto] sm:items-end">
-                <Field label={t('Label')}><input className={input} maxLength={40} value={c.label} placeholder={t('e.g. Office')} onChange={e => row(i, { label: e.target.value })} /></Field>
-                <Field label={t('Type')}>
-                  <select className={`${input} pe-8`} value={c.type} onChange={e => row(i, { type: e.target.value as CallType })}>
-                    {CALL_TYPES.map(k => <option key={k} value={k}>{typeLabel(t)[k]}</option>)}
-                  </select>
-                </Field>
-                <Field label={c.type === 'telegram' ? t('Number or username') : t('Number')} hint={ok ? undefined : t('Use the full number with the country code, e.g. +8801XXXXXXXXX.')}>
-                  <input className={input} dir="ltr" maxLength={40} value={c.value} placeholder="+8801XXXXXXXXX" onChange={e => row(i, { value: e.target.value })} />
-                </Field>
-                <div className="flex items-center gap-1 pb-1">
-                  {ok && <a href={callHref(cleanCallMenu([c])[0])} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-fuchsia-600 hover:bg-a-hover" title={t('Test the link')}>{TYPE_ICON[c.type]}<span className="sr-only">{t('Test the link')}</span></a>}
-                  <button type="button" className="rounded-lg p-2 text-rose-500 hover:bg-rose-500/10" aria-label={t('Remove')} onClick={() => set(list.filter((_, j) => j !== i))}><Trash2 size={15} /></button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Card>
-  );
-};
+/** Call menu: one list for the profile and the website (edited here; shared/siteLook.ts stores it). */
+export { CallMenuCard } from '../website/HeaderFooterSettings';
 
 const zoneList = (): string[] => {
   try { return (Intl as any).supportedValuesOf?.('timeZone') || []; } catch { return []; }

@@ -1,7 +1,8 @@
 import { handle, hostHeader, json, type Req, type Res } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
 import { loadSiteDoc, normalizeSettings } from './_lib/booking.js';
-import { bookingMethod } from '../shared/appointments.js';
+import { bookingMethod, typeCategory } from '../shared/appointments.js';
+import { categoryOn } from '../shared/siteLook.js';
 import { moduleOn } from '../shared/modules.js';
 import { applySeeds } from '../shared/projectSeeds.js';
 import { isTestCopy } from './_lib/integrations.js';
@@ -50,7 +51,8 @@ export default handle(async (req: Req, res: Res) => {
   // Guests see only the payment methods that are set up and meant for bookings (Settings → Payments).
   // Bookings switched off in Settings: the site shows no booking form.
   if (!moduleOn(site.settings, 'bookings')) a.enabled = false;
-  site.appointments = { ...a, types: a.types.map(t => ({ ...t, staticLink: '' })), payment: { ...a.payment, methods: a.payment.methods.filter(bookingMethod) } };
+  // Tutoring or service sessions switched off in the Modules Store leave the booking list (and the chooser).
+  site.appointments = { ...a, types: a.types.filter(t => categoryOn(site.settings, typeCategory(t))).map(t => ({ ...t, staticLink: '' })), payment: { ...a.payment, methods: a.payment.methods.filter(bookingMethod) } };
   // Shown only once it has a file; the file itself is only handed out after the visitor fills in the form (api/leads.ts)
   if (site.content?.leadMagnet && !moduleOn(site.settings, 'leads')) site.content = { ...site.content, leadMagnet: { ...site.content.leadMagnet, enabled: false } };
   if (site.content?.leadMagnet) site.content = { ...site.content, leadMagnet: { ...site.content.leadMagnet, enabled: site.content.leadMagnet.enabled === true && !!String(site.content.leadMagnet.fileUrl || '').trim(), fileUrl: '' } };

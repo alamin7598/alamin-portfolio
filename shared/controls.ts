@@ -157,7 +157,6 @@ export const cleanControlSettings = (settings: Record<string, any>, prev?: Recor
   if ('profileName' in settings) settings.profileName = str(settings.profileName, 80);
   if ('profileTitle' in settings) settings.profileTitle = tri3(settings.profileTitle, 120);
   if ('brandName' in settings) settings.brandName = str(settings.brandName, 80);
-  if ('callMenu' in settings) settings.callMenu = cleanCallMenu(settings.callMenu);
   if ('notify' in settings) settings.notify = cleanNotify(settings.notify);
   if ('maintenance' in settings) settings.maintenance = cleanMaintenance(settings.maintenance, prev?.maintenance);
   if ('agents' in settings) settings.agents = cleanAgents(settings.agents);

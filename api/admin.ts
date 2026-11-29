@@ -39,6 +39,7 @@ import { calendarData } from './_lib/calendar.js';
 import { overviewPipeline } from './_lib/pipeline.js';
 import { teamAction } from './_lib/team.js';
 import { cleanTeamSettings } from '../shared/team.js';
+import { sanitizeSiteSettings } from './_lib/siteLook.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -226,6 +227,8 @@ export default handle(async (req: Req, res: Res) => {
     }
     // Settings Control Center: profile names, call menu, notifications, maintenance, AI agents, legal pages (shared/controls.ts)
     if (settings && typeof settings === 'object') { cleanControlSettings(settings, cur?.data.settings as Record<string, any> | undefined); if ('legal' in settings) settings.legal = cleanLegal(settings.legal); }
+    /* ---- website: look, header, footer, home sections, booking chooser and call menu (api/_lib/siteLook.ts) ---- */
+    if (settings && typeof settings === 'object') sanitizeSiteSettings(settings);
     // Dashboard sky (clock, prayer times, weather): location settings checked in api/_lib/sky.ts
     if (settings && typeof settings === 'object' && 'sky' in settings) { const sky = sanitizeSky(settings.sky); if (sky) settings.sky = sky; else delete settings.sky; }
     const clean: SiteDoc = { ...site, settings, seeds, rev: curRev + 1, savedAt: new Date().toISOString(), appointments: sanitizeAppointments(site.appointments) };
