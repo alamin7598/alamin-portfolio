@@ -25,6 +25,7 @@ export const TONES: Record<CalendarTone, { label: string; kind: string; dot: str
   program: { label: 'Programs', kind: 'program', dot: 'bg-fuchsia-500', chip: 'border-fuchsia-500 bg-fuchsia-500/10 text-fuchsia-800 [.admin-ui:not(.a-light)_&]:text-fuchsia-200' },
   amc: { label: 'AMC visits', kind: 'amc', dot: 'bg-teal-500', chip: 'border-teal-500 bg-teal-500/10 text-teal-800 [.admin-ui:not(.a-light)_&]:text-teal-200' },
   team: { label: 'Assignments', kind: 'team', dot: 'bg-slate-500', chip: 'border-slate-500 bg-slate-500/10 text-slate-800 [.admin-ui:not(.a-light)_&]:text-slate-200' },
+  talk: { label: 'Events & talks', kind: 'talk', dot: 'bg-indigo-500', chip: 'border-indigo-500 bg-indigo-500/10 text-indigo-800 [.admin-ui:not(.a-light)_&]:text-indigo-200' },
 };
 /** Legend chips (one per kind): the module part each needs and the server source that brings it (shown once it exists). */
 const KINDS: { kind: string; tone: CalendarTone; feature: string; source: string }[] = [
@@ -35,6 +36,7 @@ const KINDS: { kind: string; tone: CalendarTone; feature: string; source: string
   { kind: 'program', tone: 'program', feature: 'tutoring.programs', source: 'programs' },
   { kind: 'amc', tone: 'amc', feature: 'services.amc', source: 'amc' },
   { kind: 'team', tone: 'team', feature: 'team.assignments', source: 'assignments' },
+  { kind: 'talk', tone: 'talk', feature: 'knowledge.events', source: 'talks' },
 ];
 
 const VIEW_KEY = 'admin-cal-view';
