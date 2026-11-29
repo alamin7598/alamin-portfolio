@@ -44,7 +44,12 @@ export const hasStory = (p: Project) => !!p.story && [p.story.problem, p.story.s
 
 export type SiteSettings = {
   /** Modules switched off in Settings → Profile & business (shared/modules.ts); missing = all on. */
+  /** Old switch list (before the Modules Store); read only when `features` is missing. */
   modulesOff?: string[];
+  /** Modules Store: module and part ids switched off (shared/features.ts). */
+  features?: { off: string[] };
+  /** Who the site is for; the dashboard's and the website's wording follows it (shared/features.ts). */
+  identity?: 'person' | 'organization';
   email: string;
   phone: string;
   whatsapp: string;

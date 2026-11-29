@@ -10,7 +10,7 @@ import { safeEqual } from './auth.js';
 import { moduleOn } from '../../shared/modules.js';
 import { addFromTrial } from './students.js';
 import { releasePromo, takePromoForBooking } from './promo.js';
-import { LEGACY_PLAN_TYPE_IDS, bookingMethod, defaultAppointmentSettings, isPaidType, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
+import { LEGACY_PLAN_TYPE_IDS, bookingMethod, defaultAppointmentSettings, isPaidType, typeCategory, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
 
 export type SiteDoc = {
   version: 1; settings?: any; projects?: any[]; testimonials?: any[]; categories?: any[]; content?: any; appointments?: AppointmentSettings;
@@ -235,7 +235,7 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
   try {
     const integrations = await loadIntegrations();
     const booking: Booking = {
-      id, token: newToken(id), status: paid ? 'pending_payment' : 'confirmed', typeId: type.id, typeTitle: type.title,
+      id, token: newToken(id), status: paid ? 'pending_payment' : 'confirmed', typeId: type.id, typeTitle: type.title, category: typeCategory(type),
       start: new Date(start).toISOString(), end: new Date(end).toISOString(), timezone: tz,
       name, email, phone, notes, adminNotes: '',
       ...(type.trial && clean(input?.plan, 60) ? { plan: clean(input.plan, 60) } : {}),

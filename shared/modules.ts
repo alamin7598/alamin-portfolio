@@ -6,6 +6,8 @@
  *
  * Stored in the site settings as `modulesOff: ModuleId[]` (missing = everything on).
  */
+import { featureOn, type FeatureSettings } from './features.js';
+
 export type ModuleId = 'bookings' | 'teaching' | 'billing' | 'blog' | 'reviews' | 'leads' | 'media' | 'landing';
 
 type Bi = { en: string; bn: string; ar: string };
@@ -30,9 +32,24 @@ export const MODULES: ModuleInfo[] = [
 
 export const isModuleId = (v: unknown): v is ModuleId => MODULES.some(m => m.id === v);
 
-/** Is this module switched on? (settings.modulesOff lists the ones switched off) */
-export const moduleOn = (settings: { modulesOff?: unknown } | null | undefined, id: ModuleId) =>
-  !(Array.isArray(settings?.modulesOff) && settings!.modulesOff.includes(id));
+/**
+ * Is this (old-style) module switched on? Kept for the callers written before the Modules Store: each old name
+ * is answered from the new modules and parts (shared/features.ts), so both settings shapes work.
+ */
+export const moduleOn = (settings: FeatureSettings & { modulesOff?: unknown }, id: ModuleId): boolean => {
+  const on = (x: string) => featureOn(settings, x);
+  switch (id) {
+    case 'bookings': return on('tutoring.class-bookings') || on('services.service-bookings');
+    case 'teaching': return on('tutoring');
+    case 'billing': return on('services.invoices') || on('services.quotations');
+    case 'blog': return on('marketing.blog');
+    case 'reviews': return on('tutoring.student-reviews') || on('services.client-reviews');
+    case 'leads': return on('services.leads');
+    case 'media': return on('marketing.media');
+    case 'landing': return on('marketing.landing');
+    default: return true;
+  }
+};
 
 /** The module a dashboard page belongs to (none for core pages). */
 export const moduleOfPage = (page: string): ModuleId | undefined => MODULES.find(m => m.pages.includes(page))?.id;

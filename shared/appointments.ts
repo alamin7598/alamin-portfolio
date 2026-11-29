@@ -15,9 +15,28 @@ export type AppointmentType = {
   group?: Bi; // optional dropdown group title; default groups are Free / Paid
   /** Free trial class for new students: the guest is also added to the Students list. */
   trial?: boolean;
+  /**
+   * Which side of the business it belongs to: tutoring (classes, students) or service (IT, web, AI work for clients).
+   * The website's booking chooser, the dashboard's Tutoring and Services groups and the reports split on it.
+   * Missing on older settings: worked out by typeCategory().
+   */
+  category?: BookingCategory;
   provider: Provider;
   staticLink: string; // used when provider === 'static'
   color: string;
+};
+
+export type BookingCategory = 'tutoring' | 'service';
+export const BOOKING_CATEGORIES: BookingCategory[] = ['tutoring', 'service'];
+const TUTORING_HINT = /quran|qur'an|islam|tajweed|tajwid|hifz|class|tutor|student|lesson|কুরআন|ক্লাস|শিক্ষা/i;
+/** The category of a session type: as set, else a trial class or a Quran/Islamic/class type is tutoring, else service. */
+export const typeCategory = (t: Pick<AppointmentType, 'category' | 'trial' | 'id' | 'title'>): BookingCategory =>
+  t.category === 'tutoring' || t.category === 'service' ? t.category : t.trial || TUTORING_HINT.test(`${t.id} ${t.title?.en || ''} ${t.title?.bn || ''}`) ? 'tutoring' : 'service';
+/** The category of a booking: stored when it was made, else from its session type (if it still exists), else service. */
+export const bookingCategory = (b: Pick<Booking, 'category' | 'typeId' | 'typeTitle'>, types: AppointmentType[]): BookingCategory => {
+  if (b.category === 'tutoring' || b.category === 'service') return b.category;
+  const t = types.find(x => x.id === b.typeId);
+  return typeCategory(t || { id: b.typeId, title: b.typeTitle });
 };
 
 export type TimeWindow = { start: string; end: string }; // 'HH:MM' in owner timezone
@@ -89,28 +108,28 @@ export const defaultAppointmentSettings: AppointmentSettings = {
     note: bi('Your slot is held for you. Pay and submit the transaction ID — the meeting link is sent as soon as the payment is verified.', 'আপনার সময়টি সংরক্ষিত আছে। পেমেন্ট করে ট্রানজেকশন আইডি দিন — পেমেন্ট যাচাই হলেই মিটিং লিংক পাঠানো হবে।'),
   },
   types: [
-    { id: 'quran-consultation', active: true, duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#34d399',
+    { id: 'quran-consultation', active: true, category: 'tutoring', duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#34d399',
       title: bi('Quran Learning Consultation', 'কুরআন শিক্ষা সংক্রান্ত পরামর্শ'),
       desc: bi('Guidance on learning Quran, Tajweed and Hifz.', 'কুরআন, তাজবীদ ও হিফজ শেখার বিষয়ে পরামর্শ।') },
-    { id: 'islamic-education', active: true, duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#22d3ee',
+    { id: 'islamic-education', active: true, category: 'tutoring', duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#22d3ee',
       title: bi('Islamic Education Consultation', 'ইসলামিক এডুকেশন কনসালটেশন'),
       desc: bi('Advice on Islamic studies, courses and institutions.', 'ইসলামিক শিক্ষা, কোর্স ও প্রতিষ্ঠান বিষয়ে পরামর্শ।') },
-    { id: 'career-roadmap', active: true, duration: 30, price: 500, provider: 'jitsi', staticLink: '', color: '#fbbf24',
+    { id: 'career-roadmap', active: true, category: 'service', duration: 30, price: 500, provider: 'jitsi', staticLink: '', color: '#fbbf24',
       title: bi('Career Guideline & Roadmap', 'ক্যারিয়ার গাইডলাইন ও রোডম্যাপ কনসালটেশন'),
       desc: bi('A clear, step-by-step career plan for your goals.', 'আপনার লক্ষ্য অনুযায়ী ধাপে ধাপে ক্যারিয়ার পরিকল্পনা।') },
-    { id: 'web-consultation', active: true, duration: 30, price: 500, provider: 'jitsi', staticLink: '', color: '#d946ef',
+    { id: 'web-consultation', active: true, category: 'service', duration: 30, price: 500, provider: 'jitsi', staticLink: '', color: '#d946ef',
       title: bi('Web Design & Development Consultation', 'ওয়েব ডিজাইন ও ডেভেলপমেন্ট কনসালটেশন'),
       desc: bi('Plan your website, web app or redesign.', 'আপনার ওয়েবসাইট, ওয়েব অ্যাপ বা রিডিজাইনের পরিকল্পনা।') },
-    { id: 'ai-automation', active: true, duration: 30, price: 500, provider: 'jitsi', staticLink: '', color: '#a78bfa',
+    { id: 'ai-automation', active: true, category: 'service', duration: 30, price: 500, provider: 'jitsi', staticLink: '', color: '#a78bfa',
       title: bi('AI Agent & Automation Consultation', 'এআই এজেন্ট ও অটোমেশন কনসালটেশন'),
       desc: bi('Find what AI agents and workflows can automate for you.', 'এআই এজেন্ট ও ওয়ার্কফ্লো দিয়ে কী স্বয়ংক্রিয় করা যায় তা খুঁজে বের করা।') },
-    { id: 'domain-hosting', active: true, duration: 30, price: 500, provider: 'jitsi', staticLink: '', color: '#38bdf8',
+    { id: 'domain-hosting', active: true, category: 'service', duration: 30, price: 500, provider: 'jitsi', staticLink: '', color: '#38bdf8',
       title: bi('Domain, Hosting & Business Email', 'ডোমেইন, হোস্টিং ও বিজনেস ইমেইল কনসালটেশন'),
       desc: bi('Choose and set up the right domain, hosting and professional email.', 'সঠিক ডোমেইন, হোস্টিং ও প্রফেশনাল ইমেইল বাছাই ও সেটআপ।') },
-    { id: 'company-profile', active: true, duration: 30, price: 500, provider: 'jitsi', staticLink: '', color: '#f472b6',
+    { id: 'company-profile', active: true, category: 'service', duration: 30, price: 500, provider: 'jitsi', staticLink: '', color: '#f472b6',
       title: bi('Company Profile & Presentation', 'কোম্পানি প্রোফাইল ও প্রেজেন্টেশন'),
       desc: bi('Plan a professional company profile or presentation deck.', 'প্রফেশনাল কোম্পানি প্রোফাইল বা প্রেজেন্টেশনের পরিকল্পনা।') },
-    { id: 'trial-class', active: true, trial: true, duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#10b981',
+    { id: 'trial-class', active: true, trial: true, category: 'tutoring', duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#10b981',
       badge: bi('Start here', 'এখান থেকে শুরু'), group: bi('Quran classes (1-to-1)', 'কুরআন ক্লাস (১-টু-১)'),
       title: bi('Free trial Quran class', 'ফ্রি ট্রায়াল কুরআন ক্লাস'),
       desc: bi('A 30-minute 1-to-1 trial: a level check, a short lesson and the plan that fits you. Monthly plans are agreed after the trial.', '৩০ মিনিটের ১-টু-১ ট্রায়াল: লেভেল যাচাই, ছোট একটি ক্লাস এবং আপনার জন্য উপযুক্ত প্ল্যান। মাসিক প্ল্যান ট্রায়ালের পর ঠিক হয়।') },
@@ -123,6 +142,8 @@ export type Booking = {
   status: 'pending_payment' | 'confirmed' | 'cancelled';
   typeId: string;
   typeTitle: Bi;
+  /** Tutoring or service, from the session type when it was booked (see bookingCategory). */
+  category?: BookingCategory;
   start: string; // UTC ISO
   end: string; // UTC ISO
   timezone: string; // attendee timezone

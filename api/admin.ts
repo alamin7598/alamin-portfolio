@@ -1,4 +1,5 @@
 import { cleanModulesOff } from '../shared/modules.js';
+import { cleanFeaturesOff } from '../shared/features.js';
 import { deleteLead, listLeads } from './_lib/leads.js';
 import { clientIp, handle, json, readBody, origin, HttpError, type Req, type Res } from './_lib/http.js';
 import { isConfigured, getDoc, getDocForUpdate, putDoc, createDoc, ConflictError } from './_lib/store.js';
@@ -13,6 +14,7 @@ import { testGoogle, testZoom } from './_lib/meet.js';
 import { deleteStudent, listStudents, saveStudent } from './_lib/students.js';
 import { apiKeyInfo, loadIndex, loadPostForEdit, newApiKey, removePost, revokeApiKey, savePost } from './_lib/blog.js';
 import { isDateStr } from './_lib/schedule.js';
+import { typeCategory } from '../shared/appointments.js';
 import type { AppointmentSettings, AppointmentType, Provider } from '../shared/appointments.js';
 import { applySeeds } from '../shared/projectSeeds.js';
 import { approvePending, listPending, rejectPending } from './_lib/reviews.js';
@@ -59,6 +61,7 @@ export const sanitizeAppointments = (raw: any): AppointmentSettings => {
       ...(t.group?.en || t.group?.bn ? { group: { en: String(t.group.en || '').slice(0, 60), bn: String(t.group.bn || t.group.en || '').slice(0, 60), ...(t.group.ar ? { ar: String(t.group.ar).slice(0, 60) } : {}) } } : {}),
       staticLink: /^https?:\/\//i.test(t.staticLink || '') ? String(t.staticLink).slice(0, 400) : '',
       ...(t.trial ? { trial: true } : {}),
+      category: typeCategory(t),
       color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#d946ef',
     };
   });
@@ -202,6 +205,11 @@ export default handle(async (req: Req, res: Res) => {
     if (baseRev !== null && baseRev !== curRev) throw stale();
     const seeds = [...new Set([...(cur?.data.seeds || []), ...(Array.isArray(site.seeds) ? site.seeds.filter((x: unknown) => typeof x === 'string') : [])])];
     const settings = site.settings && typeof site.settings === 'object' ? { ...site.settings, modulesOff: cleanModulesOff(site.settings.modulesOff), ...cleanPromoSettings(site.settings) } : site.settings;
+    // Modules Store (shared/features.ts): only known module / part ids; who the site is for
+    if (settings && typeof settings === 'object') {
+      if ('features' in settings) settings.features = { off: cleanFeaturesOff(settings.features?.off) };
+      if ('identity' in settings) settings.identity = settings.identity === 'organization' ? 'organization' : 'person';
+    }
     // Dashboard sky (clock, prayer times, weather): location settings checked in api/_lib/sky.ts
     if (settings && typeof settings === 'object' && 'sky' in settings) { const sky = sanitizeSky(settings.sky); if (sky) settings.sky = sky; else delete settings.sky; }
     const clean: SiteDoc = { ...site, settings, seeds, rev: curRev + 1, savedAt: new Date().toISOString(), appointments: sanitizeAppointments(site.appointments) };
