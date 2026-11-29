@@ -205,7 +205,6 @@ export const SETTINGS_SECTIONS: Record<SettingsTab, RegisteredSection[]> = {
 
 /** What each empty slot is waiting for (English, shown through t()). */
 export const COMING: Partial<Record<SettingsTab, string[]>> = {
-  store: ['Shop pages and cart', 'Delivery charges and areas', 'Secure downloads'],
   knowledge: ['Books', 'Lectures & talks', 'Events and invitations', 'Questions and answers'],
   community: ['Campaigns', 'Donations and the zakat fund', 'Volunteers', 'Impact reports'],
   users: ['Staff logins', 'Roles and permissions'],

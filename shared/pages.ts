@@ -36,7 +36,7 @@ export type PagesIndex = { pages: PageSummary[]; menus?: Menus };
 
 /* ------------------------------------------------------------------ built-in pages */
 
-export type BuiltinId = 'about' | 'teaching' | 'programs' | 'books' | 'lectures' | 'events' | 'questions' | 'services' | 'projects' | 'media' | 'blog' | 'contact' | 'whats-new' | 'landing' | 'privacy' | 'terms';
+export type BuiltinId = 'about' | 'teaching' | 'programs' | 'shop' | 'books' | 'lectures' | 'events' | 'questions' | 'services' | 'projects' | 'media' | 'blog' | 'contact' | 'whats-new' | 'landing' | 'privacy' | 'terms';
 export type BuiltinPage = {
   id: BuiltinId;
   /** Website address; '' when the page has no single address (landing pages live at /lp/<slug>). */
@@ -54,6 +54,7 @@ export const BUILTIN_PAGES: BuiltinPage[] = [
   { id: 'about', path: '/about', name: tri('About', 'পরিচিতি', 'نبذة عني'), linkable: true },
   { id: 'teaching', path: '/teaching', name: tri('Teaching', 'শিক্ষাদান', 'التعليم'), feature: 'tutoring', linkable: true },
   { id: 'programs', path: '/programs', name: tri('Programs & seminars', 'প্রোগ্রাম ও সেমিনার', 'البرامج والندوات'), feature: 'tutoring.programs', linkable: true },
+  { id: 'shop', path: '/shop', name: tri('Shop', 'দোকান', 'المتجر'), feature: 'store.orders', linkable: true },
   { id: 'books', path: '/books', name: tri('Books', 'বই', 'الكتب'), feature: 'knowledge.books', linkable: true },
   { id: 'lectures', path: '/lectures', name: tri('Lectures & talks', 'আলোচনা ও বয়ান', 'المحاضرات والدروس'), feature: 'knowledge.lectures', linkable: true },
   { id: 'events', path: '/events', name: tri('Events & speaking', 'অনুষ্ঠান ও দাওয়াত', 'الفعاليات والمحاضرات العامة'), feature: 'knowledge.events', linkable: true },
