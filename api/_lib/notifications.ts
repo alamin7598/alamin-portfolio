@@ -4,6 +4,7 @@ import { listLeads } from './leads.js';
 import { listIndex } from './billing.js';
 import type { Booking } from '../../shared/appointments.js';
 import type { PendingReview } from '../../shared/reviews.js';
+import { listEnquiries } from './tutoring/enquiries.js';
 
 /**
  * The dashboard bell (like the owner's other project): what happened lately that needs a look — new bookings,
@@ -11,7 +12,7 @@ import type { PendingReview } from '../../shared/reviews.js';
  * quotations a client accepted. Built from the records themselves; the only thing stored is what was already seen
  * (one small document, so "Mark all read" holds on every device).
  */
-export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted';
+export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'enquiry';
 export type NoteItem = {
   key: string;
   kind: NoteKind;
@@ -69,11 +70,12 @@ export const collectEvents = async (now = Date.now(), fresh = false): Promise<No
   const since = new Date(now - DAYS * 86_400_000).toISOString();
   const today = new Date(now).toISOString().slice(0, 10);
   const recent = (iso: string) => valid(iso) && iso >= since && iso <= new Date(now + 60_000).toISOString();
-  const [bookings, leads, reviews, docs] = await Promise.all([
+  const [bookings, leads, reviews, docs, enquiries] = await Promise.all([
     readBookings(fresh).catch(() => [] as Booking[]),
     listLeads().catch(() => []),
     readPendingReviews().catch(() => []),
     listIndex().catch(() => []),
+    listEnquiries().catch(() => []),
   ]);
   const parts: NoteItem[][] = [];
   parts.push(newest(bookings.filter(b => recent(b.createdAt)).map(b => ({ key: `b:${b.id}`, kind: 'booking' as const, name: b.name, ref: '', page: 'appointments', at: b.createdAt }))));
@@ -92,6 +94,8 @@ export const collectEvents = async (now = Date.now(), fresh = false): Promise<No
     .map(p => ({ key: `p:${d.id}:${p.number}`, kind: 'payment' as const, name: d.clientName, ref: p.number, page: 'invoices', docId: d.id, amount: p.amount, currency: d.currency, at: dayIso(p.date) })))));
   parts.push(newest(docs.filter(d => d.kind === 'quotation' && d.status === 'accepted' && recent(d.updatedAt))
     .map(d => ({ key: `q:${d.id}`, kind: 'quote_accepted' as const, name: d.clientName, ref: d.number || '', page: 'quotations', docId: d.id, at: d.updatedAt }))));
+  // Tutoring: a new enquiry (a trial class booked, a program registration, or one added by hand); `ref` says where from
+  parts.push(newest(enquiries.filter(e => e.status === 'new' && recent(e.createdAt)).map(e => ({ key: `e:${e.id}`, kind: 'enquiry' as const, name: e.name, ref: e.sourceTitle || e.source, page: 'enquiries', at: e.createdAt }))));
   return parts.flat().sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key)).slice(0, MAX);
 };
 

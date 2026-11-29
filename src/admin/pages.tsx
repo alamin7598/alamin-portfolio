@@ -7,8 +7,8 @@ import { BiField, BiLines, Card, Empty, Field, ListEditor, PageHead, Pill, Stat,
 import { ProjectEditor, ReviewEditor, blankProject, blankReview } from './editors';
 import { iconOptions, defaultContent, defaultGlance, mergeContent, withServiceExtras, type Glance, type SiteContent, type TeachingData } from '../data/content';
 import { defaultSiteData, type Project, type ProjectCategory, type SiteSettings, type Testimonial } from '../data/siteData';
-import type { AppointmentSettings, AppointmentType, Booking, PaymentMethod, Provider } from '../../shared/appointments';
-import { SERVICE_LABEL, type ReviewService } from '../../shared/reviews';
+import { BOOKING_CATEGORIES, bookingCategory, typeCategory, type AppointmentSettings, type AppointmentType, type Booking, type BookingCategory, type PaymentMethod, type Provider } from '../../shared/appointments';
+import { SERVICE_LABEL, reviewAudience, type ReviewAudience, type ReviewService } from '../../shared/reviews';
 import { currencyOf, money } from '../../shared/billing';
 import { billingApi, isOverdue, type Summary as BillingSummary } from './billing/shared';
 import { openBilling } from './billing/BillingPage';
@@ -187,23 +187,25 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
 };
 
 /* ============ Bookings ============ */
-export const AppointmentsPage = ({ flash }: Flash) => {
+/** `category`: only that side's bookings (Tutoring → Class bookings, Services → Service bookings); `title` replaces the heading. */
+export const AppointmentsPage = ({ flash, category, title }: Flash & { category?: BookingCategory; title?: string }) => {
   const t = useT();
   const [list, setList] = useState<Booking[] | null>(null);
   const [tz, setTz] = useState('Asia/Dhaka');
+  const [types, setTypes] = useState<AppointmentType[]>([]);
   const [filter, setFilter] = useState<'payments' | 'upcoming' | 'past' | 'cancelled' | 'all'>('upcoming');
   const [open, setOpen] = useState<string | null>(null);
   const load = useCallback(() => {
     adminApi<{ bookings: Booking[] }>('bookings').then(r => setList(r.bookings)).catch(e => flash('err', e.message));
-    adminApi<{ site: any }>('site').then(r => r.site?.appointments?.timezone && setTz(r.site.appointments.timezone)).catch(() => undefined);
+    adminApi<{ site: any }>('site').then(r => { if (r.site?.appointments?.timezone) setTz(r.site.appointments.timezone); setTypes(r.site?.appointments?.types || []); }).catch(() => undefined);
   }, [flash]);
   useEffect(load, [load]);
   const now = Date.now();
-  const rows = useMemo(() => (list || []).filter(b => {
+  const rows = useMemo(() => (list || []).filter(b => !category || bookingCategory(b, types) === category).filter(b => {
     const over = new Date(b.end).getTime() < now;
     if (filter === 'payments') return b.status === 'pending_payment';
     return filter === 'all' ? true : filter === 'cancelled' ? b.status === 'cancelled' : filter === 'past' ? b.status === 'confirmed' && over : b.status !== 'cancelled' && !over;
-  }).sort((a, b) => (filter === 'upcoming' ? a.start.localeCompare(b.start) : b.start.localeCompare(a.start))), [list, filter, now]);
+  }).sort((a, b) => (filter === 'upcoming' ? a.start.localeCompare(b.start) : b.start.localeCompare(a.start))), [list, filter, now, category, types]);
 
   const cancel = async (b: Booking) => {
     if (!confirm(t("Cancel {name}'s appointment? They will be notified if email is set up.", { name: b.name }))) return;
@@ -213,7 +215,7 @@ export const AppointmentsPage = ({ flash }: Flash) => {
     if (!confirm(t("Mark {name}'s payment ({method} {tx}) as received? The meeting link is then emailed to them.", { name: b.name, method: b.payment?.method ?? '', tx: b.payment?.txId ?? '' }))) return;
     try { await adminApi('booking_update', { id: b.id, action: 'verify_payment' }); flash('ok', t('Payment verified — booking confirmed.')); load(); } catch (e: any) { flash('err', e.message); }
   };
-  const pendingCount = (list || []).filter(b => b.status === 'pending_payment').length;
+  const pendingCount = (list || []).filter(b => b.status === 'pending_payment' && (!category || bookingCategory(b, types) === category)).length;
   const saveNotes = async (b: Booking, adminNotes: string) => { try { await adminApi('booking_update', { id: b.id, action: 'notes', adminNotes }); flash('ok', t('Notes saved.')); load(); } catch (e: any) { flash('err', e.message); } };
   const filterLabel = { payments: t('Awaiting payment') + (pendingCount ? ` (${pendingCount})` : ''), upcoming: t('Upcoming'), past: t('Past'), cancelled: t('Cancelled'), all: t('All') };
   const statusLabel = (b: Booking) => b.status === 'pending_payment' ? (b.payment?.txId ? t('verify payment') : t('awaiting payment'))
@@ -221,7 +223,7 @@ export const AppointmentsPage = ({ flash }: Flash) => {
 
   return (
     <>
-      <PageHead title={t('Bookings')} sub={t('Times are shown in your timezone ({tz}).', { tz })} />
+      <PageHead title={title || t('Bookings')} sub={t('Times are shown in your timezone ({tz}).', { tz })} />
       <div className="mb-4 flex flex-wrap gap-2">
         {(['payments', 'upcoming', 'past', 'cancelled', 'all'] as const).map(f => (
           <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize ${filter === f ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-a-soft text-a-muted hover:text-a-ink'}`}>{filterLabel[f]}</button>
@@ -359,16 +361,31 @@ export const AvailabilityPage = ({ doc, update }: P) => {
 };
 
 /* ============ Session types ============ */
-export const TypesPage = ({ doc, update }: P) => {
+/** `category`: show and add only that side's session types (Tutoring → Class types); the others stay as they are. */
+export const TypesPage = ({ doc, update, category }: P & { category?: BookingCategory }) => {
   const t = useT();
   const PROVIDERS = providers(t);
   const a = doc.appointments;
-  const blank = (): AppointmentType => ({ id: 'session-' + Date.now().toString(36), active: true, title: { en: 'New session', bn: 'নতুন সেশন' }, desc: { en: '', bn: '' }, duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#d946ef' });
+  const blank = (): AppointmentType => ({ id: 'session-' + Date.now().toString(36), active: true, title: { en: 'New session', bn: 'নতুন সেশন' }, desc: { en: '', bn: '' }, duration: 30, price: 0, provider: 'jitsi', staticLink: '', color: '#d946ef', category: category || 'service' });
+  const mine = category ? a.types.filter(x => typeCategory(x) === category) : a.types;
+  /** The edited part goes back where it was: the other side's types keep their places. */
+  const setMine = (next: AppointmentType[]) => {
+    if (!category) return update({ appointments: { ...a, types: next } });
+    const out: AppointmentType[] = [];
+    let placed = false;
+    for (const x of a.types) {
+      if (typeCategory(x) !== category) { out.push(x); continue; }
+      if (!placed) { out.push(...next); placed = true; }
+    }
+    if (!placed) out.push(...next);
+    update({ appointments: { ...a, types: out } });
+  };
+  const catLabel = (c: BookingCategory) => (c === 'tutoring' ? t('Tutoring') : t('Services'));
   return (
     <>
       <PageHead title={t('Session types')} sub={t('The kinds of appointments people can book, and which meeting service each one uses.')} />
       <Card>
-        <ListEditor items={a.types} onChange={types => update({ appointments: { ...a, types } })} blank={blank} addLabel={t('Add session type')}
+        <ListEditor items={mine} onChange={setMine} blank={blank} addLabel={t('Add session type')}
           title={ty => `${ty.title.en || t('Untitled')} · ${t('{n} min', { n: ty.duration })} · ${ty.priceText?.en || (ty.price ? '৳' + ty.price : t('Free'))} · ${ty.provider.replace('_', ' ')}${ty.trial ? ` · ${t('trial')}` : ''}${ty.active ? '' : ` (${t('hidden')})`}`}
           render={(ty, set) => (
             <>
@@ -383,6 +400,11 @@ export const TypesPage = ({ doc, update }: P) => {
                   </select>
                 </Field>
                 <Field label={t('Colour')}><input type="color" className="h-10 w-full rounded-lg border border-a-input-line bg-transparent" value={ty.color} onChange={e => set({ ...ty, color: e.target.value })} /></Field>
+                <Field label={t('Category')} hint={t('Tutoring types show under Tutoring (class bookings); service types under Services.')}>
+                  <select className={input} value={typeCategory(ty)} onChange={e => set({ ...ty, category: e.target.value as BookingCategory })}>
+                    {BOOKING_CATEGORIES.map(c => <option key={c} value={c}>{catLabel(c)}</option>)}
+                  </select>
+                </Field>
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
                 <BiField label={t('Group in dropdown (optional)')} value={ty.group || { en: '', bn: '' }} onChange={group => set({ ...ty, group })} />
@@ -392,7 +414,7 @@ export const TypesPage = ({ doc, update }: P) => {
               <p className="text-xs text-a-faint">{PROVIDERS.find(p => p.id === ty.provider)?.note}</p>
               {ty.provider === 'static' && <Field label={t('Fixed meeting link')}><input className={input} placeholder="https://…" value={ty.staticLink} onChange={e => set({ ...ty, staticLink: e.target.value })} /></Field>}
               <Toggle checked={ty.active} onChange={v => set({ ...ty, active: v })}>{t('Visible for booking')}</Toggle>
-              <Toggle checked={!!ty.trial} onChange={v => set({ ...ty, trial: v || undefined })}>{t('Free trial class — also adds the guest to Students')}</Toggle>
+              <Toggle checked={!!ty.trial} onChange={v => set({ ...ty, trial: v || undefined, ...(v ? { category: 'tutoring' as const } : {}) })}>{t('Free trial class — the guest becomes an enquiry (Tutoring → Enquiries)')}</Toggle>
             </>
           )} />
       </Card>
@@ -402,15 +424,18 @@ export const TypesPage = ({ doc, update }: P) => {
 
 /* ============ Projects ============ */
 /* ============ Reviews ============ */
-type PendingRow = { id: string; createdAt: string; name: string; roleText: string; service: string; rating: number; text: string; lang: string; photo: string };
+type PendingRow = { id: string; createdAt: string; name: string; role?: string; roleText: string; service: string; rating: number; text: string; lang: string; photo: string };
 
-export const ReviewsPage = ({ doc, update, flash }: P) => {
+/** `audience`: only student reviews (Tutoring → Student reviews) or client reviews (Services → Client reviews). */
+export const ReviewsPage = ({ doc, update, flash, audience, title }: P & { audience?: ReviewAudience; title?: string }) => {
   const t = useT();
   const [edit, setEdit] = useState<Testimonial | null>(null);
   const [isNew, setIsNew] = useState(false);
-  const [pending, setPending] = useState<PendingRow[] | null>(null);
+  const [pendingAll, setPending] = useState<PendingRow[] | null>(null);
   const [busy, setBusy] = useState('');
-  const list = doc.testimonials;
+  const all = doc.testimonials;
+  const list = audience ? all.filter(x => reviewAudience(x) === audience) : all;
+  const pending = pendingAll && audience ? pendingAll.filter(x => reviewAudience(x) === audience) : pendingAll;
   const samples = list.filter(x => x.sample).length;
   const link = `${window.location.origin}/#review`;
 
@@ -423,7 +448,7 @@ export const ReviewsPage = ({ doc, update, flash }: P) => {
     setBusy(r.id);
     try {
       const { testimonial } = await adminApi<{ testimonial: Testimonial }>('review_approve', { id: r.id });
-      if (!list.some(x => x.id === testimonial.id)) update({ testimonials: [testimonial, ...list] });
+      if (!all.some(x => x.id === testimonial.id)) update({ testimonials: [testimonial, ...all] });
       setPending(p => (p || []).filter(x => x.id !== r.id));
       flash('ok', t('Approved — the review is now on the site.'));
     } catch (e: any) { flash('err', e.message); loadPending(); } finally { setBusy(''); }
@@ -441,7 +466,7 @@ export const ReviewsPage = ({ doc, update, flash }: P) => {
 
   return (
     <>
-      <PageHead title={t('Reviews')} sub={t('Send the review link to clients and students. New reviews wait here for your approval.')} action={
+      <PageHead title={title || t('Reviews')} sub={t('Send the review link to clients and students. New reviews wait here for your approval.')} action={
         <div className="flex flex-wrap gap-2">
           <button className={btnGhost} onClick={copyLink}><Copy size={14} />{t('Copy review link')}</button>
           <button className={btnPrimary} onClick={() => { setIsNew(true); setEdit(blankReview()); }}><Plus size={14} />{t('New review')}</button>
@@ -475,7 +500,7 @@ export const ReviewsPage = ({ doc, update, flash }: P) => {
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-lg font-bold text-a-ink">{t('On the site')} <span className="text-sm font-normal text-a-faint">({t('{n} shown', { n: list.filter(x => x.visible).length })})</span></h2>
-        {samples > 0 && <button className={btnGhost} onClick={() => confirm(t('Remove all {n} sample reviews? Your real reviews stay.', { n: samples })) && update({ testimonials: list.filter(x => !x.sample) })}><Trash2 size={14} />{t('Remove {n} sample reviews', { n: samples })}</button>}
+        {samples > 0 && <button className={btnGhost} onClick={() => confirm(t('Remove all {n} sample reviews? Your real reviews stay.', { n: samples })) && update({ testimonials: all.filter(x => !x.sample || !list.includes(x)) })}><Trash2 size={14} />{t('Remove {n} sample reviews', { n: samples })}</button>}
       </div>
       <div className="space-y-3">
         {!list.length && <Empty>{t('No reviews yet.')}</Empty>}
@@ -487,13 +512,14 @@ export const ReviewsPage = ({ doc, update, flash }: P) => {
               <div className="truncate text-xs text-a-muted">“{rv.quote.en}”</div>
             </div>
             <span className="text-xs text-amber-300">{'★'.repeat(rv.rating)}</span>
-            <button className="rounded p-2 text-a-muted hover:bg-a-hover" aria-label={t('Show or hide')} onClick={() => update({ testimonials: list.map(x => (x.id === rv.id ? { ...x, visible: !x.visible } : x)) })}>{rv.visible ? <Eye size={16} /> : <EyeOff size={16} className="text-amber-300" />}</button>
+            {audience && <button className="rounded-full border border-a-line px-2.5 py-1 text-[11px] font-bold text-a-muted hover:text-a-ink" title={t('Move to the other list')} onClick={() => update({ testimonials: all.map(x => (x.id === rv.id ? { ...x, audience: audience === 'student' ? 'client' as const : 'student' as const } : x)) })}>{audience === 'student' ? t('Move to client reviews') : t('Move to student reviews')}</button>}
+            <button className="rounded p-2 text-a-muted hover:bg-a-hover" aria-label={t('Show or hide')} onClick={() => update({ testimonials: all.map(x => (x.id === rv.id ? { ...x, visible: !x.visible } : x)) })}>{rv.visible ? <Eye size={16} /> : <EyeOff size={16} className="text-amber-300" />}</button>
             <button className="rounded p-2 text-a-ink-2 hover:bg-a-hover" aria-label={t('Edit')} onClick={() => { setIsNew(false); setEdit(rv); }}><Pencil size={16} /></button>
-            <button className="rounded p-2 text-red-400 hover:bg-red-500/10" aria-label={t('Delete')} onClick={() => confirm(t('Delete this review?')) && update({ testimonials: list.filter(x => x.id !== rv.id) })}><Trash2 size={16} /></button>
+            <button className="rounded p-2 text-red-400 hover:bg-red-500/10" aria-label={t('Delete')} onClick={() => confirm(t('Delete this review?')) && update({ testimonials: all.filter(x => x.id !== rv.id) })}><Trash2 size={16} /></button>
           </div>
         ))}
       </div>
-      {edit && <ReviewEditor initial={edit} onSave={rv => { update({ testimonials: isNew ? [rv, ...list] : list.map(x => (x.id === edit.id ? rv : x)) }); setEdit(null); }} onCancel={() => setEdit(null)} />}
+      {edit && <ReviewEditor initial={edit} onSave={rv => { const r = audience && isNew ? { ...rv, audience } : rv; update({ testimonials: isNew ? [r, ...all] : all.map(x => (x.id === edit.id ? r : x)) }); setEdit(null); }} onCancel={() => setEdit(null)} />}
     </>
   );
 };

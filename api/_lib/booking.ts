@@ -8,7 +8,7 @@ import { bookingValues, queueWhatsApp } from './whatsapp.js';
 import { icsDate, ownerDateOf, slotsForDate, zonedToUtc, type Range } from './schedule.js';
 import { safeEqual } from './auth.js';
 import { moduleOn } from '../../shared/modules.js';
-import { addFromTrial } from './students.js';
+import { enquiryFromTrial } from './tutoring/enquiries.js';
 import { releasePromo, takePromoForBooking } from './promo.js';
 import { LEGACY_PLAN_TYPE_IDS, bookingMethod, defaultAppointmentSettings, isPaidType, typeCategory, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
 
@@ -251,7 +251,8 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
     booking.meeting = made = await createMeeting(type, booking, integrations);
     await createDoc(`bookings/${id}.json`, booking);
     made = null; // saved: the meeting now belongs to the booking
-    if (type.trial) await addFromTrial(booking).catch(e => console.error('student list update failed:', e?.message));
+    // A trial class makes the guest an enquiry (Tutoring → Enquiries; with Enquiries off they join Students as before)
+    if (type.trial) await enquiryFromTrial(booking).catch(e => console.error('enquiry update failed:', e?.message));
 
     // Best-effort emails (only when Resend is configured; Google Meet also emails via Calendar invites).
     const manageUrl = `${origin}/#booking/${booking.token}`;

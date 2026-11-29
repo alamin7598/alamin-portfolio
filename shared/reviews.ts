@@ -26,6 +26,16 @@ export const ROLE_LABEL: Record<ReviewRole, Tri> = {
   colleague: { en: 'Colleague', bn: 'সহকর্মী', ar: 'زميل' },
 };
 
+/** Who a review is from: students and parents (Tutoring → Student reviews) or clients (Services → Client reviews). */
+export type ReviewAudience = 'student' | 'client';
+/** The stored audience, else worked out: a Quran review or a student / parent role is a student review. */
+export const reviewAudience = (r: { audience?: unknown; service?: unknown; role?: unknown }): ReviewAudience => {
+  if (r.audience === 'student' || r.audience === 'client') return r.audience;
+  if (r.service === 'quran') return 'student';
+  const role = typeof r.role === 'string' ? r.role : (r.role as { en?: string } | undefined)?.en || '';
+  return r.role === 'student' || r.role === 'parent' || /student|parent|guardian/i.test(role) ? 'student' : 'client';
+};
+
 /** Limits enforced by the API and shown by the form. */
 export const REVIEW_LIMITS = { name: 60, role: 60, textMin: 10, text: 1200, photoB64: 400_000 };
 

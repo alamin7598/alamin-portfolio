@@ -105,6 +105,8 @@ export type Testimonial = {
   quote: Bi;
   /** Which service the review is about (see shared/reviews.ts). */
   service?: string;
+  /** Student or client review (missing: worked out by reviewAudience in shared/reviews.ts). */
+  audience?: 'student' | 'client';
   /** Uploaded reviewer photo (/api/gallery?id=…). */
   photo?: string;
   /** Built-in sample, shown with a "Sample" tag. */
