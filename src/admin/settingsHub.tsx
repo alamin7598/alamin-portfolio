@@ -7,6 +7,7 @@ import { AvailabilityPage, BackupPage, IntegrationsPage, PaymentMethodsCard, Pro
 import { BillingSettings, type BillingSection } from './billing/Settings';
 import { billingApi } from './billing/shared';
 import { useT } from './i18n';
+import { SkySettingsCard } from './sky';
 
 /**
  * Settings: one place, in tabs, for everything you set once (the way the owner's other project groups them).
@@ -51,7 +52,7 @@ export const SettingsPage = ({ tab, onTab, onLogout, ...p }: P & { tab: Settings
   const t = useT();
   const body = () => {
     switch (tab) {
-      case 'profile': return <ProfileSettingsPage {...p} />;
+      case 'profile': return <div className="space-y-6"><ProfileSettingsPage {...p} /><SkySettingsCard doc={p.doc} update={p.update} /></div>;
       case 'branding': return <BrandingPage {...p} />;
       case 'documents': return <BillingPart section="documents" doc={p.doc} flash={p.flash} />;
       case 'payments': return <div className="space-y-6"><PaymentMethodsCard doc={p.doc} update={p.update} /><BillingPart section="payments" doc={p.doc} flash={p.flash} /></div>;

@@ -14,6 +14,7 @@ import { billingApi, isOverdue, type Summary as BillingSummary } from './billing
 import { openBilling } from './billing/BillingPage';
 import { useT, type T, dateLocale } from './i18n';
 import { MODULES, moduleOn, type ModuleId } from '../../shared/modules';
+import { DashboardSky } from './sky';
 
 export type SiteDocT = {
   version: 1;
@@ -49,7 +50,7 @@ const greet = (t: T) => {
 };
 
 /** The first thing on the dashboard: greeting, today's summary and the everyday jobs as big buttons. */
-const OverviewHero = ({ go, docs, upcoming }: { go: (id: string) => void; docs: BillingSummary[] | null; upcoming: number }) => {
+const OverviewHero = ({ go, docs, upcoming, sky }: { go: (id: string) => void; docs: BillingSummary[] | null; upcoming: number; sky?: SiteSettings['sky'] }) => {
   const t = useT();
   const to = (intent: Parameters<typeof openBilling>[0], page: string) => { openBilling(intent); go(page); };
   const accepted = (docs || []).filter(d => d.kind === 'quotation' && d.status === 'accepted').length;
@@ -72,9 +73,14 @@ const OverviewHero = ({ go, docs, upcoming }: { go: (id: string) => void; docs: 
     <section className="admin-hero relative mb-4 overflow-hidden rounded-[1.5rem] p-5 text-white sm:p-7">
       <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
       <div className="relative">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0">
         <div className="text-xs font-semibold text-white/70 sm:text-sm">{date}</div>
         <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{greet(t)}, Al Amin</h2>
         <p className="mt-1 text-sm text-white/75 sm:text-[0.95rem]">{docs ? summary : t('Loading today…')}</p>
+          </div>
+          <DashboardSky sky={sky} className="lg:w-[26rem] lg:shrink-0" />
+        </div>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {chips.map(([l, icon, on]) => (
             <button key={l} onClick={on} className="flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-left text-sm font-semibold backdrop-blur-md transition hover:bg-white/20">
@@ -127,7 +133,7 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
   ];
   return (
     <>
-      <OverviewHero go={go} docs={bill} upcoming={upcoming.length} />
+      <OverviewHero go={go} docs={bill} upcoming={upcoming.length} sky={doc.settings.sky} />
       {backupLate && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
           <span>⚠️ {backup.meta ? t('Your last full backup was {n} days ago.', { n: backup.days ?? 0 }) : t('You have not downloaded a full backup yet.')} {t('Download one every week so nothing is ever lost.')}</span>
