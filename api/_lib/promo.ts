@@ -144,18 +144,26 @@ export const publicPromoCheck = async (code: unknown, typeId: unknown, lang: unk
  * Takes one use of a code for a booking (compare-and-set: checked again on the latest copy, so the last use cannot
  * be taken twice). Returns the money off in poisha. Throws a 400 the guest can read when the code cannot be used.
  */
-export const takePromoForBooking = async (code: unknown, typeId: string, amount: number): Promise<{ code: string; off: number }> => {
+export const takePromoForBooking = async (code: unknown, typeId: string, amount: number): Promise<{ code: string; off: number }> =>
+  takePromo(code, { kind: 'booking', typeId, amount, currency: 'BDT' }, 'bookings', 'session');
+
+/**
+ * Takes one use of a code (compare-and-set on the latest copy, so the last use cannot be taken twice) and counts
+ * what it gives under `field`. Returns the money off (minor units of the context's currency). Bookings round to
+ * whole taka. Throws a 400 the guest can read when the code cannot be used. Give it back with releasePromo.
+ */
+export const takePromo = async (code: unknown, ctx: Exclude<PromoContext, { kind: 'landing' }>, field: 'bookings' | 'invoices', what = 'item'): Promise<{ code: string; off: number }> => {
   const c = normaliseCode(code);
   if (!c) throw new HttpError(400, 'This promo code is not valid.', 'bad_promo');
   const today = await ownerToday();
-  const ctx: PromoContext = { kind: 'booking', typeId, amount, currency: 'BDT' };
   let off = 0;
   await update(list => {
     const p = list.find(x => x.code === c);
     const problem = p ? promoProblem(p, ctx, today) : 'notFound';
-    if (problem) throw new HttpError(400, problem === 'expired' ? 'This promo code has expired.' : problem === 'usedUp' ? 'This promo code has been used up.' : problem === 'scope' || problem === 'nothing' || problem === 'currency' ? 'This promo code does not apply to this session.' : 'This promo code is not valid.', 'bad_promo');
-    off = roundToWhole(promoDiscount(p!, eligibleAmount(p!, ctx), 'BDT'), amount);
-    return list.map(x => (x.code === c ? { ...x, used: x.used + 1, bookings: (x.bookings || 0) + 1, given: { ...(x.given || {}), BDT: (x.given?.BDT || 0) + off } } : x));
+    if (problem) throw new HttpError(400, problem === 'expired' ? 'This promo code has expired.' : problem === 'usedUp' ? 'This promo code has been used up.' : problem === 'scope' || problem === 'nothing' || problem === 'currency' ? `This promo code does not apply to this ${what}.` : 'This promo code is not valid.', 'bad_promo');
+    off = promoDiscount(p!, eligibleAmount(p!, ctx), ctx.currency);
+    if (ctx.kind === 'booking') off = roundToWhole(off, ctx.amount);
+    return list.map(x => (x.code === c ? { ...x, used: x.used + 1, [field]: (x[field] || 0) + 1, given: { ...(x.given || {}), [ctx.currency]: (x.given?.[ctx.currency] || 0) + off } } : x));
   });
   return { code: c, off };
 };
@@ -165,7 +173,10 @@ export const releasePromo = async (code: string, off: number, currency = 'BDT', 
   await update(list => list.map(x => (x.code === code ? { ...x, used: Math.max(0, x.used - 1), [field]: Math.max(0, (x[field] || 0) - 1), given: { ...(x.given || {}), [currency]: Math.max(0, (x.given?.[currency] || 0) - off) } } : x)));
 };
 
-/** An invoice with promo lines was issued: count each code once (never blocks the invoice). */
+/**
+ * An invoice with promo lines was issued: count each code once (never blocks the invoice). Callers whose code was
+ * already taken when the discount was granted (a program registration, takePromo) do not call this for its receipt.
+ */
 export const countInvoicePromos = async (d: BillingDoc) => {
   if (d.kind !== 'invoice') return;
   const t = computeTotals(d);

@@ -199,6 +199,8 @@ export const LEGACY_PLAN_TYPE_IDS = ['plan-silver', 'plan-gold', 'plan-diamond']
  * See studentState() in shared/tutoring.ts.
  */
 export type StudentStatus = 'active' | 'paused' | 'left' | 'new' | 'trial_done' | 'enrolled' | 'dropped';
+/** 'YYYY-MM' months: fees stop from `from` and start again in `to` (missing = not back yet). */
+export type StudentPause = { from: string; to?: string };
 export type Student = {
   id: string;
   name: string;
@@ -224,6 +226,12 @@ export type Student = {
   feesFrom?: string;
   /** When the status last changed ('YYYY-MM-DD'): no fees are due from that month while paused or after leaving. */
   statusSince?: string;
+  /**
+   * Months without fees, kept by saveStudent when the status goes from active to paused / left and back:
+   * `from` is the first month without a fee, `to` the month fees started again (not itself skipped; open while
+   * still paused or left). Older students have none and are worked out from statusSince alone.
+   */
+  pauses?: StudentPause[];
   /** Regular weekly classes (owner's timezone) and their meeting link. */
   schedule?: { slots: { day: number; time: string }[]; duration: number; link: string };
   /** The enquiry this student came from. */

@@ -1,6 +1,6 @@
 import { HttpError } from '../http.js';
 import { getDoc } from '../store.js';
-import { listIndex, type Summary } from '../billing.js';
+import { listIndex, loadDoc, type Summary } from '../billing.js';
 import { listStudents, patchStudent } from '../students.js';
 import { loadIntegrations } from '../integrations.js';
 import { sendMail } from '../mail.js';
@@ -15,7 +15,7 @@ import { clientFor, invoiceWithPayment, paymentOn } from './money.js';
  * is opened (no cron). Recording a payment makes a receipt through billing (api/_lib/tutoring/money.ts); this document
  * only remembers which invoice belongs to which student and month, and which fee reminders went out.
  */
-type Rec = FeeRecord & { claim?: string };
+type Rec = FeeRecord & { claim?: string; voided?: string[] };
 type Doc = { records: Record<string, Rec>; reminders: Record<string, { kind: string; at: string }[]> };
 const empty = (): Doc => ({ records: {}, reminders: {} });
 
@@ -32,6 +32,12 @@ const liveRecords = async (doc: Doc): Promise<Record<string, FeeRecord>> => {
     out[k] = { invoiceId: r.invoiceId, total: s.total, currency: s.currency, paid: s.paid };
   }
   return out;
+};
+
+/** Is this invoice still there and not void? (Read errors other than "not found" are thrown, never taken as void.) */
+const invoiceLive = async (id: string) => {
+  try { return (await loadDoc(id)).status !== 'void'; }
+  catch (e) { if (e instanceof HttpError && (e.status === 404 || e.status === 400)) return false; throw e; }
 };
 
 export const listDues = async (opts: { today?: string } = {}) => {
@@ -71,17 +77,24 @@ export const recordFeePayment = async (body: any, origin: string) => {
   const email = body?.email === true;
 
   const existing = (await loadFeesDoc()).records[key];
-  if (existing?.invoiceId) return { key, ...(await paymentOn(existing.invoiceId, payment, origin, email)) };
+  // The month's invoice was voided in Billing (a refund, then "Void") or removed: the dues list no longer counts it
+  // (liveRecords), so the month is unpaid again and this payment issues a new invoice for it, replacing the link.
+  const stale = existing?.invoiceId && !(await invoiceLive(existing.invoiceId)) ? existing.invoiceId : '';
+  if (existing?.invoiceId && !stale) return { key, ...(await paymentOn(existing.invoiceId, payment, origin, email)) };
 
   // Claim the month first (compare-and-set), so two payments at once cannot issue two invoices for it.
   const claim = newId('fc');
+  let before: Rec | undefined;
   const doc = await mutate<Doc>(P.fees, empty, cur => {
     const r = cur.records[key];
-    if (r?.invoiceId) return cur;
+    before = r;
+    if (r?.invoiceId && r.invoiceId !== stale) return cur;
     if (r?.claim && r.claim !== claim) throw new HttpError(409, 'Another payment for this month is being recorded. Try again in a moment.', 'busy');
-    return { ...cur, records: { ...cur.records, [key]: { invoiceId: '', total: 0, currency: '', paid: 0, claim } } };
+    const voided = [...(r?.voided || []), ...(r?.invoiceId ? [r.invoiceId] : [])].slice(-10);
+    return { ...cur, records: { ...cur.records, [key]: { invoiceId: '', total: 0, currency: '', paid: 0, claim, ...(voided.length ? { voided } : {}) } } };
   });
   if (doc.records[key]?.invoiceId) return { key, ...(await paymentOn(doc.records[key].invoiceId, payment, origin, email)) };
+  const voided = doc.records[key]?.voided;
   try {
     const fee = st.fee || amount;
     const currency = st.currency || cfg.currency;
@@ -93,13 +106,15 @@ export const recordFeePayment = async (body: any, origin: string) => {
       lines: [{ title: `Monthly fee — ${st.plan || 'Classes'} — ${label}`, detail: st.guardian ? `Student: ${st.name}` : undefined, price: Math.max(fee, amount) }],
       payment,
     });
-    await mutate<Doc>(P.fees, empty, cur => ({ ...cur, records: { ...cur.records, [key]: { invoiceId: out.invoiceId, total: Math.max(fee, amount), currency, paid: amount } } }));
+    await mutate<Doc>(P.fees, empty, cur => ({ ...cur, records: { ...cur.records, [key]: { invoiceId: out.invoiceId, total: Math.max(fee, amount), currency, paid: amount, ...(voided ? { voided } : {}) } } }));
     return { key, ...out };
   } catch (e) {
+    // Nothing was issued: the month goes back to what it was (no record, or the link to the voided invoice)
     await mutate<Doc>(P.fees, empty, cur => {
       if (cur.records[key]?.claim !== claim) return cur;
       const records = { ...cur.records };
-      delete records[key];
+      if (before?.invoiceId) records[key] = before;
+      else delete records[key];
       return { ...cur, records };
     }).catch(() => undefined);
     throw e;

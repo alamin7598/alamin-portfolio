@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { ConflictError, createDoc, getDoc, getDocForUpdate, putDoc } from './store.js';
 import { HttpError } from './http.js';
 import type { Booking, Student, StudentStatus } from '../../shared/appointments.js';
-import { cleanSchedule, isYm, isYmd } from '../../shared/tutoring.js';
+import { cleanSchedule, isYm, isYmd, nextPauses } from '../../shared/tutoring.js';
 
 /** Students list (Tutoring → Students): one small document, updated with ETag checks so concurrent writes never drop a row. */
 const INDEX = 'students/index.json';
@@ -57,6 +57,9 @@ const build = (input: any, prev: Student | undefined, today: string): Student =>
   const fee = has('fee') ? int(input.fee, 0, 1e12) ?? 0 : prev?.fee;
   const feeDay = has('feeDay') ? int(input.feeDay, 1, 28) : prev?.feeDay;
   const schedule = has('schedule') ? cleanSchedule(input.schedule) : prev?.schedule;
+  const since = prev && prev.status === status ? prev.statusSince || ''
+    : isYmd(input?.statusSince) && input.statusSince !== prev?.statusSince ? input.statusSince : today;
+  const pauses = prev && prev.status !== status ? nextPauses(prev, status, since) : prev?.pauses;
   return {
     id: prev?.id || 'st_' + randomBytes(6).toString('hex'),
     name,
@@ -76,8 +79,11 @@ const build = (input: any, prev: Student | undefined, today: string): Student =>
     ...((has('currency') ? /^[A-Z]{3}$/.test(input.currency) : prev?.currency) ? { currency: has('currency') ? input.currency : prev!.currency } : {}),
     ...(feeDay ? { feeDay } : {}),
     ...((has('feesFrom') ? isYm(input.feesFrom) : prev?.feesFrom) ? { feesFrom: has('feesFrom') ? input.feesFrom : prev!.feesFrom } : {}),
-    // The day the status changed: fees stop from that month while paused or after leaving
-    statusSince: prev && prev.status === status ? prev.statusSince || '' : isYmd(input?.statusSince) ? input.statusSince : today,
+    // The day the status changed: fees stop from that month while paused or after leaving. The form sends the
+    // student back as loaded, so its old statusSince is not a new date: only a different, valid one is taken.
+    statusSince: since,
+    // Pauses that ended stay on record, so their months never come back as unpaid fees (shared/tutoring.ts nextPauses)
+    ...(pauses ? { pauses } : {}),
     ...(schedule ? { schedule } : {}),
     ...(prev?.enquiryId || input?.enquiryId ? { enquiryId: prev?.enquiryId || clean(input.enquiryId, 40) } : {}),
     ...(prev?.billingClientId ? { billingClientId: prev.billingClientId } : {}),

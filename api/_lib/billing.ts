@@ -576,15 +576,24 @@ export const convertQuotation = async (id: unknown): Promise<BillingDoc> => {
   }
 };
 
+/**
+ * A draft copy. Its lines get new ids, so everything that points at lines follows them: a promo line's
+ * promoCalc.lineIds (else repricing on "accept" finds no lines and the discount drops to 0), the packages' lines
+ * and the chosen add-ons. (Converting a quotation to an invoice keeps the line ids, so nothing changes there.)
+ */
 export const duplicateDoc = async (id: unknown): Promise<BillingDoc> => {
   const src = await loadDoc(id);
   const now = new Date().toISOString();
+  const newIds = new Map(src.lines.map(l => [l.id, newId()] as const));
+  const remap = (ids: string[]) => ids.map(x => newIds.get(x)).filter((x): x is string => !!x);
   return createNewDoc({
     ...src, id: newId(), number: null, status: 'draft', issueDate: null, dueDate: null, payments: [], token: randomBytes(18).toString('base64url'),
     quotationId: undefined, convertedInvoiceId: undefined, voidReason: undefined, createdAt: now, updatedAt: now, issuedAt: undefined,
     reminders: undefined, remindersOff: undefined, deleting: undefined,
     acceptance: undefined, // a copy has not been accepted by anyone
-    lines: src.lines.map(l => ({ ...l, id: newId() })),
+    lines: src.lines.map(l => ({ ...l, id: newIds.get(l.id)!, ...(l.promoCalc ? { promoCalc: { ...l.promoCalc, lineIds: remap(l.promoCalc.lineIds) } } : {}) })),
+    packages: src.packages?.map(p => ({ ...p, lineIds: remap(p.lineIds) })),
+    addons: src.addons ? remap(src.addons) : undefined,
   });
 };
 

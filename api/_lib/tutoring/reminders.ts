@@ -3,7 +3,7 @@ import { getDoc } from '../store.js';
 import { isLiveHost, liveOrigin } from '../reminders.js';
 import { localTime, programStart, regEffective, sortedSessions } from '../../../shared/tutoring.js';
 import { P, loadTutoringSettings, mutate, partOn, siteCtx } from './common.js';
-import { listRegs, loadProgram, loadProgramIndex, notifyRegistrant } from './programs.js';
+import { listRegs, loadProgram, loadProgramIndex, notifyRegistrant, releaseLapsedPromos } from './programs.js';
 import { runFeeReminders } from './fees.js';
 import { autoIssue } from './certificates.js';
 
@@ -67,7 +67,11 @@ export const runTutoringReminders = async (o: { origin: string; now?: number; fo
   const ctx = await siteCtx(now);
   if (!partOn(ctx.settings, 'tutoring')) return { programs: 0, fees: 0, certificates: 0 };
   const out = { programs: 0, fees: 0, certificates: 0 };
-  if (partOn(ctx.settings, 'tutoring.programs')) out.programs = await runProgramReminders(o.origin, now).catch(e => { console.error('program reminders:', e?.message); return 0; });
+  if (partOn(ctx.settings, 'tutoring.programs')) {
+    out.programs = await runProgramReminders(o.origin, now).catch(e => { console.error('program reminders:', e?.message); return 0; });
+    // Promo uses taken by registrations whose unpaid hold ran out go back (no event marks that moment)
+    await releaseLapsedPromos(undefined, now).catch(e => console.error('program promo release:', e?.message));
+  }
   // Once a day, after 9:00 in the owner's timezone (a cron run may force it)
   const hour = Number(localTime(now, ctx.tz).slice(0, 2));
   const state = (await getDoc<State>(P.reminders))?.data;

@@ -195,6 +195,8 @@ export const bn: Record<string, string> = {
   "Payment verified — registration confirmed.": "পেমেন্ট যাচাই হয়েছে — রেজিস্ট্রেশন নিশ্চিত।",
   "Confirmed.": "নিশ্চিত।",
   "Give a seat": "আসন দিন",
+  "Seat held — the payment link was sent.": "আসন সংরক্ষিত — পেমেন্টের লিংক পাঠানো হয়েছে।",
+  "The seat is held while they pay; they get their payment link.": "তাঁরা পেমেন্ট করা পর্যন্ত আসন সংরক্ষিত থাকবে; তাঁরা পেমেন্টের লিংক পাবেন।",
   "Cancel registration": "রেজিস্ট্রেশন বাতিল",
   "Cancel {name}’s registration?": "{name}-এর রেজিস্ট্রেশন বাতিল করবেন?",
   "Cancelled.": "বাতিল হয়েছে।",

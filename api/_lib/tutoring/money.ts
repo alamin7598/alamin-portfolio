@@ -44,6 +44,8 @@ export const invoiceWithPayment = async (o: {
   lines: { title: string; price: number; promo?: string; detail?: string }[];
   payment: { amount: number; method: string; reference?: string; paidAt?: string; note?: string };
   origin: string; email?: boolean;
+  /** The promo codes on it were already counted when the discount was granted (takePromo): do not count them again. */
+  promosCounted?: boolean;
 }): Promise<ReceiptOut> => {
   await needCurrency(o.currency);
   const draft = await saveDoc({
@@ -54,7 +56,7 @@ export const invoiceWithPayment = async (o: {
   });
   const issued = await issueDoc(draft.id);
   await mutateDoc(issued.id, d => { d.remindersOff = true; return d; });
-  if (issued.lines.some(l => l.promo)) await countInvoicePromos(issued).catch(() => undefined);
+  if (!o.promosCounted && issued.lines.some(l => l.promo)) await countInvoicePromos(issued).catch(() => undefined);
   return paymentOn(issued.id, o.payment, o.origin, o.email);
 };
 

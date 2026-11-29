@@ -195,6 +195,8 @@ export const ar: Record<string, string> = {
   "Payment verified — registration confirmed.": "تم التحقق من الدفع — التسجيل مؤكَّد.",
   "Confirmed.": "تم التأكيد.",
   "Give a seat": "امنح مقعدًا",
+  "Seat held — the payment link was sent.": "تم حجز المقعد — أُرسل رابط الدفع.",
+  "The seat is held while they pay; they get their payment link.": "يبقى المقعد محجوزًا حتى يدفعوا؛ ويصلهم رابط الدفع.",
   "Cancel registration": "إلغاء التسجيل",
   "Cancel {name}’s registration?": "إلغاء تسجيل {name}؟",
   "Cancelled.": "تم الإلغاء.",

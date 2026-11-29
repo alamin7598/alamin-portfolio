@@ -49,8 +49,11 @@ export default handle(async (req: Req, res: Res) => {
 
   /* ---- Settings → Maintenance mode and AI agents (api/_lib/maintenance.ts, shared/controls.ts) ---- */
   // Public pages answer "Back soon" (503) while maintenance is on, except for the signed-in owner; robots.txt,
-  // the sitemap, RSS and llms.txt stay reachable.
-  if (read && ['site', 'page', 'md', 'landing', 'landing_md', 'whatsnew', 'whatsnew_md', 'cpage', 'cpage_md'].includes(action)) {
+  // the sitemap, RSS and llms.txt stay reachable. That covers the Tutoring pages too (/programs, /programs/<slug> and
+  // their Markdown) and the certificate check page (/certificates/<number>): the maintenance code exempts no
+  // verification pages, so it is hidden like every other public page while the site is down (the owner still sees it).
+  // /team is served by api/team.ts, which applies the same gate. JSON and form endpoints are not pages and are not gated.
+  if (read && ['site', 'page', 'md', 'landing', 'landing_md', 'whatsnew', 'whatsnew_md', 'cpage', 'cpage_md', 'programs', 'programs_md', 'program', 'program_md', 'certificate'].includes(action)) {
     const gate = await maintenanceGate(req, res, settings, action.endsWith('md') ? 'md' : 'html');
     if (gate.handled) return;
     if (gate.bypass) keepPrivate(res);

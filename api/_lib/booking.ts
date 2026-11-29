@@ -9,6 +9,7 @@ import { ownerAlertOn } from './notify.js';
 import { icsDate, ownerDateOf, slotsForDate, zonedToUtc, type Range } from './schedule.js';
 import { safeEqual } from './auth.js';
 import { moduleOn } from '../../shared/modules.js';
+import { categoryOn } from '../../shared/siteLook.js';
 import { enquiryFromTrial } from './tutoring/enquiries.js';
 import { releasePromo, takePromoForBooking } from './promo.js';
 import { LEGACY_PLAN_TYPE_IDS, bookingMethod, defaultAppointmentSettings, isPaidType, typeCategory, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
@@ -200,9 +201,13 @@ export const listBookings = async (): Promise<Booking[]> => {
 export const createBooking = async (input: any, origin: string): Promise<Booking> => {
   const s = await loadSettings();
   // Closed in Settings → Bookings, or the Bookings module switched off in Settings → Profile & business
-  if (!s.enabled || !moduleOn((await loadSiteDoc().catch(() => null))?.data.settings, 'bookings')) throw new HttpError(403, 'Bookings are closed right now.', 'closed');
+  const siteSettings = (await loadSiteDoc().catch(() => null))?.data.settings;
+  if (!s.enabled || !moduleOn(siteSettings, 'bookings')) throw new HttpError(403, 'Bookings are closed right now.', 'closed');
   const type = s.types.find(t => t.id === input?.typeId && t.active);
   if (!type) throw new HttpError(400, 'Unknown appointment type', 'bad_type');
+  // Class bookings and service bookings switch off on their own (Modules Store): the same rule api/site.ts uses to
+  // leave those types out of the booking form, checked here before a slot is reserved or a meeting is made.
+  if (!categoryOn(siteSettings, typeCategory(type))) throw new HttpError(403, 'Bookings are closed right now.', 'closed');
 
   const start = Date.parse(String(input?.start || ''));
   if (!Number.isFinite(start)) throw new HttpError(400, 'Invalid start time', 'bad_start');

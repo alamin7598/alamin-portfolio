@@ -5,7 +5,7 @@
  *
  * Money is integer minor units (shared/billing.ts); dates are 'YYYY-MM-DD' in the owner's timezone, moments are UTC ISO.
  */
-import type { Student } from './appointments.js';
+import type { Student, StudentPause } from './appointments.js';
 
 export type L3 = { en: string; bn: string; ar: string };
 export type TLang = 'en' | 'bn' | 'ar';
@@ -170,6 +170,34 @@ export const STUDENT_STATES: StudentState[] = ['active', 'paused', 'left'];
 /** A student's state; older records ('enrolled', 'dropped') read as active / left, 'new' / 'trial_done' as not yet enrolled. */
 export const studentState = (st: Pick<Student, 'status'>): StudentState | 'prospect' =>
   st.status === 'active' || st.status === 'enrolled' ? 'active' : st.status === 'paused' ? 'paused' : st.status === 'left' || st.status === 'dropped' ? 'left' : 'prospect';
+const MAX_PAUSES = 60;
+/**
+ * The student's pause history after a status change to `next` on `since` ('YYYY-MM-DD'), so a pause that ended
+ * keeps its months free of fees. Going from active to paused / left opens a pause from that month; coming back to
+ * active closes it in that month. An older student without history gets the pause it had (from its statusSince)
+ * when it comes back or moves on to left. A pause that ended in the month it began is dropped (that month is due).
+ */
+export const nextPauses = (prev: Pick<Student, 'status' | 'statusSince' | 'pauses'> | undefined, next: Student['status'], since: string): StudentPause[] | undefined => {
+  const list = (prev?.pauses || []).filter(x => isYm(x?.from) && (x.to === undefined || isYm(x.to))).map(x => ({ ...x }));
+  if (!prev || !isYmd(since)) return list.length ? list : undefined;
+  const off = (x: string) => x === 'paused' || x === 'left';
+  const was = studentState(prev), now = studentState({ status: next });
+  const month = since.slice(0, 7);
+  const open = () => list.find(x => !x.to);
+  if (was === 'active' && off(now)) {
+    if (!open()) list.push({ from: month });
+  } else if (off(was) && !off(now)) {
+    let o = open();
+    if (!o && isYmd(prev.statusSince)) list.push((o = { from: prev.statusSince.slice(0, 7) }));
+    if (o) o.to = month < o.from ? o.from : month;
+  } else if (off(was) && off(now) && !open() && isYmd(prev.statusSince)) {
+    list.push({ from: prev.statusSince.slice(0, 7) });
+  }
+  const out = list.filter(x => !x.to || x.to > x.from).sort((a, b) => a.from.localeCompare(b.from)).slice(-MAX_PAUSES);
+  return out.length ? out : undefined;
+};
+/** Is this month inside one of the student's pauses (no fee due)? */
+export const pausedIn = (st: Pick<Student, 'pauses'>, month: string) => (st.pauses || []).some(x => isYm(x?.from) && month >= x.from && (!x.to || month < x.to));
 export type ClassSlot = { day: number; time: string };
 export type StudentSchedule = { slots: ClassSlot[]; duration: number; link: string };
 export const cleanSchedule = (v: any): StudentSchedule | undefined => {
@@ -265,7 +293,8 @@ export type Registration = {
     amount: number;
     /** Price before the promo code. */
     listAmount: number;
-    promo?: { code: string; off: number };
+    /** `taken`: one use of the code was taken when the registration was made (given back if it lapses unpaid). */
+    promo?: { code: string; off: number; taken?: boolean };
     method: string;
     txId: string;
     sender: string;
@@ -372,7 +401,8 @@ export const dueDateOf = (month: string, feeDay: number) => `${month}-${String(M
 /**
  * Monthly dues worked out from the students and the payments recorded (nothing is stored per month until it is paid):
  * one due per month for every student with a fee, from their first fee month to this month. Months while a student is
- * paused or after they left are skipped. A month with an invoice uses the invoice's amount and what was paid on it.
+ * paused or after they left are skipped, and so are the months of earlier pauses (Student.pauses, kept by saveStudent;
+ * a student without that history is worked out from statusSince alone, as before). A month with an invoice uses the invoice's amount and what was paid on it.
  */
 export const computeDues = (students: Student[], records: Record<string, FeeRecord>, cfg: Pick<TutoringSettings, 'currency' | 'feeDay' | 'overdueAfter' | 'trackFrom'>, today: string): FeeDue[] => {
   const out: FeeDue[] = [];
@@ -385,7 +415,7 @@ export const computeDues = (students: Student[], records: Record<string, FeeReco
     const stopAt = state !== 'active' && isYmd(st.statusSince) ? st.statusSince!.slice(0, 7) : '';
     for (const month of monthsBetween(from, thisMonth, 60)) {
       const rec = records[feeKey(st.id, month)];
-      if (stopAt && month >= stopAt && !rec) continue;
+      if (!rec && ((stopAt && month >= stopAt) || pausedIn(st, month))) continue;
       const dueDate = dueDateOf(month, st.feeDay || cfg.feeDay);
       const amount = rec ? rec.total : st.fee;
       const paid = rec ? rec.paid : 0;

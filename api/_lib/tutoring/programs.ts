@@ -6,13 +6,13 @@ import { loadIntegrations } from '../integrations.js';
 import { createMeeting, deleteMeeting } from '../meet.js';
 import { sendMail, fmtWhen } from '../mail.js';
 import { queueWhatsApp } from '../whatsapp.js';
-import { validatePromo } from '../promo.js';
+import { releasePromo, takePromo } from '../promo.js';
 import { saveLanding } from '../landing.js';
 import { loadSettings } from '../booking.js';
 import { bookingMethod, type AppointmentType, type Booking } from '../../../shared/appointments.js';
 import { currencyOf, money, DEFAULT_CURRENCIES } from '../../../shared/billing.js';
 import {
-  LOCATION_MODES, PROGRAM_SLUG, T_LANGS, enrolState, l3, priceIn, programPath, programStart, regEffective, seatsTaken, slugify, sortedSessions, summarizeProgram,
+  LOCATION_MODES, PROGRAM_SLUG, T_LANGS, enrolState, seatsLeft, l3, priceIn, programPath, programStart, regEffective, seatsTaken, slugify, sortedSessions, summarizeProgram,
   type Program, type ProgramSummary, type Registration, type TLang,
 } from '../../../shared/tutoring.js';
 import { P, clean, cleanEmail, cleanL3, cleanPhone, cleanText, isoOrEmpty, loadTutoringSettings, mutate, newId, okImage, partOn, siteCtx } from './common.js';
@@ -203,6 +203,48 @@ ${kind === 'pending' && r.payment ? `<p>${esc(m.pay)} ${esc(fmtWhen(r.payment.ex
 
 const regThrottle = new Map<string, number>();
 
+/** When an unpaid seat hold lets go: the hold time from now, but never after the program starts (if it has not yet). */
+const holdUntil = (p: Program, holdHours: number, now: number) => {
+  const start = Date.parse(programStart(p));
+  const end = now + Math.max(1, holdHours) * 3600_000;
+  return new Date(start > now ? Math.min(start, end) : end).toISOString();
+};
+
+/**
+ * Gives back the promo uses taken by registrations that ended without a payment (cancelled, or an unpaid hold that
+ * ran out), each once: the registration's promo is marked given back in the same compare-and-set write first.
+ */
+const givePromosBack = async (programId: string, now = Date.now()) => {
+  const ended = (x: Registration) => !!x.payment?.promo?.taken && !x.payment.verifiedAt && regEffective(x, now).status === 'cancelled';
+  if (!(await listRegs(programId)).some(ended)) return 0;
+  let back: { code: string; off: number; currency: string }[] = [];
+  await updateRegs(programId, list => {
+    back = [];
+    return list.map(x => {
+      if (!ended(x)) return x;
+      const pay = x.payment!;
+      back.push({ code: pay.promo!.code, off: pay.promo!.off, currency: pay.currency });
+      return { ...x, payment: { ...pay, promo: { code: pay.promo!.code, off: pay.promo!.off } } };
+    });
+  });
+  for (const b of back) await releasePromo(b.code, b.off, b.currency, 'invoices').catch(e => console.error('promo release failed:', e?.message));
+  return back.length;
+};
+
+/**
+ * Lapsed holds' promo uses, for one program (before a registration) or for every program that has not long ended
+ * (the tutoring reminders run, api/_lib/tutoring/reminders.ts).
+ */
+export const releaseLapsedPromos = async (programId?: string, now = Date.now()) => {
+  if (programId) return givePromosBack(programId, now);
+  let n = 0;
+  for (const s of await loadProgramIndex()) {
+    if (s.endsAt && Date.parse(s.endsAt) < now - 30 * 86_400_000) continue;
+    n += await givePromosBack(s.id, now).catch(e => { console.error('promo release failed:', e?.message); return 0; });
+  }
+  return n;
+};
+
 /**
  * Public registration (/programs/<slug>). Seats and the waitlist are decided inside the compare-and-set write of the
  * registrations document, so two people can never take the last seat. A paid program holds the seat as
@@ -223,40 +265,50 @@ export const registerForProgram = async (slug: string, body: any, origin: string
   const cfg = await loadTutoringSettings();
   const price = priceIn(p, String(body?.currency || ''));
   let amount = price?.amount || 0;
-  let promo: { code: string; off: number } | undefined;
+  // Holds that ran out unpaid give their promo uses back first, so a freed use can be taken now.
+  await releaseLapsedPromos(p.id).catch(e => console.error('program promo release failed:', e?.message));
+  // A promo code: one use is taken now (compare-and-set in api/_lib/promo.ts, so a limited code cannot be shared by
+  // more people than it allows, and a 100% code that confirms at once is counted too). It is given back below when
+  // the registration is not made, and later when it is cancelled or its unpaid hold runs out (releaseLapsedPromos).
+  let promo: { code: string; off: number; taken: true } | undefined;
   if (price && p.promo && clean(body?.promo, 40)) {
-    const r = await validatePromo(body.promo, { kind: 'invoice', currency: price.currency, lines: [{ amount: price.amount }] }, { lang });
-    if (!r.valid || !r.promo) throw new HttpError(400, 'This promo code is not valid.', 'bad_promo');
-    promo = { code: r.promo.code, off: Math.min(price.amount, r.discount) };
+    const r = await takePromo(body.promo, { kind: 'invoice', currency: price.currency, lines: [{ amount: price.amount }] }, 'invoices', 'program');
+    promo = { code: r.code, off: Math.min(price.amount, r.off), taken: true };
     amount = price.amount - promo.off;
   }
+  const giveBack = () => (promo ? releasePromo(promo.code, promo.off, price!.currency, 'invoices').catch(e => console.error('promo release failed:', e?.message)) : undefined);
   const paid = !!price && amount > 0;
   const now = Date.now();
   const id = newId('rg');
   let out: Registration | undefined;
   let existing = false;
-  await updateRegs(p.id, list => {
-    const live = list.map(x => regEffective(x, now));
-    const dup = live.find(x => x.email === email && x.status !== 'cancelled');
-    if (dup) { out = dup; existing = true; return list; }
-    const state = enrolState(p, seatsTaken(list, now), now);
-    if (state === 'not_open') throw new HttpError(409, 'Registration has not opened yet.', 'not_open');
-    if (state === 'closed') throw new HttpError(409, 'Registration is closed.', 'closed');
-    if (state === 'full') throw new HttpError(409, 'All seats are taken.', 'full');
-    const status: Registration['status'] = state === 'waitlist' ? 'waitlist' : paid ? 'pending_payment' : 'confirmed';
-    const start = Date.parse(programStart(p)) || now + cfg.programs.holdHours * 3600_000;
-    out = {
-      id, token: `${p.id}.${id}.${randomBytes(18).toString('base64url')}`, programId: p.id, name, email, phone, guardian: clean(body?.guardian, 80),
-      note: cleanText(body?.note, 600), lang, status, createdAt: new Date(now).toISOString(),
-      ...(price ? { payment: {
-        currency: price.currency, amount, listAmount: price.amount, ...(promo ? { promo } : {}), method: '', txId: '', sender: '', submittedAt: '', verifiedAt: '',
-        expiresAt: status === 'pending_payment' ? new Date(Math.min(start, now + cfg.programs.holdHours * 3600_000)).toISOString() : '',
-      } } : {}),
-    };
-    return [...list, out];
-  });
+  try {
+    await updateRegs(p.id, list => {
+      existing = false;
+      const live = list.map(x => regEffective(x, now));
+      const dup = live.find(x => x.email === email && x.status !== 'cancelled');
+      if (dup) { out = dup; existing = true; return list; }
+      const state = enrolState(p, seatsTaken(list, now), now);
+      if (state === 'not_open') throw new HttpError(409, 'Registration has not opened yet.', 'not_open');
+      if (state === 'closed') throw new HttpError(409, 'Registration is closed.', 'closed');
+      if (state === 'full') throw new HttpError(409, 'All seats are taken.', 'full');
+      const status: Registration['status'] = state === 'waitlist' ? 'waitlist' : paid ? 'pending_payment' : 'confirmed';
+      out = {
+        id, token: `${p.id}.${id}.${randomBytes(18).toString('base64url')}`, programId: p.id, name, email, phone, guardian: clean(body?.guardian, 80),
+        note: cleanText(body?.note, 600), lang, status, createdAt: new Date(now).toISOString(),
+        ...(price ? { payment: {
+          currency: price.currency, amount, listAmount: price.amount, ...(promo ? { promo } : {}), method: '', txId: '', sender: '', submittedAt: '', verifiedAt: '',
+          expiresAt: status === 'pending_payment' ? holdUntil(p, cfg.programs.holdHours, now) : '',
+        } } : {}),
+      };
+      return [...list, out];
+    });
+  } catch (e) {
+    await giveBack();
+    throw e;
+  }
   const reg = out!;
-  if (existing) return { reg, program: p, existing: true };
+  if (existing) { await giveBack(); return { reg, program: p, existing: true }; }
   // The person becomes an enquiry (unless they are already a student), so the owner can follow up and enrol them.
   const students = await listStudents().catch(() => []);
   const student = students.find(s => s.email === email);
@@ -342,6 +394,8 @@ export const verifyRegPayment = async (programId: string, regId: string, origin:
       client, currency: pay.currency, title: l3(p.title), ref: r.id, origin, email: true,
       lines: [{ title: `${l3(p.title)} — ${r.name}`, price: pay.listAmount }, ...(pay.promo ? [{ title: `Promo ${pay.promo.code}`, price: -pay.promo.off, promo: pay.promo.code }] : [])],
       payment: { amount: pay.amount, method: pay.method || 'Manual', reference: pay.txId || undefined, note: `Program registration ${r.id}` },
+      // The code's use was taken when they registered: the receipt does not count it again
+      promosCounted: !!pay.promo?.taken,
     });
   } catch (e) {
     // The receipt could not be made (a currency missing in billing): the registration stays confirmed, the owner is told.
@@ -353,13 +407,38 @@ export const verifyRegPayment = async (programId: string, regId: string, origin:
   return { reg: out!, receipt: receipt ? { number: receipt.receipt, link: receipt.link } : null };
 };
 
+/**
+ * The owner changes a registration: cancel it, put it on the waitlist, or confirm it. "Give a seat" on a waitlisted
+ * registration (status 'confirmed') takes a free seat inside the compare-and-set write, so two people can never get
+ * the last seat: a free one is confirmed, a paid one that is not paid yet is held as awaiting payment (like a new
+ * registration) and the registrant gets their status and payment link.
+ */
 export const setRegStatus = async (programId: string, regId: string, status: unknown, origin: string) => {
   if (status !== 'confirmed' && status !== 'cancelled' && status !== 'waitlist') throw new HttpError(400, 'Unknown status', 'bad_status');
   const { p, r } = await findReg(programId, regId);
-  if (status === 'confirmed' && r.payment && !r.payment.verifiedAt && r.payment.amount > 0) throw new HttpError(409, 'Verify the payment first.', 'unpaid');
+  const promote = status === 'confirmed' && r.status === 'waitlist';
+  const unpaid = !!r.payment && !r.payment.verifiedAt && r.payment.amount > 0;
+  if (status === 'confirmed' && unpaid && !promote) throw new HttpError(409, 'Verify the payment first.', 'unpaid');
+  const hold = promote && unpaid ? (await loadTutoringSettings()).programs.holdHours : 0;
+  const now = Date.now();
   let out: Registration | undefined;
-  await updateRegs(p.id, list => list.map(x => (x.id === r.id ? (out = { ...x, status, ...(status === 'cancelled' ? { cancelledAt: new Date().toISOString() } : {}) }) : x)));
-  if (status === 'confirmed' && r.status !== 'confirmed') await notifyRegistrant(p, out!, origin, 'confirmed').catch(() => undefined);
+  await updateRegs(p.id, list => {
+    if (promote) {
+      const cur = list.find(x => x.id === r.id);
+      if (!cur || regEffective(cur, now).status !== 'waitlist') throw new HttpError(409, 'This registration changed meanwhile. Reload and try again.', 'changed');
+      if (seatsLeft(p, list, now) <= 0) throw new HttpError(409, 'No seat is free. Add seats or cancel a registration first.', 'full');
+    }
+    return list.map(x => {
+      if (x.id !== r.id) return x;
+      if (promote && unpaid) out = { ...x, status: 'pending_payment', payment: { ...x.payment!, expiresAt: holdUntil(p, hold, now) } };
+      else out = { ...x, status, ...(status === 'cancelled' ? { cancelledAt: new Date(now).toISOString() } : {}) };
+      return out;
+    });
+  });
+  // Cancelled before paying: the promo use it took goes back
+  if (status === 'cancelled') await givePromosBack(p.id).catch(e => console.error('promo release failed:', e?.message));
+  if (out!.status === 'pending_payment' && r.status !== 'pending_payment') await notifyRegistrant(p, out!, origin, 'pending').catch(() => undefined);
+  else if (status === 'confirmed' && r.status !== 'confirmed') await notifyRegistrant(p, out!, origin, 'confirmed').catch(() => undefined);
   return out!;
 };
 

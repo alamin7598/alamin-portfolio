@@ -245,8 +245,10 @@ test('website: only public fields, only members marked for the website, nothing 
   assert.equal(list.status, 200);
   assert.deepEqual(JSON.parse(list.body).members.map((m: any) => m.id), [shown.id]);
   assert.ok(!list.body.includes('01800000000'));
-  const md = await call(teamApi, { action: 'md' }, 'HEAD');
-  assert.equal(md.status, 200, 'read-only routes answer HEAD');
+  const head = await call(teamApi, { action: 'md' }, 'HEAD');
+  assert.equal(head.status, 200, 'read-only routes answer HEAD');
+  assert.equal(head.body, '', 'HEAD: headers only');
+  const md = await call(teamApi, { action: 'md' });
   assert.match(md.body, /^# My team/);
   assert.match(md.body, /## Amina Akter/);
   await setSite([], { identity: 'organization' });
