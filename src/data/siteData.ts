@@ -1,6 +1,7 @@
 import { SAMPLE_REVIEWS } from '../../shared/reviews.js';
 export type { Lang } from '../i18n';
 import { SEED_PROJECTS } from '../../shared/projectSeeds.js';
+import type { SkySettings } from '../../shared/sky.js';
 export type Bi<T = string> = { en: T; bn: T; ar?: T };
 
 /** Project category id. The built-in ones are below; the owner can add more from the dashboard. */
@@ -61,6 +62,8 @@ export type SiteSettings = {
   addressAr?: string;
   /** Search and link-preview text set in the dashboard (Site settings & SEO). Empty fields keep the built-in text. */
   seo?: SiteSeo;
+  /** Dashboard clock, prayer times and weather (place, method, display). Missing = Dhaka defaults (shared/sky.ts). Never sent to visitors. */
+  sky?: SkySettings;
 };
 
 /** Search engine and social preview settings. Every field is optional; see shared/seo.ts for how they are read. */

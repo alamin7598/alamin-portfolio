@@ -17,6 +17,7 @@ import type { AppointmentSettings, AppointmentType, Provider } from '../shared/a
 import { applySeeds } from '../shared/projectSeeds.js';
 import { approvePending, listPending, rejectPending } from './_lib/reviews.js';
 import { backupList, backupMeta, backupRead, backupWrite, markBackup } from './_lib/backup.js';
+import { sanitizeSky, skyWeather } from './_lib/sky.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -177,6 +178,8 @@ export default handle(async (req: Req, res: Res) => {
     if (baseRev !== null && baseRev !== curRev) throw stale();
     const seeds = [...new Set([...(cur?.data.seeds || []), ...(Array.isArray(site.seeds) ? site.seeds.filter((x: unknown) => typeof x === 'string') : [])])];
     const settings = site.settings && typeof site.settings === 'object' ? { ...site.settings, modulesOff: cleanModulesOff(site.settings.modulesOff) } : site.settings;
+    // Dashboard sky (clock, prayer times, weather): location settings checked in api/_lib/sky.ts
+    if (settings && typeof settings === 'object' && 'sky' in settings) { const sky = sanitizeSky(settings.sky); if (sky) settings.sky = sky; else delete settings.sky; }
     const clean: SiteDoc = { ...site, settings, seeds, rev: curRev + 1, savedAt: new Date().toISOString(), appointments: sanitizeAppointments(site.appointments) };
     if (JSON.stringify(clean).length > 950_000) throw new HttpError(413, 'Site data is too large (remove big images).', 'too_large');
     try {
@@ -187,6 +190,11 @@ export default handle(async (req: Req, res: Res) => {
       throw e;
     }
     return json(res, 200, { ok: true, site: clean });
+  }
+
+  /* ---- dashboard sky: current weather for the Overview banner (Open-Meteo, cached 15 minutes) ---- */
+  if (action === 'sky_weather' && (req.method === 'GET' || req.method === 'HEAD')) {
+    return json(res, 200, { weather: await skyWeather({ lat: req.query.lat, lng: req.query.lng, tz: req.query.tz, units: req.query.units }) });
   }
 
   /* ---- gallery images: stored as their own docs (kept out of the site JSON), served by /api/gallery ---- */
