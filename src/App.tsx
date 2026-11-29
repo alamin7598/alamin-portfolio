@@ -42,6 +42,7 @@ import { applyReviewDisplay, reviewDisplayOf, siteLangList } from '../shared/pro
 import { AtAGlance, ServiceFinder, FloatingBook, FreeGuide } from './components/HomeExtras';
 import { ActionLink, BookChooser, CallDialog, CallMenu, HeaderTools, WhatsAppGlyph, buttonText, byWho, openBookChooser } from './components/SiteChrome';
 import { HOME_SECTION_RENDERERS } from './components/homeSections';
+import { AssistantSlot, NewsletterFooter } from './admin/outreach/site/slots';
 import { useLookStyle, useSiteTheme, useTextSize } from './components/useSiteLook';
 import { callChannelsOf, hueOf, linkHref, lookColours, lookCss, pickTri, siteLookOf, visibleSections, type MenuLink } from '../shared/siteLook';
 import { featureOn, identityOf, type Identity } from '../shared/features';
@@ -1767,6 +1768,8 @@ export default function App() {
               </div>
             );
           })()}
+          {/* Newsletter signup (Marketing → Newsletter): only while it is on and email is set up */}
+          <NewsletterFooter language={language} />
           <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-200 dark:border-white/10 pt-6 lg:flex-row">
             <div className="flex flex-col items-center gap-2 text-center lg:items-start lg:text-start">
               <div className="text-[12.5px] font-bold uppercase tracking-wider text-slate-500" data-testid="footer-copyright">{pickTri(look.footer.copyright, language).replace(/\{year\}/g, String(new Date().getFullYear())) || `© ${new Date().getFullYear()} ${tl('Al Amin', 'আল আমিন', 'الأمين')} • ${currentLangData.footer.designed}`}</div>
@@ -1800,7 +1803,8 @@ export default function App() {
       {/* Floating Action Buttons */}
       <div className={`fixed ${navOn ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))]' : 'bottom-4'} right-3 sm:right-6 md:bottom-6 z-[100] flex flex-col-reverse gap-2.5 sm:gap-3 items-end pointer-events-none rtl:left-3 rtl:right-auto rtl:items-start sm:rtl:left-6`}>
         <WhatsAppWidget language={language} phoneNumber={site.data.settings.whatsapp} who={who} />
-        <AiChatbotWidget language={language} settings={site.data.settings} />
+        {/* Website assistant (Marketing → Assistant chats): the real chat when it is on, else the simple helper */}
+        <AssistantSlot language={language} whatsapp={site.data.settings.whatsapp} fallback={<AiChatbotWidget language={language} settings={site.data.settings} />} />
         <AnimatePresence>
           {showScroll && (
             <motion.button

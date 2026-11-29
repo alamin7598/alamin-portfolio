@@ -133,7 +133,7 @@ export const BUILTIN: Record<SettingsTab, SectionInfo[]> = {
     { id: 'email', label: 'Email' }, { id: 'meet', group: true, label: 'Google Meet & Zoom' }, { id: 'ai', label: 'AI keys' },
     { id: 'tracking', label: 'Tracking & ads' }, { id: 'social', label: 'Social posting' }, { id: 'callbacks', label: 'Callbacks & webhooks' },
   ],
-  assistant: [{ id: 'whatsapp', group: true, label: 'WhatsApp' }, { id: 'website-assistant', label: 'Website assistant' }],
+  assistant: [{ id: 'whatsapp', group: true, label: 'WhatsApp' }], // 'website-assistant': src/admin/outreach/module.tsx
   notifications: [{ id: 'notify', label: 'Notifications', group: true }],
   audit: [{ id: 'audit', group: true, label: 'Audit log' }],
   security: [{ id: 'password', group: true, label: 'Password & sessions' }, { id: 'backup', group: true, label: 'Backup' }],
