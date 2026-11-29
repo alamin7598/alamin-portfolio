@@ -6,6 +6,7 @@ import { bn as content } from './bn-content';
 import { bn as audit } from './bn-audit';
 import { bn as integrations } from './bn-integrations';
 import { bn as landing } from './bn-landing';
+import { bn as menu } from './bn-menu';
 import { bn as money } from './bn-money';
 import { bn as shell2 } from './bn-shell2';
 import { bn as sky } from './bn-sky';
@@ -14,4 +15,4 @@ import { bn as version } from './bn-version';
 export { AR } from './ar';
 
 /** All Bangla dashboard strings (one file per area so they can be edited side by side). */
-export const BN: Record<string, string> = { ...errors, ...shell, ...pages, ...billing, ...content, ...audit, ...integrations, ...landing, ...money, ...shell2, ...sky, ...version };
+export const BN: Record<string, string> = { ...errors, ...shell, ...pages, ...billing, ...content, ...audit, ...integrations, ...landing, ...menu, ...money, ...shell2, ...sky, ...version };

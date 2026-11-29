@@ -7,7 +7,7 @@ import { BiField, BiLines, Card, Empty, Field, ListEditor, PageHead, Pill, Stat,
 import { ProjectEditor, ReviewEditor, blankProject, blankReview } from './editors';
 import { iconOptions, defaultContent, defaultGlance, mergeContent, withServiceExtras, type Glance, type SiteContent, type TeachingData } from '../data/content';
 import { defaultSiteData, type Project, type ProjectCategory, type SiteSettings, type Testimonial } from '../data/siteData';
-import type { AppointmentSettings, AppointmentType, Booking, PaymentMethod, Provider } from '../../shared/appointments';
+import { bookingCategory, type AppointmentSettings, type AppointmentType, type Booking, type BookingCategory, type PaymentMethod, type Provider } from '../../shared/appointments';
 import { SERVICE_LABEL, type ReviewService } from '../../shared/reviews';
 import { currencyOf, money } from '../../shared/billing';
 import { billingApi, isOverdue, type Summary as BillingSummary } from './billing/shared';
@@ -93,7 +93,8 @@ const OverviewHero = ({ go, docs, upcoming, sky }: { go: (id: string) => void; d
   );
 };
 
-export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
+/** `below` (src/admin/overviewPipeline.tsx: the pipeline cards) shows right under the hero. */
+export const OverviewPage = ({ doc, go, below }: P & { go: (id: string) => void; below?: React.ReactNode }) => {
   const t = useT();
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [bill, setBill] = useState<BillingSummary[] | null>(null);
@@ -134,6 +135,7 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
   return (
     <>
       <OverviewHero go={go} docs={bill} upcoming={upcoming.length} sky={doc.settings.sky} />
+      {below}
       {backupLate && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
           <span>⚠️ {backup.meta ? t('Your last full backup was {n} days ago.', { n: backup.days ?? 0 }) : t('You have not downloaded a full backup yet.')} {t('Download one every week so nothing is ever lost.')}</span>
@@ -187,15 +189,18 @@ export const OverviewPage = ({ doc, go }: P & { go: (id: string) => void }) => {
 };
 
 /* ============ Bookings ============ */
-export const AppointmentsPage = ({ flash }: Flash) => {
+/** `category` (Tutoring → Class bookings, Services → Service bookings) shows only that business's bookings. */
+export const AppointmentsPage = ({ flash, category }: Flash & { category?: BookingCategory }) => {
   const t = useT();
-  const [list, setList] = useState<Booking[] | null>(null);
+  const [all, setList] = useState<Booking[] | null>(null);
+  const [types, setTypes] = useState<AppointmentType[]>([]);
+  const list = useMemo(() => (all && category ? all.filter(b => bookingCategory(b, types) === category) : all), [all, category, types]);
   const [tz, setTz] = useState('Asia/Dhaka');
   const [filter, setFilter] = useState<'payments' | 'upcoming' | 'past' | 'cancelled' | 'all'>('upcoming');
   const [open, setOpen] = useState<string | null>(null);
   const load = useCallback(() => {
     adminApi<{ bookings: Booking[] }>('bookings').then(r => setList(r.bookings)).catch(e => flash('err', e.message));
-    adminApi<{ site: any }>('site').then(r => r.site?.appointments?.timezone && setTz(r.site.appointments.timezone)).catch(() => undefined);
+    adminApi<{ site: any }>('site').then(r => { if (r.site?.appointments?.timezone) setTz(r.site.appointments.timezone); if (Array.isArray(r.site?.appointments?.types)) setTypes(r.site.appointments.types); }).catch(() => undefined);
   }, [flash]);
   useEffect(load, [load]);
   const now = Date.now();
@@ -221,7 +226,7 @@ export const AppointmentsPage = ({ flash }: Flash) => {
 
   return (
     <>
-      <PageHead title={t('Bookings')} sub={t('Times are shown in your timezone ({tz}).', { tz })} />
+      <PageHead title={category === 'tutoring' ? t('Class Bookings') : category === 'service' ? t('Service Bookings') : t('Bookings')} sub={t('Times are shown in your timezone ({tz}).', { tz })} />
       <div className="mb-4 flex flex-wrap gap-2">
         {(['payments', 'upcoming', 'past', 'cancelled', 'all'] as const).map(f => (
           <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize ${filter === f ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-a-soft text-a-muted hover:text-a-ink'}`}>{filterLabel[f]}</button>
