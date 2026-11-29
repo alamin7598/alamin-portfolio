@@ -7,7 +7,7 @@ import { clientIp, handle, json, readBody, origin, HttpError, type Req, type Res
 import { isConfigured, getDoc, getDocForUpdate, putDoc, createDoc, ConflictError } from './_lib/store.js';
 import { randomBytes } from 'node:crypto';
 import {
-  assertNotLocked, clearFails, createFirstPassword, endSession, isAdmin, loadAuth, recordFail, requireAdmin,
+  assertNotLocked, clearFails, createFirstPassword, endSession, isAdmin, loadAuth, recordFail,
   safeEqual, setPassword, signToken, startSession, verifyPassword, verifyToken,
 } from './_lib/auth.js';
 import { SITE, cancelBooking, listBookings, loadBookingById, loadBookingByToken, normalizeSettings, saveBooking, verifyPayment, type SiteDoc } from './_lib/booking.js';
@@ -47,6 +47,8 @@ import { tutoringAction } from './_lib/tutoring/actions.js';
 import { siteCtx } from './_lib/tutoring/common.js';
 import { adminModuleFor } from './_lib/modulesApi.js';
 import { maybeSyncGcal } from './_lib/connect/gcal.js';
+import { authorizeRequest, endStaffSession, loginsOn, meOf, staffAdminAction, staffFromRequest, staffLogin } from './_lib/users/access.js';
+import { usersPreAuth } from './_lib/users/index.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -122,7 +124,11 @@ export default handle(async (req: Req, res: Res) => {
   if (action === 'status') {
     if (!configured) return json(res, 200, { configured: false, setupRequired: false, authed: false, setupKeySet: !!process.env.ADMIN_SETUP_KEY });
     const auth = await loadAuth();
-    return json(res, 200, { configured: true, setupRequired: !auth, authed: await isAdmin(req), setupKeySet: !!process.env.ADMIN_SETUP_KEY });
+    // Users & roles: a staff login is signed in too (only while Staff logins is on); `staffLogins` adds the email field
+    const owner = await isAdmin(req);
+    const staff = owner ? null : await staffFromRequest(req).catch(() => null);
+    const staffLogins = !!auth && await loginsOn().catch(() => false);
+    return json(res, 200, { configured: true, setupRequired: !auth, authed: owner || !!staff, setupKeySet: !!process.env.ADMIN_SETUP_KEY, ...(staffLogins ? { staffLogins } : {}), ...(staff ? { user: meOf(staff) } : {}) });
   }
   if (!configured) throw new HttpError(503, 'Storage is not connected yet.', 'not_configured');
 
@@ -166,6 +172,8 @@ export default handle(async (req: Req, res: Res) => {
 
   if (action === 'login' && req.method === 'POST') {
     const body = await readBody(req);
+    // Users & roles: with Staff logins on, an email signs in that staff member; without one it is the owner, as before
+    if (typeof body?.email === 'string' && body.email.trim() && await loginsOn()) return json(res, 200, await staffLogin(req, res, body.email, body.password));
     const ip = clientIp(req);
     await assertNotLocked(ip);
     const auth = await loadAuth();
@@ -176,10 +184,19 @@ export default handle(async (req: Req, res: Res) => {
     return json(res, 200, { ok: true });
   }
 
-  if (action === 'logout') { endSession(res); return json(res, 200, { ok: true }); }
+  if (action === 'logout') { await endStaffSession(req).catch(() => undefined); endSession(res); return json(res, 200, { ok: true }); }
 
-  /* ---- everything below needs an admin session ---- */
-  await requireAdmin(req);
+  /* ---- Users & roles: the one-time set-password link (before sign-in; api/_lib/users/index.ts) ---- */
+  if (action === 'usr_invite_info' || action === 'usr_invite_accept') return json(res, 200, await usersPreAuth(req, res, action, await readBody(req, 4_000)));
+
+  /* ---- everything below needs a session: the owner (requireAdmin, unchanged) or a staff login ---- */
+  // Central permission check (shared/users.ts): the owner may do everything; a staff member only what their role
+  // allows, and actions that are not mapped are owner-only. Staff get their own account and filtered lists here.
+  const actor = await authorizeRequest(req, 'admin', action);
+  if (actor.kind === 'staff') {
+    const own = await staffAdminAction(req, res, actor, action, () => readBody(req, 200_000));
+    if (own !== undefined) return json(res, 200, own);
+  }
 
   /* ---- money: payments, reports, promo codes, audit log (api/_lib/reports.ts, promo.ts, audit.ts) ---- */
   const read = req.method === 'GET' || req.method === 'HEAD';

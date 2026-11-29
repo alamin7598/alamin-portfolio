@@ -2,7 +2,7 @@ import { runWaReminders } from './_lib/whatsapp.js';
 import { listBookings } from './_lib/booking.js';
 import { clientIp, handle, hostHeader, HttpError, json, origin, readBody, type Req, type Res, makeThrottle } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
-import { requireAdmin } from './_lib/auth.js';
+import { authorizeRequest } from './_lib/users/access.js';
 import {
   acceptQuotation, addPayment, mutateDoc, convertQuotation, emailDocument, emailReceipt, deleteClient, deleteDraft, duplicateDoc, issueDoc, listClients, listIndex, loadConfig, loadDoc,
   publicView, removePayment, saveClient, saveConfig, saveDoc, setQuotationStatus, verifyDocument, voidDoc,
@@ -69,7 +69,8 @@ export default handle(async (req: Req, res: Res) => {
     return json(res, 200, { day: r.day, sent: r.sent.filter(x => x.ok).length, failed: r.sent.filter(x => !x.ok).length, digest: r.digest });
   }
 
-  await requireAdmin(req);
+  // The owner, or a staff login whose role has Quotations, invoices & receipts (shared/users.ts; the catalog settings also Store)
+  await authorizeRequest(req, 'billing', action);
   const body = get ? {} : await readBody(req);
   // Every change is written to the audit log (Settings → Security → Audit log) once it has succeeded.
   const log = (name: string, detail: Parameters<typeof audit>[2]) => audit(req, name, detail);
