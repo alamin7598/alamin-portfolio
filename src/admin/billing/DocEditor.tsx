@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowLeft, ChevronDown, Copy, Eye, Loader2, Plus, Save, Send, Sparkles, Tag, Trash2 } from 'lucide-react';
-import { PLAN_50_30_20, altOfPrint, amountsLocked, catalogCategories, categoryName, computeTotals, currencyOf, defaultTerms, docLang, itemCategory, itemKind, itemPriceIn, primaryLang, printOf, secondLang, type PrintLang, lineFromCatalog, money, packageTotals, stageAmounts, type BillingConfig, type BillingDoc, type CatalogItem, type Line, type Pkg, type Stage } from '../../../shared/billing';
+import { PLAN_50_30_20, altOfPrint, amountsLocked, catalogCategories, categoryName, computeTotals, currencyOf, defaultTerms, docLang, itemCategory, itemKind, itemPriceIn, primaryLang, printOf, secondLang, type PrintLang, lineFromCatalog, money, packageTotals, stageAmounts, type BillingConfig, type BillingDoc, type CatalogCategory, type CatalogItem, type CatalogKind, type Line, type Pkg, type Stage } from '../../../shared/billing';
 import { PromoApply } from '../money/Promos';
+import { kindLabel } from '../money/shared';
 import { DocumentA4 } from '../../billing/DocumentA4';
 import { FitA4 } from '../../billing/PublicDoc';
 import { useT } from '../i18n';
@@ -29,8 +30,10 @@ export const CatalogPicker = ({ cfg, docCurrency, onPick, className = '' }: { cf
   const groups = useMemo(() => {
     const cats = catalogCategories(cfg).filter(c => c.active);
     const live = cfg.catalog.filter(c => c.active);
-    const byKind = (k: 'service' | 'product') => cats.filter(c => c.kind === k).map(c => ({ c, list: live.filter(it => itemCategory(it, cats)?.id === c.id && itemKind(it, c) === k) }));
-    return [...byKind('service'), ...byKind('product')].filter(g => g.list.length);
+    const byKind = (k: CatalogKind) => cats.filter(c => c.kind === k).map(c => ({ c, list: live.filter(it => itemCategory(it, cats)?.id === c.id && itemKind(it, c) === k) }));
+    // Tutoring plans and session types (read only, from other parts of the site) come last
+    const linked = (cfg.linked?.categories || []).map(c => ({ c: c as CatalogCategory, list: (cfg.linked?.items || []).filter(it => it.categoryId === c.id) }));
+    return [...byKind('service'), ...byKind('physical'), ...byKind('digital'), ...linked].filter(g => g.list.length);
   }, [cfg]);
   if (!groups.length) return null;
   const title = (c: CatalogItem) => (t.lang === 'bn' && c.titleAlt) || (t.lang === 'ar' && c.titleAr) || c.title;
@@ -44,10 +47,10 @@ export const CatalogPicker = ({ cfg, docCurrency, onPick, className = '' }: { cf
     <div className={`relative ${className}`}>
       <Sparkles size={14} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-fuchsia-300" />
       <select className={`${input} ps-9 font-semibold text-fuchsia-100`} value="" aria-label={t('Add from catalog')}
-        onChange={e => { const c = cfg.catalog.find(x => x.id === e.target.value); if (c) onPick(c); }}>
+        onChange={e => { const c = cfg.catalog.find(x => x.id === e.target.value) || cfg.linked?.items.find(x => x.id === e.target.value); if (c) onPick(c); }}>
         <option value="">{t('Add from service catalog…')}</option>
         {groups.map(({ c, list }) => (
-          <optgroup key={c.id} label={`${categoryName(c, t.lang)}${c.kind === 'product' ? ` · ${t('Product')}` : ''}`}>
+          <optgroup key={c.id} label={`${categoryName(c, t.lang)}${c.kind !== 'service' ? ` · ${kindLabel(c.kind, t)}` : ''}`}>
             {list.map(it => <option key={it.id} value={it.id}>{title(it)}{price(it)}</option>)}
           </optgroup>
         ))}

@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
 import { Download } from 'lucide-react';
-import { DEFAULT_BILLING, currencyOf, money, type BillingConfig } from '../../../shared/billing';
+import { DEFAULT_BILLING, currencyOf, money, type BillingConfig, type CatalogKind } from '../../../shared/billing';
 import { RANGE_PRESETS, currenciesOf, presetRange, toCsv, type PerCurrency, type RangePreset } from '../../../shared/money';
 import { dateLocale, useT } from '../i18n';
 import { billingApi } from '../billing/shared';
@@ -161,3 +161,6 @@ export const TableToggle = ({ children }: { children: React.ReactNode }) => {
 
 export const th = 'py-2 pe-3 text-start text-xs font-bold uppercase tracking-wider text-a-faint';
 export const td = 'py-2.5 pe-3';
+
+/** "Service", "Physical product", "Digital product" in the dashboard's language. */
+export const kindLabel = (k: CatalogKind | undefined, t: (s: string) => string) => (k === 'physical' ? t('Physical product') : k === 'digital' ? t('Digital product') : t('Service'));

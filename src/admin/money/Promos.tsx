@@ -9,7 +9,7 @@ import { useT } from '../i18n';
 import { useLeaveGuard } from '../leaveGuard';
 import { Card, Empty, Field, PageHead, Pill, Toggle, btnGhost, btnPrimary, input } from '../ui';
 import { MoneyInput, type Flash } from '../billing/shared';
-import { fmtDay, useBillingConfig } from './shared';
+import { fmtDay, kindLabel, useBillingConfig } from './shared';
 
 type ListData = {
   promos: Promo[]; today: string; currencies: string[]; categories: CatalogCategory[];
@@ -91,7 +91,7 @@ const PromoForm = ({ form, set, data, cfgCurrencies, busy, onSave, onCancel }: {
       </div>
       {form.scope === 'categories' && (
         <fieldset><legend className="mb-1.5 text-sm font-semibold text-a-ink-2">{t('Categories')}</legend>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{data.categories.map(c => <label key={c.id} className={box}><input type="checkbox" checked={form.categoryIds.includes(c.id)} onChange={() => toggle('categoryIds', c.id)} />{categoryName(c, lang)}<span className="ms-auto text-xs text-a-faint">{c.kind === 'product' ? t('Product') : t('Service')}</span></label>)}</div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{data.categories.map(c => <label key={c.id} className={box}><input type="checkbox" checked={form.categoryIds.includes(c.id)} onChange={() => toggle('categoryIds', c.id)} />{categoryName(c, lang)}<span className="ms-auto text-xs text-a-faint">{kindLabel(c.kind, t)}</span></label>)}</div>
         </fieldset>
       )}
       {form.scope === 'items' && (

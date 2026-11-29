@@ -7,6 +7,7 @@ import { FitA4 } from '../../billing/PublicDoc';
 import { useT } from '../i18n';
 import { Card, Field, Pill, Toggle, btnGhost, btnPrimary, input } from '../ui';
 import { MoneyInput, STATUS_LABEL, billingApi, curOf, fmtDate, isOverdue, publicLink, today, type Flash } from './shared';
+import { QuotationJobButton } from '../services/links';
 
 export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
   doc: BillingDoc; cfg: BillingConfig; onBack: () => void; onEdit: (d: BillingDoc) => void; onOpen: (d: BillingDoc) => void; flash: Flash;
@@ -147,6 +148,8 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
                   {d.acceptance.note && <div className="mt-1 text-xs italic">“{d.acceptance.note}”</div>}
                 </div>
               )}
+              {/* Services → Active jobs: an accepted quotation becomes a job in one click */}
+              {(d.status === 'accepted' || d.status === 'converted') && <div className="mb-3"><QuotationJobButton quotationId={d.id} flash={flash} /></div>}
               {d.status === 'converted' ? <p className="text-sm text-emerald-300">{t('Turned into an invoice.')}</p> : (
                 <div className="flex flex-wrap gap-2">
                   <button className={btnPrimary} disabled={!!busy} onClick={() => act('convert', async () => { const inv = await call('convert', { id: d.id }); onOpen(inv); }, t('Draft invoice created from the quotation.'))}><FileText size={14} />{t('Accepted → make invoice')}</button>

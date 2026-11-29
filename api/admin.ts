@@ -40,6 +40,8 @@ import { overviewPipeline } from './_lib/pipeline.js';
 import { teamAction } from './_lib/team.js';
 import { cleanTeamSettings } from '../shared/team.js';
 import { sanitizeSiteSettings } from './_lib/siteLook.js';
+import { servicesAction } from './_lib/services.js';
+import { cleanServicesSettings } from '../shared/services.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -224,6 +226,8 @@ export default handle(async (req: Req, res: Res) => {
       if ('identity' in settings) settings.identity = settings.identity === 'organization' ? 'organization' : 'person';
       // Settings → Team: roles, pay kinds, payout day, notify on new task (shared/team.ts)
       if ('team' in settings) settings.team = cleanTeamSettings(settings.team);
+      // Settings → Services: job stages and AMC defaults (shared/services.ts)
+      if ('services' in settings) settings.services = cleanServicesSettings(settings.services);
     }
     // Settings Control Center: profile names, call menu, notifications, maintenance, AI agents, legal pages (shared/controls.ts)
     if (settings && typeof settings === 'object') { cleanControlSettings(settings, cur?.data.settings as Record<string, any> | undefined); if ('legal' in settings) settings.legal = cleanLegal(settings.legal); }
@@ -333,6 +337,9 @@ export default handle(async (req: Req, res: Res) => {
     if (body.action === 'notes') { const nb = await saveBooking({ ...b, adminNotes: String(body.adminNotes || '').slice(0, 2000) }); return json(res, 200, { booking: nb }); }
     throw new HttpError(400, 'Unknown action', 'bad_action');
   }
+
+  /* ---- Services & clients: leads → clients, service bookings → clients, active jobs, AMC plans (api/_lib/services.ts) ---- */
+  if (action.startsWith('svc_')) return json(res, 200, await servicesAction(req, action, String(req.method), req.method === 'POST' ? await readBody(req, 200_000) : {}));
 
   /* ---- Settings → Integrations hub: status, WhatsApp automation, social posting (api/_lib/integrationsHub.ts) ---- */
   if (action.startsWith('hub_')) return json(res, 200, await hubAction(action, String(req.method), req.method === 'POST' ? await readBody(req) : {}, origin(req)));

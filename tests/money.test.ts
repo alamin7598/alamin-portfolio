@@ -32,7 +32,7 @@ test('catalog: old settings without categories get them from the group names, in
   const cats = catalogCategories({ catalog });
   assert.deepEqual(cats.map(c => c.id), ['website', 'tools-ai-subscriptions']);
   assert.equal(cats[0].name.bn, 'ওয়েবসাইট');
-  assert.equal(cats[1].kind, 'product');
+  assert.equal(cats[1].kind, 'digital', 'software subscriptions are digital products');
   assert.equal(itemCategory(catalog[2], cats)?.id, 'website', 'group names match without regard to case');
 });
 

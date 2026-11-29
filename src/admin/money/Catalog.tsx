@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Copy, EyeOff, FolderCog, Loader2, Package, Plus, RotateCcw, Save, Search, Trash2, Wrench } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, ExternalLink, EyeOff, FileDown, FolderCog, Link2, Loader2, Lock, Package, Plus, RotateCcw, Save, Search, Trash2, Wrench } from 'lucide-react';
 import {
   DEFAULT_CATALOG, catalogCategories, categoryName, itemCategory, itemKind, itemPriceIn, money,
   type BillingConfig, type CatalogCategory, type CatalogItem, type CatalogKind,
@@ -8,7 +8,7 @@ import { useT } from '../i18n';
 import { useLeaveGuard } from '../leaveGuard';
 import { Card, Empty, Field, PageHead, Pill, Toggle, btnGhost, btnPrimary, input } from '../ui';
 import { MoneyInput, billingApi, type Flash } from '../billing/shared';
-import { useBillingConfig } from './shared';
+import { kindLabel, useBillingConfig } from './shared';
 
 type Patch = { catalog: CatalogItem[]; categories: CatalogCategory[] };
 const newId = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -20,7 +20,8 @@ export const itemTitle = (it: Pick<CatalogItem, 'title' | 'titleAlt' | 'titleAr'
 /** Every price an item has, one per currency: "৳35,000.00 · $250.00". */
 const priceText = (it: CatalogItem, cfg: BillingConfig) => cfg.currencies.map(c => ({ c, v: itemPriceIn(it, c.code) })).filter(x => x.v !== undefined && (x.v > 0 || x.c.code === it.currency)).map(x => money(x.v!, x.c)).join(' · ');
 
-const KindIcon = ({ kind, size = 14 }: { kind: CatalogKind; size?: number }) => (kind === 'product' ? <Package size={size} /> : <Wrench size={size} />);
+export const KindIcon = ({ kind, size = 14 }: { kind: CatalogKind; size?: number }) => (kind === 'physical' ? <Package size={size} /> : kind === 'digital' ? <FileDown size={size} /> : <Wrench size={size} />);
+const KINDS: CatalogKind[] = ['service', 'physical', 'digital'];
 
 /** The categories: names in three languages, service or product, order, shown or hidden. */
 const CategoriesPanel = ({ cats, items, onChange }: { cats: CatalogCategory[]; items: CatalogItem[]; onChange: (cats: CatalogCategory[], items?: CatalogItem[]) => void }) => {
@@ -47,7 +48,7 @@ const CategoriesPanel = ({ cats, items, onChange }: { cats: CatalogCategory[]; i
                 <input className={input} aria-label={t('Name (English)')} placeholder="English" value={c.name.en} onChange={e => put(i, { name: { ...c.name, en: e.target.value } })} />
                 <input className={input} aria-label={t('Name in Bangla')} placeholder="বাংলা" lang="bn" value={c.name.bn || ''} onChange={e => put(i, { name: { ...c.name, bn: e.target.value } })} />
                 <input className={input} aria-label={t('Name in Arabic')} placeholder="العربية" lang="ar" dir="rtl" value={c.name.ar || ''} onChange={e => put(i, { name: { ...c.name, ar: e.target.value } })} />
-                <select className={input} aria-label={t('Kind')} value={c.kind} onChange={e => put(i, { kind: e.target.value as CatalogKind })}><option value="service">{t('Service')}</option><option value="product">{t('Product')}</option></select>
+                <select className={input} aria-label={t('Kind')} value={c.kind} onChange={e => put(i, { kind: e.target.value as CatalogKind })}>{KINDS.map(k => <option key={k} value={k}>{kindLabel(k, t)}</option>)}</select>
                 <div className="flex items-center gap-1">
                   <button type="button" className="rounded p-2 text-a-muted hover:bg-a-hover disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('Move up')}><ArrowUp size={14} /></button>
                   <button type="button" className="rounded p-2 text-a-muted hover:bg-a-hover disabled:opacity-30" disabled={i === cats.length - 1} onClick={() => move(i, 1)} aria-label={t('Move down')}><ArrowDown size={14} /></button>
@@ -86,13 +87,13 @@ const ItemEditor = ({ it, cats, cfg, put }: { it: CatalogItem; cats: CatalogCate
     <div className="mt-3 space-y-4 border-t border-a-line pt-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label={t('Kind')}>
-          <div className="flex gap-1.5" role="radiogroup" aria-label={t('Kind')}>
-            {(['service', 'product'] as CatalogKind[]).map(k => <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => put({ kind: k })} className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm ${kind === k ? 'border-fuchsia-500 bg-fuchsia-500/15 font-semibold text-a-ink' : 'border-a-line text-a-muted hover:bg-a-hover'}`}><KindIcon kind={k} />{k === 'service' ? t('Service') : t('Product')}</button>)}
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('Kind')}>
+            {KINDS.map(k => <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => put({ kind: k })} className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-2 text-sm ${kind === k ? 'border-fuchsia-500 bg-fuchsia-500/15 font-semibold text-a-ink' : 'border-a-line text-a-muted hover:bg-a-hover'}`}><KindIcon kind={k} />{kindLabel(k, t)}</button>)}
           </div>
         </Field>
         <Field label={t('Category')}>
           <select className={input} value={cat?.id || ''} onChange={e => { const c = cats.find(x => x.id === e.target.value); if (c) put({ categoryId: c.id, category: c.name.en, kind: it.kind || c.kind }); }}>
-            {cats.map(c => <option key={c.id} value={c.id}>{categoryName(c, t.lang)}{c.kind === 'product' ? ` · ${t('Product')}` : ''}</option>)}
+            {cats.map(c => <option key={c.id} value={c.id}>{categoryName(c, t.lang)}{c.kind !== 'service' ? ` · ${kindLabel(c.kind, t)}` : ''}</option>)}
           </select>
         </Field>
         <Field label={t('Unit')} hint={t('Printed after the quantity: month, page, set …')}><input className={input} list="money-units" placeholder="—" value={it.unit || ''} onChange={e => put({ unit: e.target.value || undefined })} /></Field>
@@ -158,7 +159,7 @@ export const CatalogManager = ({ cfg, onChange }: { cfg: BillingConfig; onChange
   };
   const missing = DEFAULT_CATALOG.filter(x => !items.some(y => y.id === x.id));
   const kindOf = (it: CatalogItem) => itemKind(it, itemCategory(it, cats));
-  const count = { all: items.length, service: items.filter(x => kindOf(x) === 'service').length, product: items.filter(x => kindOf(x) === 'product').length };
+  const count = { all: items.length, service: items.filter(x => kindOf(x) === 'service').length, physical: items.filter(x => kindOf(x) === 'physical').length, digital: items.filter(x => kindOf(x) === 'digital').length };
   const needle = q.trim().toLowerCase();
   const shown = items.filter(it => (kind === 'all' || kindOf(it) === kind) && (!catF || itemCategory(it, cats)?.id === catF) && (hidden || it.active)
     && (!needle || `${it.title} ${it.titleAlt || ''} ${it.titleAr || ''} ${it.detail || ''}`.toLowerCase().includes(needle)) || it.id === open);
@@ -169,9 +170,9 @@ export const CatalogManager = ({ cfg, onChange }: { cfg: BillingConfig; onChange
     <div className="space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label={t('Kind')}>
-          {(['all', 'service', 'product'] as const).map(k => (
+          {(['all', ...KINDS] as const).map(k => (
             <button key={k} type="button" role="tab" aria-selected={kind === k} className={chip(kind === k)} onClick={() => { setKind(k); setCatF(''); }}>
-              {k !== 'all' && <KindIcon kind={k} />}{k === 'all' ? t('All') : k === 'service' ? t('Services') : t('Products')}<span className={`rounded-full px-1.5 text-xs ${kind === k ? 'bg-white/15' : 'bg-a-hover'}`}>{count[k]}</span>
+              {k !== 'all' && <KindIcon kind={k} />}{k === 'all' ? t('All') : k === 'service' ? t('Services') : k === 'physical' ? t('Physical products') : t('Digital products')}<span className={`rounded-full px-1.5 text-xs ${kind === k ? 'bg-white/15' : 'bg-a-hover'}`}>{count[k]}</span>
             </button>
           ))}
         </div>
@@ -225,8 +226,46 @@ export const CatalogManager = ({ cfg, onChange }: { cfg: BillingConfig; onChange
   );
 };
 
+/**
+ * Rows made from other parts of the site: tutoring plans and courses, and bookable session types. Read only here
+ * (edited where they come from), offered in the quotation and invoice picker like the catalog's own items.
+ */
+const LinkedRows = ({ cfg, go }: { cfg: BillingConfig; go?: (page: string, tab?: string) => void }) => {
+  const t = useT();
+  const linked = cfg.linked;
+  if (!linked?.categories.length) return null;
+  return (
+    <Card className="mt-6" title={<span className="flex items-center gap-2"><Link2 size={16} />{t('From other parts of your site')}</span>}
+      hint={t('Tutoring plans and session types appear in the quotation and invoice picker too. Change them where they are made.')}>
+      <div className="space-y-5" data-testid="catalog-linked">
+        {linked.categories.map(c => {
+          const list = linked.items.filter(it => it.categoryId === c.id);
+          return (
+            <section key={c.id} aria-label={categoryName(c, t.lang)}>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h4 className="flex items-center gap-2 text-sm font-bold text-a-ink-2"><Lock size={13} className="text-a-faint" />{categoryName(c, t.lang)}<span className="rounded-full bg-a-hover px-1.5 text-xs font-semibold text-a-muted">{list.length}</span></h4>
+                {go && (c.source === 'tutoring'
+                  ? <button type="button" className={btnGhost} onClick={() => go('teaching')}><ExternalLink size={13} />{t('Edit in Plans & courses')}</button>
+                  : <button type="button" className={btnGhost} onClick={() => go('settings', 'bookings')}><ExternalLink size={13} />{t('Edit in Settings')}</button>)}
+              </div>
+              <ul className="divide-y divide-a-line rounded-xl border border-dashed border-a-line">
+                {list.map(it => (
+                  <li key={it.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                    <div className="min-w-0"><div className="truncate font-semibold text-a-ink">{itemTitle(it, t.lang)}</div>{it.detail && <div className="truncate text-xs text-a-muted">{(t.lang === 'bn' && it.detailAlt) || (t.lang === 'ar' && it.detailAr) || it.detail}</div>}</div>
+                    <span className="text-xs text-a-muted" dir="ltr">{it.price ? `${priceText(it, cfg)}${it.unit ? ` / ${it.unit}` : ''}` : c.source === 'sessions' ? t('Free') : t('price per job')}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    </Card>
+  );
+};
+
 /** Dashboard → Money → Catalog: the price list of services and products, saved with its own button. */
-export const CatalogPage = ({ flash }: { flash: Flash }) => {
+export const CatalogPage = ({ flash, go }: { flash: Flash; go?: (page: string, tab?: string) => void }) => {
   const t = useT();
   const [cfg, setCfg] = useBillingConfig();
   const [draft, setDraft] = useState<Patch | null>(null);
@@ -243,7 +282,8 @@ export const CatalogPage = ({ flash }: { flash: Flash }) => {
     catch (e: any) { flash('err', e.message); }
     setBusy(false);
   };
-  const services = view.catalog.filter(x => itemKind(x, itemCategory(x, catalogCategories(view))) === 'service').length;
+  const kinds = view.catalog.map(x => itemKind(x, itemCategory(x, catalogCategories(view))));
+  const services = kinds.filter(k => k === 'service').length;
   return (
     <>
       <PageHead title={t('Catalog')} sub={t('Services and products you sell, in categories, with a price per currency. Quotations and invoices pick from this list.')}
@@ -252,9 +292,10 @@ export const CatalogPage = ({ flash }: { flash: Flash }) => {
           <button className={btnPrimary} onClick={save} disabled={!draft || busy}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}{t('Save')}</button>
         </>} />
       {draft && <p role="status" className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-700">{t('You have unsaved changes. Save to use them in new quotations and invoices.')}</p>}
-      <Card hint={t('{s} services and {p} products in {c} categories. Changing a price never changes documents already made.', { s: services, p: view.catalog.length - services, c: catalogCategories(view).length })}>
+      <Card hint={t('{s} services, {p} physical and {d} digital products in {c} categories. Changing a price never changes documents already made.', { s: services, p: kinds.filter(k => k === 'physical').length, d: kinds.filter(k => k === 'digital').length, c: catalogCategories(view).length })}>
         <CatalogManager cfg={view} onChange={setDraft} />
       </Card>
+      <LinkedRows cfg={cfg} go={go} />
       <p className="mt-3 text-xs text-a-faint">{t('Currencies and exchange rates are in Settings → Invoices & documents.')}</p>
     </>
   );

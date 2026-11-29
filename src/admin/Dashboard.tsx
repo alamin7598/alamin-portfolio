@@ -18,6 +18,7 @@ import { bookingCategory, type Booking } from '../../shared/appointments';
 import { CURRENT_VERSION } from '../../shared/changelog';
 import { SEEN_KEY, WhatsNewPage } from './whatsNew';
 import { PagesManagerPage } from './pagesManager';
+import { ADMIN_GO_EVENT, AmcPage, ClientReviewsPage, JobsPage, ServiceBookingsPage } from './services';
 import { TeamPage } from './team/TeamPage';
 import { AssignmentsPage } from './team/AssignmentsPage';
 import { PayoutsPage } from './team/PayoutsPage';
@@ -119,16 +120,16 @@ export const PAGE_COMPONENTS: Record<Exclude<PageId, 'account' | 'search'>, Page
   fees: soon('fees', ['students', 'payments']),
   'student-reviews': { render: c => <ReviewsPage key="student-reviews" doc={c.doc} update={c.update} flash={c.flash} />, saves: true },
   /* Services & clients */
-  leads: { render: c => <LeadsPage doc={c.doc} update={c.update} flash={c.flash} />, saves: true },
-  'service-bookings': { render: c => <AppointmentsPage key="service" flash={c.flash} category="service" /> },
+  leads: { render: c => <LeadsPage doc={c.doc} update={c.update} flash={c.flash} go={id => c.go(id)} />, saves: true },
+  'service-bookings': { render: c => <ServiceBookingsPage flash={c.flash} go={id => c.go(id)} /> },
   clients: billing('clients'),
   quotations: billing('quotations'),
-  jobs: soon('jobs', ['quotations', 'invoices']),
+  jobs: { render: c => <JobsPage flash={c.flash} go={id => c.go(id)} /> },
   invoices: billing('invoices'),
   receipts: billing('receipts'),
   renewals: billing('renewals'),
-  amc: soon('amc', ['clients', 'invoices']),
-  'client-reviews': { render: c => <ReviewsPage key="client-reviews" doc={c.doc} update={c.update} flash={c.flash} />, saves: true },
+  amc: { render: c => <AmcPage flash={c.flash} go={id => c.go(id)} /> },
+  'client-reviews': { render: c => <ClientReviewsPage doc={c.doc} update={c.update} flash={c.flash} />, saves: true },
   /* Portfolio */
   hero: { render: c => <HeroContactPage doc={c.doc} update={c.update} flash={c.flash} />, saves: true },
   projects: { render: c => <ProjectsPage doc={c.doc} update={c.update} flash={c.flash} />, saves: true },
@@ -138,7 +139,7 @@ export const PAGE_COMPONENTS: Record<Exclude<PageId, 'account' | 'search'>, Page
   automations: { render: c => <AutomationsPage doc={c.doc} update={c.update} flash={c.flash} />, saves: true },
   faq: { render: c => <FaqPage doc={c.doc} update={c.update} flash={c.flash} />, saves: true },
   /* Store (orders: phase 2, hidden until store.orders exists) */
-  catalog: { render: c => <CatalogPage flash={c.flash} /> },
+  catalog: { render: c => <CatalogPage flash={c.flash} go={(id, tab) => c.go(id, tab as SettingsTab | undefined)} /> },
   orders: soon('orders', ['catalog']),
   /* Money */
   payments: { render: c => <PaymentsPage flash={c.flash} /> },
@@ -354,6 +355,17 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
     if (tab) setSettingsTab(tab);
     setPage(next); setMenu(false); setNewMenu(false); setFly(null); window.scrollTo(0, 0);
   };
+  // Buttons inside pages that jump elsewhere (Services: "Create job", AMC rows in Renewals) fire ADMIN_GO_EVENT
+  const goRef = useRef(go); goRef.current = go;
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ page?: string; docId?: string }>).detail || {};
+      if (d.docId) openBilling(`open:${d.docId}`);
+      if (d.page) goRef.current(d.page);
+    };
+    window.addEventListener(ADMIN_GO_EVENT, on);
+    return () => window.removeEventListener(ADMIN_GO_EVENT, on);
+  }, []);
   const openGroupSettings = (g: NavGroupId) => { const grp = NAV_GROUPS.find(x => x.id === g); go('settings', (grp && groupSettingsTab(grp)) || 'profile'); };
   const words = identityWords(settings);
   const current = ALL_ITEMS.find(i => i.id === page);

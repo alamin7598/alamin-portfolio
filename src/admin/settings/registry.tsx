@@ -1,6 +1,7 @@
 import React from 'react';
 import { TeamNotifyCard, TeamPayCard, TeamRolesCard } from '../team/TeamSettings';
 import { WEBSITE_SETTINGS_SECTIONS } from '../website';
+import { AmcDefaultsSection, JobStagesSection, ServiceHoursSection } from '../services';
 import {
   Bell, BellRing, Bot, Briefcase, Building2, CreditCard, FileText, GraduationCap, History, House, Languages, LayoutTemplate,
   Megaphone, PanelsTopLeft, Palette, Plug, Puzzle, Scale, ScrollText, Settings2, ShieldCheck, ShoppingBag, UserRound, UsersRound, Wrench,
@@ -113,10 +114,7 @@ export const BUILTIN: Record<SettingsTab, SectionInfo[]> = {
     { id: 'availability', group: true, label: 'Availability', hint: 'Shared by class and service bookings.' },
     { id: 'types', group: true, label: 'Session types' },
   ],
-  services: [
-    { id: 'availability', group: true, label: 'Availability', hint: 'Shared by class and service bookings.' },
-    { id: 'types', group: true, label: 'Session types' },
-  ],
+  services: [],
   team: [], store: [],
   marketing: [{ id: 'ticker', label: 'Announcement bar' }, { id: 'popup', label: 'Offer pop-up' }, { id: 'reviews', label: 'Reviews display' }],
   documents: [{ id: 'documents', group: true, label: 'Invoices & documents' }],
@@ -172,7 +170,11 @@ export const SETTINGS_SECTIONS: Record<SettingsTab, RegisteredSection[]> = {
   'search-languages': [], legal: [],
   version: [], // VERSION: timeline by day, live stamp, footer badge
   tutoring: [], // TUTORING: programs, enrolment window, class settings
-  services: [], // SERVICES: leads, quotations, jobs, AMC defaults
+  services: [
+    { id: 'hours', label: 'Service hours & session types', group: true, component: ServiceHoursSection },
+    { id: 'jobs', label: 'Job stages', component: JobStagesSection, feature: 'services.jobs' },
+    { id: 'amc', label: 'AMC plans', component: AmcDefaultsSection, feature: 'services.amc' },
+  ],
   team: [
     { id: 'roles', label: 'Team roles', component: TeamRolesCard },
     { id: 'pay', label: 'Team pay', component: TeamPayCard, feature: 'team.pay' },
@@ -186,6 +188,5 @@ export const SETTINGS_SECTIONS: Record<SettingsTab, RegisteredSection[]> = {
 /** What each empty slot is waiting for (English, shown through t()). */
 export const COMING: Partial<Record<SettingsTab, string[]>> = {
   tutoring: ['Programs & seminars defaults', 'Enrolment window and seats', 'Meet / Zoom links and reminders'],
-  services: ['Lead and quotation defaults', 'Active jobs and AMC plans'],
   store: ['Shop pages and cart', 'Delivery charges and areas', 'Secure downloads'],
 };

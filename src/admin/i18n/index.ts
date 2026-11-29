@@ -8,6 +8,7 @@ import { bn as integrations } from './bn-integrations';
 import { bn as landing } from './bn-landing';
 import { bn as menu } from './bn-menu';
 import { bn as money } from './bn-money';
+import { bn as services } from './bn-services';
 import { bn as settings2 } from './bn-settings2';
 import { bn as shell2 } from './bn-shell2';
 import { bn as sky } from './bn-sky';
@@ -18,4 +19,4 @@ import { bn as website } from './bn-website';
 export { AR } from './ar';
 
 /** All Bangla dashboard strings (one file per area so they can be edited side by side). */
-export const BN: Record<string, string> = { ...errors, ...shell, ...pages, ...billing, ...content, ...audit, ...integrations, ...landing, ...menu, ...money, ...settings2, ...shell2, ...sky, ...team, ...version, ...website };
+export const BN: Record<string, string> = { ...errors, ...shell, ...pages, ...billing, ...content, ...audit, ...integrations, ...landing, ...menu, ...money, ...services, ...settings2, ...shell2, ...sky, ...team, ...version, ...website };

@@ -480,6 +480,8 @@ export const teamAction = async (req: Req, action: string, method: string, body:
   const get = method === 'GET' || method === 'HEAD';
   switch (action) {
     case 'team_overview': if (get) return teamOverview(); break;
+    // Pickers elsewhere (Services → Active jobs assignee): id, name and whether the member is active
+    case 'team_list': if (get) return { members: (await listMembers()).map(m => ({ id: m.id, name: m.name, active: m.status === 'active' })) }; break;
     case 'team_member_save': if (!get) return { member: await saveMember(req, body?.member) }; break;
     case 'team_member_delete': if (!get) { await deleteMember(req, body?.id); return { ok: true }; } break;
     case 'team_assignments': if (get) return assignmentsData(); break;
