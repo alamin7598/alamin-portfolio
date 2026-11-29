@@ -8,6 +8,7 @@ import { isTestCopy } from './_lib/integrations.js';
 import { isLiveHost, liveOrigin, maybeRunDaily } from './_lib/reminders.js';
 import { maybeRunWaReminders } from './_lib/whatsapp.js';
 import { listBookings } from './_lib/booking.js';
+import { publicTeam } from './_lib/team.js';
 
 /**
  * Browsers always re-check (so a reload after saving never shows an old copy); only Vercel's CDN keeps
@@ -29,6 +30,10 @@ export default handle(async (req: Req, res: Res) => {
   if (isTestCopy() && site.settings) site.settings = { ...site.settings, gaId: '', tracking: undefined };
   // The dashboard clock's location (Settings → Profile & business → Dashboard clock) is for the owner only
   if (site.settings && 'sky' in site.settings) { const { sky: _sky, ...rest } = site.settings; site.settings = rest; }
+  // Team settings (roles, pay kinds, payout day) are for the owner only; "My team" gets only public member fields,
+  // and only while Modules → Team → "My team on the website" is on (api/_lib/team.ts publicTeam)
+  const team = await publicTeam(site.settings || {}).catch(() => []);
+  if (site.settings && 'team' in site.settings) { const { team: _team, ...rest } = site.settings; site.settings = rest; }
   const a = normalizeSettings(site.appointments);
   // Guests see only the payment methods that are set up and meant for bookings (Settings → Payments).
   // Bookings switched off in Settings: the site shows no booking form.
@@ -37,5 +42,5 @@ export default handle(async (req: Req, res: Res) => {
   // Shown only once it has a file; the file itself is only handed out after the visitor fills in the form (api/leads.ts)
   if (site.content?.leadMagnet && !moduleOn(site.settings, 'leads')) site.content = { ...site.content, leadMagnet: { ...site.content.leadMagnet, enabled: false } };
   if (site.content?.leadMagnet) site.content = { ...site.content, leadMagnet: { ...site.content.leadMagnet, enabled: site.content.leadMagnet.enabled === true && !!String(site.content.leadMagnet.fileUrl || '').trim(), fileUrl: '' } };
-  return json(res, 200, { configured: true, site }, CACHE);
+  return json(res, 200, { configured: true, site: team.length ? { ...site, team } : site }, CACHE);
 });

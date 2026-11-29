@@ -1,3 +1,4 @@
+import type { TeamSettings } from '../../shared/team';
 import { SAMPLE_REVIEWS } from '../../shared/reviews.js';
 import type { Promo, ReviewDisplay, SiteLangs, Tracking, WhatsNewDisplay } from '../../shared/promotions.js';
 export type { Lang } from '../i18n';
@@ -80,6 +81,8 @@ export type SiteSettings = {
   siteLangs?: SiteLangs;
   /** Settings → Website → What's new. */
   whatsNew?: WhatsNewDisplay;
+  /** Settings → Team: roles, pay kinds, default payout day, WhatsApp on a new task (shared/team.ts). Never sent to visitors. */
+  team?: TeamSettings;
 };
 
 /** Search engine and social preview settings. Every field is optional; see shared/seo.ts for how they are read. */

@@ -29,6 +29,7 @@ const PublicDoc = lazy(() => import('./billing/PublicDoc').then(m => ({ default:
 const VerifyPage = lazy(() => import('./billing/PublicDoc').then(m => ({ default: m.VerifyPage })));
 const ReviewFormPage = lazy(() => import('./components/ReviewForm').then(m => ({ default: m.ReviewFormPage })));
 import { ContactSection } from './components/ContactSection';
+import { TeamPage, TeamSection, teamTitle } from './components/TeamSection';
 import { Background3D } from './components/Background3D';
 import { ToolkitRings, TechOrbit, Icon3D } from './components/Showcase';
 import { GreetingPill, ArabicSalam, WelcomePill, HeroStats, HeroCardFx } from './components/HeroExtras';
@@ -1376,6 +1377,8 @@ export default function App() {
     return <Suspense fallback={null}><ReviewFormPage lang={language} exit={toReviews} tools={prefTools} /></Suspense>;
   }
   if (route.startsWith('#booking/')) return <BookingPage token={route.slice(9)} lang={language} exit={leave} settings={site.data.settings} />;
+  // Team → "My team on the website": /team (server-rendered by api/team.ts; the members come with /api/site only while it is on)
+  if (window.location.pathname.replace(/\/+$/, '') === '/team') return <TeamPage members={siteCtx.team} lang={language} settings={site.data.settings} exit={() => { window.location.href = '/'; }} />;
 
   return (
     <SiteContext.Provider value={siteCtx}>
@@ -1674,6 +1677,7 @@ export default function App() {
       {page === 'media' && mod('media') && <Suspense fallback={<div className="min-h-[60vh]" />}><MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} /></Suspense>}
 
       {/* ===== Social proof & answers ===== */}
+      {page === 'home' && <TeamSection members={siteCtx.team} lang={language} heading={<SectionHeading subtitle={tl('Who I work with', 'যাঁদের সাথে কাজ করি', 'من أعمل معهم')} title={teamTitle(site.data.settings)} />} />}
       {(page === 'home' || page === 'teaching' || page === 'projects') && reviewDisplay.pages.includes(page) && mod('reviews') && <ReviewsCarousel lang={language} items={applyReviewDisplay(site.data.testimonials, reviewDisplay)} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />}
       {/* ===== Blog ===== */}
       {page === 'home' && mod('blog') && <BlogSection lang={language} heading={<SectionHeading subtitle={tl('Blog', 'ব্লগ')} title={tl('Articles & Insights', 'লেখা ও ভাবনা')} />} />}

@@ -3,8 +3,9 @@ import { defaultSiteData, type ProjectCategory, type SiteData } from './siteData
 import { mergeContent } from './content';
 import { defaultAppointmentSettings, type AppointmentSettings } from '../../shared/appointments';
 import type { SiteCtx } from './siteContext';
+import type { PublicMember } from '../../shared/team';
 
-type Remote = { configured: boolean; site: (Partial<SiteData> & { categories?: ProjectCategory[]; content?: unknown; appointments?: Partial<AppointmentSettings> }) | null };
+type Remote = { configured: boolean; site: (Partial<SiteData> & { categories?: ProjectCategory[]; content?: unknown; appointments?: Partial<AppointmentSettings>; team?: PublicMember[] }) | null };
 
 export const fetchSite = async (): Promise<Remote> => {
   // The owner's browser remembers the last revision it saved, so it asks for that exact version (fresh, not a cached copy).
@@ -41,6 +42,7 @@ export const useSiteData = () => {
     content: mergeContent(remote?.site?.content as never),
     appointments: { ...defaultAppointmentSettings, ...(remote?.site?.appointments || {}) } as AppointmentSettings,
     configured: !!remote?.configured,
+    team: Array.isArray(remote?.site?.team) ? remote!.site!.team : [],
   }), [remote]);
 
   return { data, ctx };

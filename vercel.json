@@ -30,6 +30,15 @@
       "destination": "/api/blog?action=landing_md&slug=:slug&neg=1"
     },
     {
+      "source": "/team",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/team?action=md&neg=1"
+    },
+    {
+      "source": "/team.md",
+      "destination": "/api/team?action=md"
+    },
+    {
       "source": "/index.md",
       "destination": "/api/blog?action=md&p=home"
     },
@@ -56,6 +65,10 @@
     {
       "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms)",
       "destination": "/api/blog?action=site&p=:p"
+    },
+    {
+      "source": "/team",
+      "destination": "/api/team?action=page"
     },
     {
       "source": "/blog",
@@ -133,6 +146,13 @@
       ]
     },
     {
+      "source": "/team",
+      "headers": [
+        { "key": "Link", "value": "</team.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
       "source": "/blog",
       "headers": [
         { "key": "Link", "value": "</blog.md>; rel=\"alternate\"; type=\"text/markdown\", </rss.xml>; rel=\"alternate\"; type=\"application/rss+xml\"" },
@@ -164,6 +184,11 @@
     {
       "source": "/blog/",
       "destination": "/blog",
+      "permanent": true
+    },
+    {
+      "source": "/team/",
+      "destination": "/team",
       "permanent": true
     },
     {

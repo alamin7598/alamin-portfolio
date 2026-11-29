@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, CalendarCheck, CheckCheck, CircleDollarSign, FileCheck2, Gift, Loader2, MessageSquareQuote, TriangleAlert, Wallet, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarCheck, ClipboardList, CheckCheck, CircleDollarSign, FileCheck2, Gift, Loader2, MessageSquareQuote, TriangleAlert, Wallet, type LucideIcon } from 'lucide-react';
 import { adminApi } from '../api';
 import { useT, type T } from '../i18n';
 import { currencyOf, money } from '../../../shared/billing';
 import { HoverMenu } from './HoverMenu';
 
 /** One event from the server (api/_lib/notifications.ts). */
-export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted';
+export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue';
 export type Note = { key: string; kind: NoteKind; name: string; ref: string; page: string; docId?: string; amount?: number; currency?: string; at: string; unread: boolean };
 type Feed = { items: Note[]; unread: number };
 
@@ -18,6 +18,7 @@ const ICON: Record<NoteKind, [LucideIcon, string]> = {
   overdue: [TriangleAlert, 'bg-rose-500/12 text-rose-600'],
   payment: [CircleDollarSign, 'bg-emerald-500/12 text-emerald-600'],
   quote_accepted: [FileCheck2, 'bg-emerald-500/12 text-emerald-600'],
+  assignment_overdue: [ClipboardList, 'bg-rose-500/12 text-rose-600'],
 };
 
 const amountOf = (n: Note) => (n.amount !== undefined && n.currency ? money(n.amount, currencyOf(n.currency)) : '');
@@ -31,6 +32,7 @@ export const noteText = (n: Note, t: T) => {
     case 'overdue': return t('Invoice {ref} for {name} is overdue ({amount})', v);
     case 'payment': return t('Payment {ref} received from {name} ({amount})', v);
     case 'quote_accepted': return t('Quotation {ref} was accepted by {name}', v);
+    case 'assignment_overdue': return t('Task "{ref}" for {name} is past its due date', v);
   }
 };
 

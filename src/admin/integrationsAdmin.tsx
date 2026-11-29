@@ -120,6 +120,7 @@ const EVENT_LABEL: Record<WaEvent, { name: string; when: string }> = {
   owner_new_lead: { name: 'New lead alert to you', when: 'When someone asks for the free guide.' },
   owner_payment: { name: 'Payment alert to you', when: 'When a client submits a booking payment to check.' },
   invoice_sent: { name: 'Invoice notice to the client', when: 'When you email an invoice to a client who has a phone number.' },
+  team_assignment: { name: 'New task to a team member', when: 'When you give a team member a task and "Notify on new assignment" is on (Settings → Team).' },
 };
 type WaLog = { id: string; at: string; event: string; to: string; template: string; status: string; error?: string };
 type WaInbox = { id: string; at: string; from: string; name: string; type: string; text: string };
@@ -208,7 +209,7 @@ export const WhatsAppSection = ({ status, doc, flash, onSaved }: { status: HubSt
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <Toggle checked={r.on} onChange={on => setRule(e, { on })}><span className="font-semibold text-a-ink">{t(EVENT_LABEL[e].name)}</span></Toggle>
-                    <p className="mt-1 ps-14 text-xs text-a-muted">{t(EVENT_LABEL[e].when)} · {info.to === 'owner' ? t('To you') : t('To the client')}</p>
+                    <p className="mt-1 ps-14 text-xs text-a-muted">{t(EVENT_LABEL[e].when)} · {info.to === 'owner' ? t('To you') : info.to === 'member' ? t('To the team member') : t('To the client')}</p>
                   </div>
                   <button type="button" className="text-xs font-semibold text-fuchsia-600 hover:underline" aria-expanded={open === e} onClick={() => setOpen(open === e ? null : e)}>{open === e ? t('Hide preview') : t('Preview')}</button>
                 </div>

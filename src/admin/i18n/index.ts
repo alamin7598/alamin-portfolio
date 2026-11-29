@@ -9,8 +9,9 @@ import { bn as landing } from './bn-landing';
 import { bn as money } from './bn-money';
 import { bn as shell2 } from './bn-shell2';
 import { bn as sky } from './bn-sky';
+import { bn as team } from './bn-team';
 
 export { AR } from './ar';
 
 /** All Bangla dashboard strings (one file per area so they can be edited side by side). */
-export const BN: Record<string, string> = { ...errors, ...shell, ...pages, ...billing, ...content, ...audit, ...integrations, ...landing, ...money, ...shell2, ...sky };
+export const BN: Record<string, string> = { ...errors, ...shell, ...pages, ...billing, ...content, ...audit, ...integrations, ...landing, ...money, ...shell2, ...sky, ...team };
