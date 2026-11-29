@@ -10,7 +10,6 @@ import { PaymentsPage } from './money/Payments';
 import { ReportsPage } from './money/Reports';
 import { CatalogPage } from './money/Catalog';
 import { PromosPage } from './money/Promos';
-import { StudentsPage } from './studentsAdmin';
 import { LeadsPage } from './leadsAdmin';
 import { BillingPage, openBilling, type BillingTab } from './billing/BillingPage';
 import { pageOn as featurePageOn } from '../../shared/features';
@@ -19,6 +18,7 @@ import { CURRENT_VERSION } from '../../shared/changelog';
 import { SEEN_KEY, WhatsNewPage } from './whatsNew';
 import { PagesManagerPage } from './pagesManager';
 import { ADMIN_GO_EVENT, AmcPage, ClientReviewsPage, JobsPage, ServiceBookingsPage } from './services';
+import { AttendancePage, ClassBookingsPage, ClassSchedulePage, EnquiriesPage, FeesPage, ProgramsPage, StudentReviewsPage, StudentsPage as TutoringStudentsPage } from './tutoring';
 import { TeamPage } from './team/TeamPage';
 import { AssignmentsPage } from './team/AssignmentsPage';
 import { PayoutsPage } from './team/PayoutsPage';
@@ -110,15 +110,15 @@ export const PAGE_COMPONENTS: Record<Exclude<PageId, 'account' | 'search'>, Page
   overview: { render: c => <OverviewPage doc={c.doc} update={c.update} flash={c.flash} go={id => c.go(id)} below={<PipelineCards settings={c.doc.settings} go={id => c.go(id)} openSettings={g => c.openGroupSettings(g)} />} /> },
   calendar: { render: c => <CalendarPage tz={c.doc.appointments.timezone} settings={c.doc.settings} onOpen={(page, docId) => c.openTarget({ page, docId })} /> },
   /* Tutoring */
-  enquiries: { render: c => <StudentsPage key="enquiries" flash={c.flash} plans={[...c.doc.content.teaching.plans.map(x => x.name), ...c.doc.content.teaching.courses.map(x => x.name)]} /> },
-  programs: soon('programs', ['teaching', 'class-bookings']),
-  'class-bookings': { render: c => <AppointmentsPage key="tutoring" flash={c.flash} category="tutoring" /> },
-  'class-schedule': soon('class-schedule', ['calendar', 'class-bookings']),
-  students: { render: c => <StudentsPage key="students" flash={c.flash} plans={[...c.doc.content.teaching.plans.map(x => x.name), ...c.doc.content.teaching.courses.map(x => x.name)]} /> },
-  attendance: soon('attendance', ['students', 'class-bookings']),
+  enquiries: { render: c => <EnquiriesPage doc={c.doc} update={c.update} flash={c.flash} go={c.go} /> },
+  programs: { render: c => <ProgramsPage doc={c.doc} update={c.update} flash={c.flash} go={c.go} /> },
+  'class-bookings': { render: c => <ClassBookingsPage flash={c.flash} /> },
+  'class-schedule': { render: c => <ClassSchedulePage flash={c.flash} go={c.go} /> },
+  students: { render: c => <TutoringStudentsPage doc={c.doc} flash={c.flash} go={c.go} plans={[...c.doc.content.teaching.plans.map(x => x.name), ...c.doc.content.teaching.courses.map(x => x.name)]} /> },
+  attendance: { render: c => <AttendancePage flash={c.flash} go={c.go} /> },
   teaching: { render: c => <TeachingPage doc={c.doc} update={c.update} flash={c.flash} />, saves: true },
-  fees: soon('fees', ['students', 'payments']),
-  'student-reviews': { render: c => <ReviewsPage key="student-reviews" doc={c.doc} update={c.update} flash={c.flash} />, saves: true },
+  fees: { render: c => <FeesPage doc={c.doc} update={c.update} flash={c.flash} go={c.go} /> },
+  'student-reviews': { render: c => <StudentReviewsPage doc={c.doc} update={c.update} flash={c.flash} />, saves: true },
   /* Services & clients */
   leads: { render: c => <LeadsPage doc={c.doc} update={c.update} flash={c.flash} go={id => c.go(id)} />, saves: true },
   'service-bookings': { render: c => <ServiceBookingsPage flash={c.flash} go={id => c.go(id)} /> },

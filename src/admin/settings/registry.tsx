@@ -2,6 +2,7 @@ import React from 'react';
 import { TeamNotifyCard, TeamPayCard, TeamRolesCard } from '../team/TeamSettings';
 import { WEBSITE_SETTINGS_SECTIONS } from '../website';
 import { AmcDefaultsSection, JobStagesSection, ServiceHoursSection } from '../services';
+import { AttendanceSection, CertificatesSection, ClassTimesSection, EnrolmentSection, FeeRulesSection, ProgramDefaultsSection, TeacherProfileSection } from '../tutoring';
 import {
   Bell, BellRing, Bot, Briefcase, Building2, CreditCard, FileText, GraduationCap, History, House, Languages, LayoutTemplate,
   Megaphone, PanelsTopLeft, Palette, Plug, Puzzle, Scale, ScrollText, Settings2, ShieldCheck, ShoppingBag, UserRound, UsersRound, Wrench,
@@ -110,10 +111,7 @@ export const BUILTIN: Record<SettingsTab, SectionInfo[]> = {
   ],
   legal: [{ id: 'legal', label: 'Legal pages', group: true }],
   version: [{ id: 'whatsnew', label: "What's new" }],
-  tutoring: [
-    { id: 'availability', group: true, label: 'Availability', hint: 'Shared by class and service bookings.' },
-    { id: 'types', group: true, label: 'Session types' },
-  ],
+  tutoring: [],
   services: [],
   team: [], store: [],
   marketing: [{ id: 'ticker', label: 'Announcement bar' }, { id: 'popup', label: 'Offer pop-up' }, { id: 'reviews', label: 'Reviews display' }],
@@ -169,7 +167,15 @@ export const SETTINGS_SECTIONS: Record<SettingsTab, RegisteredSection[]> = {
   'home-portfolio': fromWebsite('home-portfolio'), // HOME & PORTFOLIO: home sections and order, hero buttons
   'search-languages': [], legal: [],
   version: [], // VERSION: timeline by day, live stamp, footer badge
-  tutoring: [], // TUTORING: programs, enrolment window, class settings
+  tutoring: [
+    { id: 'enrolment', label: 'Enrolment', component: EnrolmentSection },
+    { id: 'teacher', label: 'Teacher profile', component: TeacherProfileSection },
+    { id: 'class-times', label: 'Class times & class types', group: true, component: ClassTimesSection },
+    { id: 'fees', label: 'Fee rules', component: FeeRulesSection, feature: 'tutoring.fees' },
+    { id: 'attendance', label: 'Attendance', component: AttendanceSection, feature: 'tutoring.attendance' },
+    { id: 'programs', label: 'Programs', component: ProgramDefaultsSection, feature: 'tutoring.programs' },
+    { id: 'certificates', label: 'Certificates', component: CertificatesSection, feature: 'tutoring.certificates' },
+  ],
   services: [
     { id: 'hours', label: 'Service hours & session types', group: true, component: ServiceHoursSection },
     { id: 'jobs', label: 'Job stages', component: JobStagesSection, feature: 'services.jobs' },
@@ -187,6 +193,5 @@ export const SETTINGS_SECTIONS: Record<SettingsTab, RegisteredSection[]> = {
 
 /** What each empty slot is waiting for (English, shown through t()). */
 export const COMING: Partial<Record<SettingsTab, string[]>> = {
-  tutoring: ['Programs & seminars defaults', 'Enrolment window and seats', 'Meet / Zoom links and reminders'],
   store: ['Shop pages and cart', 'Delivery charges and areas', 'Secure downloads'],
 };

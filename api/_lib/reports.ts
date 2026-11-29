@@ -4,7 +4,7 @@ import { effective, loadSettings } from './booking.js';
 import { ownerToday } from './promo.js';
 import { teamCostsFor } from './team.js';
 import { catalogCategories, computeTotals, itemCategory, lineIncluded, primaryLang, printOf, type BillingConfig, type BillingDoc } from '../../shared/billing.js';
-import type { Bi, Booking } from '../../shared/appointments.js';
+import { bookingCategory, type Bi, type Booking } from '../../shared/appointments.js';
 import {
   addTo, daysBetween, inRange, methodTotals, monthRange, receivablesAging, revenueByMonth, sumBy,
   type OpenInvoice, type PaymentRow, type PerCurrency,
@@ -106,6 +106,21 @@ export const paymentsData = async (opts: { today?: string } = {}) => {
   };
 };
 
+/* ------------------------------------------------------------------ tutoring income on its own */
+
+/**
+ * Tutoring money (monthly fees and paid programs, api/_lib/tutoring/money.ts) is invoiced with lines in the category
+ * "Tutoring"; booked classes are tutoring by their session type's category. Everything else counts as services.
+ */
+export const TUTORING_CATEGORY = 'Tutoring';
+export const isTutoringInvoice = (d: Pick<BillingDoc, 'lines'>) => d.lines.some(l => l.category === TUTORING_CATEGORY);
+export const businessSplit = (rows: PaymentRow[], invoices: BillingDoc[], bookings: Booking[], types: Parameters<typeof bookingCategory>[1]) => {
+  const tutDocs = new Set(invoices.filter(isTutoringInvoice).map(d => d.id));
+  const byId = new Map(bookings.map(b => [b.id, b]));
+  const isTut = (r: PaymentRow) => (r.source === 'invoice' ? tutDocs.has(r.docId || '') : (() => { const b = byId.get(r.id); return !!b && bookingCategory(b, types) === 'tutoring'; })());
+  return { tutoring: sumBy(rows.filter(isTut), r => r.currency, r => r.amount), services: sumBy(rows.filter(r => !isTut(r)), r => r.currency, r => r.amount) };
+};
+
 /* ------------------------------------------------------------------ Reports page */
 
 export type ReportQuery = { from?: string; to?: string; today?: string };
@@ -188,6 +203,8 @@ export const reportsData = async (q: ReportQuery = {}) => {
     received,
     // Team payouts are costs: per month, in total, and income − team costs per currency (api/_lib/team.ts)
     teamCosts: await teamCostsFor(from, to, received),
+    // Received in the period, split by business: Tutoring (fees, programs, class bookings) and Services
+    byBusiness: businessSplit(inPeriod, invoices, bookings, settings.types),
     invoiced,
     promoOff,
     revenueByMonth: revenueByMonth(rows, from, to),

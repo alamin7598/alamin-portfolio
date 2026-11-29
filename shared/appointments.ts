@@ -192,8 +192,13 @@ export type PublicBooking = Pick<Booking, 'id' | 'status' | 'typeId' | 'typeTitl
 /** Monthly plans used to be bookable appointment types; they now start with the free trial class instead. */
 export const LEGACY_PLAN_TYPE_IDS = ['plan-silver', 'plan-gold', 'plan-diamond'];
 
-/* ---------- students (admissions) ---------- */
-export type StudentStatus = 'new' | 'trial_done' | 'enrolled' | 'dropped';
+/* ---------- students ---------- */
+/**
+ * active / paused / left (Tutoring → Students). Older records may still hold the admissions-pipeline values:
+ * 'enrolled' (= active), 'dropped' (= left), 'new' and 'trial_done' (not enrolled yet: they belong in Enquiries).
+ * See studentState() in shared/tutoring.ts.
+ */
+export type StudentStatus = 'active' | 'paused' | 'left' | 'new' | 'trial_done' | 'enrolled' | 'dropped';
 export type Student = {
   id: string;
   name: string;
@@ -201,11 +206,28 @@ export type Student = {
   phone: string;
   plan: string;
   status: StudentStatus;
-  source: 'trial' | 'manual';
+  source: 'trial' | 'manual' | 'enquiry' | 'program';
   bookingId: string;
   trialAt: string;
   startedAt: string;
   notes: string;
   createdAt: string;
   updatedAt: string;
+  /** Parent / guardian (receipts and reports go to them). */
+  guardian?: string;
+  /** Monthly fee in minor units of `currency` (0 / missing = no monthly fee). */
+  fee?: number;
+  currency?: string;
+  /** Day of the month the fee is due (else the Tutoring setting). */
+  feeDay?: number;
+  /** First month a fee is due ('YYYY-MM'). */
+  feesFrom?: string;
+  /** When the status last changed ('YYYY-MM-DD'): no fees are due from that month while paused or after leaving. */
+  statusSince?: string;
+  /** Regular weekly classes (owner's timezone) and their meeting link. */
+  schedule?: { slots: { day: number; time: string }[]; duration: number; link: string };
+  /** The enquiry this student came from. */
+  enquiryId?: string;
+  /** The billing client their receipts are made out to. */
+  billingClientId?: string;
 };

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { HttpError } from './http.js';
 import { createDoc, deleteDoc, getDoc, listDocs, putDoc } from './store.js';
 import {
-  REVIEW_LIMITS, REVIEW_ROLES, REVIEW_SERVICES, ROLE_LABEL, type PendingReview, type ReviewRole, type ReviewService,
+  REVIEW_LIMITS, REVIEW_ROLES, REVIEW_SERVICES, ROLE_LABEL, reviewAudience, type PendingReview, type ReviewRole, type ReviewService,
 } from '../../shared/reviews.js';
 
 const DIR = 'reviews/pending/';
@@ -87,6 +87,7 @@ export const approvePending = async (id: string) => {
     role: known ? { ...known } : same(r.roleText),
     quote: same(r.text),
     ...(r.service ? { service: r.service } : {}),
+    audience: reviewAudience(r),
     ...(photo ? { photo } : {}),
     createdAt: r.createdAt,
   };

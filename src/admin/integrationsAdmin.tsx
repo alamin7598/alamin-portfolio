@@ -121,6 +121,10 @@ const EVENT_LABEL: Record<WaEvent, { name: string; when: string }> = {
   owner_payment: { name: 'Payment alert to you', when: 'When a client submits a booking payment to check.' },
   invoice_sent: { name: 'Invoice notice to the client', when: 'When you email an invoice to a client who has a phone number.' },
   team_assignment: { name: 'New task to a team member', when: 'When you give a team member a task and "Notify on new assignment" is on (Settings → Team).' },
+  owner_new_enquiry: { name: 'New enquiry alert to you', when: 'When someone books a trial class or registers for a program.' },
+  program_registered: { name: 'Program registration confirmation', when: 'When a registration is confirmed (right away, or after you verify a payment).' },
+  program_reminder: { name: 'Program session reminder', when: 'The day before a program starts and before each session (Tutoring settings).' },
+  fee_reminder: { name: 'Monthly fee reminder', when: 'Before the fee day, on it, and when a fee is overdue (Tutoring settings).' },
 };
 type WaLog = { id: string; at: string; event: string; to: string; template: string; status: string; error?: string };
 type WaInbox = { id: string; at: string; from: string; name: string; type: string; text: string };

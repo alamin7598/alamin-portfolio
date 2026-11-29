@@ -42,6 +42,8 @@ import { cleanTeamSettings } from '../shared/team.js';
 import { sanitizeSiteSettings } from './_lib/siteLook.js';
 import { servicesAction } from './_lib/services.js';
 import { cleanServicesSettings } from '../shared/services.js';
+import { tutoringAction } from './_lib/tutoring/actions.js';
+import { siteCtx } from './_lib/tutoring/common.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -273,7 +275,7 @@ export default handle(async (req: Req, res: Res) => {
   if (action === 'lead_delete' && req.method === 'POST') { await deleteLead(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
 
   if (action === 'students' && req.method === 'GET') return json(res, 200, { students: await listStudents() });
-  if (action === 'student_save' && req.method === 'POST') return json(res, 200, { student: await saveStudent((await readBody(req))?.student) });
+  if (action === 'student_save' && req.method === 'POST') return json(res, 200, { student: await saveStudent((await readBody(req))?.student, (await siteCtx()).today) });
   if (action === 'student_delete' && req.method === 'POST') { await deleteStudent(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
 
   /* ---- blog ---- */
@@ -340,6 +342,8 @@ export default handle(async (req: Req, res: Res) => {
 
   /* ---- Services & clients: leads → clients, service bookings → clients, active jobs, AMC plans (api/_lib/services.ts) ---- */
   if (action.startsWith('svc_')) return json(res, 200, await servicesAction(req, action, String(req.method), req.method === 'POST' ? await readBody(req, 200_000) : {}));
+  /* ---- Tutoring: enquiries, programs, attendance, schedule, fees, certificates (api/_lib/tutoring/actions.ts) ---- */
+  if (action.startsWith('tut_')) return json(res, 200, await tutoringAction(action, req));
 
   /* ---- Settings → Integrations hub: status, WhatsApp automation, social posting (api/_lib/integrationsHub.ts) ---- */
   if (action.startsWith('hub_')) return json(res, 200, await hubAction(action, String(req.method), req.method === 'POST' ? await readBody(req) : {}, origin(req)));

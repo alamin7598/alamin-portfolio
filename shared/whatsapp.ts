@@ -4,7 +4,9 @@
  * (api/_lib/whatsapp.ts) and the dashboard (Settings → Integrations → WhatsApp), so the preview there always
  * matches what is sent. Messages the business starts must use a template Meta has approved (CLAUDE.md §4).
  */
-export const WA_EVENTS = ['booking_confirmed', 'booking_reminder', 'owner_new_booking', 'owner_new_lead', 'owner_payment', 'invoice_sent', 'team_assignment'] as const;
+export const WA_EVENTS = ['booking_confirmed', 'booking_reminder', 'owner_new_booking', 'owner_new_lead', 'owner_payment', 'invoice_sent', 'team_assignment',
+  // Tutoring (api/_lib/tutoring/*)
+  'owner_new_enquiry', 'program_registered', 'program_reminder', 'fee_reminder'] as const;
 export type WaEvent = typeof WA_EVENTS[number];
 export const isWaEvent = (v: unknown): v is WaEvent => (WA_EVENTS as readonly unknown[]).includes(v);
 
@@ -27,6 +29,10 @@ export const WA_EVENT_INFO: Record<WaEvent, { to: 'client' | 'owner' | 'member';
   invoice_sent: { to: 'client', params: ['Client name', 'Invoice number', 'Total', 'Invoice link'], template: 'invoice_sent' },
   // Team → Assignments: a new task for a team member (Settings → Team → Notify on new assignment)
   team_assignment: { to: 'member', params: ['Member name', 'Task', 'Due date', 'Details'], template: 'team_assignment' },
+  owner_new_enquiry: { to: 'owner', params: ['Name', 'Came from', 'Phone', 'Email'], template: 'owner_new_enquiry' },
+  program_registered: { to: 'client', params: ['Name', 'Program', 'Starts', 'Join or status link'], template: 'program_registered' },
+  program_reminder: { to: 'client', params: ['Name', 'Program', 'Date and time', 'Join link'], template: 'program_reminder' },
+  fee_reminder: { to: 'client', params: ['Student name', 'Month', 'Amount due', 'Due date'], template: 'fee_reminder' },
 };
 
 /** Example values for the preview and the test message. */
@@ -38,6 +44,10 @@ export const WA_SAMPLE: Record<WaEvent, string[]> = {
   owner_payment: ['Rahim', '৳500', 'bKash · TX12345', 'Quran class'],
   invoice_sent: ['Acme Ltd', 'INV-2026-0012', '৳25,000', 'https://example.com/i/…'],
   team_assignment: ['Karim', 'Design the new logo', '5 Dec 2026', 'Three options in purple'],
+  owner_new_enquiry: ['Rahim', 'Free trial class', '+8801XXXXXXXXX', 'rahim@example.com'],
+  program_registered: ['Rahim', 'Tajweed in 30 days', 'Sat, 5 Dec 2026, 8:00 PM', 'https://meet.google.com/…'],
+  program_reminder: ['Rahim', 'Tajweed in 30 days', 'Sat, 5 Dec 2026, 8:00 PM', 'https://meet.google.com/…'],
+  fee_reminder: ['Rahim', 'December 2026', '৳3,000', '5 Dec 2026'],
 };
 
 export const defaultWaSettings = (): WaSettings => ({

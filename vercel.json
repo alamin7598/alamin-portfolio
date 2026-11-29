@@ -49,6 +49,16 @@
       "destination": "/api/team?action=md"
     },
     {
+      "source": "/programs",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=programs_md&neg=1"
+    },
+    {
+      "source": "/programs/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=program_md&slug=:slug&neg=1"
+    },
+    {
       "source": "/index.md",
       "destination": "/api/blog?action=md&p=home"
     },
@@ -71,6 +81,14 @@
     {
       "source": "/p/:slug([a-z0-9-]+).md",
       "destination": "/api/blog?action=cpage_md&slug=:slug"
+    },
+    {
+      "source": "/programs.md",
+      "destination": "/api/blog?action=programs_md"
+    },
+    {
+      "source": "/programs/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=program_md&slug=:slug"
     },
     {
       "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms).md",
@@ -107,6 +125,18 @@
     {
       "source": "/p/:slug([a-z0-9-]+)",
       "destination": "/api/blog?action=cpage&slug=:slug"
+    },
+    {
+      "source": "/programs",
+      "destination": "/api/blog?action=programs"
+    },
+    {
+      "source": "/programs/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=program&slug=:slug"
+    },
+    {
+      "source": "/certificates/:n(CERT-[0-9]{4}-[0-9]{4,6})",
+      "destination": "/api/blog?action=certificate&n=:n"
     },
     {
       "source": "/sitemap.xml",

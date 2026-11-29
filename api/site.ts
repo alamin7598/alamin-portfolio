@@ -12,6 +12,7 @@ import { listBookings } from './_lib/booking.js';
 import { publicTeam } from './_lib/team.js';
 import { maintenanceFor } from './_lib/maintenance.js';
 import { maintenanceOf } from '../shared/controls.js';
+import { maybeRunTutoring } from './_lib/tutoring/reminders.js';
 
 /**
  * Browsers always re-check (so a reload after saving never shows an old copy); only Vercel's CDN keeps
@@ -25,6 +26,8 @@ export default handle(async (req: Req, res: Res) => {
   if (isConfigured()) maybeRunDaily(hostHeader(req));
   // WhatsApp booking reminders (only when WhatsApp is set up and the reminder rule is on)
   if (isConfigured() && isLiveHost(hostHeader(req))) maybeRunWaReminders({ list: listBookings, origin: liveOrigin() });
+  // Tutoring: program session reminders, fee reminders, automatic certificates (api/_lib/tutoring/reminders.ts)
+  if (isConfigured()) maybeRunTutoring(hostHeader(req));
   if (!isConfigured()) return json(res, 200, { configured: false, site: null }, CACHE);
   const doc = await loadSiteDoc();
   if (!doc) return json(res, 200, { configured: true, site: null }, CACHE);
