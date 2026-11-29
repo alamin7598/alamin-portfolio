@@ -6,6 +6,7 @@ import { createMeeting, deleteMeeting, inviteGuest } from './meet.js';
 import { confirmationHtml, ownerHtml, paymentPendingHtml, sendMail } from './mail.js';
 import { icsDate, ownerDateOf, slotsForDate, zonedToUtc, type Range } from './schedule.js';
 import { safeEqual } from './auth.js';
+import { moduleOn } from '../../shared/modules.js';
 import { addFromTrial } from './students.js';
 import { LEGACY_PLAN_TYPE_IDS, bookingMethod, defaultAppointmentSettings, isPaidType, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
 
@@ -188,7 +189,8 @@ export const listBookings = async (): Promise<Booking[]> => {
 /* ---------- create / cancel ---------- */
 export const createBooking = async (input: any, origin: string): Promise<Booking> => {
   const s = await loadSettings();
-  if (!s.enabled) throw new HttpError(403, 'Bookings are closed right now.', 'closed');
+  // Closed in Settings → Bookings, or the Bookings module switched off in Settings → Profile & business
+  if (!s.enabled || !moduleOn((await loadSiteDoc().catch(() => null))?.data.settings, 'bookings')) throw new HttpError(403, 'Bookings are closed right now.', 'closed');
   const type = s.types.find(t => t.id === input?.typeId && t.active);
   if (!type) throw new HttpError(400, 'Unknown appointment type', 'bad_type');
 

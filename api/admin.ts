@@ -1,3 +1,4 @@
+import { cleanModulesOff } from '../shared/modules.js';
 import { deleteLead, listLeads } from './_lib/leads.js';
 import { clientIp, handle, json, readBody, origin, HttpError, type Req, type Res } from './_lib/http.js';
 import { isConfigured, getDoc, getDocForUpdate, putDoc, createDoc, ConflictError } from './_lib/store.js';
@@ -175,7 +176,8 @@ export default handle(async (req: Req, res: Res) => {
     const curRev = cur?.data.rev || 0;
     if (baseRev !== null && baseRev !== curRev) throw stale();
     const seeds = [...new Set([...(cur?.data.seeds || []), ...(Array.isArray(site.seeds) ? site.seeds.filter((x: unknown) => typeof x === 'string') : [])])];
-    const clean: SiteDoc = { ...site, seeds, rev: curRev + 1, savedAt: new Date().toISOString(), appointments: sanitizeAppointments(site.appointments) };
+    const settings = site.settings && typeof site.settings === 'object' ? { ...site.settings, modulesOff: cleanModulesOff(site.settings.modulesOff) } : site.settings;
+    const clean: SiteDoc = { ...site, settings, seeds, rev: curRev + 1, savedAt: new Date().toISOString(), appointments: sanitizeAppointments(site.appointments) };
     if (JSON.stringify(clean).length > 950_000) throw new HttpError(413, 'Site data is too large (remove big images).', 'too_large');
     try {
       if (cur) await putDoc(SITE, clean, { ifMatch: cur.etag });

@@ -211,3 +211,37 @@ test('payment methods keep where they show when saved, and invoices print the ac
   assert.deepEqual(cfg.accounts?.map(a => a.label), ['bKash', 'Bank']); // Nagad is not for invoices, Rocket has no account
   assert.equal(cfg.company.phone, '+880 1711-111111'); // contact details come from Profile & business
 });
+
+/* ---------- Modules and What's new ---------- */
+import { readFileSync } from 'node:fs';
+import { CHANGELOG, CURRENT_VERSION } from '../shared/changelog.js';
+import { MODULES, cleanModulesOff, moduleOfPage, moduleOn } from '../shared/modules.js';
+import { sitemap } from '../api/_lib/seo.js';
+
+test('the changelog is newest first, in both languages, and matches package.json', () => {
+  const v = (s: string) => s.split('.').map(Number);
+  for (let i = 1; i < CHANGELOG.length; i++) {
+    const [a, b] = [v(CHANGELOG[i - 1].version), v(CHANGELOG[i].version)];
+    assert.ok(a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2]))), `${CHANGELOG[i - 1].version} must be newer than ${CHANGELOG[i].version}`);
+  }
+  for (const c of CHANGELOG) {
+    assert.ok(c.title.en && c.title.bn, `title of ${c.version}`);
+    assert.equal(c.points.en.length, c.points.bn.length, `points of ${c.version}`);
+  }
+  assert.equal(JSON.parse(readFileSync('package.json', 'utf8')).version, CURRENT_VERSION);
+});
+
+test('modules: switched off by id, unknown ids dropped, pages and sitemap follow', () => {
+  assert.equal(moduleOn({}, 'blog'), true);
+  assert.equal(moduleOn({ modulesOff: ['blog'] }, 'blog'), false);
+  assert.deepEqual(cleanModulesOff(['blog', 'blog', 'nope', 3, 'media']), ['blog', 'media']);
+  assert.equal(moduleOfPage('invoices'), 'billing');
+  assert.equal(moduleOfPage('settings'), undefined); // core pages are never a module
+  assert.ok(MODULES.every(m => m.name.bn && m.what.bn));
+  const posts = [{ slug: 'hello', title: { en: 'Hello' }, updatedAt: '2026-11-01T00:00:00Z' }] as any;
+  const all = sitemap('https://x.example', posts, '2026-11-29T00:00:00Z');
+  assert.match(all, /x\.example\/blog</); assert.match(all, /x\.example\/teaching</);
+  const some = sitemap('https://x.example', [], '2026-11-29T00:00:00Z', ['blog', 'teaching']);
+  assert.doesNotMatch(some, /x\.example\/blog</); assert.doesNotMatch(some, /x\.example\/teaching</);
+  assert.match(some, /x\.example\/services</);
+});

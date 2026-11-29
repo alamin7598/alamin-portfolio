@@ -1,3 +1,4 @@
+import { moduleOn, type ModuleId } from '../shared/modules';
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import profileImg from './profile.jpg';
 import { useSiteData } from './data/store';
@@ -1301,6 +1302,11 @@ export default function App() {
   };
   // Arabic: only the link names are translated (the addresses stay as they are)
   const t = language === 'ar' ? { ...content.en, nav: content.en.nav.map(l => ({ ...l, name: toAr(l.name) })) } : content[language];
+  // Modules switched off in the dashboard (Settings → Profile & business → Modules) leave the menu, footer and page.
+  const mod = (m: ModuleId) => moduleOn(site.data.settings as { modulesOff?: unknown }, m);
+  const HREF_MODULE: Record<string, ModuleId> = { '/teaching': 'teaching', '/media': 'media', '/blog': 'blog', '#media': 'media', '#blog': 'blog', '#testimonials': 'reviews' };
+  const linkOn = (href: string) => !HREF_MODULE[href] || mod(HREF_MODULE[href]);
+  const nav = t.nav.filter(l => linkOn(l.href));
 
 
   const navLinks = [
@@ -1344,11 +1350,11 @@ export default function App() {
     const kind = route === '#terms' ? 'terms' : 'privacy';
     return <Suspense fallback={null}><LegalPage kind={kind} lang={language} settings={site.data.settings} exit={leave} other={() => { window.location.href = kind === 'terms' ? '/privacy' : '/terms'; }} /></Suspense>;
   }
-  if (route.startsWith('#blog/')) {
+  if (route.startsWith('#blog/') && moduleOn(site.data.settings as { modulesOff?: unknown }, 'blog')) {
     const toBlog = () => { window.location.href = '/#blog'; };
     return <BlogPage route={route} lang={language} exit={toBlog} tools={prefTools} nav={navOn ? <MobileNav cfg={siteCtx.content.mobileNav} whatsapp={site.data.settings.whatsapp} onHome={false} activeKey="blog" /> : null} />;
   }
-  if (route === '#review') {
+  if (route === '#review' && moduleOn(site.data.settings as { modulesOff?: unknown }, 'reviews')) {
     const toReviews = () => { window.location.hash = '#testimonials'; setTimeout(() => document.getElementById('testimonials')?.scrollIntoView(), 80); };
     return <Suspense fallback={null}><ReviewFormPage lang={language} exit={toReviews} tools={prefTools} /></Suspense>;
   }
@@ -1375,7 +1381,7 @@ export default function App() {
           
           {/* Desktop Nav */}
           <div className="hidden xl:flex items-center gap-4 2xl:gap-6">
-            {t.nav.map((link) => (
+            {nav.map((link) => (
               <a 
                 key={link.name} 
                 href={link.href}
@@ -1384,7 +1390,7 @@ export default function App() {
                 {link.name}
               </a>
             ))}
-            <a href="#appointment" className="ml-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2 text-[12.5px] font-bold text-white shadow-md shadow-fuchsia-900/25 transition hover:brightness-110"><CalendarCheck size={14} />{tl('Book a Call', 'কল বুক করুন')}</a>
+            {mod('bookings') && <a href="#appointment" className="ml-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2 text-[12.5px] font-bold text-white shadow-md shadow-fuchsia-900/25 transition hover:brightness-110"><CalendarCheck size={14} />{tl('Book a Call', 'কল বুক করুন')}</a>}
             <div className="ml-1">{headerTools}</div>
           </div>
 
@@ -1418,7 +1424,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
             className="xl:hidden absolute top-full left-0 w-full bg-white dark:bg-[#05011a] border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 px-6 flex flex-col gap-4 shadow-xl z-50 rounded-b-2xl"
           >
-            {t.nav.map((link) => (
+            {nav.map((link) => (
               <a 
                 key={link.name} 
                 href={link.href}
@@ -1602,8 +1608,8 @@ export default function App() {
       {page === 'services' && <AutomationsSection lang={language} />}
 
       {/* ===== Teaching ===== */}
-      {page === 'home' && <TeachingTeaser lang={language} />}
-      {page === 'teaching' && <Suspense fallback={<div className="min-h-[60vh]" />}><TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Quran & Islamic Studies', 'কুরআন ও ইসলামিক স্টাডিজ')} title={tl('Teaching Experience', 'শিক্ষকতার অভিজ্ঞতা')} />} /></Suspense>}
+      {page === 'home' && mod('teaching') && <TeachingTeaser lang={language} />}
+      {page === 'teaching' && mod('teaching') && <Suspense fallback={<div className="min-h-[60vh]" />}><TeachingSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Quran & Islamic Studies', 'কুরআন ও ইসলামিক স্টাডিজ')} title={tl('Teaching Experience', 'শিক্ষকতার অভিজ্ঞতা')} />} /></Suspense>}
 
       {/* ===== Projects ===== */}
       {(page === 'home' || page === 'projects') && (
@@ -1647,18 +1653,18 @@ export default function App() {
       </motion.section>
       )}
       {/* ===== Media (photos & videos) ===== */}
-      {page === 'media' && <Suspense fallback={<div className="min-h-[60vh]" />}><MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} /></Suspense>}
+      {page === 'media' && mod('media') && <Suspense fallback={<div className="min-h-[60vh]" />}><MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} /></Suspense>}
 
       {/* ===== Social proof & answers ===== */}
-      {(page === 'home' || page === 'teaching' || page === 'projects') && <ReviewsCarousel lang={language} items={site.data.testimonials} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />}
+      {(page === 'home' || page === 'teaching' || page === 'projects') && mod('reviews') && <ReviewsCarousel lang={language} items={site.data.testimonials} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />}
       {/* ===== Blog ===== */}
-      {page === 'home' && <BlogSection lang={language} heading={<SectionHeading subtitle={tl('Blog', 'ব্লগ')} title={tl('Articles & Insights', 'লেখা ও ভাবনা')} />} />}
+      {page === 'home' && mod('blog') && <BlogSection lang={language} heading={<SectionHeading subtitle={tl('Blog', 'ব্লগ')} title={tl('Articles & Insights', 'লেখা ও ভাবনা')} />} />}
 
       {page === 'home' && <FaqSection lang={language} heading={<SectionHeading subtitle={tl('Good to know', 'জানতে চান?')} title={tl('Frequently Asked Questions', 'সচরাচর জিজ্ঞাসিত প্রশ্ন')} />} />}
       {page === 'home' && <FreeGuide lang={language} />}
 
       {/* ===== Contact & booking ===== */}
-      <ContactSection booking={<AppointmentSection bare lang={language} settings={site.data.settings} />} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />
+      <ContactSection booking={mod('bookings') ? <AppointmentSection bare lang={language} settings={site.data.settings} /> : undefined} heading={<SectionHeading subtitle={currentLangData.contact.subtitle} title={currentLangData.contact.title} />} />
 
 
       {/* Footer */}
@@ -1671,12 +1677,12 @@ export default function App() {
             const lnk = 'hover:text-fuchsia-500 transition-colors';
             // Footer columns follow the same order as the main menu, then the extra reading/proof pages.
             const groups: { title: string; links: { label: string; href: string }[] }[] = [
-              { title: tl('Explore', 'এক্সপ্লোর'), links: t.nav.filter(l => !['/media', '/blog', '#contact'].includes(l.href)).map(l => ({ label: l.name, href: l.href })) },
+              { title: tl('Explore', 'এক্সপ্লোর'), links: nav.filter(l => !['/media', '/blog', '#contact'].includes(l.href)).map(l => ({ label: l.name, href: l.href })) },
               { title: tl('Resources', 'রিসোর্স'), links: [
                 { label: tl('Media (photos & videos)', 'মিডিয়া (ছবি ও ভিডিও)'), href: '#media' }, { label: tl('Blog', 'ব্লগ'), href: '#blog' },
                 { label: tl('Experience & education', 'অভিজ্ঞতা ও শিক্ষা'), href: '#resume' }, { label: tl('Testimonials', 'মতামত'), href: '#testimonials' },
                 { label: tl('FAQ', 'প্রশ্নোত্তর'), href: '#faq' },
-              ] },
+              ].filter(l => linkOn(l.href)) },
             ];
             return (
               <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
@@ -1706,7 +1712,7 @@ export default function App() {
                     <li className="flex items-start gap-2"><Mail size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><a href={`mailto:${set.email}`} className={`break-all ${lnk}`}>{set.email}</a></li>
                     <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 text-fuchsia-500 shrink-0" /><span>{addressIn(set, getLang())}</span></li>
                   </ul>
-                  <a href="#appointment" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-fuchsia-900/30 hover:opacity-90"><CalendarCheck size={15} />{tl('Book a session', 'সেশন বুক করুন')}</a>
+                  {mod('bookings') && <a href="#appointment" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-fuchsia-900/30 hover:opacity-90"><CalendarCheck size={15} />{tl('Book a session', 'সেশন বুক করুন')}</a>}
                 </div>
               </div>
             );

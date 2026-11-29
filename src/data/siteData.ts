@@ -41,6 +41,8 @@ export type Project = {
 export const hasStory = (p: Project) => !!p.story && [p.story.problem, p.story.solution, p.story.result].some(b => b?.en?.trim() || b?.bn?.trim());
 
 export type SiteSettings = {
+  /** Modules switched off in Settings → Profile & business (shared/modules.ts); missing = all on. */
+  modulesOff?: string[];
   email: string;
   phone: string;
   whatsapp: string;

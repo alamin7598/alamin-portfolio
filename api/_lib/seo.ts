@@ -301,13 +301,14 @@ const latest = (...ds: (string | undefined)[]) => ds.filter((x): x is string => 
  * the pages built from the dashboard content the last time it was saved (contentAt), the legal pages the date
  * their text was revised. An unknown date is left out rather than guessed.
  */
-export const sitemap = (origin: string, posts: PostSummary[], contentAt?: string) => {
+export const sitemap = (origin: string, posts: PostSummary[], contentAt?: string, hidden: string[] = []) => {
   const newestPost = latest(...posts.map(p => p.updatedAt || p.publishAt));
   const content = latest(contentAt);
   const urls: { loc: string; lastmod: string; pri: string; img?: string; title?: string }[] = [
     { loc: `${origin}/`, lastmod: latest(content, newestPost), pri: '1.0' },
-    { loc: `${origin}/blog`, lastmod: newestPost, pri: '0.9' },
-    ...Object.keys(SITE_PAGES).map(k => ({
+    // Pages of modules switched off in Settings (blog, teaching, media) are left out.
+    ...(hidden.includes('blog') ? [] : [{ loc: `${origin}/blog`, lastmod: newestPost, pri: '0.9' }]),
+    ...Object.keys(SITE_PAGES).filter(k => !hidden.includes(k)).map(k => ({
       loc: `${origin}/${k}`,
       lastmod: k === 'privacy' || k === 'terms' ? latest(UPDATED_ISO, content) : content,
       pri: k === 'teaching' || k === 'services' ? '0.9' : k === 'privacy' || k === 'terms' ? '0.3' : '0.8',

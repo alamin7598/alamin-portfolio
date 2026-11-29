@@ -2,6 +2,7 @@ import { clientIp, handle, HttpError, json, origin, readBody, type Req, type Res
 import { isConfigured } from './_lib/store.js';
 import { loadSiteDoc } from './_lib/booking.js';
 import { addLead, parseLead } from './_lib/leads.js';
+import { moduleOn } from '../shared/modules.js';
 
 // in-memory rate limit per address and overall (see makeThrottle)
 const throttle = makeThrottle({ max: 10, windowMs: 60 * 60_000, globalMax: 60 });
@@ -11,7 +12,8 @@ export default handle(async (req: Req, res: Res) => {
   if (String(req.query.action || '') !== 'submit' || req.method !== 'POST') throw new HttpError(404, 'Not found', 'not_found');
   if (!isConfigured()) throw new HttpError(503, 'Not available yet.', 'not_configured');
   throttle(clientIp(req));
-  const g = (await loadSiteDoc())?.data.content?.leadMagnet;
+  const sd = (await loadSiteDoc())?.data;
+  const g = moduleOn(sd?.settings, 'leads') ? sd?.content?.leadMagnet : null; // "Free guide & leads" switched off: no guide
   const fileUrl = typeof g?.fileUrl === 'string' ? g.fileUrl.trim() : '';
   if (!g?.enabled || !fileUrl) throw new HttpError(404, 'This guide is not available right now.', 'no_guide');
   const lead = parseLead(await readBody(req));

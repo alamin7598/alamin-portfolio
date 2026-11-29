@@ -13,6 +13,7 @@ import { currencyOf, money } from '../../shared/billing';
 import { billingApi, isOverdue, type Summary as BillingSummary } from './billing/shared';
 import { openBilling } from './billing/BillingPage';
 import { useT, type T, dateLocale } from './i18n';
+import { MODULES, moduleOn, type ModuleId } from '../../shared/modules';
 
 export type SiteDocT = {
   version: 1;
@@ -803,6 +804,35 @@ export const HeroContactPage = ({ doc, update }: P) => {
   );
 };
 
+/**
+ * Settings → Profile & business → Modules: switch whole parts of the site off and on (shared/modules.ts).
+ * Off hides the dashboard pages, the website sections, links and pages, and stops their forms; no data is deleted.
+ */
+const ModulesCard = ({ doc, update }: Pick<P, 'doc' | 'update'>) => {
+  const t = useT();
+  const lang = t.lang;
+  const off = doc.settings.modulesOff || [];
+  const set = (id: ModuleId, on: boolean) => {
+    if (!on && !confirm(t('Switch off “{name}”? Its dashboard pages and its parts of the website are hidden, and its forms stop taking entries. Nothing is deleted: switch it on again to bring everything back.', { name: MODULES.find(m => m.id === id)!.name[lang] }))) return;
+    update({ settings: { ...doc.settings, modulesOff: on ? off.filter(x => x !== id) : [...off.filter(x => x !== id), id] } });
+  };
+  return (
+    <Card title={t('Modules')} hint={t('Switch off what you do not use. It disappears from the dashboard menu and from the website; nothing is deleted.')}>
+      <div className="grid gap-3 md:grid-cols-2">
+        {MODULES.map(m => {
+          const on = moduleOn(doc.settings, m.id);
+          return (
+            <div key={m.id} className={`rounded-xl border p-3.5 ${on ? 'border-a-line' : 'border-dashed border-a-line opacity-70'}`}>
+              <Toggle checked={on} onChange={v => set(m.id, v)}><span className="font-semibold text-a-ink">{m.name[lang]}</span></Toggle>
+              <p className="mt-1.5 pl-14 text-sm text-a-muted">{m.what[lang]}</p>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+};
+
 /** Settings → Profile & business: the one place for contact details and social links (website, invoices, emails). */
 export const ProfileSettingsPage = ({ doc, update }: P) => {
   const t = useT();
@@ -813,6 +843,7 @@ export const ProfileSettingsPage = ({ doc, update }: P) => {
     <>
       <PageHead title={t('Profile & business')} sub={t('Your contact details and social links: the website, invoices, quotations and emails all use these.')} />
       <div className="space-y-6">
+        <ModulesCard doc={doc} update={update} />
         <Card title={t('Contact details')}><div className="grid gap-4 sm:grid-cols-2">
           {f('email', t('Email'))}{f('phone', t('Phone'))}{f('whatsapp', t('WhatsApp number'), t('8801XXXXXXXXX (digits only)'))}{f('address', t('Address'))}{f('website', t('Website'))}
           {f('addressBn', t('Address in Bangla'), t('Empty = the English address is shown'), { lang: 'bn' })}{f('addressAr', t('Address in Arabic'), t('Empty = the English address is shown'), { lang: 'ar', dir: 'rtl' })}

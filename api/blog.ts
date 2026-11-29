@@ -3,6 +3,7 @@ import { isConfigured } from './_lib/store.js';
 import { loadSiteDoc } from './_lib/booking.js';
 import { checkApiKey, loadPublicIndex, loadPublicPost, loadPublicPost as loadPost, savePost } from './_lib/blog.js';
 import { isLive } from '../shared/blog.js';
+import { moduleOn, type ModuleId } from '../shared/modules.js';
 import { SITE_PAGES, archivePage, articlePage, homePage, loadShell, notFoundPage, pageLang, rss, sitemap, sitePage } from './_lib/seo.js';
 import { MD_PAGES, blogIndexMarkdown, llmsTxt, loadAgentData, loadLivePosts, pageMarkdown, postMarkdown, toMarkdown, type MdPage } from './_lib/agent.js';
 
@@ -32,12 +33,18 @@ export default handle(async (req: Req, res: Res) => {
 
   // Pages that also have a Markdown version: browsers must never get one from a shared cache for the other.
   const NEGOTIATED = 'public, max-age=0, must-revalidate';
+  // Modules switched off in Settings (shared/modules.ts): their pages answer 404 and leave the sitemap and feeds.
+  const settings = isConfigured() ? (await loadSiteDoc().catch(() => null))?.data.settings : undefined;
+  const on = (m: ModuleId) => moduleOn(settings, m);
+  const PAGE_MODULE: Record<string, ModuleId> = { teaching: 'teaching', media: 'media', blog: 'blog', post: 'blog' };
+  const pageOff = (key: string) => !!PAGE_MODULE[key] && !on(PAGE_MODULE[key]);
 
   // Home and detail pages (/, /about, /contact, /privacy …): the app's HTML with the page's own head, h1 and content.
   if (action === 'site' && read) {
     const key = String(req.query.p || '');
     if (key !== 'home' && !SITE_PAGES[key]) throw new HttpError(404, 'Not found', 'not_found');
     res.setHeader('Vary', 'Accept');
+    if (pageOff(key)) return send(res, 404, 'text/html; charset=utf-8', notFoundPage(await loadShell(site), site), 'public, s-maxage=60');
     const [html, data] = await Promise.all([loadShell(site), loadAgentData()]);
     const lang = pageLang(req.query.lang);
     if (key === 'home') return send(res, 200, 'text/html; charset=utf-8', homePage(html, site, data, await loadLivePosts(), lang), NEGOTIATED);
@@ -50,6 +57,7 @@ export default handle(async (req: Req, res: Res) => {
     const cache = req.query.neg ? 'private, no-store' : 'public, max-age=0, s-maxage=300';
     res.setHeader('Vary', 'Accept');
     const md = 'text/markdown; charset=utf-8';
+    if (pageOff(key)) return send(res, 404, md, toMarkdown(site, '/', 'Not found', `See the home page: ${site}/index.md`), 'no-store');
     if (key === 'blog' || key === 'post') {
       const posts = await loadLivePosts();
       if (key === 'blog') return send(res, 200, md, blogIndexMarkdown(site, posts), cache);
@@ -65,19 +73,22 @@ export default handle(async (req: Req, res: Res) => {
   }
 
   if (action === 'llms' && read) {
-    const [data, posts] = await Promise.all([loadAgentData(), loadLivePosts()]);
+    const [data, posts] = await Promise.all([loadAgentData(), on('blog') ? loadLivePosts() : Promise.resolve([])]);
     return send(res, 200, 'text/plain; charset=utf-8', llmsTxt(site, data, posts), 'public, max-age=0, s-maxage=300');
   }
 
   if ((action === 'page' || action === 'sitemap' || action === 'rss') && read) {
     const now = Date.now();
-    const posts = isConfigured() ? (await loadPublicIndex()).filter(p => isLive(p, now)) : [];
+    const posts = isConfigured() && on('blog') ? (await loadPublicIndex()).filter(p => isLive(p, now)) : [];
     if (action === 'sitemap') {
       // When the dashboard content was last saved: the date of the pages built from it.
       const contentAt = isConfigured() ? (await loadSiteDoc().catch(() => null))?.data.savedAt : undefined;
-      return send(res, 200, 'application/xml; charset=utf-8', sitemap(site, posts, contentAt));
+      const hidden = Object.keys(PAGE_MODULE).filter(pageOff);
+      return send(res, 200, 'application/xml; charset=utf-8', sitemap(site, posts, contentAt, hidden));
     }
+    if (action === 'rss' && !on('blog')) return send(res, 404, 'text/plain; charset=utf-8', 'Not found', 'public, s-maxage=60');
     if (action === 'rss') return send(res, 200, 'application/rss+xml; charset=utf-8', rss(site, posts));
+    if (!on('blog')) return send(res, 404, 'text/html; charset=utf-8', notFoundPage(await loadShell(site), site), 'public, s-maxage=60');
     const [html, data] = await Promise.all([loadShell(site), loadAgentData()]);
     const lang = pageLang(req.query.lang);
     // /blog and /blog/<slug> also answer Markdown (Accept: text/markdown): shared caches must keep the two apart.
@@ -96,7 +107,7 @@ export default handle(async (req: Req, res: Res) => {
 
   if (action === 'list' && read) {
     const now = Date.now();
-    const posts = (await loadPublicIndex()).filter(p => isLive(p, now));
+    const posts = on('blog') ? (await loadPublicIndex()).filter(p => isLive(p, now)) : [];
     return json(res, 200, { posts }, { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' });
   }
 

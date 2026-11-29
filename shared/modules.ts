@@ -1,0 +1,40 @@
+/**
+ * Modules: parts of the site the owner can switch off in Settings → Profile & business (the way the owner's other
+ * project does it). Switching one off hides its dashboard pages, its website sections, links and pages (they answer
+ * 404 and leave the sitemap), and its public forms stop taking entries. Nothing is deleted: switching it on again
+ * brings everything back. The core (dashboard home, profile, projects, services, settings) is never a module.
+ *
+ * Stored in the site settings as `modulesOff: ModuleId[]` (missing = everything on).
+ */
+export type ModuleId = 'bookings' | 'teaching' | 'billing' | 'blog' | 'reviews' | 'leads' | 'media';
+
+type Bi = { en: string; bn: string };
+export type ModuleInfo = {
+  id: ModuleId;
+  name: Bi;
+  what: Bi;
+  /** Dashboard pages that belong to it (src/admin/Dashboard.tsx PageId). */
+  pages: string[];
+};
+
+export const MODULES: ModuleInfo[] = [
+  { id: 'bookings', name: { en: 'Bookings', bn: 'বুকিং' }, what: { en: 'Online booking of calls and classes, paid sessions, the booking form on the website.', bn: 'কল ও ক্লাসের অনলাইন বুকিং, পেইড সেশন, ওয়েবসাইটের বুকিং ফর্ম।' }, pages: ['appointments'] },
+  { id: 'teaching', name: { en: 'Teaching & students', bn: 'শিক্ষা ও শিক্ষার্থী' }, what: { en: 'The Teaching page and section, courses and plans, the students list.', bn: 'শিক্ষা পেজ ও অংশ, কোর্স ও প্ল্যান, শিক্ষার্থীদের তালিকা।' }, pages: ['teaching', 'students'] },
+  { id: 'billing', name: { en: 'Billing', bn: 'বিলিং' }, what: { en: 'Clients, quotations, invoices, receipts and renewals in the dashboard. Links already sent to clients keep working.', bn: 'ড্যাশবোর্ডে ক্লায়েন্ট, কোটেশন, ইনভয়েস, রসিদ ও রিনিউয়াল। ক্লায়েন্টকে পাঠানো লিংক কাজ করতেই থাকবে।' }, pages: ['clients', 'quotations', 'invoices', 'receipts', 'renewals'] },
+  { id: 'blog', name: { en: 'Blog', bn: 'ব্লগ' }, what: { en: 'The blog pages, the articles section on the home page and the RSS feed.', bn: 'ব্লগ পেজ, হোম পেজের লেখার অংশ ও RSS ফিড।' }, pages: ['blog'] },
+  { id: 'reviews', name: { en: 'Reviews', bn: 'রিভিউ' }, what: { en: 'Client reviews on the website and the "write a review" form.', bn: 'ওয়েবসাইটে ক্লায়েন্টদের রিভিউ ও “রিভিউ লিখুন” ফর্ম।' }, pages: ['reviews'] },
+  { id: 'leads', name: { en: 'Free guide & leads', bn: 'ফ্রি গাইড ও লিড' }, what: { en: 'The free guide offer on the website and the leads list.', bn: 'ওয়েবসাইটের ফ্রি গাইড অফার ও লিডের তালিকা।' }, pages: ['leads'] },
+  { id: 'media', name: { en: 'Videos & photos', bn: 'ভিডিও ও ছবি' }, what: { en: 'The media page with recitation and class videos and photos.', bn: 'তিলাওয়াত ও ক্লাসের ভিডিও আর ছবির মিডিয়া পেজ।' }, pages: ['media'] },
+];
+
+export const isModuleId = (v: unknown): v is ModuleId => MODULES.some(m => m.id === v);
+
+/** Is this module switched on? (settings.modulesOff lists the ones switched off) */
+export const moduleOn = (settings: { modulesOff?: unknown } | null | undefined, id: ModuleId) =>
+  !(Array.isArray(settings?.modulesOff) && settings!.modulesOff.includes(id));
+
+/** The module a dashboard page belongs to (none for core pages). */
+export const moduleOfPage = (page: string): ModuleId | undefined => MODULES.find(m => m.pages.includes(page))?.id;
+
+/** Only known module ids, once each (for saving). */
+export const cleanModulesOff = (v: unknown): ModuleId[] => (Array.isArray(v) ? [...new Set(v.filter(isModuleId))] : []);

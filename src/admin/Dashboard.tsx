@@ -9,6 +9,9 @@ import { BlogAdminPage } from './blogAdmin';
 import { StudentsPage } from './studentsAdmin';
 import { LeadsPage } from './leadsAdmin';
 import { BillingPage, openBilling, type BillingTab } from './billing/BillingPage';
+import { moduleOfPage, moduleOn } from '../../shared/modules';
+import { CURRENT_VERSION } from '../../shared/changelog';
+import { SEEN_KEY, WhatsNewPage } from './whatsNew';
 import { OLD_PAGE_TAB, SETTINGS_TABS, SettingsPage, isSettingsTab, type SettingsTab } from './settingsHub';
 import { billingApi, isOverdue, type Summary } from './billing/shared';
 import { btnGhost, btnPrimary, useDialog } from './ui';
@@ -27,7 +30,7 @@ import {
   PlatformsPage, AutomationsPage, MediaPage, JourneyPage, TeachingPage, HeroContactPage, IntegrationsPage, SecurityPage, BackupPage,
 } from './pages';
 
-type PageId = 'clients' | 'quotations' | 'invoices' | 'receipts' | 'renewals' | 'billing-settings' | 'leads' | 'students' | 'blog' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'branding' | 'integrations' | 'security' | 'backup' | 'seo' | 'settings';
+type PageId = 'clients' | 'quotations' | 'invoices' | 'receipts' | 'renewals' | 'billing-settings' | 'leads' | 'students' | 'blog' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'branding' | 'integrations' | 'security' | 'backup' | 'seo' | 'settings' | 'whats-new';
 const BILLING: Partial<Record<PageId, BillingTab>> = { clients: 'clients', quotations: 'quotations', invoices: 'invoices', receipts: 'receipts', renewals: 'renewals', 'billing-settings': 'settings' };
 
 type NavItem = { id: PageId; label: string; icon: React.ReactNode };
@@ -100,7 +103,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
     const p = localStorage.getItem('admin-page');
     if (p === 'billing') return 'quotations';
     if (p && OLD_PAGE_TAB[p]) return 'settings';
-    return NAV.some(g => g.items.some(i => i.id === p)) ? (p as PageId) : 'overview';
+    return NAV.some(g => g.items.some(i => i.id === p)) || p === 'whats-new' ? (p as PageId) : 'overview';
   });
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => {
     try {
@@ -121,6 +124,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
   const [menu, setMenu] = useState(false);
   const [loadErr, setLoadErr] = useState('');
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
+  const [seen, setSeen] = useState(() => { try { return localStorage.getItem(SEEN_KEY) || ''; } catch { return ''; } });
   // Through a ref, so messages from async handlers (save, tab focus) use the language chosen now.
   const langRef = useRef(prefs.lang); langRef.current = prefs.lang;
   const t = (k: string, vars?: Record<string, string | number>) => translate(langRef.current, k, vars);
@@ -237,7 +241,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
   };
 
   const group = useMemo(() => NAV.find(g => g.items.some(i => i.id === page)), [page]);
-  const title = group?.items.find(i => i.id === page)?.label || '';
+  const title = page === 'whats-new' ? "What's new" : group?.items.find(i => i.id === page)?.label || '';
   const drawerRef = useRef<HTMLDivElement>(null);
   useDialog(menu, () => setMenu(false), drawerRef);
   useEffect(() => { if (!newMenu) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setNewMenu(false); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [newMenu]);
@@ -268,14 +272,17 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
     renewals: { n: docs.filter(d => d.kind === 'invoice' && d.status !== 'void' && d.status !== 'draft').flatMap(d => d.renewals || []).filter(r => r.date >= todayYmd && r.date <= soon).length },
   };
 
-  const newItems: { label: string; icon: React.ReactNode; on: () => void }[] = [
-    { label: 'New quotation', icon: <FileText size={17} />, on: () => { openBilling('new-quotation'); go('quotations'); } },
-    { label: 'New invoice', icon: <FilePlus2 size={17} />, on: () => { openBilling('new-invoice'); go('invoices'); } },
-    { label: 'New client', icon: <UserPlus size={17} />, on: () => { openBilling('new-client'); go('clients'); } },
-    { label: 'Record a payment', icon: <Wallet size={17} />, on: () => { openBilling('record-payment'); go('invoices'); } },
-    { label: 'New blog post', icon: <PenSquare size={17} />, on: () => { setIntent('new-post'); go('blog'); } },
-    { label: 'New student', icon: <GraduationCap size={17} />, on: () => { setIntent('new-student'); go('students'); } },
-  ];
+  /** Pages of modules switched off in Settings → Profile & business → Modules are hidden (shared/modules.ts). */
+  const pageOn = (id: string) => { const m = moduleOfPage(id); return !m || !doc || moduleOn(doc.settings, m); };
+  useEffect(() => { if (doc && !pageOn(page)) setPage('overview'); }, [doc, page]); // eslint-disable-line react-hooks/exhaustive-deps
+  const newItems: { label: string; icon: React.ReactNode; on: () => void; page: PageId }[] = ([
+    { label: 'New quotation', icon: <FileText size={17} />, on: () => { openBilling('new-quotation'); go('quotations'); }, page: 'quotations' },
+    { label: 'New invoice', icon: <FilePlus2 size={17} />, on: () => { openBilling('new-invoice'); go('invoices'); }, page: 'invoices' },
+    { label: 'New client', icon: <UserPlus size={17} />, on: () => { openBilling('new-client'); go('clients'); }, page: 'clients' },
+    { label: 'Record a payment', icon: <Wallet size={17} />, on: () => { openBilling('record-payment'); go('invoices'); }, page: 'invoices' },
+    { label: 'New blog post', icon: <PenSquare size={17} />, on: () => { setIntent('new-post'); go('blog'); }, page: 'blog' },
+    { label: 'New student', icon: <GraduationCap size={17} />, on: () => { setIntent('new-student'); go('students'); }, page: 'students' },
+  ] as { label: string; icon: React.ReactNode; on: () => void; page: PageId }[]).filter(x => pageOn(x.page));
   const newList = (
     <div className="space-y-0.5">
       {newItems.map(x => (
@@ -303,10 +310,14 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
     <nav className="admin-sidebar flex h-full flex-col text-white">
       <div className="flex h-[4.5rem] shrink-0 items-center gap-3 px-4">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 font-display text-base font-bold text-white shadow-lg shadow-fuchsia-900/40">AA</span>
-        <div className="min-w-0"><div className="truncate font-display text-[1.02rem] font-bold">Al Amin</div><div className="text-[0.66rem] font-bold uppercase tracking-[0.14em] text-white/45">{t('Owner dashboard')}</div></div>
+        <div className="min-w-0"><div className="truncate font-display text-[1.02rem] font-bold">Al Amin</div><div className="text-[0.66rem] font-bold uppercase tracking-[0.14em] text-white/45">{t('Owner dashboard')}</div>
+          {/* The version links to What's new; a dot until the newest update has been opened */}
+          <button onClick={() => { go('whats-new'); try { localStorage.setItem(SEEN_KEY, CURRENT_VERSION); } catch { /* ignore */ } setSeen(CURRENT_VERSION); }} className="mt-0.5 inline-flex items-center gap-1.5 text-[0.7rem] font-semibold text-white/60 hover:text-white" title={t("What's new")}>
+            v{CURRENT_VERSION} · {t("What's new")}{seen !== CURRENT_VERSION && <span className="rounded-full bg-amber-400 px-1.5 text-[0.6rem] font-extrabold uppercase text-[#1b0b3a]">{t('new')}</span>}
+          </button></div>
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto px-3 pb-6 pt-2">
-        {NAV.map(g => (
+        {NAV.map(g => ({ ...g, items: g.items.filter(i => pageOn(i.id)) })).filter(g => g.items.length).map(g => (
           <div key={g.group || 'top'} className={g.group === 'Settings' ? 'border-t border-white/10 pt-4' : ''}>
             {g.group && <div className="mb-1 px-2.5 text-[0.66rem] font-bold uppercase tracking-[0.14em] text-white/40">{t(g.group)}</div>}
             <div className="space-y-0.5">{g.items.map(navBtn)}</div>
@@ -356,12 +367,13 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       case 'integrations': return <IntegrationsPage flash={flash} />;
       case 'security': return <SecurityPage flash={flash} onLogout={onLogout} />;
       case 'backup': return <BackupPage {...p} />;
+      case 'whats-new': return <WhatsNewPage />;
       case 'settings': return <SettingsPage {...p} tab={settingsTab} onTab={tb => { if (tb !== settingsTab && confirmLeave()) { setSettingsTab(tb); window.scrollTo(0, 0); } }} onLogout={onLogout} />;
     }
     return null;
   };
 
-  const noSave = !!BILLING[page] || page === 'students' || page === 'blog' || page === 'appointments' || page === 'integrations' || page === 'security' || page === 'overview'
+  const noSave = !!BILLING[page] || page === 'whats-new' || page === 'students' || page === 'blog' || page === 'appointments' || page === 'integrations' || page === 'security' || page === 'overview'
     || (page === 'settings' && !SETTINGS_TABS.find(x => x.id === settingsTab)?.site);
   const iconBtn = 'flex h-10 w-10 items-center justify-center rounded-full border border-a-line bg-a-surface text-a-muted transition hover:text-fuchsia-600';
 
@@ -423,11 +435,11 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       {/* Phones: an app-like bar with the everyday pages and a big "+" in the middle */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-a-line bg-a-topbar backdrop-blur-xl lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-label={t('Quick')}>
         <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center">
-          {([['overview', 'Home', <LayoutDashboard size={20} />], ['quotations', 'Quotations', <FileText size={20} />]] as [PageId, string, React.ReactNode][]).map(([id, l, icon]) => (
+          {([['overview', 'Home', <LayoutDashboard size={20} />], ['quotations', 'Quotations', <FileText size={20} />]] as [PageId, string, React.ReactNode][]).filter(([id]) => pageOn(id)).map(([id, l, icon]) => (
             <button key={id} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined} className={`flex flex-col items-center gap-0.5 text-[0.7rem] font-semibold ${page === id ? 'text-fuchsia-600' : 'text-a-muted'}`}>{icon}<span className="max-w-full truncate px-1">{t(l)}</span></button>
           ))}
           <div className="flex justify-center"><button onClick={() => setNewMenu(true)} aria-label={t('New')} className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-600/40 ring-4 ring-[var(--a-page)]"><Plus size={26} /></button></div>
-          {([['invoices', 'Invoices', <Receipt size={20} />]] as [PageId, string, React.ReactNode][]).map(([id, l, icon]) => (
+          {([['invoices', 'Invoices', <Receipt size={20} />]] as [PageId, string, React.ReactNode][]).filter(([id]) => pageOn(id)).map(([id, l, icon]) => (
             <button key={id} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined} className={`relative flex flex-col items-center gap-0.5 text-[0.7rem] font-semibold ${page === id ? 'text-fuchsia-600' : 'text-a-muted'}`}>{icon}<span>{t(l)}</span>{(badges.invoices?.n || 0) > 0 && <span className="absolute right-3 top-0 h-2 w-2 rounded-full bg-rose-500" />}</button>
           ))}
           <button onClick={() => setMenu(true)} className="flex flex-col items-center gap-0.5 text-[0.7rem] font-semibold text-a-muted"><Menu size={20} /><span>{t('Menu')}</span></button>
