@@ -149,6 +149,9 @@ const ADMIN_ACTIONS: Record<string, string> = {
   site_save: 'settings.site_save', integrations_save: 'settings.integrations_save', google_disconnect: 'settings.google_disconnect', blog_key: 'settings.blog_api_key',
   lead_delete: 'lead.delete', student_delete: 'student.delete', blog_delete: 'blog.delete', review_reject: 'review.reject', review_approve: 'review.approve',
   backup_write: 'backup.restore', booking_update: 'booking.update',
+  account_save: 'auth.account_save', student_save: 'student.save', blog_save: 'blog.save', photo_upload: 'media.photo_upload',
+  landing_save: 'landing.save', landing_delete: 'landing.delete', landing_duplicate: 'landing.duplicate',
+  hub_wa_save: 'settings.whatsapp_save', hub_wa_test: 'settings.whatsapp_test', hub_social_save: 'settings.social_save',
 };
 export const adminAuditAction = (action: string, method?: string) => ((method === 'POST' || action === 'logout') && ADMIN_ACTIONS[action]) || null;
 
@@ -166,6 +169,12 @@ export const adminAuditDetail = (action: string, body: any, ok: boolean): AuditD
     case 'google_disconnect': return { entity: 'integrations', summary: 'Google disconnected' };
     case 'blog_key': return { entity: 'integrations', summary: b.revoke ? 'Blog API key revoked' : 'New blog API key made' };
     case 'backup_write': return { entity: 'backup', summary: `Restored ${Object.keys(b.docs || {}).length} documents`, paths: Object.keys(b.docs || {}).slice(0, 25) };
+    case 'account_save': return { entity: 'session', summary: 'Display name changed' };
+    case 'hub_wa_save': return { entity: 'integrations', summary: 'WhatsApp settings saved' };
+    case 'hub_wa_test': return { entity: 'integrations', summary: 'WhatsApp test message sent' };
+    case 'hub_social_save': return { entity: 'integrations', summary: 'Social posting settings saved' };
+    case 'blog_save': return { entity: 'blog', id: b.post?.id || b.id, summary: 'Article saved' };
+    case 'landing_save': return { entity: 'landing', id: b.page?.id || b.id, summary: 'Landing page saved' };
     case 'booking_update': return { entity: 'booking', id: b.id, summary: b.action === 'verify_payment' ? 'Payment verified' : b.action === 'cancel' ? 'Cancelled by you' : b.action === 'notes' ? 'Notes changed' : String(b.action || ''), step: b.action };
     default: return { entity: action.split('_')[0], id: b.id, summary: action.replace('_', ' ') };
   }
