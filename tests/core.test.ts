@@ -244,6 +244,8 @@ test('modules: switched off by id, unknown ids dropped, pages and sitemap follow
   const some = sitemap('https://x.example', [], '2026-11-29T00:00:00Z', ['blog', 'teaching']);
   assert.doesNotMatch(some, /x\.example\/blog</); assert.doesNotMatch(some, /x\.example\/teaching</);
   assert.match(some, /x\.example\/services</);
+});
+
 test('saving billing settings does not freeze the Branding logo or the profile contact details', async () => {
   await createDoc('config/site.json', { version: 1, settings: { phone: '+880 1722-222222', email: 'site@example.com' }, content: { branding: { mark: 'logo', logo: 'https://cdn.example/logo.png' } } }).catch(async () => {
     const { putDoc } = await import('../api/_lib/store.js');
