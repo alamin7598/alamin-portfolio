@@ -4,6 +4,7 @@ import { MCP_PROTOCOL_VERSIONS, MCP_SERVER, runTool, serverCard, ToolInputError 
 import { isConfigured } from './_lib/store.js';
 import { loadSiteDoc } from './_lib/booking.js';
 import { agentsOf } from '../shared/controls.js';
+import { knowledgeTools, runKnowledgeTool } from './_lib/knowledge/mcp.js';
 
 /**
  * Read-only MCP server (Streamable HTTP, stateless, JSON responses) at /mcp, and its server card at
@@ -25,7 +26,7 @@ type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; par
 const ok = (id: Rpc['id'], result: unknown) => ({ jsonrpc: '2.0', id, result });
 const fail = (id: Rpc['id'], code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 
-const answer = async (site: string, m: Rpc) => {
+const answer = async (site: string, m: Rpc, settings?: unknown) => {
   if (!m || typeof m !== 'object' || m.jsonrpc !== '2.0' || typeof m.method !== 'string') return fail(m?.id, -32600, 'Invalid request');
   const isNotification = m.id === undefined;
   switch (m.method) {
@@ -40,12 +41,13 @@ const answer = async (site: string, m: Rpc) => {
     }
     case 'ping': return ok(m.id, {});
     case 'tools/list':
-      return ok(m.id, { tools: AGENT_TOOLS.map(t => ({ ...t, annotations: { title: t.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } })) });
+      return ok(m.id, { tools: [...AGENT_TOOLS, ...knowledgeTools(settings)].map(t => ({ ...t, annotations: { title: t.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } })) });
     case 'tools/call': {
       const name = String(m.params?.name || '');
       const args = m.params?.arguments && typeof m.params.arguments === 'object' ? m.params.arguments : {};
       try {
-        const data = await runTool(site, name, args);
+        // Module tools first (Knowledge: books, lectures, events, answers — only while their part is on)
+        const data = (await runKnowledgeTool(site, name, args, settings)) ?? await runTool(site, name, args);
         const text = typeof (data as any)?.markdown === 'string' ? (data as any).markdown : JSON.stringify(data, null, 2);
         return ok(m.id, { content: [{ type: 'text', text }], structuredContent: Array.isArray(data) ? { items: data } : data, isError: false });
       } catch (e: any) {
@@ -102,7 +104,7 @@ export default handle(async (req: Req, res: Res) => {
 
   const batch = Array.isArray(body);
   const msgs: Rpc[] = batch ? body.slice(0, 20) : [body];
-  const out = (await Promise.all(msgs.map(m => answer(site, m)))).filter(Boolean);
+  const out = (await Promise.all(msgs.map(m => answer(site, m, settings)))).filter(Boolean);
   if (!out.length) { res.status(202).send(''); return; } // only notifications
   res.status(200).send(JSON.stringify(batch ? out : out[0]));
 });

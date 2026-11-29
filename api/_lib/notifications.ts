@@ -8,6 +8,8 @@ import { amcBellEvents } from './amc.js';
 import type { Booking } from '../../shared/appointments.js';
 import type { PendingReview } from '../../shared/reviews.js';
 import { listEnquiries } from './tutoring/enquiries.js';
+import { knowledgeBellItems } from './knowledge/items.js';
+import { featureOn } from '../../shared/features.js';
 
 /**
  * The dashboard bell (like the owner's other project): what happened lately that needs a look — new bookings,
@@ -15,7 +17,7 @@ import { listEnquiries } from './tutoring/enquiries.js';
  * quotations a client accepted. Built from the records themselves; the only thing stored is what was already seen
  * (one small document, so "Mark all read" holds on every device).
  */
-export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry';
+export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry' | 'invitation' | 'question';
 export type NoteItem = {
   key: string;
   kind: NoteKind;
@@ -104,6 +106,9 @@ export const collectEvents = async (now = Date.now(), fresh = false): Promise<No
   parts.push(newest(amc.map(a => ({ key: `a:${a.id}:${a.endDate}`, kind: 'amc_renewal' as const, name: a.clientName, ref: `${a.number} · ${a.endDate}`, page: 'amc', at: dayIso(a.from) < since ? since : dayIso(a.from) }))));
   // Tutoring: a new enquiry (a trial class booked, a program registration, or one added by hand); `ref` says where from
   parts.push(newest(enquiries.filter(e => e.status === 'new' && recent(e.createdAt)).map(e => ({ key: `e:${e.id}`, kind: 'enquiry' as const, name: e.name, ref: e.sourceTitle || e.source, page: 'enquiries', at: e.createdAt }))));
+  // Knowledge: a new invitation to speak, a new question from the website (api/_lib/knowledge/items.ts)
+  const site = (await loadSiteDoc().catch(() => null))?.data.settings;
+  parts.push(newest(await knowledgeBellItems(since, { events: featureOn(site, 'knowledge.events'), qa: featureOn(site, 'knowledge.qa') }).catch(() => [])));
   return parts.flat().sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key)).slice(0, MAX);
 };
 

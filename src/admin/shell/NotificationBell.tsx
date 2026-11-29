@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, UserPlus, CalendarCheck, ClipboardList, CheckCheck, CircleDollarSign, FileCheck2, Gift, Loader2, MessageSquareQuote, RotateCcw, TriangleAlert, Wallet, type LucideIcon } from 'lucide-react';
+import { Bell, UserPlus, Mic, MessageCircleQuestion, CalendarCheck, ClipboardList, CheckCheck, CircleDollarSign, FileCheck2, Gift, Loader2, MessageSquareQuote, RotateCcw, TriangleAlert, Wallet, type LucideIcon } from 'lucide-react';
 import { adminApi } from '../api';
 import { useT, type T } from '../i18n';
 import { currencyOf, money } from '../../../shared/billing';
 import { HoverMenu } from './HoverMenu';
 
 /** One event from the server (api/_lib/notifications.ts). */
-export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry';
+export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry' | 'invitation' | 'question';
 export type Note = { key: string; kind: NoteKind; name: string; ref: string; page: string; docId?: string; amount?: number; currency?: string; at: string; unread: boolean };
 type Feed = { items: Note[]; unread: number };
 
@@ -21,6 +21,8 @@ const ICON: Record<NoteKind, [LucideIcon, string]> = {
   assignment_overdue: [ClipboardList, 'bg-rose-500/12 text-rose-600'],
   amc_renewal: [RotateCcw, 'bg-amber-500/12 text-amber-600'],
   enquiry: [UserPlus, 'bg-sky-500/12 text-sky-600'],
+  invitation: [Mic, 'bg-indigo-500/12 text-indigo-600'],
+  question: [MessageCircleQuestion, 'bg-teal-500/12 text-teal-600'],
 };
 
 const amountOf = (n: Note) => (n.amount !== undefined && n.currency ? money(n.amount, currencyOf(n.currency)) : '');
@@ -37,6 +39,8 @@ export const noteText = (n: Note, t: T) => {
     case 'assignment_overdue': return t('Task "{ref}" for {name} is past its due date', v);
     case 'amc_renewal': return t('Maintenance plan {ref} for {name} is ending soon', v);
     case 'enquiry': return t('New enquiry from {name} ({ref})', v);
+    case 'invitation': return t('{name} invited you to speak: {ref}', v);
+    case 'question': return t('New question: {ref}', v);
   }
 };
 

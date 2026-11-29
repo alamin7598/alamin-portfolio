@@ -43,6 +43,7 @@ import { AtAGlance, ServiceFinder, FloatingBook, FreeGuide } from './components/
 import { ActionLink, BookChooser, CallDialog, CallMenu, HeaderTools, WhatsAppGlyph, buttonText, byWho, openBookChooser } from './components/SiteChrome';
 import { HOME_SECTION_RENDERERS } from './components/homeSections';
 import { AssistantSlot, NewsletterFooter } from './admin/outreach/site/slots';
+import './components/KnowledgeHome'; // home section "Latest lectures & books" (Knowledge)
 import { useLookStyle, useSiteTheme, useTextSize } from './components/useSiteLook';
 import { callChannelsOf, hueOf, linkHref, lookColours, lookCss, pickTri, siteLookOf, visibleSections, type MenuLink } from '../shared/siteLook';
 import { featureOn, identityOf, type Identity } from '../shared/features';
@@ -1282,7 +1283,8 @@ export default function App() {
   const PAGE_NAME: Record<string, () => string> = {
     home: () => tl('Home', 'হোম', 'الرئيسية'), about: () => tl('About', 'পরিচিতি', 'نبذة'), teaching: () => tl('Teaching', 'শিক্ষকতা', 'التدريس'),
     services: () => tl('Services', 'সার্ভিস', 'الخدمات'), projects: () => tl('Projects', 'প্রজেক্ট', 'المشاريع'), media: () => tl('Media', 'মিডিয়া', 'الوسائط'),
-    blog: () => tl('Blog', 'ব্লগ', 'المدونة'), contact: () => tl('Contact', 'যোগাযোগ', 'تواصل'), privacy: () => tl('Privacy Policy', 'গোপনীয়তা নীতি', 'سياسة الخصوصية'),
+    blog: () => tl('Blog', 'ব্লগ', 'المدونة'), books: () => tl('Books', 'বই', 'الكتب'), lectures: () => tl('Lectures', 'আলোচনা', 'المحاضرات'),
+    events: () => tl('Events', 'অনুষ্ঠান', 'الفعاليات'), questions: () => tl('Q&A', 'প্রশ্নোত্তর', 'سؤال وجواب'), contact: () => tl('Contact', 'যোগাযোগ', 'تواصل'), privacy: () => tl('Privacy Policy', 'গোপনীয়তা নীতি', 'سياسة الخصوصية'),
     terms: () => tl('Terms & Conditions', 'শর্তাবলি', 'الشروط والأحكام'), appointment: () => tl('Book', 'বুক করুন', 'احجز'),
     testimonials: () => tl('Reviews', 'রিভিউ', 'التقييمات'), faq: () => tl('FAQ', 'প্রশ্নোত্তর', 'الأسئلة الشائعة'), profile: () => tl('Profile', 'প্রোফাইল', 'الملف الشخصي'),
     resume: () => tl('Resume', 'রেজুমে', 'السيرة الذاتية'), journey: () => tl('Journey', 'যাত্রা', 'المسيرة'), skills: () => tl('Skills', 'দক্ষতা', 'المهارات'),

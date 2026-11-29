@@ -64,6 +64,41 @@
       "destination": "/api/blog?action=newsletter_md&neg=1"
     },
     {
+      "source": "/books",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_books_md&neg=1"
+    },
+    {
+      "source": "/books/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_book_md&slug=:slug&neg=1"
+    },
+    {
+      "source": "/lectures",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_lectures_md&neg=1"
+    },
+    {
+      "source": "/lectures/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_lecture_md&slug=:slug&neg=1"
+    },
+    {
+      "source": "/events",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_events_md&neg=1"
+    },
+    {
+      "source": "/questions",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_questions_md&neg=1"
+    },
+    {
+      "source": "/questions/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_question_md&slug=:slug&neg=1"
+    },
+    {
       "source": "/index.md",
       "destination": "/api/blog?action=md&p=home"
     },
@@ -98,6 +133,34 @@
     {
       "source": "/newsletter.md",
       "destination": "/api/blog?action=newsletter_md"
+    },
+    {
+      "source": "/books.md",
+      "destination": "/api/blog?action=kn_books_md"
+    },
+    {
+      "source": "/books/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=kn_book_md&slug=:slug"
+    },
+    {
+      "source": "/lectures.md",
+      "destination": "/api/blog?action=kn_lectures_md"
+    },
+    {
+      "source": "/lectures/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=kn_lecture_md&slug=:slug"
+    },
+    {
+      "source": "/events.md",
+      "destination": "/api/blog?action=kn_events_md"
+    },
+    {
+      "source": "/questions.md",
+      "destination": "/api/blog?action=kn_questions_md"
+    },
+    {
+      "source": "/questions/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=kn_question_md&slug=:slug"
     },
     {
       "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms).md",
@@ -154,6 +217,34 @@
     {
       "source": "/newsletter/unsubscribe",
       "destination": "/api/blog?action=newsletter_unsub"
+    },
+    {
+      "source": "/books",
+      "destination": "/api/blog?action=kn_books"
+    },
+    {
+      "source": "/books/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=kn_book&slug=:slug"
+    },
+    {
+      "source": "/lectures",
+      "destination": "/api/blog?action=kn_lectures"
+    },
+    {
+      "source": "/lectures/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=kn_lecture&slug=:slug"
+    },
+    {
+      "source": "/events",
+      "destination": "/api/blog?action=kn_events"
+    },
+    {
+      "source": "/questions",
+      "destination": "/api/blog?action=kn_questions"
+    },
+    {
+      "source": "/questions/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=kn_question&slug=:slug"
     },
     {
       "source": "/certificates/:n(CERT-[0-9]{4}-[0-9]{4,6})",
@@ -274,6 +365,20 @@
       "source": "/whats-new",
       "headers": [
         { "key": "Link", "value": "</whats-new.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/:p(books|lectures|events|questions)",
+      "headers": [
+        { "key": "Link", "value": "</:p.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/:p(books|lectures|questions)/:slug([a-z0-9-]+)",
+      "headers": [
+        { "key": "Link", "value": "</:p/:slug.md>; rel=\"alternate\"; type=\"text/markdown\"" },
         { "key": "Vary", "value": "Accept" }
       ]
     },

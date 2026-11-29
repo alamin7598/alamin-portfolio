@@ -49,6 +49,7 @@ const useSectionNames = () => {
     services: [t('Services'), t('Your service cards.')],
     teaching: [t('Tutoring'), t('Quran classes teaser with the free trial button.')],
     programs: [t('Programs & seminars'), t('Open batches and seminars with enrolment.')],
+    knowledge: [t('Latest lectures & books'), t('The newest lectures and your books (Knowledge).')],
     projects: [t('Projects'), t('The latest three projects.')],
     about: [t('About me'), t('Your profile card with contact details.')],
     journey: [t('Journey & skills'), t('Current focus and timeline.')],

@@ -8,7 +8,7 @@
 export type CalendarSourceId = 'bookings' | 'renewals' | 'invoices' | 'programs' | 'amc' | 'assignments' | (string & {});
 
 /** How an event is coloured on the page (one colour per kind, bookings by category). */
-export type CalendarTone = 'tutoring' | 'service' | 'renewal' | 'due' | 'overdue' | 'program' | 'amc' | 'team';
+export type CalendarTone = 'tutoring' | 'service' | 'renewal' | 'due' | 'overdue' | 'program' | 'amc' | 'team' | 'talk';
 
 export type CalendarEvent = {
   /** Unique across all sources (source prefix + id). */
