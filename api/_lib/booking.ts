@@ -63,12 +63,21 @@ type LockDoc = { ranges: Range[] };
 /** Temporary holds (unpaid bookings) stop blocking the calendar once they expire. */
 const live = (r: Range) => !r.exp || r.exp > Date.now();
 
+/**
+ * Other busy times that hide booking slots, e.g. the owner's Google Calendar (api/_lib/connect/gcal.ts, a switch in
+ * Settings → Integrations). A source that fails is left out, never the booking calendar.
+ */
+export const BUSY_SOURCES: ((fromMs: number, toMs: number) => Promise<Range[]>)[] = [];
+
 const loadRanges = async (fromMs: number, toMs: number): Promise<Range[]> => {
   const days: string[] = [];
   for (let t = fromMs - 86400_000; t <= toMs + 86400_000; t += 86400_000) days.push(utcDay(t));
   // Calendar views only (cached briefly); reserve() re-checks against the live documents before writing.
-  const docs = await Promise.all([...new Set(days)].map(d => getDocCached<LockDoc>(lockPath(d), 10_000)));
-  return docs.flatMap(d => d?.data.ranges || []).filter(live);
+  const [docs, extra] = await Promise.all([
+    Promise.all([...new Set(days)].map(d => getDocCached<LockDoc>(lockPath(d), 10_000))),
+    Promise.all(BUSY_SOURCES.map(f => f(fromMs, toMs).catch(() => [] as Range[]))),
+  ]);
+  return [...docs.flatMap(d => d?.data.ranges || []), ...extra.flat()].filter(live);
 };
 
 /** Reservations touching an owner-local date range (inclusive), read in one parallel batch. */

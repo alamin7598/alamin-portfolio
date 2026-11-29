@@ -3,6 +3,7 @@ import { CheckCircle2, Download, Loader2, Receipt, SearchCheck, ShieldCheck, XCi
 import { repricePromoLines } from '../../shared/promo';
 import { computeTotals, currencyOf, money, primaryLang, printOf, packageTotals, type BillingConfig, type BillingDoc, type DocLang, type Payment } from '../../shared/billing';
 import { DocumentA4 } from './DocumentA4';
+import { PayOnline } from '../connect/PayOnline';
 import { usePrint } from './print';
 import './document.css';
 
@@ -184,6 +185,8 @@ export const PublicDoc = ({ docKey }: { docKey: string }) => {
         {doc.kind === 'quotation' && doc.acceptance && !receipt && (
           <div dir={lang === 'ar' ? 'rtl' : undefined} className="mx-auto mb-4 flex max-w-[794px] items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900"><CheckCircle2 size={18} />{tx('accepted')} <b>{doc.acceptance.name}</b> · {doc.acceptance.at.slice(0, 10)}</div>
         )}
+        {/* Online payment (when on) sits next to the methods and Bangla QR printed on the invoice, never instead of them */}
+        {doc.kind === 'invoice' && !receipt && doc.status !== 'paid' && doc.status !== 'void' && <PayOnline purpose="invoice" k={docKey} lang={lang} className="mx-auto mb-4 max-w-[794px]" />}
         <FitA4>{shown}</FitA4>
         {canAccept && (expired
           ? <p className="mx-auto mt-5 max-w-[794px] rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">{tx('expired')}</p>
