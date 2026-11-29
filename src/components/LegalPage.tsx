@@ -3,7 +3,7 @@ import { fontClass, tl } from '../i18n';
 import { ArrowLeft, FileText, ShieldCheck } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
 
-import { TERMS, UPDATED, UPDATED_AR, UPDATED_BN, isGaId, privacySections, type LegalKind, type Section } from '../../shared/legal';
+import { TERMS, UPDATED, UPDATED_AR, UPDATED_BN, isGaId, privacyOpts, privacySections, type LegalKind, type Section } from '../../shared/legal';
 export type { LegalKind };
 
 export const LegalPage = ({ kind, lang, settings, exit, other }: { kind: LegalKind; lang: Lang; settings: SiteSettings; exit: () => void; other: () => void }) => {
@@ -11,7 +11,7 @@ export const LegalPage = ({ kind, lang, settings, exit, other }: { kind: LegalKi
   // Each section in the visitor's language: Arabic has its own text, English and Bangla come in pairs.
   const head = (s: Section) => (lang === 'ar' ? s.ar?.h ?? s.h[0] : bn ? s.h[1] : s.h[0]);
   const paras = (s: Section) => (lang === 'ar' ? s.ar?.p ?? s.p[0] : bn ? s.p[1] : s.p[0]);
-  const sections = kind === 'terms' ? TERMS : privacySections({ ga: isGaId(settings.gaId) });
+  const sections = kind === 'terms' ? TERMS : privacySections(privacyOpts(settings));
   const Icon = kind === 'terms' ? FileText : ShieldCheck;
   const title = kind === 'terms' ? (tl('Terms & Conditions', 'শর্তাবলি')) : (tl('Privacy Policy', 'গোপনীয়তা নীতি'));
   const otherTitle = kind === 'terms' ? (tl('Privacy Policy', 'গোপনীয়তা নীতি')) : (tl('Terms & Conditions', 'শর্তাবলি'));

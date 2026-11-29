@@ -13,7 +13,7 @@ import { BillingPage, openBilling, type BillingTab } from './billing/BillingPage
 import { moduleOfPage, moduleOn } from '../../shared/modules';
 import { CURRENT_VERSION } from '../../shared/changelog';
 import { SEEN_KEY, WhatsNewPage } from './whatsNew';
-import { OLD_PAGE_TAB, SETTINGS_TABS, SettingsPage, isSettingsTab, type SettingsTab } from './settingsHub';
+import { OLD_PAGE_TAB, SETTINGS_TABS, SettingsPage, normalizeSettingsTab, type SettingsTab } from './settingsHub';
 import { billingApi, isOverdue, type Summary } from './billing/shared';
 import { btnGhost, btnPrimary, useDialog } from './ui';
 import { ADMIN_LANGS, AdminLangProvider, translate } from './i18n';
@@ -74,7 +74,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { id: 'teaching', label: 'Teaching', icon: <BookOpen size={16} /> },
     { id: 'blog', label: 'Blog', icon: <Newspaper size={16} /> },
     { id: 'landing', label: 'Landing pages', icon: <Megaphone size={16} /> },
-    { id: 'media', label: 'Videos & Photos', icon: <PlayCircle size={16} /> },
+    { id: 'media', label: 'Media showcase', icon: <PlayCircle size={16} /> },
     { id: 'faq', label: 'FAQ', icon: <CircleHelp size={16} /> },
     { id: 'journey', label: 'Current focus', icon: <Route size={16} /> },
     { id: 'platforms', label: 'Platforms', icon: <Sparkles size={16} /> },
@@ -118,7 +118,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
     try {
       const p = localStorage.getItem('admin-page') || '';
       const saved = localStorage.getItem('admin-settings-tab');
-      return OLD_PAGE_TAB[p] || (isSettingsTab(saved) ? saved : 'profile');
+      return OLD_PAGE_TAB[p] || normalizeSettingsTab(saved);
     } catch { return 'profile'; }
   });
   useEffect(() => { try { localStorage.setItem('admin-settings-tab', settingsTab); } catch { /* ignore */ } }, [settingsTab]);
@@ -399,7 +399,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
           <button type="button" onClick={() => { markVersionSeen(); go('whats-new'); }} {...tipProps(mini, t("What's new"))} title={mini ? undefined : t("What's new")} data-testid="app-version"
             className={`relative inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[0.7rem] font-semibold tabular-nums tracking-wide transition-colors hover:bg-white/[0.07] hover:text-white ${page === 'whats-new' ? 'text-white' : 'text-white/60'}`}>
             {mini ? `v${CURRENT_VERSION.split('.').slice(0, 2).join('.')}` : <>{t('Version')} {CURRENT_VERSION}<span className="text-white/40">·</span>{t("What's new")}</>}
-            {seen !== CURRENT_VERSION && (
+            {seen !== CURRENT_VERSION && doc?.settings.whatsNew?.badge !== false && (
               <span className="relative flex h-2 w-2" data-testid="app-version-new">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-300 opacity-60 motion-reduce:hidden" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-300" />
@@ -453,7 +453,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       case 'security': return <SecurityPage flash={flash} onLogout={onLogout} />;
       case 'backup': return <BackupPage {...p} />;
       case 'whats-new': return <WhatsNewPage />;
-      case 'settings': return <SettingsPage {...p} tab={settingsTab} onTab={tb => { if (tb !== settingsTab && confirmLeave()) { setSettingsTab(tb); window.scrollTo(0, 0); } }} onLogout={onLogout} />;
+      case 'settings': return <SettingsPage {...p} tab={settingsTab} onTab={tb => { if (tb !== settingsTab && confirmLeave()) { setSettingsTab(tb); window.scrollTo(0, 0); } }} onLogout={onLogout} go={id => go(id as PageId)} />;
     }
     return null;
   };

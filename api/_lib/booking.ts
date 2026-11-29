@@ -4,6 +4,7 @@ import { HttpError } from './http.js';
 import { loadIntegrations } from './integrations.js';
 import { createMeeting, deleteMeeting, inviteGuest } from './meet.js';
 import { confirmationHtml, ownerHtml, paymentPendingHtml, sendMail } from './mail.js';
+import { bookingValues, queueWhatsApp } from './whatsapp.js';
 import { icsDate, ownerDateOf, slotsForDate, zonedToUtc, type Range } from './schedule.js';
 import { safeEqual } from './auth.js';
 import { moduleOn } from '../../shared/modules.js';
@@ -248,6 +249,9 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
     if (paid) void sendMail(integrations, booking.email, `Complete your payment — ${type.title.en}`, paymentPendingHtml(booking, manageUrl, s));
     else void sendMail(integrations, booking.email, `Appointment confirmed — ${type.title.en}`, confirmationHtml(booking, manageUrl));
     if (integrations.resend?.from) void sendMail(integrations, integrations.resend.from.replace(/^.*<|>.*$/g, ''), `New appointment: ${booking.name}`, ownerHtml(booking, s.timezone, `${origin}/#admin`));
+    // WhatsApp (Settings → Integrations → WhatsApp; nothing happens while it is off)
+    if (!paid) queueWhatsApp('booking_confirmed', { to: booking.phone, values: bookingValues(booking, origin) });
+    queueWhatsApp('owner_new_booking', { values: bookingValues(booking, origin, true) });
     return booking;
   } catch (e) {
     await release(id, start).catch(() => {});
@@ -290,6 +294,7 @@ export const submitPayment = async (b: Booking, input: any, origin: string): Pro
   await setHold(b.id, Date.parse(b.start), Date.parse(b.end)); // keep the slot until the session while you verify
   const integrations = await loadIntegrations();
   if (integrations.resend?.from) void sendMail(integrations, integrations.resend.from.replace(/^.*<|>.*$/g, ''), `Payment submitted: ${b.name} (${method.label} ${txId})`, ownerHtml(updated, s.timezone, `${origin}/#admin`));
+  queueWhatsApp('owner_payment', { values: [b.name, b.payment?.amount || '', `${method.label} · ${txId}`, b.typeTitle.en] });
   return updated;
 };
 
@@ -300,6 +305,7 @@ export const verifyPayment = async (b: Booking, origin: string): Promise<Booking
   const integrations = await loadIntegrations();
   await inviteGuest(updated, integrations); // Google Meet: the guest gets the calendar invite (with the link) only now
   void sendMail(integrations, b.email, `Payment received — your meeting link for ${b.typeTitle.en}`, confirmationHtml(updated, `${origin}/#booking/${b.token}`));
+  queueWhatsApp('booking_confirmed', { to: updated.phone, values: bookingValues(updated, origin) });
   return updated;
 };
 

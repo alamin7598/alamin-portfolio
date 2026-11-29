@@ -13,7 +13,7 @@ import { loadPublicIndex, loadPublicPost } from './blog.js';
 import { ownerDateOf, slotsForDate } from './schedule.js';
 import { isLive, pick, type BlogPost, type PostSummary } from '../../shared/blog.js';
 import { applySeeds } from '../../shared/projectSeeds.js';
-import { TERMS, UPDATED, UPDATED_AR, UPDATED_BN, isGaId, privacySections, type Section } from '../../shared/legal.js';
+import { TERMS, UPDATED, UPDATED_AR, UPDATED_BN, isGaId, privacyOpts, privacySections, type Section } from '../../shared/legal.js';
 import { AR } from '../../src/i18n/ar.js';
 import { AGENT_TOOLS } from '../../shared/agentTools.js';
 import { mergeContent, withServiceExtras, type SiteContent } from '../../src/data/content.js';
@@ -357,7 +357,7 @@ export const pageMarkdown = (origin: string, page: MdPage, d: AgentData, posts: 
       };
     }
     case 'contact': return { title: m.contactTitle, body: `${m.contactText}\n\n${contactLines(origin, s, d.sameAs, l).join('\n')}\n\n## ${m.hours}\n\n${m.hoursText}` };
-    case 'privacy': return { title: m.privacy, body: `${m.updated}\n\n${legalMd(privacySections({ ga: isGaId(s.gaId) }), l)}\n\n## ${m.contact}\n\n${contactLines(origin, s, [], l).join('\n')}` };
+    case 'privacy': return { title: m.privacy, body: `${m.updated}\n\n${legalMd(privacySections(privacyOpts(s)), l)}\n\n## ${m.contact}\n\n${contactLines(origin, s, [], l).join('\n')}` };
     case 'terms': return { title: m.terms, body: `${m.updated}\n\n${legalMd(TERMS, l)}\n\n## ${m.contact}\n\n${contactLines(origin, s, [], l).join('\n')}` };
   }
 };

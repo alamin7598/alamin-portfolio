@@ -1,4 +1,5 @@
 import { SAMPLE_REVIEWS } from '../../shared/reviews.js';
+import type { Promo, ReviewDisplay, SiteLangs, Tracking, WhatsNewDisplay } from '../../shared/promotions.js';
 export type { Lang } from '../i18n';
 import { SEED_PROJECTS } from '../../shared/projectSeeds.js';
 import type { SkySettings } from '../../shared/sky.js';
@@ -64,6 +65,16 @@ export type SiteSettings = {
   seo?: SiteSeo;
   /** Dashboard clock, prayer times and weather (place, method, display). Missing = Dhaka defaults (shared/sky.ts). Never sent to visitors. */
   sky?: SkySettings;
+  /** Settings → Promotions: announcement ticker and pop-up (shared/promotions.ts). */
+  promo?: Promo;
+  /** Settings → Promotions → Reviews display. */
+  reviewDisplay?: ReviewDisplay;
+  /** Settings → Integrations → Tracking: tag IDs besides GA4 (gaId). */
+  tracking?: Tracking;
+  /** Settings → Website → Languages: Bangla / Arabic in the visitor's language button. */
+  siteLangs?: SiteLangs;
+  /** Settings → Website → What's new. */
+  whatsNew?: WhatsNewDisplay;
 };
 
 /** Search engine and social preview settings. Every field is optional; see shared/seo.ts for how they are read. */

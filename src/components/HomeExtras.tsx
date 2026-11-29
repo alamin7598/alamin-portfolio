@@ -1,3 +1,4 @@
+import { trackConversion } from './SiteAnalytics';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useModalFocus } from './useModalFocus';
 import { AnimatePresence, motion } from 'motion/react';
@@ -234,6 +235,7 @@ export const FreeGuide = ({ lang }: { lang: Lang }) => {
       };
       if (!r.ok) throw new Error(byCode[j.code] || tl('Something went wrong. Please try again.', 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'حدث خطأ. حاول مرة أخرى.'));
       setFile(j.fileUrl);
+      trackConversion('lead');
       window.open(j.fileUrl, '_blank', 'noopener');
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };

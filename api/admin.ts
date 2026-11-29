@@ -23,6 +23,8 @@ import { markAllRead, notificationFeed } from './_lib/notifications.js';
 import { searchEverything } from './_lib/search.js';
 import { duplicateLanding, listWithStats, loadLanding, loadStats, removeLanding, saveLanding, sanitizeLanding } from './_lib/landing.js';
 import { loadLandingCtx, renderLanding } from './_lib/landingPage.js';
+import { hubAction } from './_lib/integrationsHub.js';
+import { cleanPromoSettings } from '../shared/promotions.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -182,7 +184,7 @@ export default handle(async (req: Req, res: Res) => {
     const curRev = cur?.data.rev || 0;
     if (baseRev !== null && baseRev !== curRev) throw stale();
     const seeds = [...new Set([...(cur?.data.seeds || []), ...(Array.isArray(site.seeds) ? site.seeds.filter((x: unknown) => typeof x === 'string') : [])])];
-    const settings = site.settings && typeof site.settings === 'object' ? { ...site.settings, modulesOff: cleanModulesOff(site.settings.modulesOff) } : site.settings;
+    const settings = site.settings && typeof site.settings === 'object' ? { ...site.settings, modulesOff: cleanModulesOff(site.settings.modulesOff), ...cleanPromoSettings(site.settings) } : site.settings;
     // Dashboard sky (clock, prayer times, weather): location settings checked in api/_lib/sky.ts
     if (settings && typeof settings === 'object' && 'sky' in settings) { const sky = sanitizeSky(settings.sky); if (sky) settings.sky = sky; else delete settings.sky; }
     const clean: SiteDoc = { ...site, settings, seeds, rev: curRev + 1, savedAt: new Date().toISOString(), appointments: sanitizeAppointments(site.appointments) };
@@ -275,6 +277,9 @@ export default handle(async (req: Req, res: Res) => {
     if (body.action === 'notes') { const nb = await saveBooking({ ...b, adminNotes: String(body.adminNotes || '').slice(0, 2000) }); return json(res, 200, { booking: nb }); }
     throw new HttpError(400, 'Unknown action', 'bad_action');
   }
+
+  /* ---- Settings → Integrations hub: status, WhatsApp automation, social posting (api/_lib/integrationsHub.ts) ---- */
+  if (action.startsWith('hub_')) return json(res, 200, await hubAction(action, String(req.method), req.method === 'POST' ? await readBody(req) : {}, origin(req)));
 
   if (action === 'integrations' && req.method === 'GET') {
     return json(res, 200, { integrations: maskIntegrations(await loadIntegrations()), redirectUri: `${origin(req)}/api/admin?action=google_callback` });

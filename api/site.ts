@@ -5,7 +5,9 @@ import { bookingMethod } from '../shared/appointments.js';
 import { moduleOn } from '../shared/modules.js';
 import { applySeeds } from '../shared/projectSeeds.js';
 import { isTestCopy } from './_lib/integrations.js';
-import { maybeRunDaily } from './_lib/reminders.js';
+import { isLiveHost, liveOrigin, maybeRunDaily } from './_lib/reminders.js';
+import { maybeRunWaReminders } from './_lib/whatsapp.js';
+import { listBookings } from './_lib/booking.js';
 
 /**
  * Browsers always re-check (so a reload after saving never shows an old copy); only Vercel's CDN keeps
@@ -17,12 +19,14 @@ const CACHE = { 'Cache-Control': 'no-cache', 'Vercel-CDN-Cache-Control': 'max-ag
 export default handle(async (req: Req, res: Res) => {
   // Billing reminders once a day, started by ordinary site traffic when no cron job is set up
   if (isConfigured()) maybeRunDaily(hostHeader(req));
+  // WhatsApp booking reminders (only when WhatsApp is set up and the reminder rule is on)
+  if (isConfigured() && isLiveHost(hostHeader(req))) maybeRunWaReminders({ list: listBookings, origin: liveOrigin() });
   if (!isConfigured()) return json(res, 200, { configured: false, site: null }, CACHE);
   const doc = await loadSiteDoc();
   if (!doc) return json(res, 200, { configured: true, site: null }, CACHE);
   const { rev: _rev, savedAt: _savedAt, seeds: _seeds, ...site } = applySeeds({ ...doc.data });
   // A test copy never reports visits into the live site's Google Analytics
-  if (isTestCopy() && site.settings) site.settings = { ...site.settings, gaId: '' };
+  if (isTestCopy() && site.settings) site.settings = { ...site.settings, gaId: '', tracking: undefined };
   // The dashboard clock's location (Settings → Profile & business → Dashboard clock) is for the owner only
   if (site.settings && 'sky' in site.settings) { const { sky: _sky, ...rest } = site.settings; site.settings = rest; }
   const a = normalizeSettings(site.appointments);

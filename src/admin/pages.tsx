@@ -814,7 +814,7 @@ export const HeroContactPage = ({ doc, update }: P) => {
  * Settings → Profile & business → Modules: switch whole parts of the site off and on (shared/modules.ts).
  * Off hides the dashboard pages, the website sections, links and pages, and stops their forms; no data is deleted.
  */
-const ModulesCard = ({ doc, update }: Pick<P, 'doc' | 'update'>) => {
+export const ModulesCard = ({ doc, update }: Pick<P, 'doc' | 'update'>) => {
   const t = useT();
   const lang = t.lang;
   const off = doc.settings.modulesOff || [];
@@ -839,24 +839,43 @@ const ModulesCard = ({ doc, update }: Pick<P, 'doc' | 'update'>) => {
   );
 };
 
+type TextKey = { [K in keyof SiteSettings]-?: SiteSettings[K] extends string | undefined ? K : never }[keyof SiteSettings];
+const settingField = (doc: SiteDocT, update: P['update']) => (k: TextKey, l: string, ph = '', extra: React.InputHTMLAttributes<HTMLInputElement> = {}) =>
+  <Field label={l}><input className={input} placeholder={ph} {...extra} value={doc.settings[k] || ''} onChange={e => update({ settings: { ...doc.settings, [k]: e.target.value } })} /></Field>;
+
+/** Settings → Profile & business → Contact details: the website, invoices, quotations and emails all use these. */
+export const ContactCard = ({ doc, update }: Pick<P, 'doc' | 'update'>) => {
+  const t = useT();
+  const f = settingField(doc, update);
+  return (
+    <Card title={t('Contact details')}><div className="grid gap-4 sm:grid-cols-2">
+      {f('email', t('Email'))}{f('phone', t('Phone'))}{f('whatsapp', t('WhatsApp number'), t('8801XXXXXXXXX (digits only)'))}{f('address', t('Address'))}{f('website', t('Website'))}
+      {f('addressBn', t('Address in Bangla'), t('Empty = the English address is shown'), { lang: 'bn' })}{f('addressAr', t('Address in Arabic'), t('Empty = the English address is shown'), { lang: 'ar', dir: 'rtl' })}
+    </div></Card>
+  );
+};
+
+/** Settings → Profile & business → Social links (header, footer, the "sameAs" links search engines read). */
+export const SocialLinksCard = ({ doc, update }: Pick<P, 'doc' | 'update'>) => {
+  const t = useT();
+  const f = settingField(doc, update);
+  return (
+    <Card title={t('Social links')}><div className="grid gap-4 sm:grid-cols-2">
+      {f('facebook', 'Facebook', 'https://…')}{f('linkedin', 'LinkedIn', 'https://…')}{f('github', 'GitHub', 'https://…')}{f('youtube', 'YouTube', 'https://…')}{f('instagram', 'Instagram', 'https://…')}{f('twitter', 'X / Twitter', 'https://…')}
+    </div></Card>
+  );
+};
+
 /** Settings → Profile & business: the one place for contact details and social links (website, invoices, emails). */
 export const ProfileSettingsPage = ({ doc, update }: P) => {
   const t = useT();
-  const s = doc.settings;
-  type TextKey = { [K in keyof SiteSettings]-?: SiteSettings[K] extends string | undefined ? K : never }[keyof SiteSettings];
-  const f = (k: TextKey, l: string, ph = '', extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => <Field label={l}><input className={input} placeholder={ph} {...extra} value={s[k] || ''} onChange={e => update({ settings: { ...s, [k]: e.target.value } })} /></Field>;
   return (
     <>
       <PageHead title={t('Profile & business')} sub={t('Your contact details and social links: the website, invoices, quotations and emails all use these.')} />
       <div className="space-y-6">
         <ModulesCard doc={doc} update={update} />
-        <Card title={t('Contact details')}><div className="grid gap-4 sm:grid-cols-2">
-          {f('email', t('Email'))}{f('phone', t('Phone'))}{f('whatsapp', t('WhatsApp number'), t('8801XXXXXXXXX (digits only)'))}{f('address', t('Address'))}{f('website', t('Website'))}
-          {f('addressBn', t('Address in Bangla'), t('Empty = the English address is shown'), { lang: 'bn' })}{f('addressAr', t('Address in Arabic'), t('Empty = the English address is shown'), { lang: 'ar', dir: 'rtl' })}
-        </div></Card>
-        <Card title={t('Social links')}><div className="grid gap-4 sm:grid-cols-2">
-          {f('facebook', 'Facebook', 'https://…')}{f('linkedin', 'LinkedIn', 'https://…')}{f('github', 'GitHub', 'https://…')}{f('youtube', 'YouTube', 'https://…')}{f('instagram', 'Instagram', 'https://…')}{f('twitter', 'X / Twitter', 'https://…')}
-        </div></Card>
+        <ContactCard doc={doc} update={update} />
+        <SocialLinksCard doc={doc} update={update} />
       </div>
     </>
   );
@@ -865,7 +884,7 @@ export const ProfileSettingsPage = ({ doc, update }: P) => {
 export { MediaPage } from './mediaAdmin';
 
 /* ============ Integrations ============ */
-export const IntegrationsPage = ({ flash }: Flash) => {
+export const IntegrationsPage = ({ flash, only }: Flash & { only?: 'meet' | 'email' }) => {
   const t = useT();
   const [data, setData] = useState<any>(null);
   const [redirectUri, setRedirectUri] = useState('');
@@ -897,7 +916,7 @@ export const IntegrationsPage = ({ flash }: Flash) => {
     <>
       <PageHead title={t('Meet, Zoom & email')} sub={t('Connect the services that create meeting links and send confirmations. Secrets are stored privately on the server and are never shown again.')} />
       <div className="space-y-6">
-        <Card title={<span className="flex items-center gap-2">Google Meet {data.google.connected ? <Pill tone="green">{t('connected')}</Pill> : <Pill tone="amber">{t('not connected')}</Pill>}</span>}
+        {only !== 'email' && <Card title={<span className="flex items-center gap-2">Google Meet {data.google.connected ? <Pill tone="green">{t('connected')}</Pill> : <Pill tone="amber">{t('not connected')}</Pill>}</span>}
           hint={t('Every booking creates a Google Calendar event with a Meet link and emails the guest an invitation.')}>
           <ol className="mb-4 list-decimal space-y-1 pl-5 text-xs text-a-muted">
             <li>{rich(t('Google Cloud Console → create a project → enable {api}.'), { api: <b>Google Calendar API</b> })}</li>
@@ -917,9 +936,9 @@ export const IntegrationsPage = ({ flash }: Flash) => {
             {data.google.connected && <button className={`${btnGhost} !text-red-300`} onClick={async () => { if (!confirm(t('Disconnect Google? New bookings will use Jitsi links until you connect it again.'))) return; try { await adminApi('google_disconnect', {}); load(); } catch (x: any) { flash('err', x.message); } }}><Unplug size={14} />{t('Disconnect')}</button>}
           </div>
           {data.google.connected && <p className="mt-3 text-xs text-a-muted">{t('Connected as {email}.', { email: data.google.email || t('your account') })}</p>}
-        </Card>
+        </Card>}
 
-        <Card title={<span className="flex items-center gap-2">Zoom {data.zoom.hasSecret ? <Pill tone="green">{t('saved')}</Pill> : <Pill>{t('optional')}</Pill>}</span>} hint={t('Creates a Zoom meeting for each booking that uses the Zoom service.')}>
+        {only !== 'email' && <Card title={<span className="flex items-center gap-2">Zoom {data.zoom.hasSecret ? <Pill tone="green">{t('saved')}</Pill> : <Pill>{t('optional')}</Pill>}</span>} hint={t('Creates a Zoom meeting for each booking that uses the Zoom service.')}>
           <ol className="mb-4 list-decimal space-y-1 pl-5 text-xs text-a-muted">
             <li>{rich(t('Zoom App Marketplace → Develop → {build} → {s2s}.'), { build: <b>Build App</b>, s2s: <b>Server-to-Server OAuth</b> })}</li>
             <li>{rich(t('Add scopes {scope} (or {scope2}) and activate the app.'), { scope: code('meeting:write:meeting:admin'), scope2: code('meeting:write:admin') })}</li>
@@ -931,15 +950,15 @@ export const IntegrationsPage = ({ flash }: Flash) => {
             <Field label="Client secret" hint={data.zoom.hasSecret ? t('Saved. Leave blank to keep.') : ''}><input className={input} type="password" autoComplete="off" value={z.clientSecret} onChange={e => setZ({ ...z, clientSecret: e.target.value })} /></Field>
           </div>
           <div className="mt-4 flex gap-2"><button className={btnPrimary} disabled={busy === 'zoom'} onClick={() => save('zoom')}>{t('Save')}</button>{data.zoom.hasSecret && <button className={btnGhost} onClick={() => test('zoom')} disabled={busy === 'tzoom'}>{t('Test')}</button>}</div>
-        </Card>
+        </Card>}
 
-        <Card title={<span className="flex items-center gap-2">{t('Confirmation emails (Resend)')} {data.resend.hasKey ? <Pill tone="green">{t('on')}</Pill> : <Pill>{t('optional')}</Pill>}</span>} hint={t('Sends the guest a confirmation with the join link, and notifies you of each new booking. Without this, guests still see the link on screen.')}>
+        {only !== 'meet' && <Card title={<span className="flex items-center gap-2">{t('Confirmation emails (Resend)')} {data.resend.hasKey ? <Pill tone="green">{t('on')}</Pill> : <Pill>{t('optional')}</Pill>}</span>} hint={t('Sends the guest a confirmation with the join link, and notifies you of each new booking. Without this, guests still see the link on screen.')}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t('From address')} hint={t('Must be on a domain verified in Resend, e.g. Al Amin <book@alamin.us>')}><input className={input} value={r.from} onChange={e => setR({ ...r, from: e.target.value })} /></Field>
             <Field label={t('API key')} hint={data.resend.hasKey ? t('Saved. Leave blank to keep.') : ''}><input className={input} type="password" autoComplete="off" value={r.apiKey} onChange={e => setR({ ...r, apiKey: e.target.value })} /></Field>
           </div>
           <div className="mt-4"><button className={btnPrimary} disabled={busy === 'resend'} onClick={() => save('resend')}>{t('Save')}</button></div>
-        </Card>
+        </Card>}
       </div>
     </>
   );

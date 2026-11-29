@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, FolderPlus, ImagePlus, Loader2, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, FolderPlus, Image as ImageIcon, ImagePlus, Loader2, PlayCircle, Plus, Trash2, Type } from 'lucide-react';
 import { adminApi, uiLang } from './api';
 import { BiField, Card, Field, PageHead, Pill, btnGhost, input } from './ui';
 import { fileToDataUrl } from './editors';
@@ -128,6 +128,10 @@ export const uploadPhoto = async (file: File): Promise<string> => {
   return (await adminApi<{ url: string }>('photo_upload', { dataUrl: url })).url;
 };
 
+type MediaTab = 'videos' | 'photos' | 'text';
+const MEDIA_TAB_KEY = 'admin-media-tab';
+
+/** Media showcase: the website's videos and photos (and the text around them), one tab each. */
 export const MediaPage = ({ doc, update, flash }: P) => {
   const t = useT();
   const m = doc.content.media;
@@ -135,6 +139,7 @@ export const MediaPage = ({ doc, update, flash }: P) => {
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState('');
+  const [tab, setTab] = useState<MediaTab>(() => { try { const v = localStorage.getItem(MEDIA_TAB_KEY); return v === 'photos' || v === 'text' ? v : 'videos'; } catch { return 'videos'; } });
 
   const pick = (cat: string) => { setTarget(cat); fileRef.current?.click(); };
   const onFiles = async (files: FileList | null) => {
@@ -151,18 +156,34 @@ export const MediaPage = ({ doc, update, flash }: P) => {
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   };
 
+  const counts = { videos: m.items.length, photos: m.photos.length };
+  const tabs: { id: MediaTab; label: string; icon: React.ReactNode; n?: number }[] = [
+    { id: 'videos', label: t('Videos'), icon: <PlayCircle size={15} />, n: counts.videos },
+    { id: 'photos', label: t('Photos'), icon: <ImageIcon size={15} />, n: counts.photos },
+    { id: 'text', label: t('Section text'), icon: <Type size={15} /> },
+  ];
+  const pickTab = (id: MediaTab) => { setTab(id); try { localStorage.setItem(MEDIA_TAB_KEY, id); } catch { /* ignore */ } };
+
   return (
     <>
-      <PageHead title={t('Videos & Photos')} sub={t('Organise the “Watch & Listen” section into categories. Expand a category to edit it, add items, or reorder with the arrows. Changes save automatically.')}
+      <PageHead title={t('Media showcase')} sub={t('Everything in the “Watch & Listen” part of the website: videos, photos and the text around them, each in its own tab. Expand a category to edit it, add items, or reorder with the arrows. Changes save automatically.')}
         action={<button className={btnGhost} onClick={() => confirm(t('Restore the original videos, categories and text? Uploaded photos will be removed from the list.')) && setM(defaultContent.media)}>{t('Restore defaults')}</button>} />
-      <div className="space-y-6">
-        <Card title={t('Section text')}><div className="space-y-4">
+      <div role="tablist" aria-label={t('Media showcase')} className="mb-6 flex flex-wrap gap-1.5">
+        {tabs.map(x => (
+          <button key={x.id} type="button" role="tab" id={`media-tab-${x.id}`} aria-controls="media-panel" aria-selected={tab === x.id} onClick={() => pickTab(x.id)}
+            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors ${tab === x.id ? 'border-fuchsia-500 bg-fuchsia-500/15 text-a-ink' : 'border-a-line bg-a-surface text-a-muted hover:bg-a-hover hover:text-a-ink'}`}>
+            {x.icon}{x.label}{x.n !== undefined && <Pill tone={tab === x.id ? 'fuchsia' : 'slate'}>{x.n}</Pill>}
+          </button>
+        ))}
+      </div>
+      <div id="media-panel" role="tabpanel" aria-labelledby={`media-tab-${tab}`} className="space-y-6">
+        {tab === 'text' && <Card title={t('Section text')}><div className="space-y-4">
           <BiField label={t('Heading')} value={m.heading} onChange={heading => setM({ heading })} />
           <BiField label={t('Intro')} rows={2} value={m.text} onChange={text => setM({ text })} />
           <BiField label={t('Photo gallery heading')} value={m.photoHeading} onChange={photoHeading => setM({ photoHeading })} />
-        </div><p className="mt-3 text-xs text-a-faint">{t('The “YouTube channel” button uses the link in Settings → Profile & business → YouTube.')}</p></Card>
+        </div><p className="mt-3 text-xs text-a-faint">{t('The “YouTube channel” button uses the link in Settings → Profile & business → YouTube.')}</p></Card>}
 
-        <Card title={t('Video categories')} hint={t('Paste a YouTube link on each video; until then a demo cover is shown.')}>
+        {tab === 'videos' && <Card title={t('Video categories')} hint={t('Paste a YouTube link on each video; until then a demo cover is shown.')}>
           <CategoryManager<MediaItem> kind="video" cats={m.categories} items={m.items} setCats={categories => setM({ categories })} setItems={items => setM({ items })}
             blank={cat => ({ id: uid('m'), category: cat, url: '', duration: '', title: { en: '', bn: '' }, desc: { en: '', bn: '' } })}
             itemTitle={i => `${i.title.en || t('New video')}${i.url ? '' : ` ${t('(demo)')}`}`}
@@ -175,9 +196,9 @@ export const MediaPage = ({ doc, update, flash }: P) => {
                 <Field label={t('Length')} hint={t('e.g. 12:30')}><input className={input} value={i.duration} onChange={e => set({ ...i, duration: e.target.value })} /></Field>
               </div>
             </>)} />
-        </Card>
+        </Card>}
 
-        <Card title={t('Photo categories')} hint={t('Upload JPG / PNG / WebP. Photos are resized automatically; you can pick several at once.')}>
+        {tab === 'photos' && <Card title={t('Photo categories')} hint={t('Upload JPG / PNG / WebP. Photos are resized automatically; you can pick several at once.')}>
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={e => onFiles(e.target.files)} />
           {busy && <p className="mb-3 flex items-center gap-2 text-xs text-fuchsia-300"><Loader2 size={14} className="animate-spin" />{t('Uploading…')}</p>}
           <CategoryManager<PhotoItem> kind="photo" cats={m.photoCategories} items={m.photos} setCats={photoCategories => setM({ photoCategories })} setItems={photos => setM({ photos })}
@@ -194,7 +215,7 @@ export const MediaPage = ({ doc, update, flash }: P) => {
                 <Field label={t('Image link')} hint={t('Set automatically on upload; you can also paste an https image link.')}><input className={input} value={i.src} onChange={e => set({ ...i, src: e.target.value })} /></Field>
               </div>
             </>)} />
-        </Card>
+        </Card>}
       </div>
     </>
   );
