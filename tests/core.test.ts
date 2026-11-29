@@ -190,3 +190,24 @@ test('an accepted bilingual quotation becomes an invoice with both languages of 
   assert.equal(inv.print, 'en-bn');
   assert.equal(inv.lines[0].upfront, true);
 });
+
+/* ---------- Settings → Payments: one list of payment methods ---------- */
+import { sanitizeAppointments } from '../api/admin.js';
+import { bookingMethod, defaultAppointmentSettings } from '../shared/appointments.js';
+
+test('payment methods keep where they show when saved, and invoices print the accounts', async () => {
+  const methods = [
+    { id: 'bkash', label: 'bKash', account: '01700000000', instructions: { en: '', bn: '' } },
+    { id: 'bank', label: 'Bank', account: 'AC 123', instructions: { en: '', bn: '' }, forBookings: false },
+    { id: 'nagad', label: 'Nagad', account: '01800000000', instructions: { en: '', bn: '' }, onInvoices: false },
+    { id: 'empty', label: 'Rocket', account: '', instructions: { en: '', bn: '' } },
+  ];
+  const saved = sanitizeAppointments({ ...defaultAppointmentSettings, payment: { ...defaultAppointmentSettings.payment, methods } });
+  assert.equal(saved.payment.methods[1].forBookings, false);
+  assert.equal(saved.payment.methods[2].onInvoices, false);
+  assert.deepEqual(saved.payment.methods.filter(bookingMethod).map(m => m.id), ['bkash', 'nagad']);
+  await createDoc('config/site.json', { version: 1, settings: { phone: '+880 1711-111111', email: 'me@example.com' }, appointments: saved });
+  const cfg = await loadConfig();
+  assert.deepEqual(cfg.accounts?.map(a => a.label), ['bKash', 'Bank']); // Nagad is not for invoices, Rocket has no account
+  assert.equal(cfg.company.phone, '+880 1711-111111'); // contact details come from Profile & business
+});

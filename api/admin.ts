@@ -22,7 +22,7 @@ const MIN_PASSWORD = 10;
 const RESTORE_MAX_BYTES = 4_000_000;
 const slug = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
-const sanitizeAppointments = (raw: any): AppointmentSettings => {
+export const sanitizeAppointments = (raw: any): AppointmentSettings => {
   const s = normalizeSettings(raw);
   const clampN = (v: any, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : d; };
   const tzOk = (() => { try { new Intl.DateTimeFormat('en', { timeZone: s.timezone }); return true; } catch { return false; } })();
@@ -70,6 +70,9 @@ const sanitizeAppointments = (raw: any): AppointmentSettings => {
         label: String(m?.label || 'Payment').slice(0, 60),
         account: String(m?.account || '').slice(0, 120),
         instructions: { en: String(m?.instructions?.en || '').slice(0, 300), bn: String(m?.instructions?.bn || '').slice(0, 300), ...(m?.instructions?.ar ? { ar: String(m?.instructions.ar).slice(0, 300) } : {}) },
+        // Settings → Payments: where the method shows (missing = everywhere)
+        ...(m?.forBookings === false ? { forBookings: false } : {}),
+        ...(m?.onInvoices === false ? { onInvoices: false } : {}),
       })),
       note: { en: String(s.payment.note?.en || '').slice(0, 400), bn: String(s.payment.note?.bn || '').slice(0, 400), ...(s.payment.note?.ar ? { ar: String(s.payment.note.ar).slice(0, 400) } : {}) },
     },
