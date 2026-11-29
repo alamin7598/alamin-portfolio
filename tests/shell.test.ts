@@ -32,7 +32,8 @@ test('the bell lists new bookings, reviews, payments and overdue invoices, and "
   const feed = await notificationFeed({ fresh: true });
   const kinds = new Set(feed.items.map(i => i.kind));
   for (const k of ['booking', 'review', 'overdue', 'payment']) assert.ok(kinds.has(k as any), `expected a ${k} event`);
-  assert.equal(feed.items.find(i => i.kind === 'overdue')?.docId, inv.id);
+  // Other test files share the store and may leave overdue invoices of their own: look for ours.
+  assert.ok(feed.items.some(i => i.kind === 'overdue' && i.docId === inv.id), 'the overdue invoice is listed');
   assert.equal(feed.unread, feed.items.length, 'everything is new before the bell was opened');
 
   await markAllRead();

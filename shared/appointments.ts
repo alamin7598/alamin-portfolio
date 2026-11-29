@@ -151,7 +151,11 @@ export type Booking = {
     verifiedAt: string;
     /** Unpaid hold ends at this time unless a transaction is submitted. */
     expiresAt: string;
+    /** What the guest pays in whole taka, after any promo code (bookings made before this have only `amount`). */
+    price?: number;
   };
+  /** A promo code used for this booking: the code, the taka it took off and the session's full price. */
+  promo?: { code: string; off: number; price: number };
   createdAt: string;
   cancelledAt: string;
   cancelledBy: '' | 'attendee' | 'admin' | 'expired';

@@ -25,6 +25,9 @@ import { duplicateLanding, listWithStats, loadLanding, loadStats, removeLanding,
 import { loadLandingCtx, renderLanding } from './_lib/landingPage.js';
 import { hubAction } from './_lib/integrationsHub.js';
 import { cleanPromoSettings } from '../shared/promotions.js';
+import { adminAuditAction, adminAuditDetail, auditOnFinish, listAudit } from './_lib/audit.js';
+import { paymentsData, reportsData } from './_lib/reports.js';
+import { deletePromo, promoLineFor, promoListData, savePromo } from './_lib/promo.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -92,6 +95,9 @@ export default handle(async (req: Req, res: Res) => {
   const action = String(req.query.action || '');
   const configured = isConfigured();
 
+  /* ---- money: audit log of sign-ins, settings saves and deletes, written with their outcome (api/_lib/audit.ts) ---- */
+  if (configured && adminAuditAction(action, req.method)) auditOnFinish(req, res, adminAuditAction(action, req.method)!, ok => adminAuditDetail(action, req.body, ok));
+
   /* ---- public: status ---- */
   if (action === 'status') {
     if (!configured) return json(res, 200, { configured: false, setupRequired: false, authed: false, setupKeySet: !!process.env.ADMIN_SETUP_KEY });
@@ -154,6 +160,17 @@ export default handle(async (req: Req, res: Res) => {
 
   /* ---- everything below needs an admin session ---- */
   await requireAdmin(req);
+
+  /* ---- money: payments, reports, promo codes, audit log (api/_lib/reports.ts, promo.ts, audit.ts) ---- */
+  const read = req.method === 'GET' || req.method === 'HEAD';
+  if (action === 'money_payments' && read) return json(res, 200, await paymentsData());
+  if (action === 'money_reports' && read) return json(res, 200, await reportsData({ from: String(req.query.from || ''), to: String(req.query.to || '') }));
+  if (action === 'promo_list' && read) return json(res, 200, await promoListData());
+  if (action === 'promo_save' && req.method === 'POST') return json(res, 200, { promo: await savePromo(req, (await readBody(req))?.promo) });
+  if (action === 'promo_delete' && req.method === 'POST') { await deletePromo(req, (await readBody(req))?.id); return json(res, 200, { ok: true }); }
+  if (action === 'promo_line' && req.method === 'POST') return json(res, 200, await promoLineFor(await readBody(req)));
+  // The action filter is sent as `area` (`action` is this route's own parameter)
+  if (action === 'audit_list' && read) return json(res, 200, await listAudit({ ...Object.fromEntries(['from', 'to', 'entity', 'who', 'q', 'page'].map(k => [k, String(req.query[k] || '')])), action: String(req.query.area || '') }));
 
   if (action === 'google_connect' && req.method === 'GET') {
     const g = (await loadIntegrations()).google;

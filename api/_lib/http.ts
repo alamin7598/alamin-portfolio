@@ -39,8 +39,11 @@ export const readBody = async (req: Req, maxBytes = 1_500_000): Promise<any> => 
     chunks.push(b);
   }
   const raw = Buffer.concat(chunks).toString('utf8');
-  if (!raw) return {};
-  try { return JSON.parse(raw); } catch { throw new HttpError(400, 'Invalid JSON'); }
+  let parsed: any = {};
+  if (raw) { try { parsed = JSON.parse(raw); } catch { throw new HttpError(400, 'Invalid JSON'); } }
+  // Kept on the request (as on Vercel), so a second read (the audit log) gets the same body
+  if (parsed && typeof parsed === 'object') req.body = parsed;
+  return parsed;
 };
 
 export class HttpError extends Error {

@@ -199,7 +199,8 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
     return x ? <div className={`alt-text ${cls}`} lang={second!} dir={second === 'ar' ? 'rtl' : undefined}>{x}</div> : null;
   };
   const unitOf = (u: string, qty: number) => { const k = UNITS[u.toLowerCase()]; return k ? (lang === 'en' && qty !== 1 ? `${k.en}s` : k[lang]) : u; };
-  const groupOf = (g: string) => GROUPS[g]?.[lang] || g;
+  // The owner's own category names (Catalog → categories) first, then the built-in groups
+  const groupOf = (g: string) => { const own = cfg.categories?.find(x => x.name.en === g); return (own && lang !== 'en' && own.name[lang]?.trim()) || GROUPS[g]?.[lang] || g; };
   const upTo = receipt ? doc.payments.findIndex(p => p.id === receipt.id) : -1;
   const paidBefore = receipt ? doc.payments.slice(0, upTo < 0 ? doc.payments.length : upTo + 1).reduce((s, p) => s + p.amount, 0) : 0;
   const docNo = receipt ? receipt.number : doc.number || tr(STAMP['invoice:draft'].t);
@@ -300,6 +301,7 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
             <Second text={l.detailAlt} cls="idetail-alt" />
             <div className="chips">
               {l.category && <span className="chip">{groupOf(l.category)}</span>}
+              {l.promo && <span className="chip save">{l.promo}</span>}
               {l.optional && !lc.included && <span className="chip opt">{tr(L.optional)}</span>}
               {l.upfront && lc.included && <span className="chip upfront">{tr(L.upfront)}</span>}
               {pkgs.length > 0 && pkgNames(l.id).length > 0 && <span className="chip pkg">{pkgNames(l.id).join(' · ')}</span>}

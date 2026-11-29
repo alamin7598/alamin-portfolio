@@ -9,6 +9,7 @@ import { billingApi } from './billing/shared';
 import { EmbedCtx } from './ui';
 import { useT } from './i18n';
 import { SkySettingsCard } from './sky';
+import { AuditLogPage } from './money/AuditLog';
 import { SETTINGS_GO, takePendingSettings, type SettingsGo } from './settingsNav';
 import { AiKeysCard, CallbacksCard, IntegrationsOverview, SocialPostingCard, TrackingCard, WhatsAppSection, useHubStatus, type HubSection } from './integrationsAdmin';
 import { PopupCard, ReviewDisplayCard, TickerCard } from './promotionsAdmin';
@@ -164,6 +165,7 @@ export const SettingsPage = ({ tab, onTab, onLogout, go, extra, ...p }: P & {
       ];
       case 'security': return [
         { id: 'password', group: true, label: t('Password & sessions'), body: <SecurityPage flash={p.flash} onLogout={onLogout} /> },
+        { id: 'audit', group: true, label: t('Audit log'), body: <AuditLogPage flash={p.flash} /> },
         { id: 'backup', group: true, label: t('Backup'), body: <BackupPage {...p} /> },
       ];
     }

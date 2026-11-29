@@ -70,6 +70,10 @@ export type Line = {
   optional?: boolean;
   /** Paid before the work starts (hosting, domain, licences bought from a supplier). */
   upfront?: boolean;
+  /** The catalog item this line was made from (reports group sales by its category). */
+  catalogId?: string;
+  /** A promo code's discount line (its price is negative; see shared/promo.ts). */
+  promo?: string;
 };
 
 /** A package in a quotation (Basic / Standard / Premium). Lines in no package belong to every package. */
@@ -446,18 +450,41 @@ export const amountInWords = (minor: number, c: Currency, lang: 'en' | 'bn' | 'a
 
 export type PaymentMethod = { id: string; label: string; labelAlt?: string; active: boolean };
 
+/** Services are work you do; products are things you supply (phones, licences, subscriptions). */
+export type CatalogKind = 'service' | 'product';
+export const CATALOG_KINDS: CatalogKind[] = ['service', 'product'];
+
+/** A price category in the catalog (Website, Telephone, Tools …), in the dashboard's three languages. */
+export type CatalogCategory = {
+  id: string;
+  kind: CatalogKind;
+  name: { en: string; bn?: string; ar?: string };
+  /** Position in lists and in the picker (low first). */
+  order: number;
+  active: boolean;
+};
+
 /** A service or product you sell, ready to drop into a quotation or invoice with one tap. */
 export type CatalogItem = {
   id: string;
-  /** Group shown in the picker (Website, Telephone (IP-PBX), Accounts system …). */
+  /** Category name in English (kept in step with `categoryId`, so older documents and readers still work). */
   category: string;
+  /** The category (CatalogCategory.id); older items only have `category`. */
+  categoryId?: string;
+  /** Service (default) or product. */
+  kind?: CatalogKind;
   title: string;
+  /** Bangla name (older items: the only second language). */
   titleAlt?: string;
+  titleAr?: string;
   detail?: string;
   detailAlt?: string;
+  detailAr?: string;
   /** Price per unit in minor units of `currency` (0 = price agreed per job). */
   price: number;
   currency: string;
+  /** Own prices in other currencies (minor units), used as they are instead of converting `price`. */
+  prices?: Record<string, number>;
   /** month, year, page, extension … (printed after the quantity). */
   unit?: string;
   /** Renews every year (domains, hosting): the line gets a renewal date one year after issue. */
@@ -530,6 +557,8 @@ export type BillingConfig = {
   bankDetails: string;
   /** Services and products for the "Add from catalog" picker. */
   catalog: CatalogItem[];
+  /** Price categories of the catalog. Missing on settings saved before categories existed (see catalogCategories). */
+  categories?: CatalogCategory[];
   terms: { quotation: string; invoice: string };
   /** Default terms for Bangla and Arabic documents. */
   termsBn: { quotation: string; invoice: string };
@@ -607,16 +636,85 @@ export const mergeBilling = (s?: Partial<BillingConfig> | null): BillingConfig =
   };
 };
 
+/** The item's own price in a currency (minor units), or undefined when it has none there. */
+export const itemPriceIn = (c: Pick<CatalogItem, 'price' | 'currency' | 'prices'>, code: string): number | undefined => {
+  const own = c.prices?.[code];
+  if (typeof own === 'number' && Number.isFinite(own)) return own;
+  return c.currency === code ? c.price : undefined;
+};
+
 /** A document line made from a catalog item (price stays in the item's currency and converts on the document). */
-export const lineFromCatalog = (c: CatalogItem, docCurrency: string, id: string, lang: 'en' | 'bn' | 'ar' = 'bn'): Line => ({
-  // The catalog's second texts are Bangla: they go on Bangla documents only
-  id, title: c.title, titleAlt: lang === 'bn' ? c.titleAlt || undefined : undefined, detail: c.detail || undefined, detailAlt: lang === 'bn' ? c.detailAlt || undefined : undefined, category: c.category || undefined,
-  qty: 1, price: c.price, unit: c.unit || undefined,
-  // Always keep the catalog's currency on the line: if the document's currency changes later (another
-  // client is picked), the price is converted instead of being read as an amount in the new currency.
-  priceCurrency: c.currency || docCurrency,
-  cardPurchase: c.cardPurchase ? true : undefined,
+export const lineFromCatalog = (c: CatalogItem, docCurrency: string, id: string, lang: 'en' | 'bn' | 'ar' = 'bn'): Line => {
+  // A price set for the document's own currency is used as it is; otherwise the main price converts on the document.
+  const own = itemPriceIn(c, docCurrency);
+  const alt = (bn?: string, ar?: string) => (lang === 'bn' ? bn || undefined : lang === 'ar' ? ar || undefined : undefined);
+  return {
+    // The catalog's second texts go on documents in that language only
+    id, title: c.title, titleAlt: alt(c.titleAlt, c.titleAr), detail: c.detail || undefined, detailAlt: alt(c.detailAlt, c.detailAr), category: c.category || undefined,
+    qty: 1, price: own ?? c.price, unit: c.unit || undefined,
+    // Always keep the price's currency on the line: if the document's currency changes later (another
+    // client is picked), the price is converted instead of being read as an amount in the new currency.
+    priceCurrency: own !== undefined ? docCurrency : c.currency || docCurrency,
+    cardPurchase: c.cardPurchase ? true : undefined,
+    catalogId: c.id,
+  };
+};
+
+/* ------------------------------------------------------------------ catalog categories */
+
+/** The built-in groups in Bangla and Arabic (categories made from older settings start with these names). */
+export const DEFAULT_CATEGORY_NAMES: Record<string, { bn: string; ar: string }> = {
+  Website: { bn: 'ওয়েবসাইট', ar: 'الموقع' },
+  'Accounts system': { bn: 'হিসাব সিস্টেম', ar: 'نظام الحسابات' },
+  'Telephone (IP-PBX)': { bn: 'টেলিফোন (IP-PBX)', ar: 'الهاتف (IP-PBX)' },
+  'Social & security': { bn: 'সোশ্যাল ও নিরাপত্তা', ar: 'التواصل والأمان' },
+  'Admin & IT': { bn: 'অ্যাডমিন ও আইটি', ar: 'الإدارة والتقنية' },
+  Design: { bn: 'ডিজাইন', ar: 'التصميم' },
+  Hosting: { bn: 'হোস্টিং', ar: 'الاستضافة' },
+  'Tools & AI subscriptions': { bn: 'টুলস ও AI সাবস্ক্রিপশন', ar: 'الأدوات واشتراكات الذكاء الاصطناعي' },
+  Domain: { bn: 'ডোমেইন', ar: 'النطاق' },
+  Other: { bn: 'অন্যান্য', ar: 'أخرى' },
+};
+/** Built-in groups that hold things you supply rather than work you do. */
+const PRODUCT_GROUPS = new Set(['Tools & AI subscriptions']);
+
+/** "Telephone (IP-PBX)" → "telephone-ip-pbx" (ids of categories made from names). */
+export const categorySlug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'other';
+
+const categoryFromName = (name: string, order: number): CatalogCategory => ({
+  id: categorySlug(name), kind: PRODUCT_GROUPS.has(name) ? 'product' : 'service', order, active: true,
+  name: { en: name, bn: DEFAULT_CATEGORY_NAMES[name]?.bn, ar: DEFAULT_CATEGORY_NAMES[name]?.ar },
 });
+
+/**
+ * The catalog's categories in order. Settings saved before categories existed have only the group name on each
+ * item: their categories are made from those names (in the order they first appear), so old data keeps working.
+ * Any item whose group has no category yet adds one at the end.
+ */
+export const catalogCategories = (cfg: Pick<BillingConfig, 'catalog' | 'categories'>): CatalogCategory[] => {
+  const list = [...(cfg.categories || [])].sort((a, b) => a.order - b.order);
+  const ids = new Set(list.map(c => c.id));
+  const names = new Set(list.map(c => c.name.en.toLowerCase()));
+  for (const it of cfg.catalog || []) {
+    if (it.categoryId && ids.has(it.categoryId)) continue;
+    const name = (it.category || 'Other').trim() || 'Other';
+    if (names.has(name.toLowerCase())) continue;
+    const c = categoryFromName(name, (list[list.length - 1]?.order ?? -1) + 1);
+    while (ids.has(c.id)) c.id = `${c.id}-x`;
+    list.push(c); ids.add(c.id); names.add(name.toLowerCase());
+  }
+  return list;
+};
+
+/** The category an item belongs to: its own id, else the category with its group name. */
+export const itemCategory = (it: Pick<CatalogItem, 'categoryId' | 'category'>, cats: CatalogCategory[]): CatalogCategory | undefined =>
+  (it.categoryId && cats.find(c => c.id === it.categoryId)) || cats.find(c => c.name.en.toLowerCase() === (it.category || 'Other').trim().toLowerCase());
+
+/** A category's name in a language (English when that language has none). */
+export const categoryName = (c: Pick<CatalogCategory, 'name'> | undefined, lang: 'en' | 'bn' | 'ar') => (c ? (lang !== 'en' && c.name[lang]?.trim()) || c.name.en : '');
+
+/** An item's kind (older items are services, except the tools bought with your card). */
+export const itemKind = (it: Pick<CatalogItem, 'kind' | 'cardPurchase'>, cat?: CatalogCategory): CatalogKind => it.kind || cat?.kind || (it.cardPurchase ? 'product' : 'service');
 
 /** "Label: value" lines → rows (used for the bank account and the timeline). */
 export const labelRows = (text?: string) => (text || '').split('\n').map(l => l.trim()).filter(Boolean)
