@@ -117,6 +117,10 @@
       "destination": "/api/blog?action=rss"
     },
     {
+      "source": "/robots.txt",
+      "destination": "/api/blog?action=robots"
+    },
+    {
       "source": "/llms.txt",
       "destination": "/api/blog?action=llms"
     },

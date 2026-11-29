@@ -11,6 +11,8 @@ import { PAGES_ACTIONS, pagesLlms, pagesRoute, pagesSitemapUrls } from './_lib/p
 import { stampLive } from './_lib/deploys.js';
 import { areaOf, isArea } from '../shared/areas.js';
 import { teamSitemapUrls } from './_lib/team.js';
+import { keepPrivate, maintenanceGate } from './_lib/maintenance.js';
+import { agentsOf, robotsTxt } from '../shared/controls.js';
 
 /**
  * Public blog:
@@ -43,6 +45,17 @@ export default handle(async (req: Req, res: Res) => {
   const on = (m: ModuleId) => moduleOn(settings, m);
   const PAGE_MODULE: Record<string, ModuleId> = { teaching: 'teaching', media: 'media', blog: 'blog', post: 'blog' };
   const pageOff = (key: string) => !!PAGE_MODULE[key] && !on(PAGE_MODULE[key]);
+
+  /* ---- Settings → Maintenance mode and AI agents (api/_lib/maintenance.ts, shared/controls.ts) ---- */
+  // Public pages answer "Back soon" (503) while maintenance is on, except for the signed-in owner; robots.txt,
+  // the sitemap, RSS and llms.txt stay reachable.
+  if (read && ['site', 'page', 'md', 'landing', 'landing_md', 'whatsnew', 'whatsnew_md', 'cpage', 'cpage_md'].includes(action)) {
+    const gate = await maintenanceGate(req, res, settings, action.endsWith('md') ? 'md' : 'html');
+    if (gate.handled) return;
+    if (gate.bypass) keepPrivate(res);
+  }
+  if (action === 'robots' && read) return send(res, 200, 'text/plain; charset=utf-8', robotsTxt(site, settings), 'public, max-age=0, s-maxage=300');
+  if (action === 'llms' && read && !agentsOf(settings).llms) return send(res, 404, 'text/plain; charset=utf-8', 'Not found', 'public, max-age=0, s-maxage=60');
 
   // Version history: the first request this version answers records when it went live (once per version).
   void stampLive(site);

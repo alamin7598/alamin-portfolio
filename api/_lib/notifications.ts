@@ -1,5 +1,6 @@
 import { getDoc, listDocs, putDoc } from './store.js';
-import { effective } from './booking.js';
+import { effective, loadSiteDoc } from './booking.js';
+import { NOTE_KIND_EVENT, notifyOn } from '../../shared/controls.js';
 import { listLeads } from './leads.js';
 import { listIndex } from './billing.js';
 import { teamNoteItems } from './team.js';
@@ -115,8 +116,16 @@ export const splitUnread = (items: NoteItem[], seen: SeenDoc) => {
   return items.map(i => ({ ...i, unread: isNew(i) }));
 };
 
+/**
+ * Settings → Notifications: events whose dashboard bell is switched off leave the feed. A kind without an event
+ * (added by another area later) always shows.
+ */
+export const bellFilter = <T extends { kind: string }>(items: T[], settings: unknown): T[] =>
+  items.filter(i => { const e = NOTE_KIND_EVENT[i.kind]; return !e || notifyOn(settings as { notify?: unknown }, e, 'bell'); });
+
 export const notificationFeed = async (opts: { now?: number; fresh?: boolean } = {}): Promise<Feed> => {
-  const [items, seen] = await Promise.all([collectEvents(opts.now, opts.fresh), loadSeen()]);
+  const [all, seen, site] = await Promise.all([collectEvents(opts.now, opts.fresh), loadSeen(), loadSiteDoc().catch(() => null)]);
+  const items = bellFilter(all, site?.data.settings);
   const marked = splitUnread(items, seen);
   return { items: marked, unread: marked.filter(i => i.unread).length, seenAt: seen.seenAt };
 };

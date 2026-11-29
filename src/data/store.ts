@@ -5,7 +5,7 @@ import { defaultAppointmentSettings, type AppointmentSettings } from '../../shar
 import type { SiteCtx } from './siteContext';
 import type { PublicMember } from '../../shared/team';
 
-type Remote = { configured: boolean; site: (Partial<SiteData> & { categories?: ProjectCategory[]; content?: unknown; appointments?: Partial<AppointmentSettings>; team?: PublicMember[] }) | null };
+type Remote = { configured: boolean; maintenance?: { message: { en: string; bn: string; ar: string } }; site: (Partial<SiteData> & { categories?: ProjectCategory[]; content?: unknown; appointments?: Partial<AppointmentSettings>; team?: PublicMember[] }) | null };
 
 export const fetchSite = async (): Promise<Remote> => {
   // The owner's browser remembers the last revision it saved, so it asks for that exact version (fresh, not a cached copy).
@@ -45,5 +45,5 @@ export const useSiteData = () => {
     team: Array.isArray(remote?.site?.team) ? remote!.site!.team : [],
   }), [remote]);
 
-  return { data, ctx };
+  return { data, ctx, maintenance: remote?.maintenance };
 };

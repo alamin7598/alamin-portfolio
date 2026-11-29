@@ -189,3 +189,72 @@ export const PRIVACY: Section[] = PRIVACY_BASE;
 
 /** A Google Analytics 4 measurement ID, e.g. G-AB12CD34EF. */
 export const isGaId = (v: unknown): v is string => typeof v === 'string' && /^G-[A-Z0-9]{4,16}$/.test(v.trim());
+
+/* ------------------------------------------------------------------ the owner's own text (Settings → Legal pages) */
+
+export type LegalLang = 'en' | 'bn' | 'ar';
+export type LegalText = { en: string; bn: string; ar: string };
+/** Stored in the site settings as `legal`; an empty language uses the built-in text (above). */
+export type LegalSettings = { privacy: LegalText; terms: LegalText; updated?: string };
+export const LEGAL_MAX = 40_000;
+
+const cleanText = (v: unknown) => (typeof v === 'string' ? v : '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').slice(0, LEGAL_MAX);
+const cleanLang = (v: any): LegalText => ({ en: cleanText(v?.en), bn: cleanText(v?.bn), ar: cleanText(v?.ar) });
+export const cleanLegal = (v: any): LegalSettings => {
+  const out: LegalSettings = { privacy: cleanLang(v?.privacy), terms: cleanLang(v?.terms) };
+  const u = typeof v?.updated === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.updated) ? v.updated : '';
+  return u ? { ...out, updated: u } : out;
+};
+
+/** One section of a policy in one language. */
+export type LegalBlock = { h: string; p: string[] };
+
+/**
+ * The owner's text as sections: a line starting with "## " (or "# ") is a heading, blank lines split paragraphs.
+ * Text before the first heading becomes a section with an empty heading.
+ */
+export const textToBlocks = (text: string): LegalBlock[] => {
+  const out: LegalBlock[] = [];
+  let cur: LegalBlock | null = null;
+  let para: string[] = [];
+  const flush = () => {
+    if (!para.length) return;
+    if (!cur) { cur = { h: '', p: [] }; out.push(cur); }
+    cur.p.push(para.join(' '));
+    para = [];
+  };
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    const h = /^#{1,3}\s+(.+)$/.exec(line);
+    if (h) { flush(); cur = { h: h[1].trim(), p: [] }; out.push(cur); continue; }
+    if (!line) { flush(); continue; }
+    para.push(line);
+  }
+  flush();
+  return out.filter(b => b.h || b.p.length);
+};
+
+const builtInBlocks = (sections: Section[], l: LegalLang): LegalBlock[] => sections.map(s => ({
+  h: l === 'ar' ? s.ar?.h || s.h[0] : l === 'bn' ? s.h[1] || s.h[0] : s.h[0],
+  p: l === 'ar' ? (s.ar?.p?.length ? s.ar.p : s.p[0]) : l === 'bn' ? (s.p[1]?.length ? s.p[1] : s.p[0]) : s.p[0],
+}));
+
+/** The owner's own text for this page and language, if any. */
+export const customLegal = (s: { legal?: unknown } | null | undefined, kind: LegalKind, l: LegalLang): string => {
+  const v = (s?.legal as any)?.[kind]?.[l];
+  return typeof v === 'string' ? v.trim() : '';
+};
+
+/**
+ * The policy as shown on the website, in one language: the owner's own text when written for that language,
+ * else the built-in text (the privacy policy follows the measurement tags that are on).
+ */
+export const legalBlocks = (s: ({ legal?: unknown; gaId?: string; tracking?: Record<string, string> }) | null | undefined, kind: LegalKind, l: LegalLang): LegalBlock[] => {
+  const own = customLegal(s, kind, l);
+  if (own) return textToBlocks(own);
+  return builtInBlocks(kind === 'terms' ? TERMS : privacySections(privacyOpts(s)), l);
+};
+
+/** The built-in text as editable text ("## Heading" + paragraphs), to start from in the dashboard. */
+export const builtInLegalText = (kind: LegalKind, l: LegalLang, s?: { gaId?: string; tracking?: Record<string, string> } | null) =>
+  builtInBlocks(kind === 'terms' ? TERMS : privacySections(privacyOpts(s)), l).map(b => `## ${b.h}\n\n${b.p.join('\n\n')}`).join('\n\n');

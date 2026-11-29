@@ -80,22 +80,42 @@ export const verifyToken = async <T = Record<string, any>>(token: string): Promi
 
 const secure = () => (process.env.INSECURE_COOKIES ? '' : '; Secure');
 
+/**
+ * The admin session cookie lives on /api only. A second cookie (VIEW_COOKIE, the whole site) lets the signed-in owner
+ * see the public pages while maintenance mode is on (api/_lib/maintenance.ts); it carries `use: 'view'`, is checked
+ * like the session (signature, expiry, password epoch) and can never be used as the session itself.
+ */
+export const VIEW_COOKIE = 'pf_view';
 export const startSession = async (res: Res, epoch: number) => {
-  const token = await signToken({ v: 1, epoch, exp: Math.floor(Date.now() / 1000) + TTL });
-  res.setHeader('Set-Cookie', `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${TTL}${secure()}`);
+  const exp = Math.floor(Date.now() / 1000) + TTL;
+  const token = await signToken({ v: 1, epoch, exp });
+  const view = await signToken({ v: 1, epoch, exp, use: 'view' });
+  res.setHeader('Set-Cookie', [
+    `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${TTL}${secure()}`,
+    `${VIEW_COOKIE}=${view}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${TTL}${secure()}`,
+  ]);
 };
 export const endSession = (res: Res) => {
-  res.setHeader('Set-Cookie', `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0${secure()}`);
+  res.setHeader('Set-Cookie', [
+    `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0${secure()}`,
+    `${VIEW_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure()}`,
+  ]);
 };
 
-export const isAdmin = async (req: Req): Promise<boolean> => {
-  const t = getCookie(req, COOKIE);
+/** A token from `cookie` that is signed, unexpired, of this kind (`use`) and from the current password epoch. */
+const validToken = async (req: Req, cookie: string, use?: string): Promise<boolean> => {
+  const t = getCookie(req, cookie);
   if (!t) return false;
-  const p = await verifyToken<{ epoch: number }>(t);
-  if (!p) return false;
+  const p = await verifyToken<{ epoch: number; use?: string }>(t);
+  if (!p || p.use !== use) return false;
   const auth = await loadAuth();
   return !!auth && auth.epoch === p.epoch;
 };
+
+export const isAdmin = (req: Req): Promise<boolean> => validToken(req, COOKIE);
+
+/** The signed-in owner looking at the website (the session cookie on /api, or the view cookie on the pages). */
+export const isAdminViewer = async (req: Req): Promise<boolean> => (await validToken(req, VIEW_COOKIE, 'view')) || isAdmin(req);
 
 /** Throws 401 unless the caller holds a valid admin session. Mutations also need the custom header (CSRF guard). */
 export const requireAdmin = async (req: Req) => {

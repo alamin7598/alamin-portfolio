@@ -5,6 +5,8 @@ import { HttpError } from './http.js';
 import { fmtWhen } from './mail.js';
 import { WA_EVENT_INFO, WA_SAMPLE, cleanWaSettings, defaultWaSettings, waDigits, waParam, type WaEvent, type WaSettings } from '../../shared/whatsapp.js';
 import type { Booking } from '../../shared/appointments.js';
+import { WA_OWNER_EVENT } from '../../shared/controls.js';
+import { ownerAlertOn } from './notify.js';
 
 /**
  * WhatsApp Business Platform (Meta Cloud API), CLAUDE.md §4. Optional: without WA_TOKEN and WA_PHONE_ID nothing is
@@ -122,6 +124,8 @@ export const notifyWhatsApp = async (event: WaEvent, data: { to?: string; values
     const rule = s.rules[event];
     if (!rule?.on || !rule.template) return 'off';
     const info = WA_EVENT_INFO[event];
+    // Settings → Notifications: the owner can switch WhatsApp alerts off per event
+    if (info.to === 'owner' && WA_OWNER_EVENT[event] && !(await ownerAlertOn(WA_OWNER_EVENT[event], 'whatsapp'))) return 'off';
     const to = info.to === 'owner' ? await ownerNumber(s) : waDigits(data.to);
     if (!to) return 'no_number';
     const values = info.params.map((_, i) => waParam(data.values[i]));

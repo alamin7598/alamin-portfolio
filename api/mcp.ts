@@ -1,6 +1,9 @@
 import { clientIp, handle, HttpError, origin, readBody, type Req, type Res, makeThrottle } from './_lib/http.js';
 import { AGENT_TOOLS } from '../shared/agentTools.js';
 import { MCP_PROTOCOL_VERSIONS, MCP_SERVER, runTool, serverCard, ToolInputError } from './_lib/agent.js';
+import { isConfigured } from './_lib/store.js';
+import { loadSiteDoc } from './_lib/booking.js';
+import { agentsOf } from '../shared/controls.js';
 
 /**
  * Read-only MCP server (Streamable HTTP, stateless, JSON responses) at /mcp, and its server card at
@@ -62,6 +65,16 @@ export default handle(async (req: Req, res: Res) => {
   const site = origin(req);
 
   if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
+
+  // Settings → Search & languages → AI agents: the MCP server (and its card) can be switched off.
+  const settings = isConfigured() ? (await loadSiteDoc().catch(() => null))?.data.settings : undefined;
+  if (!agentsOf(settings).mcp) {
+    res.status(404);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
+    res.send(JSON.stringify(fail(null, -32601, 'The MCP server is switched off on this site.')));
+    return;
+  }
 
   if ((req.method === 'GET' || req.method === 'HEAD') && String(req.query.action || '') === 'card') {
     res.status(200);

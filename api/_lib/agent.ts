@@ -13,7 +13,8 @@ import { loadPublicIndex, loadPublicPost } from './blog.js';
 import { ownerDateOf, slotsForDate } from './schedule.js';
 import { isLive, pick, type BlogPost, type PostSummary } from '../../shared/blog.js';
 import { applySeeds } from '../../shared/projectSeeds.js';
-import { TERMS, UPDATED, UPDATED_AR, UPDATED_BN, isGaId, privacyOpts, privacySections, type Section } from '../../shared/legal.js';
+import { UPDATED, UPDATED_AR, UPDATED_BN, isGaId, customLegal, legalBlocks, type LegalBlock, type LegalKind } from '../../shared/legal.js';
+import { agentsOf } from '../../shared/controls.js';
 import { AR } from '../../src/i18n/ar.js';
 import { AGENT_TOOLS } from '../../shared/agentTools.js';
 import { mergeContent, withServiceExtras, type SiteContent } from '../../src/data/content.js';
@@ -286,11 +287,15 @@ const coursesMd = (d: AgentData, l: MdLang = 'en') => {
     t.settings.profileUrl ? `\n${m.tutor}: [${t.settings.profileUrl}](${t.settings.profileUrl})` : '',
   ].filter(Boolean).join('\n');
 };
-const legalMd = (sections: Section[], l: MdLang = 'en') => sections.map(sec => {
-  const h = l === 'ar' ? sec.ar?.h || sec.h[0] : l === 'bn' ? sec.h[1] || sec.h[0] : sec.h[0];
-  const p = l === 'ar' ? (sec.ar?.p?.length ? sec.ar.p : sec.p[0]) : l === 'bn' ? (sec.p[1]?.length ? sec.p[1] : sec.p[0]) : sec.p[0];
-  return `## ${h}\n\n${p.join('\n\n')}`;
-}).join('\n\n');
+/** Settings → Legal pages: the owner's own text in this language, else the built-in policy (shared/legal.ts). */
+/** "Last updated": the date the owner set with their own text, else the built-in text's date. */
+const legalUpdated = (s: SiteSettings, kind: LegalKind, l: MdLang, fallback: string) => {
+  const d = (s as { legal?: { updated?: string } }).legal?.updated;
+  if (!d || !customLegal(s, kind, l) || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return fallback;
+  const day = new Intl.DateTimeFormat(l === 'bn' ? 'bn-BD' : l === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+  return fallback.replace(/:\s.*$/, `: ${day}`);
+};
+const legalMd = (blocks: LegalBlock[]) => blocks.map(b => [b.h && `## ${b.h}`, b.p.join('\n\n')].filter(Boolean).join('\n\n')).join('\n\n');
 
 export const pageMarkdown = (origin: string, page: MdPage, d: AgentData, posts: PostSummary[] = [], l: MdLang = 'en'): { title: string; body: string } => {
   const s = d.settings;
@@ -357,8 +362,8 @@ export const pageMarkdown = (origin: string, page: MdPage, d: AgentData, posts: 
       };
     }
     case 'contact': return { title: m.contactTitle, body: `${m.contactText}\n\n${contactLines(origin, s, d.sameAs, l).join('\n')}\n\n## ${m.hours}\n\n${m.hoursText}` };
-    case 'privacy': return { title: m.privacy, body: `${m.updated}\n\n${legalMd(privacySections(privacyOpts(s)), l)}\n\n## ${m.contact}\n\n${contactLines(origin, s, [], l).join('\n')}` };
-    case 'terms': return { title: m.terms, body: `${m.updated}\n\n${legalMd(TERMS, l)}\n\n## ${m.contact}\n\n${contactLines(origin, s, [], l).join('\n')}` };
+    case 'privacy': return { title: m.privacy, body: `${legalUpdated(s, 'privacy', l, m.updated)}\n\n${legalMd(legalBlocks(s, 'privacy', l))}\n\n## ${m.contact}\n\n${contactLines(origin, s, [], l).join('\n')}` };
+    case 'terms': return { title: m.terms, body: `${legalUpdated(s, 'terms', l, m.updated)}\n\n${legalMd(legalBlocks(s, 'terms', l))}\n\n## ${m.contact}\n\n${contactLines(origin, s, [], l).join('\n')}` };
   }
 };
 
@@ -387,14 +392,14 @@ export const postMarkdown = (origin: string, post: BlogPost) => {
 export const llmsTxt = (origin: string, d: AgentData, posts: PostSummary[], offers: { title: string; url: string; about: string }[] = [], pages: { title: string; url: string; about: string }[] = []) => [
   `# ${NAME}`,
   `> ${summaryOf(d.settings)}`,
-  `This site is available in English, Bangla and Arabic. Every page below also has a Markdown version (append .md, or send "Accept: text/markdown"). Read-only tools for agents are served over MCP at ${origin}/mcp (server card: ${origin}/.well-known/mcp/server-card.json).`,
+  `This site is available in English, Bangla and Arabic. Every page below also has a Markdown version (append .md, or send "Accept: text/markdown").${agentsOf(d.settings).mcp ? ` Read-only tools for agents are served over MCP at ${origin}/mcp (server card: ${origin}/.well-known/mcp/server-card.json).` : ''}`,
   `## Pages\n\n${PAGE_LINKS.filter(([, p]) => shown(d, p)).map(([t, p, why]) => `- [${t}](${origin}${mdPath(p)}): ${why}`).join('\n')}`,
   `## Services\n\n${d.content.services.map(withServiceExtras).map(sv => `- [${en(sv.title)}](${abs(origin, sv.link || '/services')}): ${en(sv.desc)}`).join('\n')}`,
   `## Contact\n\n${contactLines(origin, d.settings, d.sameAs).join('\n')}`,
   pages.length ? `## More pages\n\n${pages.slice(0, 50).map(o => `- [${o.title}](${o.url}): ${o.about}`).join('\n')}` : '',
   offers.length ? `## Offers\n\n${offers.slice(0, 50).map(o => `- [${o.title}](${o.url}): ${o.about}`).join('\n')}` : '',
   posts.length && moduleOn(d.settings, 'blog') ? `## Blog\n\n${posts.slice(0, 50).map(p => `- [${en(p.title)}](${origin}/blog/${p.slug}.md): ${en(p.excerpt)}`).join('\n')}` : '',
-  `## Optional\n\n- [Sitemap](${origin}/sitemap.xml)\n${moduleOn(d.settings, 'blog') ? `- [RSS feed](${origin}/rss.xml)\n` : ''}- [MCP server card](${origin}/.well-known/mcp/server-card.json)`,
+  `## Optional\n\n- [Sitemap](${origin}/sitemap.xml)${moduleOn(d.settings, 'blog') ? `\n- [RSS feed](${origin}/rss.xml)` : ''}${agentsOf(d.settings).mcp ? `\n- [MCP server card](${origin}/.well-known/mcp/server-card.json)` : ''}`,
 ].filter(Boolean).join('\n\n') + '\n';
 
 /* ---------------- read-only tools (MCP + WebMCP) ---------------- */
