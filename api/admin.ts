@@ -30,6 +30,8 @@ import { cleanPromoSettings } from '../shared/promotions.js';
 import { adminAuditAction, adminAuditDetail, auditOnFinish, listAudit } from './_lib/audit.js';
 import { paymentsData, reportsData } from './_lib/reports.js';
 import { deletePromo, promoLineFor, promoListData, savePromo } from './_lib/promo.js';
+import { calendarData } from './_lib/calendar.js';
+import { overviewPipeline } from './_lib/pipeline.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -172,6 +174,9 @@ export default handle(async (req: Req, res: Res) => {
   if (action === 'promo_save' && req.method === 'POST') return json(res, 200, { promo: await savePromo(req, (await readBody(req))?.promo) });
   if (action === 'promo_delete' && req.method === 'POST') { await deletePromo(req, (await readBody(req))?.id); return json(res, 200, { ok: true }); }
   if (action === 'promo_line' && req.method === 'POST') return json(res, 200, await promoLineFor(await readBody(req)));
+  /* ---- shell: Calendar and the Overview pipeline cards (api/_lib/calendar.ts, pipeline.ts), read only ---- */
+  if (action === 'calendar' && read) return json(res, 200, await calendarData({ from: String(req.query.from || ''), to: String(req.query.to || '') }));
+  if (action === 'overview_pipeline' && read) return json(res, 200, await overviewPipeline());
   // The action filter is sent as `area` (`action` is this route's own parameter)
   if (action === 'audit_list' && read) return json(res, 200, await listAudit({ ...Object.fromEntries(['from', 'to', 'entity', 'who', 'q', 'page'].map(k => [k, String(req.query[k] || '')])), action: String(req.query.area || '') }));
 
