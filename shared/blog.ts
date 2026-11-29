@@ -1,4 +1,5 @@
 /** Blog types shared by the browser app and the serverless API. */
+import type { Area } from './areas.js';
 export type Bi<T = string> = { en: T; bn: T; ar?: T };
 
 export type PostStatus = 'draft' | 'published';
@@ -22,6 +23,8 @@ export type BlogPost = {
   featured: boolean;
   author: string;
   source: PostSource;
+  /** The business it belongs to (shared/areas.ts); missing on older posts = worked out from the category. */
+  area?: Area;
 };
 
 /** What lists return: everything but the body, plus reading time. */

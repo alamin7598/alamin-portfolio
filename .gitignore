@@ -9,3 +9,4 @@ coverage/
 .local-store/
 .mockups/
 server/build/
+.build-started

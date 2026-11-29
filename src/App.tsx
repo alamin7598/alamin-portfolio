@@ -29,6 +29,7 @@ const PublicDoc = lazy(() => import('./billing/PublicDoc').then(m => ({ default:
 const VerifyPage = lazy(() => import('./billing/PublicDoc').then(m => ({ default: m.VerifyPage })));
 const ReviewFormPage = lazy(() => import('./components/ReviewForm').then(m => ({ default: m.ReviewFormPage })));
 import { ContactSection } from './components/ContactSection';
+import { VersionBadge } from './components/VersionBadge';
 import { Background3D } from './components/Background3D';
 import { ToolkitRings, TechOrbit, Icon3D } from './components/Showcase';
 import { GreetingPill, ArabicSalam, WelcomePill, HeroStats, HeroCardFx } from './components/HeroExtras';
@@ -1743,6 +1744,9 @@ export default function App() {
                 <span aria-hidden className="text-slate-400">•</span>
                 <a href="/privacy" className="hover:text-fuchsia-500 transition-colors">{tl('Privacy Policy', 'গোপনীয়তা নীতি')}</a>
               </div>
+              {/* Version badge (p1-version): v0.6.0 · What's new → /whats-new; Settings → Version → Website */}
+              <VersionBadge settings={site.data.settings} />
+              {/* /Version badge */}
             </div>
           </div>
         </div>

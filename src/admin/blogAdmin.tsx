@@ -9,6 +9,7 @@ import { useT, dateLocale } from './i18n';
 import { confirmLeave, takeIntent, useLeaveGuard } from './leaveGuard';
 import { renderMarkdown } from '../components/Blog';
 import type { BlogPost, PostSummary } from '../../shared/blog';
+import { AREAS, AREA_LABEL, areaOf, type Area } from '../../shared/areas';
 
 type Flash = (k: 'ok' | 'err', t: string) => void;
 type Draft = Omit<BlogPost, 'id' | 'createdAt' | 'updatedAt' | 'source'> & { id?: string };
@@ -31,7 +32,7 @@ const toLocal = (iso: string) => { const d = new Date(iso); return new Date(d.ge
 const fromLocal = (v: string) => (v ? new Date(v).toISOString() : new Date().toISOString());
 
 /* ---------- markdown editor with toolbar + preview ---------- */
-const MarkdownEditor = ({ value, onChange, flash, lang }: { value: string; onChange: (v: string) => void; flash: Flash; lang: 'en' | 'bn' | 'ar' }) => {
+export const MarkdownEditor = ({ value, onChange, flash, lang }: { value: string; onChange: (v: string) => void; flash: Flash; lang: 'en' | 'bn' | 'ar' }) => {
   const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -158,6 +159,11 @@ const Editor = ({ initial, categories, onDone, flash }: { initial: Draft; catego
           </Card>
           <Card title={t('Details')}>
             <div className="space-y-4">
+              <Field label={t('Business')} hint={t('Where the post also shows: the Tutoring or Services part of the website, and the blog’s filter.')}>
+                <select className={input} value={areaOf(d)} onChange={e => set({ area: e.target.value as Area })} data-testid="blog-area">
+                  {AREAS.map(a => <option key={a} value={a}>{AREA_LABEL[a][t.lang]}</option>)}
+                </select>
+              </Field>
               <Field label={t('Category')}>
                 <input className={input} list="blog-cats" value={d.category} onChange={e => set({ category: e.target.value })} placeholder={t('e.g. Quran learning')} />
                 <datalist id="blog-cats">{categories.map(c => <option key={c} value={c} />)}</datalist>
@@ -215,6 +221,7 @@ export const BlogAdminPage = ({ flash }: { flash: Flash }) => {
   const [editing, setEditing] = useState<Draft | null>(() => (takeIntent('new-post') ? blank() : null));
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<'all' | 'live' | 'scheduled' | 'draft'>('all');
+  const [area, setArea] = useState<Area | ''>('');
   const load = useCallback(() => adminApi<{ posts: PostSummary[]; apiKey: { active: boolean; createdAt: string } }>('blog_list')
     .then(r => { setPosts(r.posts); setKeyInfo(r.apiKey); }).catch(e => flash('err', e.message)), [flash]);
   useEffect(() => { load(); }, [load]);
@@ -227,7 +234,7 @@ export const BlogAdminPage = ({ flash }: { flash: Flash }) => {
   if (!posts) return <Loader2 className="animate-spin text-fuchsia-400" />;
 
   const count = (s: string) => posts.filter(p => s === 'all' || stateOf(p) === s).length;
-  const list = posts.filter(p => (tab === 'all' || stateOf(p) === tab) && (!q || `${p.title.en} ${p.title.bn} ${p.category} ${p.tags.join(' ')}`.toLowerCase().includes(q.toLowerCase())));
+  const list = posts.filter(p => (tab === 'all' || stateOf(p) === tab) && (!area || areaOf(p) === area) && (!q || `${p.title.en} ${p.title.bn} ${p.category} ${p.tags.join(' ')}`.toLowerCase().includes(q.toLowerCase())));
   return (
     <>
       <PageHead title={t('Blog')} sub={t('Write, schedule and publish articles. Saving here updates the website straight away.')}
@@ -240,7 +247,11 @@ export const BlogAdminPage = ({ flash }: { flash: Flash }) => {
                 <button key={s} onClick={() => setTab(s)} className={`rounded-lg px-3 py-1.5 text-xs font-bold capitalize ${tab === s ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'text-a-muted hover:text-a-ink'}`}>{s === 'all' ? t('All') : s === 'live' ? t('Published') : s === 'scheduled' ? t('Scheduled') : t('Draft')} ({count(s)})</button>
               ))}
             </div>
-            <label className="relative sm:ml-auto sm:w-64"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-a-faint" /><input className={`${input} !pl-9`} placeholder={t('Search posts')} value={q} onChange={e => setQ(e.target.value)} /></label>
+            <select className={`${input} sm:ms-auto sm:w-44`} value={area} onChange={e => setArea(e.target.value as Area | '')} aria-label={t('Business')}>
+              <option value="">{t('Every business')}</option>
+              {AREAS.map(a => <option key={a} value={a}>{AREA_LABEL[a][t.lang]}</option>)}
+            </select>
+            <label className="relative sm:w-64"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-a-faint" /><input className={`${input} !pl-9`} placeholder={t('Search posts')} value={q} onChange={e => setQ(e.target.value)} /></label>
           </div>
           {!list.length ? <Empty>{posts.length ? t('No posts match.') : t('No posts yet — press “New post” to write your first article.')}</Empty> : (
             <ul className="divide-y divide-a-line">
@@ -249,7 +260,7 @@ export const BlogAdminPage = ({ flash }: { flash: Flash }) => {
                   <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-a-soft">{p.cover && <img src={p.cover} alt="" className="h-full w-full object-cover" />}</div>
                   <button className="min-w-0 flex-1 text-left" onClick={() => open(p.id)}>
                     <div className="flex items-center gap-2 truncate text-sm font-semibold text-a-ink">{p.featured && <Star size={13} className="shrink-0 fill-amber-300 text-amber-300" />}{p.title.en || p.title.bn}</div>
-                    <div className="mt-0.5 text-xs text-a-faint">{fmt(p.publishAt)}{p.category ? ` · ${p.category}` : ''} · {t('{n} min', { n: p.readMin })}{p.source === 'api' ? ` · ${t('via automation')}` : ''}</div>
+                    <div className="mt-0.5 text-xs text-a-faint">{fmt(p.publishAt)} · {AREA_LABEL[areaOf(p)][t.lang]}{p.category ? ` · ${p.category}` : ''} · {t('{n} min', { n: p.readMin })}{p.source === 'api' ? ` · ${t('via automation')}` : ''}</div>
                   </button>
                   <StatePill p={p} />
                   <button className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-a-ink" aria-label={t('Edit')} onClick={() => open(p.id)}><Pencil size={14} /></button>

@@ -226,8 +226,7 @@ test('the changelog is newest first, in all three languages, and matches package
   }
   for (const c of CHANGELOG) {
     assert.ok(c.title.en && c.title.bn && c.title.ar, `title of ${c.version}`);
-    assert.equal(c.points.en.length, c.points.bn.length, `points of ${c.version}`);
-    assert.equal(c.points.en.length, c.points.ar.length, `Arabic points of ${c.version}`);
+    assert.ok(c.summary.en && c.summary.bn && c.summary.ar, `summary of ${c.version}`); // the full shape: tests/version.test.ts
   }
   assert.equal(JSON.parse(readFileSync('package.json', 'utf8')).version, CURRENT_VERSION);
 });

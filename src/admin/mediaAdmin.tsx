@@ -6,6 +6,7 @@ import { fileToDataUrl } from './editors';
 import { translate, useT } from './i18n';
 import { defaultContent, type MediaCategory, type MediaItem, type PhotoItem, type SiteContent } from '../data/content';
 import type { SiteDocT } from './pages';
+import { AREAS, AREA_LABEL, isArea, type Area } from '../../shared/areas';
 
 type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT> | ((d: SiteDocT) => Partial<SiteDocT>)) => void; flash: (k: 'ok' | 'err', t: string) => void };
 const uid = (p: string) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -115,6 +116,12 @@ function CategoryManager<T extends Item>({ kind, cats, items, setCats, setItems,
   );
 }
 
+/** Which business the item belongs to (shared/areas.ts → mediaFor): the Tutoring or Services part of the website shows its own. */
+const AreaSelect = ({ value, onChange }: { value: unknown; onChange: (v: Area) => void }) => {
+  const t = useT();
+  return <Field label={t('Business')}><select className={input} value={isArea(value) ? value : 'general'} onChange={e => onChange(e.target.value as Area)}>{AREAS.map(a => <option key={a} value={a}>{AREA_LABEL[a][t.lang]}</option>)}</select></Field>;
+};
+
 const CatSelect = ({ value, cats, onChange }: { value: string; cats: MediaCategory[]; onChange: (v: string) => void }) => {
   const t = useT();
   return <Field label={t('Category')}><select className={input} value={value} onChange={e => onChange(e.target.value)}>{cats.map(c => <option key={c.id} value={c.id}>{c.name.en}</option>)}</select></Field>;
@@ -190,8 +197,9 @@ export const MediaPage = ({ doc, update, flash }: P) => {
             renderItem={(i, set, cats) => (<>
               <BiField label={t('Title')} value={i.title} onChange={title => set({ ...i, title })} />
               <BiField label={t('Description')} rows={2} value={i.desc} onChange={desc => set({ ...i, desc })} />
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <CatSelect value={i.category} cats={cats} onChange={category => set({ ...i, category })} />
+                <AreaSelect value={i.area} onChange={area => set({ ...i, area })} />
                 <Field label={t('YouTube link')} hint={t('watch, youtu.be, shorts or embed link')}><input className={input} placeholder="https://www.youtube.com/watch?v=…" value={i.url} onChange={e => set({ ...i, url: e.target.value })} /></Field>
                 <Field label={t('Length')} hint={t('e.g. 12:30')}><input className={input} value={i.duration} onChange={e => set({ ...i, duration: e.target.value })} /></Field>
               </div>
@@ -210,8 +218,9 @@ export const MediaPage = ({ doc, update, flash }: P) => {
                 {i.src && <img src={i.src} alt="" className="h-24 w-32 shrink-0 rounded-lg border border-a-line object-cover" />}
                 <div className="min-w-0 flex-1"><BiField label={t('Caption (optional)')} value={i.title} onChange={title => set({ ...i, title })} /></div>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <CatSelect value={i.category} cats={cats} onChange={category => set({ ...i, category })} />
+                <AreaSelect value={i.area} onChange={area => set({ ...i, area })} />
                 <Field label={t('Image link')} hint={t('Set automatically on upload; you can also paste an https image link.')}><input className={input} value={i.src} onChange={e => set({ ...i, src: e.target.value })} /></Field>
               </div>
             </>)} />

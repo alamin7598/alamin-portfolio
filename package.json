@@ -1,15 +1,16 @@
 {
   "name": "al-amin-portfolio",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "main": "server.js",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
+    "preinstall": "node -e \"require('fs').writeFileSync('.build-started',String(Date.now()))\"",
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build && node server/build.mjs",
+    "build": "node scripts/build-stamp.mjs start && vite build && node server/build.mjs && node scripts/build-stamp.mjs",
     "postinstall": "node scripts/postinstall.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist",

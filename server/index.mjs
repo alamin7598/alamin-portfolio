@@ -205,4 +205,9 @@ const storage = () => {
   if (d === 'blob') return 'Vercel Blob';
   return process.env.LOCAL_STORE_DIR;
 };
-server.listen(port, () => console.log(`Portfolio running on port ${port}; data in ${storage()}`));
+server.listen(port, () => {
+  console.log(`Portfolio running on port ${port}; data in ${storage()}`);
+  // Version history (Dashboard → What's new): the first answer of this version records when it went live
+  // (api/_lib/deploys.ts; once per version, later restarts change nothing).
+  http.request({ host: '127.0.0.1', port, method: 'HEAD', path: '/api/blog?action=version' }, (r) => r.resume()).on('error', () => {}).end();
+});

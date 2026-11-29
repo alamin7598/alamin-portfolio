@@ -103,9 +103,16 @@ export const trackingOf = (s: { tracking?: any } | null | undefined): Tracking =
   return Object.fromEntries(TRACKING_KEYS.map(k => [k, str(t[k], 60).trim()])) as Tracking;
 };
 export const siteLangsOf = (s: { siteLangs?: any } | null | undefined): SiteLangs => ({ bn: s?.siteLangs?.bn !== false, ar: s?.siteLangs?.ar !== false });
-/** Settings → Website → What's new: the "new" badge in the dashboard menu after an update (on unless switched off). */
-export type WhatsNewDisplay = { badge: boolean };
-export const whatsNewOf = (s: { whatsNew?: any } | null | undefined): WhatsNewDisplay => ({ badge: s?.whatsNew?.badge !== false });
+/**
+ * Settings → Version: where the version history shows (each on unless switched off).
+ *  - website:   the public /whats-new page and the "v0.6.0 · What's new" badge in the website footer
+ *  - dashboard: the version link at the foot of the dashboard menu and its timeline page
+ *  - badge:     the "new" dot next to that link after an update, until the timeline is opened
+ */
+export type WhatsNewDisplay = { badge: boolean; website: boolean; dashboard: boolean };
+export const whatsNewOf = (s: { whatsNew?: any } | null | undefined): WhatsNewDisplay => ({
+  badge: s?.whatsNew?.badge !== false, website: s?.whatsNew?.website !== false, dashboard: s?.whatsNew?.dashboard !== false,
+});
 /** The languages the visitor's language button cycles through. */
 export const siteLangList = (s: { siteLangs?: any } | null | undefined): ('en' | 'bn' | 'ar')[] => { const l = siteLangsOf(s); return ['en', ...(l.bn ? ['bn' as const] : []), ...(l.ar ? ['ar' as const] : [])]; };
 

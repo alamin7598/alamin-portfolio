@@ -30,6 +30,16 @@
       "destination": "/api/blog?action=landing_md&slug=:slug&neg=1"
     },
     {
+      "source": "/whats-new",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=whatsnew_md&neg=1"
+    },
+    {
+      "source": "/p/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=cpage_md&slug=:slug&neg=1"
+    },
+    {
       "source": "/index.md",
       "destination": "/api/blog?action=md&p=home"
     },
@@ -44,6 +54,14 @@
     {
       "source": "/lp/:slug([a-z0-9-]+).md",
       "destination": "/api/blog?action=landing_md&slug=:slug"
+    },
+    {
+      "source": "/whats-new.md",
+      "destination": "/api/blog?action=whatsnew_md"
+    },
+    {
+      "source": "/p/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=cpage_md&slug=:slug"
     },
     {
       "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms).md",
@@ -68,6 +86,14 @@
     {
       "source": "/lp/:slug([a-z0-9-]+)",
       "destination": "/api/blog?action=landing&slug=:slug"
+    },
+    {
+      "source": "/whats-new",
+      "destination": "/api/blog?action=whatsnew"
+    },
+    {
+      "source": "/p/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=cpage&slug=:slug"
     },
     {
       "source": "/sitemap.xml",
@@ -152,6 +178,20 @@
         { "key": "Link", "value": "</lp/:slug.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
         { "key": "Vary", "value": "Accept" }
       ]
+    },
+    {
+      "source": "/whats-new",
+      "headers": [
+        { "key": "Link", "value": "</whats-new.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/p/:slug([a-z0-9-]+)",
+      "headers": [
+        { "key": "Link", "value": "</p/:slug.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
     }
   ],
   "redirects": [
@@ -169,6 +209,16 @@
     {
       "source": "/lp/:slug([a-z0-9-]+)/",
       "destination": "/lp/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/whats-new/",
+      "destination": "/whats-new",
+      "permanent": true
+    },
+    {
+      "source": "/p/:slug([a-z0-9-]+)/",
+      "destination": "/p/:slug",
       "permanent": true
     },
     {

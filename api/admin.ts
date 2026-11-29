@@ -30,6 +30,9 @@ import { cleanPromoSettings } from '../shared/promotions.js';
 import { adminAuditAction, adminAuditDetail, auditOnFinish, listAudit } from './_lib/audit.js';
 import { paymentsData, reportsData } from './_lib/reports.js';
 import { deletePromo, promoLineFor, promoListData, savePromo } from './_lib/promo.js';
+import { loadDeploys, stampLive } from './_lib/deploys.js';
+import { loadPageForEdit, loadPagesIndex, removePage, saveMenus, savePage } from './_lib/pages.js';
+import { CURRENT_VERSION } from '../shared/changelog.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -284,6 +287,18 @@ export default handle(async (req: Req, res: Res) => {
     const l = b?.lang === 'bn' || b?.lang === 'ar' ? b.lang : 'en';
     return json(res, 200, { html: renderLanding(page, await loadLandingCtx(), origin(req), l, { preview: 'embed' }) });
   }
+
+  /* ---- version & pages: What's new timeline with live stamps, Pages manager (api/_lib/deploys.ts, api/_lib/pages.ts) ---- */
+  if (action === 'whats_new' && read) { await stampLive(origin(req)); return json(res, 200, { version: CURRENT_VERSION, deploys: await loadDeploys() }); }
+  if (action === 'pages_list' && read) return json(res, 200, await loadPagesIndex());
+  if (action === 'pages_get' && read) {
+    const page = await loadPageForEdit(String(req.query.id || ''));
+    if (!page) throw new HttpError(404, 'Page not found', 'not_found');
+    return json(res, 200, { page });
+  }
+  if (action === 'pages_save' && req.method === 'POST') { const b = await readBody(req, 400_000); return json(res, 200, await savePage(b?.page, b?.menu)); }
+  if (action === 'pages_delete' && req.method === 'POST') { await removePage(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
+  if (action === 'pages_menus' && req.method === 'POST') return json(res, 200, { menus: await saveMenus((await readBody(req, 20_000))?.menus) });
 
   /* ---- full backup / restore (the dashboard reads and writes it in small batches) ---- */
   if (action === 'backup_meta' && req.method === 'GET') return json(res, 200, { meta: await backupMeta() });

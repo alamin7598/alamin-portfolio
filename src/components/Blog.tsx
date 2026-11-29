@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { fontClass, getLang, localeOf, tl } from '../i18n';
+import { fontClass, getLang, localeOf, pickL, tl } from '../i18n';
 import { motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, ChevronRight, Clock, Copy, Facebook, FolderOpen, Hash, Linkedin, Link2, ListOrdered, MessageCircle, Newspaper, Search, Sparkles, Tag, Twitter } from 'lucide-react';
 import type { Lang } from '../data/siteData';
 import profileImg from '../profile.jpg';
 import { categoryLabel, pick, readingMinutes, type BlogPost, type PostSummary } from '../../shared/blog';
+import { AREAS, AREA_LABEL, areaOf, isArea } from '../../shared/areas';
 import { tagLabel } from '../../shared/blogTags';
 import { headingsOf, renderMarkdown } from '../../shared/markdown';
 export { renderMarkdown };
@@ -272,21 +273,25 @@ const Archive = ({ lang }: { lang: Lang }) => {
   const cat = query.get('category') || '';
   const tag = query.get('tag') || '';
   const q = (query.get('q') || '').toLowerCase();
+  // Blog by business (?area=tutoring|service|portfolio|general, shared/areas.ts)
+  const rawArea = query.get('area');
+  const area = isArea(rawArea) ? rawArea : '';
   const [shown, setShown] = useState(PAGE);
-  useEffect(() => setShown(PAGE), [cat, tag, q]);
+  useEffect(() => setShown(PAGE), [cat, tag, q, area]);
   useEffect(() => {
     const prev = document.title;
     document.title = `${cat || tag ? `${cat ? categoryLabel(cat, getLang()) : '#' + tagLabel(tag, getLang())} · ` : ''}${tl('Blog', 'ব্লগ')} | ${tl('Al Amin', 'আল আমিন', 'الأمين')}`;
     return () => { document.title = prev; };
   }, [cat, tag, lang]);
   const all = posts || [];
-  const filtered = all.filter(p => (!cat || p.category === cat) && (!tag || p.tags.includes(tag)) &&
+  const filtered = all.filter(p => (!cat || p.category === cat) && (!tag || p.tags.includes(tag)) && (!area || areaOf(p) === area) &&
     (!q || `${p.title.en} ${p.title.bn} ${p.excerpt.en} ${p.excerpt.bn} ${p.tags.join(' ')} ${p.category}`.toLowerCase().includes(q)));
-  const filtering = !!(cat || tag || q);
+  const filtering = !!(cat || tag || q || area);
+  const areas = AREAS.filter(a => all.some(p => areaOf(p) === a));
   const featured = !filtering ? (all.find(p => p.featured) || all[0]) : undefined;
   const list = filtered.filter(p => p !== featured);
   const cats = counts(all, p => [p.category]).map(([c]) => c);
-  const heading = (cat && categoryLabel(cat, getLang())) || (tag ? `#${tagLabel(tag, getLang())}` : q ? `${tl('Search', 'খোঁজ')}: “${query.get('q')}”` : tl('Blog', 'ব্লগ'));
+  const heading = (area && !cat && !tag && !q && pickL(AREA_LABEL[area])) || (cat && categoryLabel(cat, getLang())) || (tag ? `#${tagLabel(tag, getLang())}` : q ? `${tl('Search', 'খোঁজ')}: “${query.get('q')}”` : tl('Blog', 'ব্লগ'));
 
   return (
     <div className="container-site">
@@ -304,6 +309,14 @@ const Archive = ({ lang }: { lang: Lang }) => {
         </div>
         <div className="w-full lg:w-80"><SearchBox initial={query.get('q') || ''} /></div>
       </div>
+      {areas.length > 1 && (
+        <div className="-mx-1 mt-6 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label={tl('Business', 'বিভাগ', 'المجال')} data-testid="blog-areas">
+          {(['', ...areas] as const).map(a => (
+            <BlogLink key={a || 'every'} href={a ? `/blog?area=${a}` : '/blog'}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12.5px] font-bold uppercase tracking-wider transition ${area === a ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'text-slate-500 hover:text-fuchsia-600 dark:text-slate-400 dark:hover:text-fuchsia-300'}`}>{a ? pickL(AREA_LABEL[a]) : tl('Every business', 'সব বিভাগ', 'كل المجالات')}</BlogLink>
+          ))}
+        </div>
+      )}
       {cats.length > 0 && (
         <div className="-mx-1 mt-6 flex gap-2 overflow-x-auto px-1 pb-1">
           {['', ...cats].map(c => (
