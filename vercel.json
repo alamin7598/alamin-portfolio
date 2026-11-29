@@ -59,6 +59,26 @@
       "destination": "/api/blog?action=program_md&slug=:slug&neg=1"
     },
     {
+      "source": "/campaigns",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=campaigns_md&neg=1"
+    },
+    {
+      "source": "/campaigns/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=campaign_md&slug=:slug&neg=1"
+    },
+    {
+      "source": "/donate",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=donate_md&neg=1"
+    },
+    {
+      "source": "/volunteer",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=volunteer_md&neg=1"
+    },
+    {
       "source": "/index.md",
       "destination": "/api/blog?action=md&p=home"
     },
@@ -89,6 +109,22 @@
     {
       "source": "/programs/:slug([a-z0-9-]+).md",
       "destination": "/api/blog?action=program_md&slug=:slug"
+    },
+    {
+      "source": "/campaigns.md",
+      "destination": "/api/blog?action=campaigns_md"
+    },
+    {
+      "source": "/campaigns/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=campaign_md&slug=:slug"
+    },
+    {
+      "source": "/donate.md",
+      "destination": "/api/blog?action=donate_md"
+    },
+    {
+      "source": "/volunteer.md",
+      "destination": "/api/blog?action=volunteer_md"
     },
     {
       "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms).md",
@@ -133,6 +169,30 @@
     {
       "source": "/programs/:slug([a-z0-9-]+)",
       "destination": "/api/blog?action=program&slug=:slug"
+    },
+    {
+      "source": "/campaigns",
+      "destination": "/api/blog?action=campaigns"
+    },
+    {
+      "source": "/campaigns/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=campaign&slug=:slug"
+    },
+    {
+      "source": "/campaigns/:slug([a-z0-9-]+)/report",
+      "destination": "/api/blog?action=campaign_report&slug=:slug"
+    },
+    {
+      "source": "/donate",
+      "destination": "/api/blog?action=donate_page"
+    },
+    {
+      "source": "/volunteer",
+      "destination": "/api/blog?action=volunteer_page"
+    },
+    {
+      "source": "/donation",
+      "destination": "/api/blog?action=donation_page"
     },
     {
       "source": "/certificates/:n(CERT-[0-9]{4}-[0-9]{4,6})",

@@ -15,7 +15,7 @@ import { listEnquiries } from './tutoring/enquiries.js';
  * quotations a client accepted. Built from the records themselves; the only thing stored is what was already seen
  * (one small document, so "Mark all read" holds on every device).
  */
-export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry';
+export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry' | 'donation' | 'volunteer';
 export type NoteItem = {
   key: string;
   kind: NoteKind;
@@ -33,6 +33,14 @@ export type NoteItem = {
   at: string;
 };
 export type Feed = { items: (NoteItem & { unread: boolean })[]; unread: number; seenAt: string };
+
+/**
+ * Events other areas bring (phase 2 and 3 modules, e.g. Community: donations to check, new volunteers): each source
+ * is registered once from the area's own files and returns its recent items; a source that fails is left out.
+ */
+export type NoteSource = (ctx: { now: number; since: string; today: string }) => Promise<NoteItem[]>;
+const NOTE_SOURCES: NoteSource[] = [];
+export const registerNoteSource = (fn: NoteSource) => { NOTE_SOURCES.push(fn); };
 
 const SEEN = 'private/notifications-seen.json';
 type SeenDoc = { seenAt: string; keys: string[] };
@@ -104,6 +112,8 @@ export const collectEvents = async (now = Date.now(), fresh = false): Promise<No
   parts.push(newest(amc.map(a => ({ key: `a:${a.id}:${a.endDate}`, kind: 'amc_renewal' as const, name: a.clientName, ref: `${a.number} · ${a.endDate}`, page: 'amc', at: dayIso(a.from) < since ? since : dayIso(a.from) }))));
   // Tutoring: a new enquiry (a trial class booked, a program registration, or one added by hand); `ref` says where from
   parts.push(newest(enquiries.filter(e => e.status === 'new' && recent(e.createdAt)).map(e => ({ key: `e:${e.id}`, kind: 'enquiry' as const, name: e.name, ref: e.sourceTitle || e.source, page: 'enquiries', at: e.createdAt }))));
+  // Registered by other areas (registerNoteSource)
+  for (const src of NOTE_SOURCES) parts.push(newest((await src({ now, since, today }).catch(() => [] as NoteItem[])).filter(i => recent(i.at))));
   return parts.flat().sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key)).slice(0, MAX);
 };
 

@@ -42,6 +42,7 @@ import { applyReviewDisplay, reviewDisplayOf, siteLangList } from '../shared/pro
 import { AtAGlance, ServiceFinder, FloatingBook, FreeGuide } from './components/HomeExtras';
 import { ActionLink, BookChooser, CallDialog, CallMenu, HeaderTools, WhatsAppGlyph, buttonText, byWho, openBookChooser } from './components/SiteChrome';
 import { HOME_SECTION_RENDERERS } from './components/homeSections';
+import './components/CommunitySection'; // registers the Community work home section
 import { useLookStyle, useSiteTheme, useTextSize } from './components/useSiteLook';
 import { callChannelsOf, hueOf, linkHref, lookColours, lookCss, pickTri, siteLookOf, visibleSections, type MenuLink } from '../shared/siteLook';
 import { featureOn, identityOf, type Identity } from '../shared/features';

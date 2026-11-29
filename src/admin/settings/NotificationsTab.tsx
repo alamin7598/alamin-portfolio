@@ -23,6 +23,8 @@ const eventHint = (t: T): Record<NotifyEvent, string> => ({
   quote: t('A client accepts a quotation online.'),
   order: t('A new order from the online shop.'),
   assignment: t('A team member is given a job, class or event.'),
+  donation: t('A donor sends a donation for you to check.'),
+  volunteer: t('Someone signs up as a volunteer.'),
 });
 /** The part an event comes from: dimmed while it is off. */
 const EVENT_FEATURE: Partial<Record<NotifyEvent, string>> = {

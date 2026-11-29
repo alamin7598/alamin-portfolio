@@ -60,7 +60,7 @@ export const callHref = (c: CallItem): string => {
 /* ------------------------------------------------------------------ notifications */
 
 /** Events that can alert the owner. Phase 2 events are listed (greyed out) but never sent yet. */
-export const NOTIFY_EVENTS = ['booking', 'enquiry', 'program', 'lead', 'payment', 'overdue', 'review', 'quote', 'order', 'assignment'] as const;
+export const NOTIFY_EVENTS = ['booking', 'enquiry', 'program', 'lead', 'payment', 'overdue', 'review', 'quote', 'order', 'assignment', 'donation', 'volunteer'] as const;
 export type NotifyEvent = typeof NOTIFY_EVENTS[number];
 export const NOTIFY_CHANNELS = ['bell', 'email', 'whatsapp'] as const;
 export type NotifyChannel = typeof NOTIFY_CHANNELS[number];
@@ -76,6 +76,8 @@ export const NOTIFY_INFO: Record<NotifyEvent, { name: Tri; channels: NotifyChann
   quote: { name: tri('Quotation accepted', 'কোটেশন গ্রহণ', 'قبول عرض سعر'), channels: ['bell', 'email'] },
   order: { name: tri('New order', 'নতুন অর্ডার', 'طلب جديد'), channels: ['bell', 'email', 'whatsapp'], phase: 2 },
   assignment: { name: tri('Assignment', 'কাজ ভাগ', 'مهمة مسندة'), channels: ['bell', 'email', 'whatsapp'] },
+  donation: { name: tri('Donation to check', 'যাচাইয়ের অপেক্ষায় অনুদান', 'تبرع بانتظار التحقق'), channels: ['bell', 'email'] },
+  volunteer: { name: tri('New volunteer', 'নতুন স্বেচ্ছাসেবক', 'متطوع جديد'), channels: ['bell', 'email'] },
 };
 
 /** Stored as the switched-off pairs ("booking.email"), so a new event or channel starts switched on. */
@@ -95,7 +97,7 @@ export const notifyOn = (s: { notify?: unknown } | null | undefined, event: Noti
 /** The dashboard bell's kinds (api/_lib/notifications.ts NoteKind) → the event that controls them. */
 export const NOTE_KIND_EVENT: Record<string, NotifyEvent> = {
   booking: 'booking', booking_payment: 'payment', lead: 'lead', review: 'review', overdue: 'overdue', payment: 'payment', quote_accepted: 'quote',
-  enquiry: 'enquiry', program: 'program', registration: 'program', order: 'order', assignment: 'assignment',
+  enquiry: 'enquiry', program: 'program', registration: 'program', order: 'order', assignment: 'assignment', donation: 'donation', volunteer: 'volunteer',
 };
 /** The owner's WhatsApp alerts (shared/whatsapp.ts WaEvent) → the event that controls them. */
 export const WA_OWNER_EVENT: Record<string, NotifyEvent> = { owner_new_booking: 'booking', owner_new_lead: 'lead', owner_payment: 'payment' };
