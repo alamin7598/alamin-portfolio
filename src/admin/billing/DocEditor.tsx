@@ -80,8 +80,9 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
   const stageAmt = stageAmounts(d.schedule, totals.total);
   const foreignCodes = [...new Set([preview.currency, ...preview.lines.map(l => l.priceCurrency || preview.currency)])].filter(c => c !== 'BDT');
 
-  const pickClient = (id: string) => {
-    const c = clients.find(x => x.id === id);
+  /** `list`: a client list newer than this render's (a client just created in the form below). */
+  const pickClient = (id: string, list: Client[] = clients) => {
+    const c = list.find(x => x.id === id);
     // A new document takes the client's currency and print language (missing = the default from Billing settings).
     if (c && !d.id) { set({ clientId: id, currency: c.currency || d.currency }); changeLang(c.print || cfg.defaultPrint || 'en'); }
     else set({ clientId: id });
@@ -201,7 +202,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
               </div>
               <Field label={t('Period')}><input className={input} value={d.project?.period || ''} onChange={e => set({ project: { ...d.project, period: e.target.value } })} placeholder="Dec 2026 – Jan 2027" /></Field>
             </div>
-            {newClient && <div className="mt-5 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/5 p-4"><ClientForm flash={flash} onCancel={() => setNewClient(false)} onSaved={(c, all) => { onClients(all); pickClient(c.id); setNewClient(false); }} /></div>}
+            {newClient && <div className="mt-5 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/5 p-4"><ClientForm flash={flash} onCancel={() => setNewClient(false)} onSaved={(c, all) => { onClients(all); pickClient(c.id, all); setNewClient(false); }} /></div>}
           </Card>
 
           <Card title={t('Items')} hint={locked ? t('Locked: this document was issued or answered.') : t('Pick services from your catalog, or type your own. Original price + your price shows the discount struck through.')}>

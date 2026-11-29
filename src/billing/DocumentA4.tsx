@@ -369,11 +369,12 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
       <p className="opt-note">{tr(L.addons)}: {optional.map(({ l, i }) => `${lineTitle(l)} (+${fmt(t.lines[i].amount)})`).join(' · ')} — {tr(L.addonsNote)}</p>,
     );
     // Invoices list every payment so far (date, receipt, method, amount): the client sees what came in and when.
-    if (doc.kind === 'invoice' && doc.payments.length) blocks.push(
+    // In sections of PAY_ROWS, so a long history flows onto the next page instead of being cut off.
+    if (doc.kind === 'invoice' && doc.payments.length) for (let from = 0; from < doc.payments.length; from += PAY_ROWS) blocks.push(
       <div className="sched pays">
-        <h5>{tr(L.payments)}</h5>
+        <h5>{tr(L.payments)}{from > 0 ? ` (${tr(L.continued)})` : ''}</h5>
         <table><tbody>
-          {doc.payments.map(p => (
+          {doc.payments.slice(from, from + PAY_ROWS).map(p => (
             <tr key={p.id} className={p.amount < 0 ? 'refund' : 'paid'}>
               <td className="when">{fmtDate(p.paidAt)}</td>
               <td className="num">{n(p.number)}</td>
@@ -453,6 +454,9 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
   const cls = `ab-doc lang-${lang}${second ? ` bi bi-${second}` : ''}`;
   return { header, contHeader, footer, intro, thead, rows, blocks, cls, dir: lang === 'ar' ? 'rtl' as const : 'ltr' as const };
 };
+
+/** Payment rows per block of the "Payments received" list (each block stays whole on one page). */
+const PAY_ROWS = 10;
 
 type Layout = { rows: number[]; blocks: number[] }[];
 const PAGE_H = 1123; // 297 mm at 96 dpi
