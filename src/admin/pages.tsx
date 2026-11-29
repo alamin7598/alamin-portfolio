@@ -76,7 +76,7 @@ const OverviewHero = ({ go, docs, upcoming, sky }: { go: (id: string) => void; d
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
         <div className="text-xs font-semibold text-white/70 sm:text-sm">{date}</div>
-        <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{greet(t)}, Al Amin</h2>
+        <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{t('{greeting}, {name}', { greeting: greet(t), name: 'Al Amin' })}</h2>
         <p className="mt-1 text-sm text-white/75 sm:text-[0.95rem]">{docs ? summary : t('Loading today…')}</p>
           </div>
           <DashboardSky sky={sky} className="lg:w-[26rem] lg:shrink-0" />

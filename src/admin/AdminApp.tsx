@@ -3,7 +3,7 @@ import { AlertTriangle, ArrowLeft, DatabaseZap, KeyRound, Loader2, LockKeyhole, 
 import { adminApi } from './api';
 import { Dashboard } from './Dashboard';
 import { btnPrimary, input, label } from './ui';
-import { AdminLangProvider, translate, useT, type AdminLang } from './i18n';
+import { ADMIN_LANGS, AdminLangProvider, isAdminLang, translate, useT, type AdminLang } from './i18n';
 
 type Status = { configured: boolean; setupRequired: boolean; authed: boolean; setupKeySet: boolean };
 
@@ -13,21 +13,31 @@ const readPrefs = (): Record<string, unknown> => {
   try { const v = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
   catch { return {}; }
 };
-const readLang = (): AdminLang => (readPrefs().lang === 'bn' ? 'bn' : 'en');
+const readLang = (): AdminLang => { const l = readPrefs().lang; return isAdminLang(l) ? l : 'en'; };
 const saveLang = (lang: AdminLang) => { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...readPrefs(), lang })); } catch { /* ignore */ } };
 
 const Shell = ({ children, exit, onLang }: { children: React.ReactNode; exit: () => void; onLang: (l: AdminLang) => void }) => {
   const t = useT();
+  const dir = ADMIN_LANGS.find(l => l.id === t.lang)?.dir || 'ltr';
+  // Arabic: the whole page reads right to left while the sign-in screen is open (the website's setting comes back after).
+  useEffect(() => {
+    const root = document.documentElement;
+    const prev = root.getAttribute('dir'); const prevLang = root.lang;
+    root.setAttribute('dir', dir); root.lang = t.lang;
+    return () => { if (prev) root.setAttribute('dir', prev); else root.removeAttribute('dir'); root.lang = prevLang; };
+  }, [dir, t.lang]);
   return (
-    <div lang={t.lang} className="flex min-h-screen items-center justify-center bg-a-page px-5 py-12 text-a-ink-2">
+    <div lang={t.lang} dir={dir} className={`admin-ui flex min-h-screen items-center justify-center bg-a-page px-5 py-12 text-a-ink-2 ${t.lang === 'bn' ? 'admin-bn' : ''} ${t.lang === 'ar' ? 'admin-ar' : ''}`}>
       <div className="w-full max-w-md">
-        <button onClick={exit} className="mb-6 inline-flex items-center gap-2 text-xs font-bold text-fuchsia-300 hover:underline"><ArrowLeft size={14} />{t('Back to site')}</button>
+        <button onClick={exit} className="mb-6 inline-flex items-center gap-2 text-xs font-bold text-fuchsia-300 hover:underline"><ArrowLeft size={14} className="rtl:-scale-x-100" />{t('Back to site')}</button>
         <div className="relative rounded-3xl border border-fuchsia-500/20 bg-a-surface p-7 shadow-2xl shadow-fuchsia-900/30">
-          <div role="group" aria-label={t('Dashboard language')} className="absolute right-5 top-5 inline-flex rounded-full border border-white/10 bg-white/[0.06] p-0.5 text-xs font-semibold">
-            {(['en', 'bn'] as const).map(l => (
-              <button key={l} type="button" lang={l} aria-pressed={t.lang === l} onClick={() => onLang(l)}
-                className={`rounded-full px-2.5 py-1 transition ${t.lang === l ? 'bg-white text-[#1b0b3a]' : 'text-white/70 hover:text-white'}`}>{l === 'en' ? 'English' : 'বাংলা'}</button>
-            ))}
+          <div role="group" aria-label={t('Dashboard language')} className="mb-5 flex justify-end">
+            <div className="inline-flex rounded-full border border-white/10 bg-white/[0.06] p-0.5 text-xs font-semibold">
+              {ADMIN_LANGS.map(l => (
+                <button key={l.id} type="button" lang={l.id} aria-pressed={t.lang === l.id} onClick={() => onLang(l.id)} data-testid={`login-lang-${l.id}`}
+                  className={`rounded-full px-2.5 py-1 transition ${t.lang === l.id ? 'bg-white text-[#1b0b3a]' : 'text-white/70 hover:text-white'}`}>{l.label}</button>
+              ))}
+            </div>
           </div>
           {children}
         </div>
@@ -89,7 +99,7 @@ export const AdminApp = ({ exit }: { exit: () => void }) => {
         <Icon><DatabaseZap size={22} /></Icon>
         <h1 className="font-display text-xl font-bold text-a-ink">{t('Storage is not connected')}</h1>
         <p className="mt-2 text-sm leading-relaxed text-a-muted">{t('The dashboard keeps its data in the storage chosen by DB_DRIVER: a folder on the server, MySQL, Postgres or Vercel Blob. Set it in the host’s environment variables, then restart the app.')}</p>
-        <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-sm text-a-ink-2">
+        <ol className="mt-4 list-decimal space-y-1.5 ps-5 text-sm text-a-ink-2">
           <li>{fill(t('Hostinger: {path} → {vars}: DB_DRIVER = file (or mysql with DATABASE_URL)'), { path: <b>Websites → Node.js</b>, vars: <b>Environment variables</b> })}</li>
           <li>{fill(t('Vercel: {path}: DB_DRIVER = postgres with DATABASE_URL'), { path: <b>Settings → Environment Variables</b> })}</li>
           <li>{fill(t('Restart or redeploy, then open {path} again'), { path: <code className="rounded bg-a-hover px-1">/#admin</code> })}</li>

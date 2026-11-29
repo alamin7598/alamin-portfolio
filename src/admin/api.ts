@@ -1,6 +1,6 @@
 import { translate } from './i18n';
 /** The dashboard's language as set on <html lang> (src/admin/Dashboard.tsx). */
-export const uiLang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'bn' ? 'bn' as const : 'en' as const);
+export const uiLang = (): 'en' | 'bn' | 'ar' => { const l = typeof document !== 'undefined' ? document.documentElement.lang : ''; return l === 'bn' || l === 'ar' ? l : 'en'; };
 export class AdminError extends Error {
   constructor(message: string, public code = '', public status = 0) { super(message); }
 }

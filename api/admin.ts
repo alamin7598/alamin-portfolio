@@ -18,6 +18,9 @@ import { applySeeds } from '../shared/projectSeeds.js';
 import { approvePending, listPending, rejectPending } from './_lib/reviews.js';
 import { backupList, backupMeta, backupRead, backupWrite, markBackup } from './_lib/backup.js';
 import { sanitizeSky, skyWeather } from './_lib/sky.js';
+import { accountInfo, saveDisplayName } from './_lib/account.js';
+import { markAllRead, notificationFeed } from './_lib/notifications.js';
+import { searchEverything } from './_lib/search.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -304,6 +307,14 @@ export default handle(async (req: Req, res: Res) => {
     await startSession(res, auth.epoch + 1);
     return json(res, 200, { ok: true });
   }
+
+  /* ---- dashboard shell: account menu, notification bell, search (api/_lib/account.ts, notifications.ts, search.ts) ---- */
+  const readOnly = req.method === 'GET' || req.method === 'HEAD';
+  if (action === 'account' && readOnly) return json(res, 200, { account: await accountInfo(clientIp(req)) });
+  if (action === 'account_save' && req.method === 'POST') return json(res, 200, { displayName: await saveDisplayName((await readBody(req, 4_000))?.displayName) });
+  if (action === 'notifications' && readOnly) return json(res, 200, await notificationFeed());
+  if (action === 'notifications_read' && req.method === 'POST') { await markAllRead(); return json(res, 200, await notificationFeed()); }
+  if (action === 'search' && readOnly) return json(res, 200, { groups: await searchEverything(req.query.q, { limit: Number(req.query.limit) || 6 }) });
 
   throw new HttpError(404, 'Not found', 'not_found');
 });
