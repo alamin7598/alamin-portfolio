@@ -23,6 +23,8 @@ export default handle(async (req: Req, res: Res) => {
   const { rev: _rev, savedAt: _savedAt, seeds: _seeds, ...site } = applySeeds({ ...doc.data });
   // A test copy never reports visits into the live site's Google Analytics
   if (isTestCopy() && site.settings) site.settings = { ...site.settings, gaId: '' };
+  // The dashboard clock's location (Settings → Profile & business → Dashboard clock) is for the owner only
+  if (site.settings && 'sky' in site.settings) { const { sky: _sky, ...rest } = site.settings; site.settings = rest; }
   const a = normalizeSettings(site.appointments);
   // Guests see only the payment methods that are set up and meant for bookings (Settings → Payments).
   // Bookings switched off in Settings: the site shows no booking form.

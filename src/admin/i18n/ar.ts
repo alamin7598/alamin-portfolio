@@ -6,8 +6,9 @@ import { ar as pages } from './ar-pages';
 import { ar as billing } from './ar-billing';
 import { ar as content } from './ar-content';
 import { ar as audit } from './ar-audit';
+import { ar as sky } from './ar-sky';
 
-const parts: Record<string, string>[] = [errors, shell, pages, billing, content, audit];
+const parts: Record<string, string>[] = [errors, shell, pages, billing, content, audit, sky];
 
 /** All Arabic dashboard strings. */
 export const AR: Record<string, string> = Object.assign({}, ...parts);
