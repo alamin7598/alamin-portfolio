@@ -64,7 +64,8 @@ export const loadConfig = async (): Promise<BillingConfig> => {
   const s = site?.settings || {};
   cfg.company = { ...c, phone: s.phone || c.phone || '', email: s.email || c.email || '', address: s.address || c.address || '', website: s.website || c.website || '' };
   const brand = site?.content?.branding;
-  if (!c.logo && brand?.mark === 'logo' && typeof brand.logo === 'string' && brand.logo) cfg.company.logo = brand.logo;
+  // Kept apart from company.logo, so saving billing settings never turns the Branding logo into an override.
+  cfg.brandLogo = brand?.mark === 'logo' && typeof brand.logo === 'string' && brand.logo ? brand.logo : undefined;
   cfg.accounts = (site?.appointments?.payment?.methods || [])
     .filter((m: any) => typeof m?.account === 'string' && m.account.trim() && m.onInvoices !== false)
     .slice(0, 8).map((m: any) => ({ label: String(m.label || '').slice(0, 60), account: String(m.account).slice(0, 120) }));
@@ -136,7 +137,9 @@ const buildConfig = (cur: BillingConfig, input: any): BillingConfig => {
     company: {
       name: clean(body?.company?.name, 80) || d.company.name, nameAlt: clean(body?.company?.nameAlt, 80),
       tagline: clean(body?.company?.tagline, 120), taglineAlt: clean(body?.company?.taglineAlt, 120),
-      phone: clean(body?.company?.phone, 60), email: clean(body?.company?.email, 120), website: clean(body?.company?.website, 120), address: clean(body?.company?.address, 200),
+      // Contact details come from Settings → Profile & business (loadConfig); the stored ones are only a fallback
+      // for an empty profile field, so a billing save keeps them as they were instead of copying the profile's in.
+      phone: clean(cur.company.phone, 60), email: clean(cur.company.email, 120), website: clean(cur.company.website, 120), address: clean(cur.company.address, 200),
       logo: url(body?.company?.logo), initials: clean(body?.company?.initials, 3) || 'AA', signature: url(body?.company?.signature),
       addressAlt: clean(body?.company?.addressAlt, 200) || undefined,
       nameAr: clean(body?.company?.nameAr, 80) || undefined, taglineAr: clean(body?.company?.taglineAr, 120) || undefined, addressAr: clean(body?.company?.addressAr, 200) || undefined,
@@ -596,8 +599,8 @@ export const publicView = async (key: unknown) => {
 
 /** Only what the client's page shows: never the price catalog (inactive items too), reminder settings or other internals. */
 const publicConfig = (cfg: BillingConfig) => {
-  const { company, currencies, defaultCurrency, fx, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax, accounts } = cfg;
-  return { company, currencies, defaultCurrency, fx: { ...fx }, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax, accounts } as BillingConfig;
+  const { company, currencies, defaultCurrency, fx, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax, accounts, brandLogo } = cfg;
+  return { company, currencies, defaultCurrency, fx: { ...fx }, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax, accounts, brandLogo } as BillingConfig;
 };
 
 /**
