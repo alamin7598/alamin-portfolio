@@ -151,7 +151,7 @@ export const bn: Record<string, string> = {
   'Section text': 'সেকশনের লেখা',
   'Intro': 'পরিচিতি',
   'Photo gallery heading': 'ছবির গ্যালারির শিরোনাম',
-  'The “YouTube channel” button uses the link in Hero & contact → YouTube.': '“YouTube channel” বাটনটি হিরো ও যোগাযোগ → YouTube-এর লিংক ব্যবহার করে।',
+  'The “YouTube channel” button uses the link in Settings → Profile & business → YouTube.': '“YouTube channel” বাটনটি সেটিংস → প্রোফাইল ও ব্যবসা → YouTube-এর লিংক ব্যবহার করে।',
   'Video categories': 'ভিডিও ক্যাটাগরি',
   'Paste a YouTube link on each video; until then a demo cover is shown.': 'প্রতিটি ভিডিওতে YouTube লিংক পেস্ট করুন; ততক্ষণ একটি ডেমো কভার দেখানো হবে।',
   'Photo categories': 'ছবির ক্যাটাগরি',

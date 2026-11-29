@@ -23,7 +23,13 @@ export type AppointmentType = {
 export type TimeWindow = { start: string; end: string }; // 'HH:MM' in owner timezone
 
 /** A way to pay for paid sessions (manual mobile banking / bank transfer). Hidden on the site while `account` is empty. */
-export type PaymentMethod = { id: string; label: string; account: string; instructions: Bi };
+/**
+ * One list for every way people pay (Settings → Payments): shown to guests of paid sessions and printed on invoices.
+ * `forBookings` / `onInvoices` false hides it from that place (missing = shown).
+ */
+export type PaymentMethod = { id: string; label: string; account: string; instructions: Bi; forBookings?: boolean; onInvoices?: boolean };
+/** A method guests can use for a paid session. */
+export const bookingMethod = (m: PaymentMethod) => !!m.account.trim() && m.forBookings !== false;
 export type PaymentSettings = {
   /** When on, paid sessions are held as "awaiting payment" and the meeting link is released after you verify it. */
   enabled: boolean;

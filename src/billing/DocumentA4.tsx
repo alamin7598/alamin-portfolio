@@ -178,7 +178,8 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
   // Arabic words exist for riyals only; any other currency falls back to English words rather than an empty box.
   const words = amountInWords(receipt ? receipt.amount : t.total, cur, lang) || amountInWords(receipt ? receipt.amount : t.total, cur, 'en');
   const qr = cfg.qrs[0];
-  const acct = labelRows(cfg.bankDetails);
+  // Bank details typed in billing, then the payment accounts from Settings → Payments (bKash, Nagad … marked for invoices).
+  const acct = [...labelRows(cfg.bankDetails), ...(cfg.accounts || []).filter(x => !labelRows(cfg.bankDetails).some(r => r.v === x.account)).map(x => ({ k: x.label, v: x.account }))];
   const scope = (doc.scope || '').split('\n').map(l => l.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
   const timeline = labelRows(doc.timeline);
   const pkgs = doc.kind === 'quotation' && !receipt ? packageTotals(doc, cfg.currencies) : [];
@@ -434,12 +435,12 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
         {qr && <div className="qr"><img src={qr.image} alt="Bangla QR" />{qr.caption && <span>{qr.caption}</span>}</div>}
         <div className="pay-acct">
           <div className="label">{tr(L.payment)}</div>
-          <div className="pay-title">{tr(L.payQr)}</div>
+          {qr && <div className="pay-title">{tr(L.payQr)}</div>}
           {acct.length > 0 && <div className="acct-grid">{acct.map((r, i) => r.k ? <React.Fragment key={i}><span>{r.k}</span><b>{r.v}</b></React.Fragment> : <b key={i} style={{ gridColumn: '1 / -1' }}>{r.v}</b>)}</div>}
         </div>
         <div className="pay-side">
           <ol className="steps">
-            <li>{tr(L.step1)}</li>
+            {qr && <li>{tr(L.step1)}</li>}
             <li>{tr(L.step2)} <b className="num">{fmt(dueNow)}</b></li>
             <li>{tr(L.step3)}: <b>{n(doc.number || '')}</b></li>
           </ol>

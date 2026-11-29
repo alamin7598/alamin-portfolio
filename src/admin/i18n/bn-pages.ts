@@ -3,8 +3,8 @@ export const bn: Record<string, string> = {
   // Meeting services
   'Jitsi video call (works now)': 'Jitsi ভিডিও কল (এখনই কাজ করে)',
   'Instant, no account needed.': 'সঙ্গে সঙ্গে চালু, কোনো অ্যাকাউন্ট লাগে না।',
-  'Needs Google connected in "Meet / Zoom / Email".': '"মিট / জুম / ইমেইল" পেজে Google সংযুক্ত থাকতে হবে।',
-  'Needs Zoom credentials in "Meet / Zoom / Email".': '"মিট / জুম / ইমেইল" পেজে Zoom-এর ক্রেডেনশিয়াল দিতে হবে।',
+  'Needs Google connected in Settings → Integrations.': 'সেটিংস → ইন্টিগ্রেশন-এ Google সংযুক্ত থাকতে হবে।',
+  'Needs Zoom credentials in Settings → Integrations.': 'সেটিংস → ইন্টিগ্রেশন-এ Zoom-এর ক্রেডেনশিয়াল দিতে হবে।',
   'My own fixed link': 'আমার নিজের স্থায়ী লিংক',
   'Same link for everyone (e.g. a personal Zoom room).': 'সবার জন্য একই লিংক (যেমন নিজের Zoom রুম)।',
 

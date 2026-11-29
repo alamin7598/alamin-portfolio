@@ -7,7 +7,7 @@ import { confirmationHtml, ownerHtml, paymentPendingHtml, sendMail } from './mai
 import { icsDate, ownerDateOf, slotsForDate, zonedToUtc, type Range } from './schedule.js';
 import { safeEqual } from './auth.js';
 import { addFromTrial } from './students.js';
-import { LEGACY_PLAN_TYPE_IDS, defaultAppointmentSettings, isPaidType, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
+import { LEGACY_PLAN_TYPE_IDS, bookingMethod, defaultAppointmentSettings, isPaidType, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
 
 export type SiteDoc = {
   version: 1; settings?: any; projects?: any[]; testimonials?: any[]; categories?: any[]; content?: any; appointments?: AppointmentSettings;
@@ -142,7 +142,7 @@ export const toPublic = (b: Booking, s?: AppointmentSettings): PublicBooking => 
   meeting: { provider: b.meeting.provider, joinUrl: b.status === 'confirmed' ? b.meeting.joinUrl : '' },
   ...(b.payment ? { payment: {
     amount: b.payment.amount, method: b.payment.method, txId: b.payment.txId, submittedAt: b.payment.submittedAt, expiresAt: b.payment.expiresAt,
-    methods: (s?.payment.methods || []).filter(m => m.account.trim()), note: s?.payment.note || { en: '', bn: '' },
+    methods: (s?.payment.methods || []).filter(bookingMethod), note: s?.payment.note || { en: '', bn: '' },
   } } : {}),
 });
 
@@ -270,7 +270,7 @@ const mustAwaitPayment = (b: Booking) => { if (b.status !== 'pending_payment' ||
 export const submitPayment = async (b: Booking, input: any, origin: string): Promise<Booking> => {
   mustAwaitPayment(b);
   const s = await loadSettings();
-  const method = s.payment.methods.find(m => m.id === input?.method && m.account.trim());
+  const method = s.payment.methods.find(m => m.id === input?.method && bookingMethod(m));
   const txId = clean(input?.txId, 40);
   if (!method) throw new HttpError(400, 'Choose how you paid.', 'bad_method');
   if (txId.length < 4) throw new HttpError(400, 'Enter the transaction ID from your payment message.', 'bad_tx');

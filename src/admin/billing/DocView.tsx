@@ -65,8 +65,8 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
     const r = await billingApi<{ result: string }>('email_doc', { id: d.id });
     const why: Record<string, string> = {
       no_email: t('This client has no email address. Add one under Clients.'),
-      not_set_up: t('Email is not set up yet (Dashboard → Meet / Zoom / Email → Resend). The Email app button below still works.'),
-      failed: t('The email service refused it. Check the Resend key and sender on the Meet / Zoom / Email page.'),
+      not_set_up: t('Email is not set up yet (Settings → Integrations → Resend). The Email app button below still works.'),
+      failed: t('The email service refused it. Check the Resend key and sender in Settings → Integrations.'),
       draft: t('Issue it first.'),
     };
     if (r.result !== 'sent') throw new Error(why[r.result] || t('Not sent.'));
@@ -98,7 +98,7 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
   };
   const emailOne = (p: Payment) => act('mail', async () => {
     const r = await billingApi<{ emailed: boolean }>('email_receipt', { id: d.id, paymentId: p.id });
-    if (!r.emailed) throw new Error(t('Not sent: the email service (Meet / Zoom / Email page) is not set up, or the client has no email.'));
+    if (!r.emailed) throw new Error(t('Not sent: the email service (Settings → Integrations) is not set up, or the client has no email.'));
   }, t('Receipt {number} emailed to {email}.', { number: p.number, email: d.client.email || '' }));
 
   return (
@@ -161,7 +161,7 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
             <Card title={t('Payments & receipts')} hint={t('Paid {paid} of {total}.', { paid: money(tot.paid, cur), total: money(tot.total, cur) })}>
               {sent && (() => { const p = d.payments.find(x => x.id === sent.paymentId); return p ? (
                 <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
-                  <b>{p.number}</b> {t('saved.')} {sent.emailed ? t('Emailed to {email} ✓', { email: d.client.email || '' }) : d.client.email ? t('Not emailed (set up email under Meet / Zoom / Email).') : t('No email on file for this client.')}
+                  <b>{p.number}</b> {t('saved.')} {sent.emailed ? t('Emailed to {email} ✓', { email: d.client.email || '' }) : d.client.email ? t('Not emailed (set up email in Settings → Integrations).') : t('No email on file for this client.')}
                   <WaBtn className={`${btnPrimary} mt-2`} text={receiptMsg(p)}><MessageCircle size={14} />{t('Send on WhatsApp')}</WaBtn>
                 </div>
               ) : null; })()}

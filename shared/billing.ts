@@ -543,6 +543,8 @@ export type BillingConfig = {
   reminders: ReminderSettings;
   /** Print language for new documents (a client can have its own). */
   defaultPrint?: PrintLang;
+  /** Read only, from Settings → Payments: accounts printed in the invoice's payment box (never stored here). */
+  accounts?: { label: string; account: string }[];
 };
 
 export const DEFAULT_BILLING: BillingConfig = {

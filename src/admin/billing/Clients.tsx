@@ -34,9 +34,9 @@ export const ClientForm = ({ initial, flash, onSaved, onCancel }: { initial?: Pa
           set({ country, ...(country === 'Qatar' ? { currency: 'QAR' } : country === 'Bangladesh' ? { currency: 'BDT' } : {}) });
         }} /><datalist id="bill-countries">{COUNTRIES.map(x => <option key={x} value={x} />)}</datalist></Field>
         <Field label={t('Usual currency')}><input className={input} value={c.currency || ''} onChange={e => set({ currency: e.target.value.toUpperCase().slice(0, 3) })} placeholder="BDT / QAR / USD" /></Field>
-        <Field label={t('Document language')} hint={t('Default = the language set in Billing settings.')}>
+        <Field label={t('Document language')} hint={t('Default = the language set in Settings → Invoices & documents.')}>
           <select className={input} value={c.print || ''} onChange={e => set({ print: (e.target.value || undefined) as Client['print'] })}>
-            <option value="">{t('Default (from Billing settings)')}</option>
+            <option value="">{t('Default (from Settings → Invoices & documents)')}</option>
             {PRINT_OPTIONS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
         </Field>

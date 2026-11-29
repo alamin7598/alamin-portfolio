@@ -58,11 +58,16 @@ const update = async <T>(path: string, fallback: T, fn: (cur: T) => T): Promise<
 export const loadConfig = async (): Promise<BillingConfig> => {
   const cfg = mergeBilling((await getDoc<Partial<BillingConfig>>(CONFIG))?.data);
   const c = cfg.company;
-  if (!c.phone || !c.email || !c.address || !c.website) {
-    // Until billing settings are saved, documents use the contact details from the site's settings.
-    const s = (await loadSiteDoc().catch(() => null))?.data.settings || {};
-    cfg.company = { ...c, phone: c.phone || s.phone || '', email: c.email || s.email || '', address: c.address || s.address || '', website: c.website || s.website || '' };
-  }
+  // One source (Settings → Profile & business, Branding, Payments): documents take the site's contact details,
+  // its logo when billing has none of its own, and the payment accounts marked for invoices.
+  const site = (await loadSiteDoc().catch(() => null))?.data;
+  const s = site?.settings || {};
+  cfg.company = { ...c, phone: s.phone || c.phone || '', email: s.email || c.email || '', address: s.address || c.address || '', website: s.website || c.website || '' };
+  const brand = site?.content?.branding;
+  if (!c.logo && brand?.mark === 'logo' && typeof brand.logo === 'string' && brand.logo) cfg.company.logo = brand.logo;
+  cfg.accounts = (site?.appointments?.payment?.methods || [])
+    .filter((m: any) => typeof m?.account === 'string' && m.account.trim() && m.onInvoices !== false)
+    .slice(0, 8).map((m: any) => ({ label: String(m.label || '').slice(0, 60), account: String(m.account).slice(0, 120) }));
   return cfg;
 };
 
@@ -591,8 +596,8 @@ export const publicView = async (key: unknown) => {
 
 /** Only what the client's page shows: never the price catalog (inactive items too), reminder settings or other internals. */
 const publicConfig = (cfg: BillingConfig) => {
-  const { company, currencies, defaultCurrency, fx, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax } = cfg;
-  return { company, currencies, defaultCurrency, fx: { ...fx }, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax } as BillingConfig;
+  const { company, currencies, defaultCurrency, fx, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax, accounts } = cfg;
+  return { company, currencies, defaultCurrency, fx: { ...fx }, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax, accounts } as BillingConfig;
 };
 
 /**

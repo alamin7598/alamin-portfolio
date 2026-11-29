@@ -1,4 +1,4 @@
-import type { AppointmentSettings, Booking } from '../../shared/appointments.js';
+import { bookingMethod, type AppointmentSettings, type Booking } from '../../shared/appointments.js';
 import type { Integrations } from './integrations.js';
 
 export const fmtWhen = (iso: string, tz: string, lang: 'en' | 'bn' = 'en') =>
@@ -45,7 +45,7 @@ export const paymentPendingHtml = (b: Booking, manageUrl: string, s: Appointment
   <h2 style="margin:0 0 8px">Your time is reserved — one step left</h2>
   <p style="color:#475569">${esc(b.typeTitle.en)} with Al Amin · <b>${esc(fmtWhen(b.start, b.timezone))}</b></p>
   <p>Fee: <b>${esc(b.payment?.amount || '')}</b>. ${esc(s.payment.note.en)}</p>
-  ${s.payment.methods.filter(m => m.account.trim()).map(m => `<p style="margin:4px 0"><b>${esc(m.label)}:</b> ${esc(m.account)}</p>`).join('')}
+  ${s.payment.methods.filter(bookingMethod).map(m => `<p style="margin:4px 0"><b>${esc(m.label)}:</b> ${esc(m.account)}</p>`).join('')}
   <p><a href="${esc(manageUrl)}" style="display:inline-block;background:#9333ea;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">Submit payment</a></p>
   <p style="color:#64748b;font-size:13px">Unpaid reservations are released on ${esc(fmtWhen(b.payment?.expiresAt || b.start, b.timezone))}.</p>
 </div>`;

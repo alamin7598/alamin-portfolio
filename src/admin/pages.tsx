@@ -7,7 +7,7 @@ import { BiField, BiLines, Card, Empty, Field, ListEditor, PageHead, Pill, Stat,
 import { ProjectEditor, ReviewEditor, blankProject, blankReview } from './editors';
 import { iconOptions, defaultContent, defaultGlance, mergeContent, withServiceExtras, type Glance, type SiteContent, type TeachingData } from '../data/content';
 import { defaultSiteData, type Project, type ProjectCategory, type SiteSettings, type Testimonial } from '../data/siteData';
-import type { AppointmentSettings, AppointmentType, Booking, Provider } from '../../shared/appointments';
+import type { AppointmentSettings, AppointmentType, Booking, PaymentMethod, Provider } from '../../shared/appointments';
 import { SERVICE_LABEL, type ReviewService } from '../../shared/reviews';
 import { currencyOf, money } from '../../shared/billing';
 import { billingApi, isOverdue, type Summary as BillingSummary } from './billing/shared';
@@ -31,8 +31,8 @@ type Flash = { flash: P['flash'] };
 
 const providers = (t: T): { id: Provider; label: string; note: string }[] => [
   { id: 'jitsi', label: t('Jitsi video call (works now)'), note: t('Instant, no account needed.') },
-  { id: 'google_meet', label: 'Google Meet', note: t('Needs Google connected in "Meet / Zoom / Email".') },
-  { id: 'zoom', label: 'Zoom', note: t('Needs Zoom credentials in "Meet / Zoom / Email".') },
+  { id: 'google_meet', label: 'Google Meet', note: t('Needs Google connected in Settings → Integrations.') },
+  { id: 'zoom', label: 'Zoom', note: t('Needs Zoom credentials in Settings → Integrations.') },
   { id: 'static', label: t('My own fixed link'), note: t('Same link for everyone (e.g. a personal Zoom room).') },
 ];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -299,24 +299,8 @@ export const AvailabilityPage = ({ doc, update }: P) => {
           </div>
           <div className="mt-5"><BiField label={t('Intro text above the booking form')} rows={2} value={a.intro} onChange={intro => set({ intro })} /></div>
         </Card>
-        <Card title={t('Payments for paid sessions')} hint={t('Paid sessions are reserved as “awaiting payment”. The guest pays with one of these methods and submits the transaction ID; when you press “Payment received” in Bookings, the meeting link is emailed and shown to them. Methods with an empty account are hidden.')}>
-          <div className="flex flex-wrap items-end gap-6">
-            <Toggle checked={a.payment.enabled} onChange={v => set({ payment: { ...a.payment, enabled: v } })}>{t('Ask for payment before releasing the meeting link')}</Toggle>
-            <Field label={t('Hold unpaid slots for (hours)')} className="w-48"><input type="number" min={1} max={168} className={input} value={a.payment.holdHours} onChange={e => set({ payment: { ...a.payment, holdHours: Number(e.target.value) } })} /></Field>
-          </div>
-          <div className="mt-5"><BiField label={t('Message shown with the payment details')} rows={2} value={a.payment.note} onChange={note => set({ payment: { ...a.payment, note } })} /></div>
-          <div className="mt-5">
-            <ListEditor items={a.payment.methods} onChange={methods => set({ payment: { ...a.payment, methods } })} addLabel={t('Add payment method')}
-              blank={() => ({ id: 'm' + Date.now().toString(36), label: '', account: '', instructions: { en: '', bn: '' } })}
-              title={m => `${m.label || t('New method')}${m.account ? ` · ${m.account}` : ` (${t('hidden — no account')})`}`}
-              render={(m, setM) => (<>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label={t('Name')}><input className={input} placeholder="bKash (Send Money)" value={m.label} onChange={e => setM({ ...m, label: e.target.value })} /></Field>
-                  <Field label={t('Number / account')}><input className={input} placeholder="01XXXXXXXXX" value={m.account} onChange={e => setM({ ...m, account: e.target.value })} /></Field>
-                </div>
-                <BiField label={t('Instructions')} rows={2} value={m.instructions} onChange={instructions => setM({ ...m, instructions })} />
-              </>)} />
-          </div>
+        <Card title={t('Payments for paid sessions')}>
+          <p className="text-sm text-a-muted">{t('Payment methods and the payment rules for paid sessions are now in Settings → Payments.')}</p>
         </Card>
         <Card title={t('Weekly hours')} hint={t('Add one or more time windows per day. Leave a day empty to mark it as off.')}>
           <div className="space-y-4">
@@ -774,17 +758,61 @@ const GlanceEditor = ({ doc, update }: Pick<P, 'doc' | 'update'>) => {
   );
 };
 
+/* ============ Settings → Payments: one list of payment methods (bookings + invoices) ============ */
+export const PaymentMethodsCard = ({ doc, update }: Pick<P, 'doc' | 'update'>) => {
+  const t = useT();
+  const a = doc.appointments;
+  const set = (patch: Partial<AppointmentSettings>) => update({ appointments: { ...a, ...patch } });
+  return (
+    <Card title={t('How people pay you')} hint={t('One list for bookings and invoices. Paid sessions show the methods marked for bookings; invoices print the accounts marked for invoices. Methods with an empty account are hidden everywhere.')}>
+          <div className="flex flex-wrap items-end gap-6">
+            <Toggle checked={a.payment.enabled} onChange={v => set({ payment: { ...a.payment, enabled: v } })}>{t('Ask for payment before releasing the meeting link')}</Toggle>
+            <Field label={t('Hold unpaid slots for (hours)')} className="w-48"><input type="number" min={1} max={168} className={input} value={a.payment.holdHours} onChange={e => set({ payment: { ...a.payment, holdHours: Number(e.target.value) } })} /></Field>
+          </div>
+          <div className="mt-5"><BiField label={t('Message shown with the payment details')} rows={2} value={a.payment.note} onChange={note => set({ payment: { ...a.payment, note } })} /></div>
+          <div className="mt-5">
+            <ListEditor items={a.payment.methods} onChange={methods => set({ payment: { ...a.payment, methods } })} addLabel={t('Add payment method')}
+              blank={(): PaymentMethod => ({ id: 'm' + Date.now().toString(36), label: '', account: '', instructions: { en: '', bn: '' } })}
+              title={m => `${m.label || t('New method')}${m.account ? ` · ${m.account}` : ` (${t('hidden — no account')})`}${m.account && m.forBookings === false ? ` · ${t('not for bookings')}` : ''}${m.account && m.onInvoices === false ? ` · ${t('not on invoices')}` : ''}`}
+              render={(m, setM) => (<>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label={t('Name')}><input className={input} placeholder="bKash (Send Money)" value={m.label} onChange={e => setM({ ...m, label: e.target.value })} /></Field>
+                  <Field label={t('Number / account')}><input className={input} placeholder="01XXXXXXXXX" value={m.account} onChange={e => setM({ ...m, account: e.target.value })} /></Field>
+                </div>
+                <div className="flex flex-wrap gap-x-6 gap-y-2">
+                  <Toggle checked={m.forBookings !== false} onChange={v => setM({ ...m, forBookings: v ? undefined : false })}>{t('Show for paid bookings')}</Toggle>
+                  <Toggle checked={m.onInvoices !== false} onChange={v => setM({ ...m, onInvoices: v ? undefined : false })}>{t('Print on invoices')}</Toggle>
+                </div>
+                <BiField label={t('Instructions')} rows={2} value={m.instructions} onChange={instructions => setM({ ...m, instructions })} />
+              </>)} />
+          </div>
+        </Card>
+  );
+};
+
 export const HeroContactPage = ({ doc, update }: P) => {
+  const t = useT();
+  return (
+    <>
+      <PageHead title={t('Hero')} sub={t('Rotating job titles and the at-a-glance numbers at the top of the home page. Contact details and social links are in Settings → Profile & business.')} />
+      <div className="space-y-6">
+        <Card title={t('Hero rotating titles')}><BiLines label={t('Titles')} value={doc.content.heroRoles} onChange={heroRoles => setContent(doc, update, { heroRoles })} /></Card>
+        <GlanceEditor doc={doc} update={update} />
+      </div>
+    </>
+  );
+};
+
+/** Settings → Profile & business: the one place for contact details and social links (website, invoices, emails). */
+export const ProfileSettingsPage = ({ doc, update }: P) => {
   const t = useT();
   const s = doc.settings;
   type TextKey = { [K in keyof SiteSettings]-?: SiteSettings[K] extends string | undefined ? K : never }[keyof SiteSettings];
   const f = (k: TextKey, l: string, ph = '', extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => <Field label={l}><input className={input} placeholder={ph} {...extra} value={s[k] || ''} onChange={e => update({ settings: { ...s, [k]: e.target.value } })} /></Field>;
   return (
     <>
-      <PageHead title={t('Hero & contact')} sub={t('Rotating job titles in the hero, plus your contact details and social links.')} />
+      <PageHead title={t('Profile & business')} sub={t('Your contact details and social links: the website, invoices, quotations and emails all use these.')} />
       <div className="space-y-6">
-        <Card title={t('Hero rotating titles')}><BiLines label={t('Titles')} value={doc.content.heroRoles} onChange={heroRoles => setContent(doc, update, { heroRoles })} /></Card>
-        <GlanceEditor doc={doc} update={update} />
         <Card title={t('Contact details')}><div className="grid gap-4 sm:grid-cols-2">
           {f('email', t('Email'))}{f('phone', t('Phone'))}{f('whatsapp', t('WhatsApp number'), t('8801XXXXXXXXX (digits only)'))}{f('address', t('Address'))}{f('website', t('Website'))}
           {f('addressBn', t('Address in Bangla'), t('Empty = the English address is shown'), { lang: 'bn' })}{f('addressAr', t('Address in Arabic'), t('Empty = the English address is shown'), { lang: 'ar', dir: 'rtl' })}
@@ -792,9 +820,6 @@ export const HeroContactPage = ({ doc, update }: P) => {
         <Card title={t('Social links')}><div className="grid gap-4 sm:grid-cols-2">
           {f('facebook', 'Facebook', 'https://…')}{f('linkedin', 'LinkedIn', 'https://…')}{f('github', 'GitHub', 'https://…')}{f('youtube', 'YouTube', 'https://…')}{f('instagram', 'Instagram', 'https://…')}{f('twitter', 'X / Twitter', 'https://…')}
         </div></Card>
-        <Card title={t('Search & Google Analytics')}>
-          <p className="text-sm text-a-muted">{t('Search titles, the shared-link image, Google/Bing verification and the Google Analytics ID are now on their own page: Website → Site settings & SEO.')}</p>
-        </Card>
       </div>
     </>
   );

@@ -160,7 +160,7 @@ export const MediaPage = ({ doc, update, flash }: P) => {
           <BiField label={t('Heading')} value={m.heading} onChange={heading => setM({ heading })} />
           <BiField label={t('Intro')} rows={2} value={m.text} onChange={text => setM({ text })} />
           <BiField label={t('Photo gallery heading')} value={m.photoHeading} onChange={photoHeading => setM({ photoHeading })} />
-        </div><p className="mt-3 text-xs text-a-faint">{t('The “YouTube channel” button uses the link in Hero & contact → YouTube.')}</p></Card>
+        </div><p className="mt-3 text-xs text-a-faint">{t('The “YouTube channel” button uses the link in Settings → Profile & business → YouTube.')}</p></Card>
 
         <Card title={t('Video categories')} hint={t('Paste a YouTube link on each video; until then a demo cover is shown.')}>
           <CategoryManager<MediaItem> kind="video" cats={m.categories} items={m.items} setCats={categories => setM({ categories })} setItems={items => setM({ items })}

@@ -9,6 +9,7 @@ import { BlogAdminPage } from './blogAdmin';
 import { StudentsPage } from './studentsAdmin';
 import { LeadsPage } from './leadsAdmin';
 import { BillingPage, openBilling, type BillingTab } from './billing/BillingPage';
+import { OLD_PAGE_TAB, SETTINGS_TABS, SettingsPage, isSettingsTab, type SettingsTab } from './settingsHub';
 import { billingApi, isOverdue, type Summary } from './billing/shared';
 import { btnGhost, btnPrimary, useDialog } from './ui';
 import { AdminLangProvider, translate } from './i18n';
@@ -26,13 +27,14 @@ import {
   PlatformsPage, AutomationsPage, MediaPage, JourneyPage, TeachingPage, HeroContactPage, IntegrationsPage, SecurityPage, BackupPage,
 } from './pages';
 
-type PageId = 'clients' | 'quotations' | 'invoices' | 'receipts' | 'renewals' | 'billing-settings' | 'leads' | 'students' | 'blog' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'branding' | 'integrations' | 'security' | 'backup' | 'seo';
+type PageId = 'clients' | 'quotations' | 'invoices' | 'receipts' | 'renewals' | 'billing-settings' | 'leads' | 'students' | 'blog' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'branding' | 'integrations' | 'security' | 'backup' | 'seo' | 'settings';
 const BILLING: Partial<Record<PageId, BillingTab>> = { clients: 'clients', quotations: 'quotations', invoices: 'invoices', receipts: 'receipts', renewals: 'renewals', 'billing-settings': 'settings' };
 
 type NavItem = { id: PageId; label: string; icon: React.ReactNode };
 /**
  * The menu puts what needs you first and set-once configuration last (like Linear or Stripe):
- * inbox (things people sent) → sales → website content → brand & SEO → settings.
+ * inbox (things people sent) → money → website content → one Settings page with tabs (src/admin/settingsHub.tsx).
+ * Pages that moved into Settings keep their ids: opening one lands on its tab (OLD_PAGE_TAB).
  */
 const NAV: { group: string; items: NavItem[] }[] = [
   { group: '', items: [{ id: 'overview', label: 'Dashboard', icon: <LayoutDashboard size={16} /> }] },
@@ -42,36 +44,27 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { id: 'students', label: 'Students', icon: <GraduationCap size={16} /> },
     { id: 'leads', label: 'Free guide & leads', icon: <Gift size={16} /> },
   ] },
-  { group: 'Sales', items: [
+  { group: 'Money', items: [
     { id: 'clients', label: 'Clients', icon: <Contact size={16} /> },
     { id: 'quotations', label: 'Quotations', icon: <FileText size={16} /> },
     { id: 'invoices', label: 'Invoices', icon: <Receipt size={16} /> },
     { id: 'receipts', label: 'Receipts', icon: <Wallet size={16} /> },
     { id: 'renewals', label: 'Renewals', icon: <RotateCcw size={16} /> },
   ] },
-  { group: 'Website content', items: [
-    { id: 'blog', label: 'Blog', icon: <Newspaper size={16} /> },
+  { group: 'Website', items: [
+    { id: 'hero', label: 'Hero', icon: <Type size={16} /> },
     { id: 'projects', label: 'Projects', icon: <FolderGit2 size={16} /> },
     { id: 'services', label: 'Services', icon: <Layers size={16} /> },
     { id: 'teaching', label: 'Teaching', icon: <BookOpen size={16} /> },
+    { id: 'blog', label: 'Blog', icon: <Newspaper size={16} /> },
     { id: 'media', label: 'Videos & Photos', icon: <PlayCircle size={16} /> },
-    { id: 'hero', label: 'Hero & contact', icon: <Type size={16} /> },
     { id: 'faq', label: 'FAQ', icon: <CircleHelp size={16} /> },
     { id: 'journey', label: 'Current focus', icon: <Route size={16} /> },
     { id: 'platforms', label: 'Platforms', icon: <Sparkles size={16} /> },
     { id: 'automations', label: 'Automations', icon: <Bot size={16} /> },
   ] },
-  { group: 'Brand & SEO', items: [
-    { id: 'branding', label: 'Branding & logo', icon: <Palette size={16} /> },
-    { id: 'seo', label: 'Site settings & SEO', icon: <SearchCheck size={16} /> },
-  ] },
   { group: 'Settings', items: [
-    { id: 'availability', label: 'Availability', icon: <CalendarClock size={16} /> },
-    { id: 'types', label: 'Session types', icon: <ListChecks size={16} /> },
-    { id: 'billing-settings', label: 'Billing settings', icon: <Settings2 size={16} /> },
-    { id: 'integrations', label: 'Meet / Zoom / Email', icon: <Plug size={16} /> },
-    { id: 'security', label: 'Security', icon: <ShieldCheck size={16} /> },
-    { id: 'backup', label: 'Backup', icon: <Download size={16} /> },
+    { id: 'settings', label: 'Settings', icon: <Settings2 size={16} /> },
   ] },
 ];
 
@@ -106,8 +99,17 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
   const [page, setPage] = useState<PageId>(() => {
     const p = localStorage.getItem('admin-page');
     if (p === 'billing') return 'quotations';
+    if (p && OLD_PAGE_TAB[p]) return 'settings';
     return NAV.some(g => g.items.some(i => i.id === p)) ? (p as PageId) : 'overview';
   });
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => {
+    try {
+      const p = localStorage.getItem('admin-page') || '';
+      const saved = localStorage.getItem('admin-settings-tab');
+      return OLD_PAGE_TAB[p] || (isSettingsTab(saved) ? saved : 'profile');
+    } catch { return 'profile'; }
+  });
+  useEffect(() => { try { localStorage.setItem('admin-settings-tab', settingsTab); } catch { /* ignore */ } }, [settingsTab]);
   const [docs, setDocs] = useState<Summary[]>([]);
   const [newMenu, setNewMenu] = useState(false);
   const [doc, setDoc] = useState<SiteDocT | null>(null);
@@ -239,7 +241,14 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
   const drawerRef = useRef<HTMLDivElement>(null);
   useDialog(menu, () => setMenu(false), drawerRef);
   useEffect(() => { if (!newMenu) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setNewMenu(false); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [newMenu]);
-  const go = (id: PageId) => { if (id !== page && !confirmLeave()) return; setPage(id); setMenu(false); setNewMenu(false); window.scrollTo(0, 0); };
+  const go = (id: PageId, settingsTabFor?: SettingsTab) => {
+    // A page that moved into Settings opens its tab there.
+    const tab = settingsTabFor || OLD_PAGE_TAB[id];
+    const next: PageId = tab ? 'settings' : id;
+    if ((next !== page || (tab && tab !== settingsTab)) && !confirmLeave()) return;
+    if (tab) setSettingsTab(tab);
+    setPage(next); setMenu(false); setNewMenu(false); window.scrollTo(0, 0);
+  };
 
   // Menu badges: things waiting for you (billing, payments to check, reviews to approve, renewals soon)
   const [inbox, setInbox] = useState({ payments: 0, reviews: 0 });
@@ -323,7 +332,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
     if (!doc) return <div className="flex justify-center py-24"><Loader2 className="animate-spin text-fuchsia-400" /></div>;
     const p = { doc, update, flash };
     const bt = BILLING[page];
-    if (bt) return <BillingPage key={bt} tab={bt} onTab={bt2 => go((Object.keys(BILLING) as PageId[]).find(k => BILLING[k] === bt2) || 'quotations')} flash={flash} site={{ email: doc.settings.email, phone: doc.settings.phone, address: doc.settings.address, website: doc.settings.website }} />;
+    if (bt) return <BillingPage key={bt} tab={bt} onTab={bt2 => (bt2 === 'settings' ? go('settings', 'payments') : go((Object.keys(BILLING) as PageId[]).find(k => BILLING[k] === bt2) || 'quotations'))} flash={flash} site={{ email: doc.settings.email, phone: doc.settings.phone, address: doc.settings.address, website: doc.settings.website }} />;
     switch (page) {
       case 'overview': return <OverviewPage {...p} go={go as (id: string) => void} />;
       case 'appointments': return <AppointmentsPage flash={flash} />;
@@ -347,11 +356,13 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       case 'integrations': return <IntegrationsPage flash={flash} />;
       case 'security': return <SecurityPage flash={flash} onLogout={onLogout} />;
       case 'backup': return <BackupPage {...p} />;
+      case 'settings': return <SettingsPage {...p} tab={settingsTab} onTab={tb => { if (tb !== settingsTab && confirmLeave()) { setSettingsTab(tb); window.scrollTo(0, 0); } }} onLogout={onLogout} />;
     }
     return null;
   };
 
-  const noSave = !!BILLING[page] || page === 'students' || page === 'blog' || page === 'appointments' || page === 'integrations' || page === 'security' || page === 'overview';
+  const noSave = !!BILLING[page] || page === 'students' || page === 'blog' || page === 'appointments' || page === 'integrations' || page === 'security' || page === 'overview'
+    || (page === 'settings' && !SETTINGS_TABS.find(x => x.id === settingsTab)?.site);
   const iconBtn = 'flex h-10 w-10 items-center justify-center rounded-full border border-a-line bg-a-surface text-a-muted transition hover:text-fuchsia-600';
 
   // Dates read the page language while rendering, so set it before the children render (not in an effect)
