@@ -105,12 +105,12 @@ export const OnlinePaySection = ({ doc, update }: SectionProps) => {
               extra={st.ready.stripe && (
                 <div className="mt-3">
                   <div className="mb-1 text-xs font-semibold text-a-muted">{t('Webhook address (Stripe → Developers → Webhooks):')}</div><Copyable value={st.urls.webhook} />
-                  {!st.stripeWebhook && <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300"><AlertTriangle size={14} className="mt-0.5 shrink-0" />{t('STRIPE_WEBHOOK_SECRET is not set: payments are still confirmed when the client returns to the site, but add the webhook so a closed browser cannot miss one.')}</p>}
+                  {!st.stripeWebhook && <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-700 [.admin-ui:not(.a-light)_&]:text-amber-300"><AlertTriangle size={14} className="mt-0.5 shrink-0" />{t('STRIPE_WEBHOOK_SECRET is not set: payments are still confirmed when the client returns to the site, but add the webhook so a closed browser cannot miss one.')}</p>}
                 </div>
               )} />
           </div>
-          {st.testCopy && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">{t('This is a test copy of the site: only sandbox and test keys work here.')}</p>}
-          {test && <p className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{t('Test mode: no real money is taken. Clients see a “Test mode” note. Use live keys before you switch it on for clients.')}</p>}
+          {st.testCopy && <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 [.admin-ui:not(.a-light)_&]:text-amber-200">{t('This is a test copy of the site: only sandbox and test keys work here.')}</p>}
+          {test && <p className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 [.admin-ui:not(.a-light)_&]:text-amber-200"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{t('Test mode: no real money is taken. Clients see a “Test mode” note. Use live keys before you switch it on for clients.')}</p>}
           <Toggle checked={pg.on && ready} onChange={on => set({ on })}>{!ready ? t('Off — set up a provider first') : pg.on ? t('On — clients see “Pay online” next to your other methods') : t('Off — clients see only your manual methods and QR')}</Toggle>
           <Field label={t('Where clients may pay online')}>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -172,7 +172,7 @@ export const PayLogSection = ({ flash }: SectionProps) => {
   return (
     <Card title={t('Online payments')} hint={t('Every “Pay online” attempt. Paid ones are already recorded on their invoice, registration or booking (and in Money → Payments).')}
       action={<div className="flex flex-wrap gap-2">
-        <select aria-label={t('Status')} className={`${input} w-auto`} value={filter} onChange={e => setFilter(e.target.value)}>
+        <select aria-label={t('Status')} className={`${input} !min-h-10 !w-auto !py-1.5`} value={filter} onChange={e => setFilter(e.target.value)}>
           <option value="">{t('All')}</option><option value="problem">{t('Needs attention')}</option>
           {Object.keys(STATUS_LABEL).map(s => <option key={s} value={s}>{t(STATUS_LABEL[s])}</option>)}
         </select>
