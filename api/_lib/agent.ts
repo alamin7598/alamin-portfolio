@@ -383,13 +383,15 @@ export const postMarkdown = (origin: string, post: BlogPost) => {
 
 /* ---------------- llms.txt ---------------- */
 
-export const llmsTxt = (origin: string, d: AgentData, posts: PostSummary[]) => [
+/** `offers`: published landing pages (api/_lib/landingRoute.ts), each with its Markdown address. */
+export const llmsTxt = (origin: string, d: AgentData, posts: PostSummary[], offers: { title: string; url: string; about: string }[] = []) => [
   `# ${NAME}`,
   `> ${summaryOf(d.settings)}`,
   `This site is available in English, Bangla and Arabic. Every page below also has a Markdown version (append .md, or send "Accept: text/markdown"). Read-only tools for agents are served over MCP at ${origin}/mcp (server card: ${origin}/.well-known/mcp/server-card.json).`,
   `## Pages\n\n${PAGE_LINKS.filter(([, p]) => shown(d, p)).map(([t, p, why]) => `- [${t}](${origin}${mdPath(p)}): ${why}`).join('\n')}`,
   `## Services\n\n${d.content.services.map(withServiceExtras).map(sv => `- [${en(sv.title)}](${abs(origin, sv.link || '/services')}): ${en(sv.desc)}`).join('\n')}`,
   `## Contact\n\n${contactLines(origin, d.settings, d.sameAs).join('\n')}`,
+  offers.length ? `## Offers\n\n${offers.slice(0, 50).map(o => `- [${o.title}](${o.url}): ${o.about}`).join('\n')}` : '',
   posts.length && moduleOn(d.settings, 'blog') ? `## Blog\n\n${posts.slice(0, 50).map(p => `- [${en(p.title)}](${origin}/blog/${p.slug}.md): ${en(p.excerpt)}`).join('\n')}` : '',
   `## Optional\n\n- [Sitemap](${origin}/sitemap.xml)\n${moduleOn(d.settings, 'blog') ? `- [RSS feed](${origin}/rss.xml)\n` : ''}- [MCP server card](${origin}/.well-known/mcp/server-card.json)`,
 ].filter(Boolean).join('\n\n') + '\n';

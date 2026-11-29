@@ -25,6 +25,11 @@
       "destination": "/api/blog?action=md&p=post&slug=:slug&neg=1"
     },
     {
+      "source": "/lp/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=landing_md&slug=:slug&neg=1"
+    },
+    {
       "source": "/index.md",
       "destination": "/api/blog?action=md&p=home"
     },
@@ -35,6 +40,10 @@
     {
       "source": "/blog/:slug([^/.]+).md",
       "destination": "/api/blog?action=md&p=post&slug=:slug"
+    },
+    {
+      "source": "/lp/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=landing_md&slug=:slug"
     },
     {
       "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms).md",
@@ -55,6 +64,10 @@
     {
       "source": "/blog/:slug([^/.]+)",
       "destination": "/api/blog?action=page&slug=:slug"
+    },
+    {
+      "source": "/lp/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=landing&slug=:slug"
     },
     {
       "source": "/sitemap.xml",
@@ -132,6 +145,13 @@
         { "key": "Link", "value": "</blog/:slug.md>; rel=\"alternate\"; type=\"text/markdown\"" },
         { "key": "Vary", "value": "Accept" }
       ]
+    },
+    {
+      "source": "/lp/:slug([a-z0-9-]+)",
+      "headers": [
+        { "key": "Link", "value": "</lp/:slug.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
     }
   ],
   "redirects": [
@@ -144,6 +164,11 @@
     {
       "source": "/blog/",
       "destination": "/blog",
+      "permanent": true
+    },
+    {
+      "source": "/lp/:slug([a-z0-9-]+)/",
+      "destination": "/lp/:slug",
       "permanent": true
     },
     {

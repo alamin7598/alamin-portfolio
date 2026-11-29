@@ -301,10 +301,12 @@ const latest = (...ds: (string | undefined)[]) => ds.filter((x): x is string => 
  * the pages built from the dashboard content the last time it was saved (contentAt), the legal pages the date
  * their text was revised. An unknown date is left out rather than guessed.
  */
-export const sitemap = (origin: string, posts: PostSummary[], contentAt?: string, hidden: string[] = []) => {
+export type SitemapUrl = { loc: string; lastmod: string; pri: string; img?: string; title?: string };
+/** `more`: other pages with their own dates (published landing pages, api/_lib/landingRoute.ts). */
+export const sitemap = (origin: string, posts: PostSummary[], contentAt?: string, hidden: string[] = [], more: SitemapUrl[] = []) => {
   const newestPost = latest(...posts.map(p => p.updatedAt || p.publishAt));
   const content = latest(contentAt);
-  const urls: { loc: string; lastmod: string; pri: string; img?: string; title?: string }[] = [
+  const urls: SitemapUrl[] = [
     { loc: `${origin}/`, lastmod: latest(content, newestPost), pri: '1.0' },
     // Pages of modules switched off in Settings (blog, teaching, media) are left out.
     ...(hidden.includes('blog') ? [] : [{ loc: `${origin}/blog`, lastmod: newestPost, pri: '0.9' }]),
@@ -314,6 +316,7 @@ export const sitemap = (origin: string, posts: PostSummary[], contentAt?: string
       pri: k === 'teaching' || k === 'services' ? '0.9' : k === 'privacy' || k === 'terms' ? '0.3' : '0.8',
     })),
     ...posts.map(p => ({ loc: `${origin}/blog/${p.slug}`, lastmod: latest(p.updatedAt, p.publishAt), pri: p.featured ? '0.8' : '0.7', img: abs(origin, p.cover), title: en(p.title) })),
+    ...more.map(u => ({ ...u, lastmod: latest(u.lastmod) })),
   ];
   // Each page in its three language versions, every entry listing the others (hreflang in the sitemap)
   const alts = (loc: string) => [...LANGS.map(l => `<xhtml:link rel="alternate" hreflang="${l}" href="${xml(withLang(loc, l))}"/>`), `<xhtml:link rel="alternate" hreflang="x-default" href="${xml(loc)}"/>`].join('');

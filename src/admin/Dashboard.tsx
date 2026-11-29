@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   PlayCircle, Bot, CalendarCheck, Check, CircleHelp, Download, FolderGit2, Globe, Layers, LogOut, Menu, MessageSquareQuote, Monitor,
   GraduationCap, PanelLeftClose, PanelLeftOpen, Route, Save, RefreshCw, Search, Settings2, Newspaper, Sparkles, Type, Languages, Sun, Moon, X, CheckCircle2, AlertTriangle, Loader2,
-  Gift, Receipt, BookOpen, FileText, FilePlus2, UserPlus, UserRound, Wallet, RotateCcw, Plus, LayoutDashboard, Contact, PenSquare, History,
+  Gift, Receipt, BookOpen, FileText, FilePlus2, UserPlus, UserRound, Wallet, RotateCcw, Plus, LayoutDashboard, Contact, PenSquare, History, Megaphone,
 } from 'lucide-react';
 import { adminApi } from './api';
 import { BlogAdminPage } from './blogAdmin';
+import { LandingAdminPage } from './landingAdmin';
 import { StudentsPage } from './studentsAdmin';
 import { LeadsPage } from './leadsAdmin';
 import { BillingPage, openBilling, type BillingTab } from './billing/BillingPage';
@@ -40,7 +41,7 @@ import { useInstallPrompt } from './shell/install';
  * Every dashboard page. To add one: add its id here, a NAV entry below (group, label, icon) and a `case` in body().
  * A page of a module (shared/modules.ts) is hidden automatically when that module is switched off.
  */
-export type PageId = 'clients' | 'quotations' | 'invoices' | 'receipts' | 'renewals' | 'billing-settings' | 'leads' | 'students' | 'blog' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'branding' | 'integrations' | 'security' | 'backup' | 'seo' | 'settings' | 'whats-new' | 'account' | 'search';
+export type PageId = 'clients' | 'quotations' | 'invoices' | 'receipts' | 'renewals' | 'billing-settings' | 'leads' | 'students' | 'blog' | 'landing' | 'overview' | 'appointments' | 'availability' | 'types' | 'projects' | 'reviews' | 'media' | 'services' | 'teaching' | 'faq' | 'platforms' | 'automations' | 'journey' | 'hero' | 'branding' | 'integrations' | 'security' | 'backup' | 'seo' | 'settings' | 'whats-new' | 'account' | 'search';
 const BILLING: Partial<Record<PageId, BillingTab>> = { clients: 'clients', quotations: 'quotations', invoices: 'invoices', receipts: 'receipts', renewals: 'renewals', 'billing-settings': 'settings' };
 
 /** A menu entry: `label` is the English text (translated with t() in bn-*.ts / ar-*.ts), `icon` a 16 px lucide icon. */
@@ -72,6 +73,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { id: 'services', label: 'Services', icon: <Layers size={16} /> },
     { id: 'teaching', label: 'Teaching', icon: <BookOpen size={16} /> },
     { id: 'blog', label: 'Blog', icon: <Newspaper size={16} /> },
+    { id: 'landing', label: 'Landing pages', icon: <Megaphone size={16} /> },
     { id: 'media', label: 'Videos & Photos', icon: <PlayCircle size={16} /> },
     { id: 'faq', label: 'FAQ', icon: <CircleHelp size={16} /> },
     { id: 'journey', label: 'Current focus', icon: <Route size={16} /> },
@@ -435,6 +437,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
       case 'reviews': return <ReviewsPage {...p} />;
       case 'media': return <MediaPage {...p} />;
       case 'blog': return <BlogAdminPage flash={flash} />;
+      case 'landing': return <LandingAdminPage doc={doc} flash={flash} />;
       case 'leads': return <LeadsPage {...p} />;
       case 'students': return <StudentsPage flash={flash} plans={[...doc.content.teaching.plans.map(x => x.name), ...doc.content.teaching.courses.map(x => x.name)]} />;
       case 'services': return <ServicesPage {...p} />;
@@ -455,7 +458,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
     return null;
   };
 
-  const noSave = !!BILLING[page] || page === 'whats-new' || page === 'account' || page === 'search' || page === 'students' || page === 'blog' || page === 'appointments' || page === 'integrations' || page === 'security' || page === 'overview'
+  const noSave = !!BILLING[page] || page === 'whats-new' || page === 'account' || page === 'search' || page === 'students' || page === 'blog' || page === 'landing' || page === 'appointments' || page === 'integrations' || page === 'security' || page === 'overview'
     || (page === 'settings' && !SETTINGS_TABS.find(x => x.id === settingsTab)?.site);
   const tool = 'relative grid h-8 w-8 place-items-center rounded-full text-a-ink-2 outline-none transition-colors hover:bg-a-surface focus-visible:ring-2 focus-visible:ring-fuchsia-500/40';
   const roundBtn = 'relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-a-ink-2 outline-none transition-colors hover:bg-a-hover hover:text-fuchsia-600 focus-visible:ring-2 focus-visible:ring-fuchsia-500/40';
