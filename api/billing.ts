@@ -8,6 +8,7 @@ import {
   publicView, removePayment, saveClient, saveConfig, saveDoc, setQuotationStatus, verifyDocument, voidDoc,
 } from './_lib/billing.js';
 import { runTutoringReminders } from './_lib/tutoring/reminders.js';
+import { runGcalSync } from './_lib/connect/gcal.js';
 import { isLiveHost, liveOrigin, maybeRunDaily, reminderStatus, runReminders } from './_lib/reminders.js';
 import { safeEqual } from './_lib/auth.js';
 import { audit } from './_lib/audit.js';
@@ -63,6 +64,7 @@ export default handle(async (req: Req, res: Res) => {
     const r = await runReminders({ origin: liveOrigin() });
     await runWaReminders({ list: listBookings, origin: liveOrigin() }).catch(() => 0); // WhatsApp booking reminders (when set up)
     await runTutoringReminders({ origin: liveOrigin(), force: true }).catch(() => null); // Tutoring: programs, fees, certificates
+    await runGcalSync().catch(() => null); // Google Calendar sync (when switched on)
     await audit(req, 'reminders.run', { who: 'system', entity: 'reminders', summary: `Cron: ${r.sent.filter(x => x.ok).length} sent, ${r.sent.filter(x => !x.ok).length} failed` });
     return json(res, 200, { day: r.day, sent: r.sent.filter(x => x.ok).length, failed: r.sent.filter(x => !x.ok).length, digest: r.digest });
   }

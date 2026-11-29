@@ -46,6 +46,7 @@ import { cleanServicesSettings } from '../shared/services.js';
 import { tutoringAction } from './_lib/tutoring/actions.js';
 import { siteCtx } from './_lib/tutoring/common.js';
 import { adminModuleFor } from './_lib/modulesApi.js';
+import { maybeSyncGcal } from './_lib/connect/gcal.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -412,7 +413,7 @@ export default handle(async (req: Req, res: Res) => {
   const readOnly = req.method === 'GET' || req.method === 'HEAD';
   if (action === 'account' && readOnly) return json(res, 200, { account: await accountInfo(clientIp(req)) });
   if (action === 'account_save' && req.method === 'POST') return json(res, 200, { displayName: await saveDisplayName((await readBody(req, 4_000))?.displayName) });
-  if (action === 'notifications' && readOnly) return json(res, 200, await notificationFeed());
+  if (action === 'notifications' && readOnly) { maybeSyncGcal(); return json(res, 200, await notificationFeed()); } // the bell's minute poll also keeps Google Calendar in step
   if (action === 'notifications_read' && req.method === 'POST') { await markAllRead(); return json(res, 200, await notificationFeed()); }
   if (action === 'search' && readOnly) return json(res, 200, { groups: await searchEverything(req.query.q, { limit: Number(req.query.limit) || 6 }) });
 

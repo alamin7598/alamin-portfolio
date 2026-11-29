@@ -366,6 +366,19 @@ export const submitRegPayment = async (tok: unknown, body: any) => {
   return out!;
 };
 
+/**
+ * A payment the online gateway confirmed (api/_lib/connect): writes how it was paid on a registration that is still
+ * waiting for its payment, so verifyRegPayment then makes the receipt with the gateway's transaction.
+ */
+export const setRegOnlinePayment = async (programId: string, regId: string, method: string, txId: string) => {
+  await updateRegs(programId, list => list.map(x => {
+    if (x.id !== regId) return x;
+    const cur = regEffective(x);
+    if (cur.status !== 'pending_payment' || !cur.payment) throw new HttpError(409, 'This registration is not waiting for a payment.', 'not_pending');
+    return { ...x, payment: { ...x.payment!, method: clean(method, 60), txId: clean(txId, 40), submittedAt: new Date().toISOString() } };
+  }));
+};
+
 /* ------------------------------------------------------------------ dashboard actions on registrations */
 
 const findReg = async (programId: string, regId: string) => {

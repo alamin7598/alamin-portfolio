@@ -1,14 +1,24 @@
 /**
  * Online payments (phase 3, owned by the connect area: api/_lib/connect). Other areas only use this contract:
  *
- *   if (gatewayOn(settings)) { const go = await startCheckout({ purpose: 'order', refId, amount, currency, title, customer, returnUrl });
- *                              if (go) → send the buyer to go.url }
+ *   if (gatewayOn(settings, 'order')) { const go = await startCheckout({ purpose: 'order', refId, amount, currency, title, customer, returnUrl });
+ *                                       if (go) → send the buyer to go.url }
  *   onGatewayPaid('order', async e => { … mark order e.refId paid (idempotent: the same e.txnId can arrive twice) … });
  *
- * While no provider is configured (env vars unset) gatewayOn is false and startCheckout returns null, so every flow
- * keeps its manual payment path (bKash/bank details and "I have paid" with owner verification).
+ * Online payment is an addition: every flow keeps its manual payment path (the methods and Bangla QR from
+ * Settings → Payments, "I have paid" with owner verification) and shows "Pay online" next to it.
+ * While no provider is configured (env vars unset) or the owner has not switched it on in Settings → Payments,
+ * gatewayOn is false and startCheckout returns null.
+ *
+ * Providers: SSLCommerz for taka (cards, bKash, Nagad, Rocket) and Stripe Checkout for other currencies, with the
+ * owner's override; see api/_lib/connect/providers.ts. The handler runs once per paid checkout, only after the
+ * provider confirmed the payment server to server (api/_lib/connect/payments.ts settle/apply).
  */
-export type GatewayPurpose = 'invoice' | 'order' | 'donation' | 'program' | 'course' | 'booking';
+import { gatewayOnImpl, startCheckoutImpl } from './connect/payments.js';
+import type { GatewayPurpose } from './connect/registry.js';
+
+export { onGatewayPaid, gatewayHandler } from './connect/registry.js';
+export type { GatewayPurpose, PaidEvent } from './connect/registry.js';
 
 export type CheckoutInput = {
   purpose: GatewayPurpose;
@@ -21,16 +31,14 @@ export type CheckoutInput = {
   customer: { name?: string; email?: string; phone?: string };
   /** Where the buyer lands after paying or cancelling (absolute URL on this site). */
   returnUrl: string;
+  /** Optional: the language of the payment result page (default English). */
+  lang?: 'en' | 'bn' | 'ar';
 };
 
-export type PaidEvent = { purpose: GatewayPurpose; refId: string; amount: number; currency: string; provider: string; txnId: string; at: string };
-
-const handlers = new Map<GatewayPurpose, (e: PaidEvent) => Promise<void>>();
-/** Called once per purpose at module load; the gateway calls it after a verified payment. */
-export const onGatewayPaid = (purpose: GatewayPurpose, fn: (e: PaidEvent) => Promise<void>) => { handlers.set(purpose, fn); };
-export const gatewayHandler = (purpose: GatewayPurpose) => handlers.get(purpose);
-
-/** Is an online payment provider set up (and switched on in Settings → Payments)? */
-export const gatewayOn = (_settings?: unknown): boolean => false;
-/** Starts a hosted checkout; null when no provider is set up. */
-export const startCheckout = async (_input: CheckoutInput): Promise<{ url: string } | null> => null;
+/** Is an online payment provider set up (and switched on in Settings → Payments, for this purpose when given)? */
+export const gatewayOn = (settings?: unknown, purpose?: GatewayPurpose): boolean => gatewayOnImpl(settings, purpose);
+/** Starts a hosted checkout; null when no provider is set up or online payment is off for this purpose. */
+export const startCheckout = async (input: CheckoutInput): Promise<{ url: string } | null> => {
+  const go = await startCheckoutImpl(input);
+  return go ? { url: go.url } : null;
+};

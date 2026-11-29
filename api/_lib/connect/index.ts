@@ -1,16 +1,23 @@
 /**
  * Online payment gateway and Google Calendar sync.
  * Plugged in through api/_lib/modulesApi.ts: dashboard actions (pay_, gcal_…) via api/admin.ts, public actions via api/blog.ts.
+ *   payments.ts  records, startCheckout, settle/apply (once per transaction)      providers.ts  SSLCommerz and Stripe (fetch)
+ *   payables.ts  invoices, program registrations, paid bookings + their handlers route.ts      /pay/…, IPN, webhook, cron
+ *   gcal*.ts     Google Calendar sync and busy times                              admin.ts      dashboard actions
  */
-import { HttpError } from '../http.js';
 import type { AdminModule, PublicModule } from '../modulesApi.js';
+import { connectAdminRun } from './admin.js';
+import { CONNECT_ACTIONS, connectRoute } from './route.js';
+import './payables.js'; // registers the invoice, program and booking payment handlers
 
 export const connectAdmin: AdminModule = {
   prefixes: ['pay_', 'gcal_'],
-  run: async () => { throw new HttpError(404, 'Not found', 'not_found'); },
+  maxBody: 20_000,
+  run: connectAdminRun,
 };
 
+/** No pages for the sitemap or llms.txt: payment pages are private (noindex) and the sync has no public page. */
 export const connectPublic: PublicModule = {
-  actions: [],
-  route: async (): Promise<void> => { throw new HttpError(404, 'Not found', 'not_found'); },
+  actions: CONNECT_ACTIONS,
+  route: connectRoute,
 };

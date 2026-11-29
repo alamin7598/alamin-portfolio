@@ -139,6 +139,22 @@
       "destination": "/api/blog?action=certificate&n=:n"
     },
     {
+      "source": "/pay/ipn",
+      "destination": "/api/blog?action=pay_ipn"
+    },
+    {
+      "source": "/pay/stripe-webhook",
+      "destination": "/api/blog?action=pay_webhook"
+    },
+    {
+      "source": "/pay/:id(pay_[a-f0-9]{20}).md",
+      "destination": "/api/blog?action=pay_page&id=:id&md=1"
+    },
+    {
+      "source": "/pay/:id(pay_[a-f0-9]{20})",
+      "destination": "/api/blog?action=pay_page&id=:id"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/blog?action=sitemap"
     },
