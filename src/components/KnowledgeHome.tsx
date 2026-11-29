@@ -58,7 +58,7 @@ const KnowledgeSection = ({ lang, heading }: { lang: Lang; heading: React.ReactN
           {data.books.length > 0 && (
             <div>
               <h3 className="mb-4 font-display text-xl font-bold text-slate-900 dark:text-white">{words(lang, 'Books', 'বই', 'الكتب')}</h3>
-              <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-2">
+              <ul className="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-3">
                 {data.books.map(b => (
                   <li key={b.slug}>
                     <a href={withLang(`/books/${b.slug}`, lang)} className="group block">

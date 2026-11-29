@@ -401,3 +401,20 @@ test('settings save only the keys sent; maintenance mode covers the pages; MCP l
   assert.equal(refused.result.isError, true);
   await setSite();
 });
+
+test('vercel.json routes the public addresses (pages, Markdown, Accept: text/markdown) and sends their Link headers', async () => {
+  const { readFileSync } = await import('node:fs');
+  const v = JSON.parse(readFileSync('vercel.json', 'utf8'));
+  const dest = (src: string, md = false) => v.rewrites.find((r: any) => r.source === src && !!r.has === md)?.destination;
+  for (const [p, a] of [['books', 'kn_books'], ['lectures', 'kn_lectures'], ['events', 'kn_events'], ['questions', 'kn_questions']]) {
+    assert.equal(dest(`/${p}`), `/api/blog?action=${a}`);
+    assert.equal(dest(`/${p}`, true), `/api/blog?action=${a}_md&neg=1`);
+    assert.equal(dest(`/${p}.md`), `/api/blog?action=${a}_md`);
+  }
+  assert.equal(dest('/books/:slug([a-z0-9-]+)'), '/api/blog?action=kn_book&slug=:slug');
+  assert.equal(dest('/questions/:slug([a-z0-9-]+).md'), '/api/blog?action=kn_question_md&slug=:slug');
+  assert.ok(v.headers.some((h: any) => h.source === '/:p(books|lectures|events|questions)' && h.headers.some((x: any) => x.key === 'Vary')));
+  assert.ok(v.redirects.every((r: any) => typeof r.destination === 'string'), 'nothing slipped into the redirects');
+  const site = v.rewrites.findIndex((r: any) => r.source === '/:p(about|teaching|services|projects|media|contact|privacy|terms).md');
+  assert.ok(v.rewrites.findIndex((r: any) => r.source === '/books.md') < site);
+});

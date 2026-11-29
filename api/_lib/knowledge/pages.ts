@@ -164,7 +164,7 @@ audio{width:100%;margin:.4rem 0}.audio{padding:1.1rem;border-radius:16px;border:
 .day b{display:block;font:700 1.7rem/1 Lora,serif;color:var(--ink)}.day span{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);font-weight:700}
 .ev h3{margin-bottom:.3rem}.ev .meta{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font-size:.92rem;color:var(--muted)}.ev details{margin-top:.5rem}.ev summary{cursor:pointer;color:var(--aText);font-weight:600;font-size:.92rem}
 .past .ev{opacity:.85}.stack{display:grid;gap:1rem}
-form{display:grid;gap:.85rem}.two{display:grid;gap:.85rem;grid-template-columns:1fr}@media(min-width:560px){.two{grid-template-columns:1fr 1fr}}
+form{display:grid;gap:.85rem}.two{display:grid;gap:.85rem;grid-template-columns:1fr}@media(min-width:560px){.two{grid-template-columns:1fr 1fr}}@media(min-width:820px){aside .two{grid-template-columns:1fr}}
 label{display:grid;gap:.3rem;font-size:.88rem;color:var(--muted);font-weight:600}input,select,textarea{width:100%;padding:.7rem .85rem;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:400}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--a);outline-offset:1px}.chk{display:flex;gap:.6rem;align-items:flex-start;font-weight:400}.chk input{width:auto;margin-top:.35rem}
 .hp{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%);pointer-events:none}
@@ -384,7 +384,7 @@ const eventCard = (e: KEvent, c: PageCtx) => {
   const venue = t3(e.venue, c.l);
   const d = t3(e.description, c.l);
   return `<article class="card ev" id="${esc(e.slug)}"><div class="day"><b>${esc(when(e.start, c.tz, c.l, { day: 'numeric' }))}</b><span>${esc(when(e.start, c.tz, c.l, { month: 'short' }))}</span><div class="muted" style="font-size:.75rem">${esc(when(e.start, c.tz, 'en', { year: 'numeric' }))}</div></div>
-<div><h3>${e.cancelled ? `<span class="tag bad">${esc(u.cancelled)}</span> ` : ''}${esc(t3(e.title, c.l))}</h3><div class="meta"><span><bdi>${esc(when(e.start, c.tz, c.l, { weekday: 'long', hour: 'numeric', minute: '2-digit' }))}${e.end ? ` – ${esc(when(e.end, c.tz, c.l, { hour: 'numeric', minute: '2-digit' }))}` : ''}</bdi></span>
+<div><h3>${e.cancelled ? `<span class="tag bad">${esc(u.cancelled)}</span> ` : ''}${esc(t3(e.title, c.l))}</h3><div class="meta"><span><bdi>${esc(when(e.start, c.tz, c.l, { weekday: 'long', hour: '2-digit', minute: '2-digit' }))}${e.end ? ` – ${esc(when(e.end, c.tz, c.l, { hour: '2-digit', minute: '2-digit' }))}` : ''}</bdi></span>
 ${venue ? `<span>${esc(venue.split('\n').join(', '))}</span>` : ''}${e.mapUrl ? `<a href="${esc(e.mapUrl)}" target="_blank" rel="noopener">${esc(u.map)}</a>` : ''}${e.online && !e.cancelled ? `<a href="${esc(e.online)}" target="_blank" rel="noopener">${esc(u.online)}</a>` : ''}</div>
 ${d ? `<details><summary>${esc(clip(plain(d), 90))}</summary><div class="prose">${md(d)}</div></details>` : ''}</div></article>`;
 };

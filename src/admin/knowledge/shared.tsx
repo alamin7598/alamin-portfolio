@@ -62,7 +62,7 @@ export function Segments<K extends string>({ value, onChange, items, label }: { 
     <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={label}>
       {items.map(x => (
         <button key={x.id} type="button" role="radio" aria-checked={value === x.id} onClick={() => onChange(x.id)}
-          className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${value === x.id ? 'border-fuchsia-500 bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-200' : 'border-a-line text-a-muted hover:text-a-ink'}`}>
+          className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${value === x.id ? 'border-fuchsia-500 bg-fuchsia-500/10 text-fuchsia-700 [.admin-ui:not(.a-light)_&]:text-fuchsia-200' : 'border-a-line text-a-muted hover:text-a-ink'}`}>
           {x.icon}{x.label}
         </button>
       ))}

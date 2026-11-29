@@ -332,6 +332,20 @@
       ]
     },
     {
+      "source": "/:p(books|lectures|events|questions)",
+      "headers": [
+        { "key": "Link", "value": "</:p.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/:p(books|lectures|questions)/:slug([a-z0-9-]+)",
+      "headers": [
+        { "key": "Link", "value": "</:p/:slug.md>; rel=\"alternate\"; type=\"text/markdown\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
       "source": "/p/:slug([a-z0-9-]+)",
       "headers": [
         { "key": "Link", "value": "</p/:slug.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
@@ -345,20 +359,6 @@
       "has": [{ "type": "host", "value": "www\\.(?<host>[a-z0-9.-]+)" }],
       "destination": "https://:host/:path",
       "permanent": true
-    },
-    {
-      "source": "/:p(books|lectures|events|questions)",
-      "headers": [
-        { "key": "Link", "value": "</:p.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
-        { "key": "Vary", "value": "Accept" }
-      ]
-    },
-    {
-      "source": "/:p(books|lectures|questions)/:slug([a-z0-9-]+)",
-      "headers": [
-        { "key": "Link", "value": "</:p/:slug.md>; rel=\"alternate\"; type=\"text/markdown\"" },
-        { "key": "Vary", "value": "Accept" }
-      ]
     },
     {
       "source": "/blog/",
