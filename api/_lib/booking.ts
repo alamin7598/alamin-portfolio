@@ -8,6 +8,7 @@ import { icsDate, ownerDateOf, slotsForDate, zonedToUtc, type Range } from './sc
 import { safeEqual } from './auth.js';
 import { moduleOn } from '../../shared/modules.js';
 import { addFromTrial } from './students.js';
+import { releasePromo, takePromoForBooking } from './promo.js';
 import { LEGACY_PLAN_TYPE_IDS, bookingMethod, defaultAppointmentSettings, isPaidType, type AppointmentSettings, type Booking, type PublicBooking } from '../../shared/appointments.js';
 
 export type SiteDoc = {
@@ -219,9 +220,15 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
 
   const id = 'bk_' + randomBytes(6).toString('hex');
   const end = start + type.duration * 60_000;
-  const paid = isPaidType(type) && s.payment.enabled;
+  // A promo code (typed, or from a landing page link) on a session with a price: checked and one use taken here,
+  // on the server. A code on a free session is ignored, so a link that adds one never blocks a free booking.
+  const promoCode = clean(input?.promo, 40);
+  const promo = promoCode && type.price > 0 ? await takePromoForBooking(promoCode, type.id, Math.round(type.price) * 100) : null;
+  const price = Math.max(0, Math.round(type.price) - (promo ? promo.off / 100 : 0));
+  const paid = isPaidType(type) && s.payment.enabled && !(promo && price === 0);
   const holdUntil = paid ? Math.min(start, Date.now() + Math.max(1, s.payment.holdHours) * 3600_000) : undefined;
-  await reserve({ id, start, end: end + s.bufferMinutes * 60_000, ...(holdUntil ? { exp: holdUntil } : {}) });
+  try { await reserve({ id, start, end: end + s.bufferMinutes * 60_000, ...(holdUntil ? { exp: holdUntil } : {}) }); }
+  catch (e) { if (promo) await releasePromo(promo.code, promo.off).catch(() => {}); throw e; }
 
   let made: Booking['meeting'] | null = null;
   try {
@@ -234,9 +241,11 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
       meeting: { provider: type.provider, joinUrl: '', hostUrl: '', externalId: '', fallback: false, error: '' },
       createdAt: new Date().toISOString(), cancelledAt: '', cancelledBy: '',
       ...(paid ? { payment: {
-        amount: type.priceText?.en || (type.price ? `৳${type.price}` : ''), method: '', txId: '', sender: '', submittedAt: '', verifiedAt: '',
+        amount: promo ? `৳${price}` : type.priceText?.en || (type.price ? `৳${type.price}` : ''), method: '', txId: '', sender: '', submittedAt: '', verifiedAt: '',
         expiresAt: new Date(holdUntil!).toISOString(),
+        ...(type.price > 0 ? { price } : {}),
       } } : {}),
+      ...(promo ? { promo: { code: promo.code, off: promo.off / 100, price: Math.round(type.price) } } : {}),
     };
     booking.meeting = made = await createMeeting(type, booking, integrations);
     await createDoc(`bookings/${id}.json`, booking);
@@ -251,6 +260,7 @@ export const createBooking = async (input: any, origin: string): Promise<Booking
     return booking;
   } catch (e) {
     await release(id, start).catch(() => {});
+    if (promo) await releasePromo(promo.code, promo.off).catch(() => {});
     // The booking was not saved: remove the calendar event / Zoom meeting made for it, so none is left behind.
     if (made?.externalId) await deleteMeeting(made, await loadIntegrations()).catch(() => {});
     throw e;

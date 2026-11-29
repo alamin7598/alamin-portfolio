@@ -5,7 +5,7 @@ import { loadSiteDoc } from './booking.js';
 import { loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
 import {
-  DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, activePackage, altOfPrint, amountsLocked, defaultTerms as defaultTermsFor, isPrintLang, primaryLang, printOf, secondLang, type PrintLang, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
+  DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, CATALOG_KINDS, activePackage, catalogCategories, itemCategory, type CatalogCategory, altOfPrint, amountsLocked, defaultTerms as defaultTermsFor, isPrintLang, primaryLang, printOf, secondLang, type PrintLang, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
   type BillingConfig, type BillingDoc, type CatalogItem, type Pkg, type Stage, type Currency, type Line, type NumberScope, type Party, type Payment, type ReminderSettings,
 } from '../../shared/billing.js';
 
@@ -87,14 +87,52 @@ const cleanCurrency = (c: any): Currency | null => {
 const cleanCatalogItem = (x: any, currencies: Currency[]): CatalogItem | null => {
   const title = clean(x?.title, 200);
   if (!title) return null;
-  const cur = currencies.find(c => c.code === clean(x?.currency, 3).toUpperCase())?.code || 'BDT';
+  const codes = currencies.map(c => c.code);
+  const cur = codes.find(c => c === clean(x?.currency, 3).toUpperCase()) || 'BDT';
+  const price = int(x?.price, 0, 1e13, 0);
+  // Own prices in other currencies; the main price is always one of them
+  const prices: Record<string, number> = {};
+  if (x?.prices && typeof x.prices === 'object') for (const c of codes) { const v = x.prices[c]; if (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))) prices[c] = int(v, 0, 1e13, 0); }
+  prices[cur] = price;
   return {
     id: clean(x?.id, 30).replace(/[^\w-]/g, '') || newId(),
     category: clean(x?.category, 40) || 'Other',
-    title, titleAlt: clean(x?.titleAlt, 200) || undefined, detail: clean(x?.detail, 400) || undefined, detailAlt: clean(x?.detailAlt, 400) || undefined,
-    price: int(x?.price, 0, 1e13, 0), currency: cur, unit: clean(x?.unit, 20) || undefined,
+    categoryId: clean(x?.categoryId, 40).replace(/[^\w-]/g, '') || undefined,
+    kind: CATALOG_KINDS.includes(x?.kind) ? x.kind : undefined,
+    title, titleAlt: clean(x?.titleAlt, 200) || undefined, titleAr: clean(x?.titleAr, 200) || undefined,
+    detail: clean(x?.detail, 400) || undefined, detailAlt: clean(x?.detailAlt, 400) || undefined, detailAr: clean(x?.detailAr, 400) || undefined,
+    price, currency: cur, prices: Object.keys(prices).length > 1 ? prices : undefined, unit: clean(x?.unit, 20) || undefined,
     yearly: x?.yearly ? true : undefined, cardPurchase: x?.cardPurchase ? true : undefined, active: x?.active !== false,
   };
+};
+
+const cleanCategory = (x: any, i: number): CatalogCategory | null => {
+  const en = clean(x?.name?.en, 60);
+  if (!en) return null;
+  return {
+    id: clean(x?.id, 40).toLowerCase().replace(/[^a-z0-9-]/g, '') || newId(),
+    kind: CATALOG_KINDS.includes(x?.kind) ? x.kind : 'service',
+    name: { en, bn: clean(x?.name?.bn, 60) || undefined, ar: clean(x?.name?.ar, 60) || undefined },
+    order: i,
+    active: x?.active !== false,
+  };
+};
+
+/**
+ * Categories and items together: every item points at a category that exists (an unknown group name gets a
+ * category of its own), and its `category` name follows the category's English name.
+ */
+const cleanCatalog = (rawItems: unknown, rawCats: unknown, currencies: Currency[], cur: BillingConfig) => {
+  const items = (Array.isArray(rawItems) ? rawItems : cur.catalog).slice(0, 300).map((x: any) => cleanCatalogItem(x, currencies)).filter(Boolean) as CatalogItem[];
+  const sent = Array.isArray(rawCats) ? rawCats : cur.categories;
+  const seen = new Set<string>();
+  const cats = (Array.isArray(sent) ? sent : []).slice(0, 60).map(cleanCategory).filter((c): c is CatalogCategory => !!c && !seen.has(c.id) && !!seen.add(c.id));
+  const all = catalogCategories({ catalog: items, categories: cats }).slice(0, 80).map((c, i) => ({ ...c, order: i }));
+  for (const it of items) {
+    const c = itemCategory(it, all);
+    if (c) { it.categoryId = c.id; it.category = c.name.en; }
+  }
+  return { catalog: items, categories: all };
 };
 
 const cleanReminders = (r: any): ReminderSettings => {
@@ -155,7 +193,7 @@ const buildConfig = (cur: BillingConfig, input: any): BillingConfig => {
     methods: (Array.isArray(body?.methods) ? body.methods : d.methods).slice(0, 12).map((m: any) => ({ id: clean(m?.id, 30) || newId(), label: clean(m?.label, 40), labelAlt: clean(m?.labelAlt, 40), active: m?.active !== false })).filter((m: any) => m.label),
     qrs: (Array.isArray(body?.qrs) ? body.qrs : []).slice(0, 1).map((q: any) => ({ id: clean(q?.id, 30) || newId(), label: clean(q?.label, 40) || 'Bangla QR', image: url(q?.image), caption: clean(q?.caption, 60) })).filter((q: any) => q.image),
     bankDetails: clean(body?.bankDetails, 400, true),
-    catalog: (Array.isArray(body?.catalog) ? body.catalog : d.catalog).slice(0, 300).map((x: any) => cleanCatalogItem(x, currencies)).filter(Boolean) as CatalogItem[],
+    ...cleanCatalog(body?.catalog, i.categories, currencies, cur),
     terms: { quotation: clean(body?.terms?.quotation, 1200, true), invoice: clean(body?.terms?.invoice, 1200, true) },
     termsBn: { quotation: clean(body?.termsBn?.quotation, 1200, true), invoice: clean(body?.termsBn?.invoice, 1200, true) },
     termsAr: { quotation: clean(body?.termsAr?.quotation, 1200, true), invoice: clean(body?.termsAr?.invoice, 1200, true) },
@@ -304,9 +342,14 @@ export const mutateDoc = async (id: unknown, fn: (d: BillingDoc) => BillingDoc |
 /** Takes a number from the counter at most once, even when the write around it is retried. */
 const numberOnce = (scope: NumberScope, cfg: BillingConfig) => { let n: Promise<string> | null = null; return () => (n ??= nextNumber(scope, cfg)); };
 
+/** Promo codes: letters, digits and dashes (shared/promo.ts CODE_RE). */
+const PROMO_RE = /^[A-Z0-9][A-Z0-9-]{2,31}$/;
+
 const cleanLine = (l: any, currencies: string[]): Line => {
   const pc = clean(l?.priceCurrency, 3).toUpperCase();
-  const price = int(l?.price, 0, 1e13, 0);
+  // A promo code's line takes money off (negative price); every other line is 0 or more.
+  const promo = PROMO_RE.test(String(l?.promo || '')) ? String(l.promo) : undefined;
+  const price = promo ? int(l?.price, -1e13, 0, 0) : int(l?.price, 0, 1e13, 0);
   const listPrice = int(l?.listPrice, 0, 1e13, 0);
   return {
     id: clean(l?.id, 24) || newId(),
@@ -322,8 +365,10 @@ const cleanLine = (l: any, currencies: string[]): Line => {
     cardPurchase: !!l?.cardPurchase && !!pc,
     renewsOn: ymd(l?.renewsOn) || undefined,
     unit: clean(l?.unit, 20) || undefined,
-    optional: l?.optional ? true : undefined,
-    upfront: l?.upfront ? true : undefined,
+    optional: promo ? undefined : l?.optional ? true : undefined,
+    upfront: promo ? undefined : l?.upfront ? true : undefined,
+    catalogId: clean(l?.catalogId, 30).replace(/[^\w-]/g, '') || undefined,
+    promo,
   };
 };
 
@@ -432,6 +477,7 @@ const buildDoc = (body: any, existing: BillingDoc | null, cfg: BillingConfig, cl
   if (!draft.lines.length) throw new HttpError(400, 'Add at least one line.', 'no_lines');
   const t = computeTotals(draft, cfg.currencies);
   if (t.missingRates.length) throw new HttpError(400, `Add the exchange rate for ${t.missingRates.join(', ')} (BDT per 1 unit).`, 'missing_rate');
+  if (t.subtotal < 0) throw new HttpError(400, 'The promo discount is more than the items. Remove it or add the items first.', 'negative_total');
   return draft;
 };
 
@@ -600,7 +646,9 @@ export const publicView = async (key: unknown) => {
 /** Only what the client's page shows: never the price catalog (inactive items too), reminder settings or other internals. */
 const publicConfig = (cfg: BillingConfig) => {
   const { company, currencies, defaultCurrency, fx, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax, accounts, brandLogo } = cfg;
-  return { company, currencies, defaultCurrency, fx: { ...fx }, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax, accounts, brandLogo } as BillingConfig;
+  // Category names only (they print on the lines), never the items or their prices
+  const categories = catalogCategories(cfg).map(c => ({ id: c.id, kind: c.kind, name: c.name, order: c.order, active: c.active }));
+  return { company, currencies, defaultCurrency, fx: { ...fx }, prefixes, methods, qrs, bankDetails, terms, termsBn, termsAr, footer, footerBn, footerAr, tax, accounts, brandLogo, categories } as BillingConfig;
 };
 
 /**
