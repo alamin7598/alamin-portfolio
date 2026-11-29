@@ -31,7 +31,11 @@ Then:
 
 | Date | Other project's version (commit) | What came over | Pull request |
 |---|---|---|---|
-| 29 Nov 2026 | v0.86.0 (`6ab44c8`) | Audit + fixes using its billing rules: issued documents locked, safe payment removal, no gaps or lost numbers when a draft is deleted, public data trimmed, booking and sign-in hardening | (this PR) |
+| 29 Nov 2026 | v0.86.0 (`6ab44c8`) | Audit + fixes using its billing rules: issued documents locked, safe payment removal, no gaps or lost numbers when a draft is deleted, public data trimmed, booking and sign-in hardening | #59 |
+| 29 Nov 2026 | v0.86.0 (`6ab44c8`) | Invoice print languages (en, en+bn, bn, en+ar, ar), pay-in-advance items, payments on the invoice | #60 |
+| 29 Nov 2026 | v0.86.0 (`6ab44c8`) | One Settings page with tabs; contact, logo and payment methods set once | #61 |
+| 29 Nov 2026 | v0.86.0 (`6ab44c8`) | Modules (switch parts of the site off) and What's new with versions | #62 |
+| 29 Nov 2026 | v0.86.0 (`6ab44c8`) | Its dashboard system: three languages (en/bn/ar, RTL), top-bar hover menus, bell, search, account page, collapsible sidebar, install app; Overview clock, prayer times, sun arc and weather; Settings regrouped with section chips; Integrations hub with WhatsApp Cloud API automation and tracking tags; Promotions (bar, pop-up, reviews display); Media showcase; Payments, Reports, Catalog with categories, Promo codes, Audit log; campaign landing pages | #64 |
 
 ## Planned next steps (agreed with the owner)
 
