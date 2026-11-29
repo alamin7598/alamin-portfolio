@@ -18,6 +18,9 @@ import { bookingCategory, type Booking } from '../../shared/appointments';
 import { CURRENT_VERSION } from '../../shared/changelog';
 import { SEEN_KEY, WhatsNewPage } from './whatsNew';
 import { PagesManagerPage } from './pagesManager';
+import { TeamPage } from './team/TeamPage';
+import { AssignmentsPage } from './team/AssignmentsPage';
+import { PayoutsPage } from './team/PayoutsPage';
 import { whatsNewOf } from '../../shared/promotions';
 import { OLD_PAGE_TAB, SETTINGS_TABS, SettingsPage, isSettingsTab, normalizeSettingsTab, type SettingsTab } from './settingsHub';
 import { billingApi, isOverdue, type Summary } from './billing/shared';
@@ -147,9 +150,9 @@ export const PAGE_COMPONENTS: Record<Exclude<PageId, 'account' | 'search'>, Page
   landing: { render: c => <LandingAdminPage doc={c.doc} flash={c.flash} /> },
   promos: { render: c => <PromosPage flash={c.flash} /> },
   /* Team */
-  team: soon('team'),
-  assignments: soon('assignments', ['team']),
-  payouts: soon('payouts', ['team', 'reports']),
+  team: { render: c => <TeamPage flash={c.flash} settings={c.doc.settings} go={c.go as (id: string) => void} /> },
+  assignments: { render: c => <AssignmentsPage flash={c.flash} settings={c.doc.settings} /> },
+  payouts: { render: c => <PayoutsPage flash={c.flash} /> },
   /* Pinned and top-bar pages */
   settings: { render: c => <SettingsPage doc={c.doc} update={c.update} flash={c.flash} tab={c.settingsTab} onTab={c.onSettingsTab} onLogout={c.onLogout} go={id => c.go(id)} /> },
   'whats-new': { render: c => <WhatsNewPage doc={c.doc} /> },

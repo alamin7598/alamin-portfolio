@@ -4,7 +4,7 @@
  * (api/_lib/whatsapp.ts) and the dashboard (Settings → Integrations → WhatsApp), so the preview there always
  * matches what is sent. Messages the business starts must use a template Meta has approved (CLAUDE.md §4).
  */
-export const WA_EVENTS = ['booking_confirmed', 'booking_reminder', 'owner_new_booking', 'owner_new_lead', 'owner_payment', 'invoice_sent'] as const;
+export const WA_EVENTS = ['booking_confirmed', 'booking_reminder', 'owner_new_booking', 'owner_new_lead', 'owner_payment', 'invoice_sent', 'team_assignment'] as const;
 export type WaEvent = typeof WA_EVENTS[number];
 export const isWaEvent = (v: unknown): v is WaEvent => (WA_EVENTS as readonly unknown[]).includes(v);
 
@@ -18,13 +18,15 @@ export type WaSettings = {
 };
 
 /** Who receives the message, and the template values in order ({{1}}, {{2}} …), as English labels for the dashboard. */
-export const WA_EVENT_INFO: Record<WaEvent, { to: 'client' | 'owner'; params: string[]; template: string }> = {
+export const WA_EVENT_INFO: Record<WaEvent, { to: 'client' | 'owner' | 'member'; params: string[]; template: string }> = {
   booking_confirmed: { to: 'client', params: ['Client name', 'Session', 'Date and time', 'Join or manage link'], template: 'booking_confirmed' },
   booking_reminder: { to: 'client', params: ['Client name', 'Session', 'Date and time', 'Join or manage link'], template: 'booking_reminder' },
   owner_new_booking: { to: 'owner', params: ['Client name', 'Session', 'Date and time', 'Phone or email'], template: 'owner_new_booking' },
   owner_new_lead: { to: 'owner', params: ['Name', 'Guide', 'WhatsApp', 'Email'], template: 'owner_new_lead' },
   owner_payment: { to: 'owner', params: ['Client name', 'Amount', 'Method and transaction ID', 'Session'], template: 'owner_payment' },
   invoice_sent: { to: 'client', params: ['Client name', 'Invoice number', 'Total', 'Invoice link'], template: 'invoice_sent' },
+  // Team → Assignments: a new task for a team member (Settings → Team → Notify on new assignment)
+  team_assignment: { to: 'member', params: ['Member name', 'Task', 'Due date', 'Details'], template: 'team_assignment' },
 };
 
 /** Example values for the preview and the test message. */
@@ -35,6 +37,7 @@ export const WA_SAMPLE: Record<WaEvent, string[]> = {
   owner_new_lead: ['Karim', 'Tajweed starter guide', '8801XXXXXXXXX', 'karim@example.com'],
   owner_payment: ['Rahim', '৳500', 'bKash · TX12345', 'Quran class'],
   invoice_sent: ['Acme Ltd', 'INV-2026-0012', '৳25,000', 'https://example.com/i/…'],
+  team_assignment: ['Karim', 'Design the new logo', '5 Dec 2026', 'Three options in purple'],
 };
 
 export const defaultWaSettings = (): WaSettings => ({

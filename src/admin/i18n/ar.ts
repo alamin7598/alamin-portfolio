@@ -12,9 +12,10 @@ import { ar as menu } from './ar-menu';
 import { ar as money } from './ar-money';
 import { ar as shell2 } from './ar-shell2';
 import { ar as sky } from './ar-sky';
+import { ar as team } from './ar-team';
 import { ar as version } from './ar-version';
 
-const parts: Record<string, string>[] = [errors, shell, pages, billing, content, audit, integrations, landing, menu, money, shell2, sky, version];
+const parts: Record<string, string>[] = [errors, shell, pages, billing, content, audit, integrations, landing, menu, money, shell2, sky, team, version];
 
 /** All Arabic dashboard strings. */
 export const AR: Record<string, string> = Object.assign({}, ...parts);

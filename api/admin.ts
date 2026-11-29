@@ -35,6 +35,8 @@ import { loadPageForEdit, loadPagesIndex, removePage, saveMenus, savePage } from
 import { CURRENT_VERSION } from '../shared/changelog.js';
 import { calendarData } from './_lib/calendar.js';
 import { overviewPipeline } from './_lib/pipeline.js';
+import { teamAction } from './_lib/team.js';
+import { cleanTeamSettings } from '../shared/team.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -217,6 +219,8 @@ export default handle(async (req: Req, res: Res) => {
     if (settings && typeof settings === 'object') {
       if ('features' in settings) settings.features = { off: cleanFeaturesOff(settings.features?.off) };
       if ('identity' in settings) settings.identity = settings.identity === 'organization' ? 'organization' : 'person';
+      // Settings → Team: roles, pay kinds, payout day, notify on new task (shared/team.ts)
+      if ('team' in settings) settings.team = cleanTeamSettings(settings.team);
     }
     // Dashboard sky (clock, prayer times, weather): location settings checked in api/_lib/sky.ts
     if (settings && typeof settings === 'object' && 'sky' in settings) { const sky = sanitizeSky(settings.sky); if (sky) settings.sky = sky; else delete settings.sky; }
@@ -377,6 +381,9 @@ export default handle(async (req: Req, res: Res) => {
     await startSession(res, auth.epoch + 1);
     return json(res, 200, { ok: true });
   }
+
+  /* ---- team: members, assignments, hours, commissions, payouts (api/_lib/team.ts; each change is audited there) ---- */
+  if (action.startsWith('team_')) return json(res, 200, await teamAction(req, action, String(req.method), req.method === 'POST' ? await readBody(req) : {}, req.query as Record<string, unknown>));
 
   /* ---- dashboard shell: account menu, notification bell, search (api/_lib/account.ts, notifications.ts, search.ts) ---- */
   const readOnly = req.method === 'GET' || req.method === 'HEAD';

@@ -7,6 +7,7 @@ import { adminApi } from '../api';
 import { useT } from '../i18n';
 import { Card, PageHead, Pill, Stat, btnGhost } from '../ui';
 import type { Flash } from '../billing/shared';
+import { TeamCostsCard, type TeamCosts } from '../team/TeamCosts';
 import { BarChart, Breakdown, countText, CsvButton, CurrencyTabs, PerCur, RangePicker, TableToggle, downloadCsv, fmtMoney, localToday, monthName, perCurText, td, th, useBillingConfig } from './shared';
 
 type Report = {
@@ -18,6 +19,8 @@ type Report = {
   byCategory: { id: string; name: { en: string; bn?: string; ar?: string } | null; kind?: string; amounts: PerCurrency }[];
   topClients: { client: string; currency: string; received: number; payments: number }[];
   bookingsByType: { typeId: string; title: Bi; total: number; confirmed: number; cancelled: number; paid: number; revenue: number; promoOff: number }[];
+  /** Team payouts and income − team costs (api/_lib/team.ts). */
+  teamCosts?: TeamCosts;
   quotations: { sent: number; accepted: number; declined: number; waiting: number; expired: number; rate: number; decidedRate: number; value: PerCurrency; wonValue: PerCurrency };
 };
 
@@ -47,6 +50,7 @@ export const ReportsPage = ({ flash }: { flash: Flash }) => {
     const all: PerCurrency = { ...r.received, ...r.invoiced, ...r.aging.total };
     r.revenueByMonth.forEach(m => Object.assign(all, m.amounts));
     r.byCategory.forEach(c => Object.assign(all, c.amounts));
+    Object.assign(all, r.teamCosts?.total || {});
     return currenciesOf(Object.fromEntries(Object.keys(all).map(k => [k, 1])), r.defaultCurrency);
   }, [r]);
   const c = codes.includes(cur) ? cur : codes[0] || r?.defaultCurrency || 'BDT';
@@ -174,6 +178,8 @@ export const ReportsPage = ({ flash }: { flash: Flash }) => {
             </div>
           )}
         </Card>
+
+        <TeamCostsCard costs={r.teamCosts} received={r.received} code={c} codes={codes} cfg={cfg} main={main} from={r.from} to={r.to} />
       </div>
     </>
   );

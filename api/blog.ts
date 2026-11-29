@@ -10,6 +10,7 @@ import { landingRoute, landingSitemapUrls, landingLlms } from './_lib/landingRou
 import { PAGES_ACTIONS, pagesLlms, pagesRoute, pagesSitemapUrls } from './_lib/pagesPublic.js';
 import { stampLive } from './_lib/deploys.js';
 import { areaOf, isArea } from '../shared/areas.js';
+import { teamSitemapUrls } from './_lib/team.js';
 
 /**
  * Public blog:
@@ -97,7 +98,7 @@ export default handle(async (req: Req, res: Res) => {
       // When the dashboard content was last saved: the date of the pages built from it.
       const contentAt = isConfigured() ? (await loadSiteDoc().catch(() => null))?.data.savedAt : undefined;
       const hidden = Object.keys(PAGE_MODULE).filter(pageOff);
-      const more = [...await landingSitemapUrls(site, settings), ...await pagesSitemapUrls(site, settings)];
+      const more = [...await landingSitemapUrls(site, settings), ...await pagesSitemapUrls(site, settings), ...teamSitemapUrls(site, settings, contentAt)];
       return send(res, 200, 'application/xml; charset=utf-8', sitemap(site, posts, contentAt, hidden, more));
     }
     if (action === 'rss' && !on('blog')) return send(res, 404, 'text/plain; charset=utf-8', 'Not found', 'public, s-maxage=60');

@@ -53,9 +53,9 @@ export const loadShell = (origin: string) => {
   return shell;
 };
 
-type Head = { title: string; description: string; url: string; image: string; type: 'website' | 'article'; extra?: string; noindex?: boolean; replaceLd?: boolean; lang?: PageLang };
+export type Head = { title: string; description: string; url: string; image: string; type: 'website' | 'article'; extra?: string; noindex?: boolean; replaceLd?: boolean; lang?: PageLang };
 
-const withHead = (html: string, h: Head) => {
+export const withHead = (html: string, h: Head) => {
   // Drop the home page's own tags that this page replaces
   let out = html
     .replace(/<title>[\s\S]*?<\/title>/i, '')
@@ -96,7 +96,7 @@ const withHead = (html: string, h: Head) => {
 // Readable without the app's CSS; replaced by the app as soon as it starts.
 const frame = (inner: string) =>
   `<div id="root"><div style="max-width:760px;margin:0 auto;padding:48px 20px;font-family:system-ui,sans-serif;line-height:1.7;color:#e2e8f0;background:#07011a">${inner}</div></div>`;
-const withBody = (html: string, inner: string) => html.replace(/<div id="root"><\/div>/i, frame(inner));
+export const withBody = (html: string, inner: string) => html.replace(/<div id="root"><\/div>/i, frame(inner));
 
 const crumbs = (origin: string, items: { name: string; url: string }[]) => ({
   '@type': 'BreadcrumbList',

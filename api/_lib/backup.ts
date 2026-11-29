@@ -7,7 +7,7 @@ import { getDoc, listDocs, putDoc } from './store.js';
  * batches (responses stay far below the platform's size limit) and saves one JSON file in the browser.
  * The same file restores everything, e.g. when moving from Vercel Blob to the Hostinger file store.
  */
-export const BACKUP_PREFIXES = ['config/', 'blog/', 'landing/', 'bookings/', 'students/', 'leads/', 'billing/', 'reviews/', 'gallery/', 'locks/', 'private/', 'audit/', 'pages/'] as const;
+export const BACKUP_PREFIXES = ['config/', 'blog/', 'landing/', 'bookings/', 'students/', 'leads/', 'billing/', 'reviews/', 'gallery/', 'locks/', 'private/', 'audit/', 'pages/', 'team/'] as const;
 
 /** Rebuilt by each server on its own (a restored session key would sign the owner out mid-restore). */
 const SKIP = new Set(['private/secrets.json', 'private/ratelimit.json', 'private/backup-meta.json']);

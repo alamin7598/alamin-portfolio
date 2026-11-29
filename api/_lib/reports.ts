@@ -2,6 +2,7 @@ import { getDoc, listDocs } from './store.js';
 import { listIndex, loadConfig, type Summary } from './billing.js';
 import { effective, loadSettings } from './booking.js';
 import { ownerToday } from './promo.js';
+import { teamCostsFor } from './team.js';
 import { catalogCategories, computeTotals, itemCategory, lineIncluded, primaryLang, printOf, type BillingConfig, type BillingDoc } from '../../shared/billing.js';
 import type { Bi, Booking } from '../../shared/appointments.js';
 import {
@@ -181,9 +182,12 @@ export const reportsData = async (q: ReportQuery = {}) => {
   };
 
   const open = openInvoices(invoices, cfg, today);
+  const received = sumBy(inPeriod, r => r.currency, r => r.amount);
   return {
     from, to, today,
-    received: sumBy(inPeriod, r => r.currency, r => r.amount),
+    received,
+    // Team payouts are costs: per month, in total, and income − team costs per currency (api/_lib/team.ts)
+    teamCosts: await teamCostsFor(from, to, received),
     invoiced,
     promoOff,
     revenueByMonth: revenueByMonth(rows, from, to),
