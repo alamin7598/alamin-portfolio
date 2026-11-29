@@ -546,8 +546,9 @@ export const diffTemplate = (doc: { settings: any; content: any }, t: CleanTempl
     const now = { features: s.features, modulesOff: s.modulesOff };
     const next = { features: t.features };
     const keys = FEATURE_MODULES.flatMap(m => (later(m) ? [] : [m.id as string, ...m.parts.filter(p => !later(p)).map(p => partKey(m.id, p.id))]));
-    const goOn = keys.filter(k => !featureOn(now, k) && featureOn(next, k));
-    const goOff = keys.filter(k => featureOn(now, k) && !featureOn(next, k));
+    // A module that goes on or off is listed once, not with each of its parts
+    const goOn = keys.filter(k => !featureOn(now, k) && featureOn(next, k)).filter((k, _, all) => !k.includes('.') || !all.includes(k.split('.')[0]));
+    const goOff = keys.filter(k => featureOn(now, k) && !featureOn(next, k)).filter((k, _, all) => !k.includes('.') || !all.includes(k.split('.')[0]));
     if (goOn.length) out.push({ group: 'features', key: 'Turn on', from: '', to: list(goOn) });
     if (goOff.length) out.push({ group: 'features', key: 'Turn off', from: list(goOff), to: '' });
   }
