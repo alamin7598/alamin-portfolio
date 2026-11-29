@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getLang, localeOf, pickL, toAr, tl } from '../i18n';
 import { motion } from 'motion/react';
-import { CalendarDays, CalendarPlus, CheckCircle2, Check, Star, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Globe2, Loader2, MessageCircle, Send, Video, XCircle } from 'lucide-react';
+import { CalendarDays, CalendarPlus, CheckCircle2, Check, Star, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Globe2, Loader2, MessageCircle, Send, Tag, Video, XCircle } from 'lucide-react';
 import type { Lang, SiteSettings } from '../data/siteData';
 import { useSite } from '../data/siteContext';
+import { capturePromo } from '../promoLink';
 import { isPaidType, type AppointmentType, type Provider, type PublicBooking } from '../../shared/appointments';
 
 const providerLabel = (p: Provider, bn: boolean) =>
@@ -26,6 +27,8 @@ const api = async <T,>(url: string, body?: unknown): Promise<T> => {
   if (!r.ok) throw Object.assign(new Error((j as ApiErr).error || 'Request failed'), { code: (j as ApiErr).code, status: r.status });
   return j as T;
 };
+
+type PromoAnswer = { valid: boolean; label: string; discount: null | { off?: number; total?: number; price?: number } };
 
 const ymd = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const todayIn = (tz: string) => {
@@ -322,6 +325,10 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
   const [unavailable, setUnavailable] = useState(false);
   const [done, setDone] = useState<{ booking: PublicBooking; token: string; fallback: boolean } | null>(null);
   const [plan, setPlan] = useState('');
+  // Promo code: filled in from a ?promo= link, checked with the server; the server checks it again when booking
+  const [promo, setPromo] = useState(() => (typeof window === 'undefined' ? '' : capturePromo()));
+  const [promoOk, setPromoOk] = useState<PromoAnswer | null>(null);
+  const [promoBusy, setPromoBusy] = useState(false);
   const tz = attendeeTz();
   const topRef = useRef<HTMLDivElement>(null);
   const go = (n: number) => { setStep(n); requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })); };
@@ -374,12 +381,22 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
   const pickType = (t: AppointmentType) => { if (!t.trial) setPlan(''); setTypeId(t.id); setDate(''); setSlot(''); setDays({}); setCursor({ y: ty, m: tm }); go(2); };
   const reset = () => { setDone(null); setSlot(''); setDate(''); setTypeId(''); setForm({ name: '', email: '', phone: '', notes: '' }); setErr(''); setCursor({ y: ty, m: tm }); go(1); };
 
+  const checkPromo = async (code = promo) => {
+    if (!type || !code.trim()) { setPromoOk(null); return; }
+    setPromoBusy(true);
+    try { setPromoOk(await api<PromoAnswer>(`/api/billing?action=promo&code=${encodeURIComponent(code.trim())}&type=${encodeURIComponent(type.id)}&lang=${getLang()}`)); }
+    catch { setPromoOk({ valid: false, label: '', discount: null }); }
+    finally { setPromoBusy(false); }
+  };
+  // A code from a link is checked as soon as a paid session is chosen
+  useEffect(() => { setPromoOk(null); if (type && type.price > 0 && promo) checkPromo(); }, [type?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!type || !slot) return;
     setBusy(true); setErr('');
     try {
-      const r = await api<{ booking: PublicBooking; token: string; fallback: boolean }>('/api/appointments?action=book', { typeId: type.id, start: slot, timezone: tz, ...form, plan: type.trial ? plan : '' });
+      const r = await api<{ booking: PublicBooking; token: string; fallback: boolean }>('/api/appointments?action=book', { typeId: type.id, start: slot, timezone: tz, ...form, plan: type.trial ? plan : '', promo: type.price > 0 && promoOk?.valid ? promo.trim() : '' });
       setDone(r);
       monthCache.clear();
       requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
@@ -534,6 +551,20 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
                 <input required type="email" autoComplete="email" aria-label={tl('Email (the link is sent here)', 'ইমেইল (লিংক এখানে যাবে)')} className={inputCls} placeholder={tl('Email (the link is sent here)', 'ইমেইল (লিংক এখানে যাবে)')} value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} maxLength={120} />
                 <input type="tel" autoComplete="tel" aria-label={tl('Phone / WhatsApp', 'ফোন / হোয়াটসঅ্যাপ')} required={cfg.requirePhone || paid} className={inputCls} placeholder={tl(`Phone / WhatsApp${cfg.requirePhone || paid ? '' : ' (optional)'}`, `ফোন / হোয়াটসঅ্যাপ${cfg.requirePhone || paid ? '' : ' (ঐচ্ছিক)'}`, `الهاتف / واتساب${cfg.requirePhone || paid ? '' : ' (اختياري)'}`)} value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} maxLength={30} />
                 <textarea rows={3} aria-label={tl('What would you like to discuss? (optional)', 'কী নিয়ে কথা বলতে চান? (ঐচ্ছিক)')} className={inputCls} placeholder={tl('What would you like to discuss? (optional)', 'কী নিয়ে কথা বলতে চান? (ঐচ্ছিক)')} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} maxLength={1000} />
+                {paid && type.price > 0 && (
+                  <div className="rounded-xl border border-dashed border-fuchsia-300/60 p-3 dark:border-fuchsia-500/30">
+                    <div className="flex gap-2">
+                      <div className="relative flex-1"><Tag size={14} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-fuchsia-500" />
+                        <input aria-label={tl('Promo code (optional)', 'প্রোমো কোড (ঐচ্ছিক)', 'رمز الخصم (اختياري)')} className={`${inputCls} ps-9 font-mono uppercase`} dir="ltr" placeholder={tl('Promo code (optional)', 'প্রোমো কোড (ঐচ্ছিক)', 'رمز الخصم (اختياري)')} value={promo} maxLength={32}
+                          onChange={e => { setPromo(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '')); setPromoOk(null); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); checkPromo(); } }} /></div>
+                      <button type="button" onClick={() => checkPromo()} disabled={promoBusy || !promo.trim()} className="shrink-0 rounded-xl border border-fuchsia-400/60 px-4 text-sm font-bold text-fuchsia-700 hover:bg-fuchsia-500/10 disabled:opacity-50 dark:text-fuchsia-300">{promoBusy ? <Loader2 size={16} className="animate-spin" /> : tl('Apply', 'প্রয়োগ', 'تطبيق')}</button>
+                    </div>
+                    {promoOk?.valid && promoOk.discount?.off !== undefined && (
+                      <p role="status" className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700 dark:text-emerald-300"><Check size={14} />{promoOk.label}: −৳{num(promoOk.discount.off / 100, bn)} · {tl('you pay', 'আপনি দেবেন', 'تدفع')} <b>{promoOk.discount.total ? `৳${num(promoOk.discount.total / 100, bn)}` : tl('nothing', 'কিছুই না', 'لا شيء')}</b></p>
+                    )}
+                    {promoOk && !promoOk.valid && <p role="alert" className="mt-2 text-[13px] text-red-600 dark:text-red-300">{tl('This code does not work for this session.', 'এই কোডটি এই সেশনের জন্য প্রযোজ্য নয়।', 'هذا الرمز لا ينطبق على هذه الجلسة.')}</p>}
+                  </div>
+                )}
                 {err && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300"><XCircle size={14} className="mt-0.5 shrink-0" />{err}</div>}
                 <button type="submit" disabled={busy}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">

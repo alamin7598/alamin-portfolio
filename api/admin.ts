@@ -161,7 +161,8 @@ export default handle(async (req: Req, res: Res) => {
   if (action === 'promo_save' && req.method === 'POST') return json(res, 200, { promo: await savePromo(req, (await readBody(req))?.promo) });
   if (action === 'promo_delete' && req.method === 'POST') { await deletePromo(req, (await readBody(req))?.id); return json(res, 200, { ok: true }); }
   if (action === 'promo_line' && req.method === 'POST') return json(res, 200, await promoLineFor(await readBody(req)));
-  if (action === 'audit_list' && read) return json(res, 200, await listAudit(Object.fromEntries(['from', 'to', 'action', 'entity', 'who', 'q', 'page'].map(k => [k, String(req.query[k] || '')]))));
+  // The action filter is sent as `area` (`action` is this route's own parameter)
+  if (action === 'audit_list' && read) return json(res, 200, await listAudit({ ...Object.fromEntries(['from', 'to', 'entity', 'who', 'q', 'page'].map(k => [k, String(req.query[k] || '')])), action: String(req.query.area || '') }));
 
   if (action === 'google_connect' && req.method === 'GET') {
     const g = (await loadIntegrations()).google;

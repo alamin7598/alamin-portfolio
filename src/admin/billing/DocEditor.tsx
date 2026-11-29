@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowLeft, ChevronDown, Copy, Eye, Loader2, Plus, Save, Send, Sparkles, Trash2 } from 'lucide-react';
-import { PLAN_50_30_20, altOfPrint, amountsLocked, computeTotals, defaultTerms, docLang, primaryLang, printOf, secondLang, type PrintLang, lineFromCatalog, money, packageTotals, stageAmounts, type BillingConfig, type BillingDoc, type CatalogItem, type Line, type Pkg, type Stage } from '../../../shared/billing';
+import { ArrowDown, ArrowUp, ArrowLeft, ChevronDown, Copy, Eye, Loader2, Plus, Save, Send, Sparkles, Tag, Trash2 } from 'lucide-react';
+import { PLAN_50_30_20, altOfPrint, amountsLocked, catalogCategories, categoryName, computeTotals, currencyOf, defaultTerms, docLang, itemCategory, itemKind, itemPriceIn, primaryLang, printOf, secondLang, type PrintLang, lineFromCatalog, money, packageTotals, stageAmounts, type BillingConfig, type BillingDoc, type CatalogItem, type Line, type Pkg, type Stage } from '../../../shared/billing';
+import { PromoApply } from '../money/Promos';
 import { DocumentA4 } from '../../billing/DocumentA4';
 import { FitA4 } from '../../billing/PublicDoc';
 import { useT } from '../i18n';
@@ -19,24 +20,35 @@ const PLAN_TEMPLATE = 'Requirements & content collection: Week 1\nDesign approva
 type Draft = Partial<BillingDoc> & { kind: BillingDoc['kind']; lines: Line[] };
 
 
-/** Catalog picker: a native select (best on phones), grouped by category. */
-export const CatalogPicker = ({ catalog, onPick, className = '' }: { catalog: CatalogItem[]; onPick: (c: CatalogItem) => void; className?: string }) => {
+/**
+ * Catalog picker: a native select (best on phones), grouped by the catalog's categories in their order (services
+ * first, then products), in the dashboard's language, with the price in the document's currency when the item has one.
+ */
+export const CatalogPicker = ({ cfg, docCurrency, onPick, className = '' }: { cfg: BillingConfig; docCurrency: string; onPick: (c: CatalogItem) => void; className?: string }) => {
   const t = useT();
   const groups = useMemo(() => {
-    const m = new Map<string, CatalogItem[]>();
-    catalog.filter(c => c.active).forEach(c => m.set(c.category || 'Other', [...(m.get(c.category || 'Other') || []), c]));
-    return [...m.entries()];
-  }, [catalog]);
+    const cats = catalogCategories(cfg).filter(c => c.active);
+    const live = cfg.catalog.filter(c => c.active);
+    const byKind = (k: 'service' | 'product') => cats.filter(c => c.kind === k).map(c => ({ c, list: live.filter(it => itemCategory(it, cats)?.id === c.id && itemKind(it, c) === k) }));
+    return [...byKind('service'), ...byKind('product')].filter(g => g.list.length);
+  }, [cfg]);
   if (!groups.length) return null;
+  const title = (c: CatalogItem) => (t.lang === 'bn' && c.titleAlt) || (t.lang === 'ar' && c.titleAr) || c.title;
+  const price = (c: CatalogItem) => {
+    const own = itemPriceIn(c, docCurrency);
+    const v = own ?? c.price;
+    const code = own !== undefined ? docCurrency : c.currency;
+    return v ? ` — ${money(v, currencyOf(code, cfg.currencies))}${c.unit ? ` / ${c.unit}` : ''}` : '';
+  };
   return (
     <div className={`relative ${className}`}>
-      <Sparkles size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fuchsia-300" />
-      <select className={`${input} pl-9 font-semibold text-fuchsia-100`} value="" aria-label={t('Add from catalog')}
-        onChange={e => { const c = catalog.find(x => x.id === e.target.value); if (c) onPick(c); }}>
+      <Sparkles size={14} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-fuchsia-300" />
+      <select className={`${input} ps-9 font-semibold text-fuchsia-100`} value="" aria-label={t('Add from catalog')}
+        onChange={e => { const c = cfg.catalog.find(x => x.id === e.target.value); if (c) onPick(c); }}>
         <option value="">{t('Add from service catalog…')}</option>
-        {groups.map(([g, list]) => (
-          <optgroup key={g} label={g === 'Other' ? t('Other') : g}>
-            {list.map(c => <option key={c.id} value={c.id}>{c.title}{c.price ? ` — ${c.currency} ${(c.price / 100).toLocaleString('en-US')}${c.unit ? ` / ${c.unit}` : ''}` : ''}</option>)}
+        {groups.map(({ c, list }) => (
+          <optgroup key={c.id} label={`${categoryName(c, t.lang)}${c.kind === 'product' ? ` · ${t('Product')}` : ''}`}>
+            {list.map(it => <option key={it.id} value={it.id}>{title(it)}{price(it)}</option>)}
           </optgroup>
         ))}
       </select>
@@ -206,9 +218,21 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
           </Card>
 
           <Card title={t('Items')} hint={locked ? t('Locked: this document was issued or answered.') : t('Pick services from your catalog, or type your own. Original price + your price shows the discount struck through.')}>
-            {!locked && <CatalogPicker catalog={cfg.catalog} onPick={addFromCatalog} className="mb-4" />}
+            {!locked && <CatalogPicker cfg={cfg} docCurrency={cur.code} onPick={addFromCatalog} className="mb-4" />}
             <div className="space-y-3">
               {d.lines.map((l, i) => {
+                // A promo code's discount line: worked out on the server, so it is shown, not edited (remove it to change it)
+                if (l.promo) {
+                  const pc = totals.lines[preview.lines.indexOf(l)];
+                  return (
+                    <div key={l.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/5 p-3">
+                      <Tag size={16} className="text-fuchsia-500" />
+                      <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-a-ink">{l.title}</div><div className="text-xs text-a-muted">{t('Promo code discount')}</div></div>
+                      <div className="font-bold tabular-nums text-rose-600" dir="ltr">{money(pc ? pc.amount : l.price, cur)}</div>
+                      {!locked && <button className="rounded p-1.5 text-a-muted hover:bg-a-hover hover:text-red-300" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })} aria-label={t('Remove')}><Trash2 size={14} /></button>}
+                    </div>
+                  );
+                }
                 const lc = curOf(l.priceCurrency || cur.code, cfg);
                 const showList = l.listPrice !== undefined;
                 const calc = totals.lines[preview.lines.indexOf(l)];
@@ -261,7 +285,11 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                 );
               })}
               {allOptional && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">{t('Every item is marked optional, so nothing is required. Turn “Optional” off on the items the client must take.')}</p>}
-              {!locked && <button className={btnGhost} onClick={() => set({ lines: [...d.lines, blankLine()] })}><Plus size={14} />{t('Add your own item')}</button>}
+              {!locked && <div className="flex flex-wrap items-start justify-between gap-3">
+                <button className={btnGhost} onClick={() => set({ lines: [...d.lines, blankLine()] })}><Plus size={14} />{t('Add your own item')}</button>
+                <PromoApply doc={{ currency: cur.code, alt: d.alt ?? '', fx: d.fx || cfg.fx, lines: d.lines, packages: d.packages, chosenPackage: d.chosenPackage, addons: d.addons }}
+                  onLine={line => { set({ lines: [...d.lines.filter(x => x.promo !== line.promo), line] }); flash('ok', t('Discount added: {title}', { title: line.title })); }} />
+              </div>}
               <datalist id="bill-units">{['month', 'year', 'page', 'extension', 'set', 'mailbox', 'design', 'visit', 'hour'].map(u => <option key={u} value={u} />)}</datalist>
             </div>
           </Card>
