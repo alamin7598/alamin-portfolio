@@ -1,3 +1,4 @@
+import { trackConversion } from './SiteAnalytics';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getLang, localeOf, pickL, toAr, tl } from '../i18n';
 import { motion } from 'motion/react';
@@ -381,6 +382,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
     try {
       const r = await api<{ booking: PublicBooking; token: string; fallback: boolean }>('/api/appointments?action=book', { typeId: type.id, start: slot, timezone: tz, ...form, plan: type.trial ? plan : '' });
       setDone(r);
+      trackConversion('booking');
       monthCache.clear();
       requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     } catch (e2) {

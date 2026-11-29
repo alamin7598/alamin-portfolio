@@ -3,6 +3,8 @@
  * server-rendered /terms and /privacy pages and their Markdown versions (api/_lib/agent.ts).
  * Each section: heading [en, bn] and paragraphs [en[], bn[]], plus the Arabic in `ar` (the site's third language).
  */
+import { isTrackingId } from './promotions.js';
+
 export type Section = { h: [string, string]; p: [string[], string[]]; ar?: { h: string; p: string[] } };
 export type LegalKind = 'terms' | 'privacy';
 
@@ -124,23 +126,61 @@ const GA_COOKIES: [string, string, string] = [
   'الزوار: لا يضع الموقع أي ملفات تعريف ارتباط إعلانية، ويضع Google Analytics ملفاته الخاصة لاحتساب الزيارات فقط (راجع «البيانات التي أجمعها»). وتبقى اختياراتك للغة والمظهر وحجم الخط في متصفحك فقط، ولا تُرسَل إليّ.',
 ];
 
-/** The privacy policy as it applies right now: with or without Google Analytics. */
-export const privacySections = (opts: { ga?: boolean } = {}): Section[] => {
-  if (!opts.ga) return PRIVACY_BASE;
+/** Other tags from Settings → Integrations → Tracking: what each one is, per language (en, bn, ar). */
+type Tags = { gtm?: boolean; clarity?: boolean; pixel?: boolean; ads?: boolean };
+const TAG_TEXT: Record<keyof Tags, [string, string, string]> = {
+  gtm: ['Google Tag Manager loads the measurement tags listed here; it stores nothing about you itself.', 'Google Tag Manager এখানে লেখা পরিমাপের ট্যাগগুলো লোড করে; নিজে আপনার কোনো তথ্য রাখে না।', 'يحمّل Google Tag Manager وسوم القياس المذكورة هنا، ولا يحفظ هو نفسه أي بيانات عنك.'],
+  clarity: ['Microsoft Clarity records how pages are used (clicks, scrolling, anonymised session replays) so I can fix confusing parts; text you type in forms is masked.', 'Microsoft Clarity পাতা কীভাবে ব্যবহার হয় (ক্লিক, স্ক্রল, পরিচয়হীন সেশন রিপ্লে) রেকর্ড করে, যাতে অস্পষ্ট অংশ ঠিক করতে পারি; ফর্মে লেখা তথ্য ঢাকা থাকে।', 'يسجّل Microsoft Clarity طريقة استخدام الصفحات (النقرات والتمرير وإعادة عرض الجلسات بلا هوية) لأصلح الأجزاء المربكة، مع إخفاء ما تكتبه في النماذج.'],
+  pixel: ['Meta Pixel tells Meta (Facebook, Instagram) that a visit, booking or guide request came from an ad, so I can measure my ads. Meta sets its own cookies (such as _fbp).', 'Meta Pixel মেটাকে (Facebook, Instagram) জানায় কোনো ভিজিট, বুকিং বা গাইডের অনুরোধ বিজ্ঞাপন থেকে এসেছে কি না, যাতে বিজ্ঞাপনের ফল মাপতে পারি। মেটা নিজের কুকি (যেমন _fbp) সেট করে।', 'يُعلم Meta Pixel شركة Meta (فيسبوك وإنستغرام) بأن الزيارة أو الحجز أو طلب الدليل جاء من إعلان، لأقيس نتائج إعلاناتي، وتضع Meta ملفات تعريف ارتباط خاصة بها (مثل _fbp).'],
+  ads: ['Google Ads conversion tracking counts bookings that came from my Google ads. Google sets its own cookies.', 'Google Ads কনভার্শন ট্র্যাকিং আমার গুগল বিজ্ঞাপন থেকে আসা বুকিং গোনে। গুগল নিজের কুকি সেট করে।', 'يحتسب تتبّع تحويلات Google Ads الحجوزات القادمة من إعلاناتي على Google، وتضع Google ملفات تعريف ارتباط خاصة بها.'],
+};
+const TAG_PROVIDER: Record<keyof Tags, [string, string, string]> = {
+  gtm: ['• Google (Tag Manager) — loads the measurement tags.', '• গুগল (Tag Manager) — পরিমাপের ট্যাগ লোড করে।', '• Google (Tag Manager) — تحميل وسوم القياس.'],
+  clarity: ['• Microsoft (Clarity) — how the public pages are used.', '• মাইক্রোসফট (Clarity) — পাবলিক পাতা কীভাবে ব্যবহার হয়।', '• Microsoft (Clarity) — طريقة استخدام الصفحات العامة.'],
+  pixel: ['• Meta (Pixel) — measuring my Facebook and Instagram ads.', '• মেটা (Pixel) — Facebook ও Instagram বিজ্ঞাপনের ফল মাপা।', '• Meta (Pixel) — قياس إعلاناتي على فيسبوك وإنستغرام.'],
+  ads: ['• Google (Ads) — measuring my Google ads.', '• গুগল (Ads) — গুগল বিজ্ঞাপনের ফল মাপা।', '• Google (Ads) — قياس إعلاناتي على Google.'],
+};
+const ADS_NOTHING_ELSE: [string, string, string] = [
+  'Nothing else: the advertising tags above are not loaded when your browser sends “Do not sell or share” (Global Privacy Control), and the quick-help chat assistant answers from fixed built-in replies inside your browser — your questions are not sent anywhere.',
+  'এর বাইরে কিছু নয়: আপনার ব্রাউজার “Do not sell or share” (Global Privacy Control) পাঠালে ওপরের বিজ্ঞাপনের ট্যাগগুলো লোড হয় না, আর দ্রুত-সহায়তা চ্যাট সহকারী আপনার ব্রাউজারের ভেতরের নির্ধারিত উত্তর দেয় — আপনার প্রশ্ন কোথাও পাঠানো হয় না।',
+  'لا شيء غير ذلك: لا تُحمَّل وسوم الإعلانات المذكورة أعلاه إذا أرسل متصفحك إشارة «عدم البيع أو المشاركة» (Global Privacy Control)، ويجيب مساعد المحادثة السريع بردود ثابتة مدمجة داخل متصفحك — فلا تُرسَل أسئلتك إلى أي جهة.',
+];
+const ADS_COOKIES: [string, string, string] = [
+  'Visitors: the measurement and advertising tags listed in “What I collect” set their own cookies; browsers that send Global Privacy Control get no advertising tags. Your language, theme and text-size choices live only in your browser and are not sent to me.',
+  'ভিজিটর: “যা সংগ্রহ করি” অংশে লেখা পরিমাপ ও বিজ্ঞাপনের ট্যাগগুলো নিজের কুকি সেট করে; Global Privacy Control পাঠানো ব্রাউজারে বিজ্ঞাপনের ট্যাগ লোড হয় না। আপনার ভাষা, থিম ও লেখার আকারের পছন্দ শুধু আপনার ব্রাউজারে থাকে, আমার কাছে পাঠানো হয় না।',
+  'الزوار: تضع وسوم القياس والإعلانات المذكورة في «البيانات التي أجمعها» ملفات تعريف ارتباط خاصة بها، ولا تُحمَّل وسوم الإعلانات في المتصفحات التي ترسل Global Privacy Control. وتبقى اختياراتك للغة والمظهر وحجم الخط في متصفحك فقط، ولا تُرسَل إليّ.',
+];
+const TAG_ORDER: (keyof Tags)[] = ['gtm', 'clarity', 'pixel', 'ads'];
+
+/** Which measurement tags are on, from the site settings (GA4 in gaId; the others in settings.tracking). */
+export const privacyOpts = (s: { gaId?: string; tracking?: Record<string, string> } | null | undefined) => {
+  const tr = s?.tracking || {};
+  return { ga: isGaId(s?.gaId), tags: { gtm: isTrackingId('gtm', tr.gtm), clarity: isTrackingId('clarity', tr.clarity), pixel: isTrackingId('metaPixel', tr.metaPixel), ads: isTrackingId('googleAds', tr.googleAds) } };
+};
+
+/** The privacy policy as it applies right now: with or without Google Analytics and the other measurement tags. */
+export const privacySections = (opts: { ga?: boolean; tags?: Tags } = {}): Section[] => {
+  const tags = TAG_ORDER.filter(k => opts.tags?.[k]);
+  if (!opts.ga && !tags.length) return PRIVACY_BASE;
+  const adsOn = !!(opts.tags?.pixel || opts.tags?.ads);
+  const col = (i: 0 | 1 | 2) => [...(opts.ga ? [GA_COLLECT[i]] : []), ...tags.map(k => TAG_TEXT[k][i])];
+  const prov = (i: 0 | 1 | 2) => [...(opts.ga ? [GA_PROVIDER[i]] : []), ...tags.map(k => TAG_PROVIDER[k][i])];
+  const nothing = (i: 0 | 1 | 2) => (adsOn ? ADS_NOTHING_ELSE[i] : GA_NOTHING_ELSE[i]);
+  const cookies = (i: 0 | 1 | 2) => (adsOn || tags.length ? ADS_COOKIES[i] : GA_COOKIES[i]);
   return PRIVACY_BASE.map(sec => {
     const [en, bn] = sec.p;
     if (sec.h[0] === 'What I collect') {
-      // "Nothing else" is the last line of each language; with Analytics on it no longer mentions tracking cookies.
-      const fix = (arr: string[], v: string, nothing: string) => [...arr.slice(0, -1), v, nothing];
-      return { ...sec, p: [fix(en, GA_COLLECT[0], GA_NOTHING_ELSE[0]), fix(bn, GA_COLLECT[1], GA_NOTHING_ELSE[1])], ar: sec.ar && { h: sec.ar.h, p: fix(sec.ar.p, GA_COLLECT[2], GA_NOTHING_ELSE[2]) } };
+      // "Nothing else" is the last line of each language; with tracking on it no longer says there are no tracking cookies.
+      const fix = (arr: string[], i: 0 | 1 | 2) => [...arr.slice(0, -1), ...col(i), nothing(i)];
+      return { ...sec, p: [fix(en, 0), fix(bn, 1)], ar: sec.ar && { h: sec.ar.h, p: fix(sec.ar.p, 2) } };
     }
     if (sec.h[0] === 'Services that process data for me') {
       const at = en.findIndex(x => x.includes('WhatsApp'));
-      const ins = (arr: string[], v: string) => (at < 0 ? [...arr, v] : [...arr.slice(0, at), v, ...arr.slice(at)]);
-      return { ...sec, p: [ins(en, GA_PROVIDER[0]), ins(bn, GA_PROVIDER[1])], ar: sec.ar && { h: sec.ar.h, p: ins(sec.ar.p, GA_PROVIDER[2]) } };
+      const ins = (arr: string[], v: string[]) => (at < 0 ? [...arr, ...v] : [...arr.slice(0, at), ...v, ...arr.slice(at)]);
+      return { ...sec, p: [ins(en, prov(0)), ins(bn, prov(1))], ar: sec.ar && { h: sec.ar.h, p: ins(sec.ar.p, prov(2)) } };
     }
     if (sec.h[0] === 'Cookies & local storage') {
-      return { ...sec, p: [[GA_COOKIES[0], ...en.slice(1)], [GA_COOKIES[1], ...bn.slice(1)]], ar: sec.ar && { h: sec.ar.h, p: [GA_COOKIES[2], ...sec.ar.p.slice(1)] } };
+      return { ...sec, p: [[cookies(0), ...en.slice(1)], [cookies(1), ...bn.slice(1)]], ar: sec.ar && { h: sec.ar.h, p: [cookies(2), ...sec.ar.p.slice(1)] } };
     }
     return sec;
   });

@@ -1,3 +1,5 @@
+import { runWaReminders } from './_lib/whatsapp.js';
+import { listBookings } from './_lib/booking.js';
 import { clientIp, handle, hostHeader, HttpError, json, origin, readBody, type Req, type Res, makeThrottle } from './_lib/http.js';
 import { isConfigured } from './_lib/store.js';
 import { requireAdmin } from './_lib/auth.js';
@@ -43,6 +45,7 @@ export default handle(async (req: Req, res: Res) => {
     if (!secret || secret.length < 16 || !safeEqual(given, secret)) throw new HttpError(401, 'Unauthorized', 'unauthorized');
     if (!isLiveHost(hostOf(req))) throw new HttpError(409, 'Reminders run only on the live address (SITE_URL).', 'not_live');
     const r = await runReminders({ origin: liveOrigin() });
+    await runWaReminders({ list: listBookings, origin: liveOrigin() }).catch(() => 0); // WhatsApp booking reminders (when set up)
     return json(res, 200, { day: r.day, sent: r.sent.filter(x => x.ok).length, failed: r.sent.filter(x => !x.ok).length, digest: r.digest });
   }
 

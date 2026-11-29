@@ -4,6 +4,7 @@ import { HttpError } from './http.js';
 import { loadSiteDoc } from './booking.js';
 import { loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
+import { queueWhatsApp } from './whatsapp.js';
 import {
   DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, activePackage, altOfPrint, amountsLocked, defaultTerms as defaultTermsFor, isPrintLang, primaryLang, printOf, secondLang, type PrintLang, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
   type BillingConfig, type BillingDoc, type CatalogItem, type Pkg, type Stage, type Currency, type Line, type NumberScope, type Party, type Payment, type ReminderSettings,
@@ -782,6 +783,11 @@ export const emailReceipt = async (d: BillingDoc, paymentId: string, origin: str
  */
 export const emailDocument = async (d: BillingDoc, origin: string): Promise<'sent' | 'no_email' | 'not_set_up' | 'draft' | 'failed'> => {
   if (d.status === 'draft') return 'draft';
+  // WhatsApp notice to the client with the link (Settings → Integrations → WhatsApp; off unless switched on)
+  if (d.kind === 'invoice' && d.client.phone) {
+    const c = await loadConfig();
+    queueWhatsApp('invoice_sent', { to: d.client.phone, values: [d.client.name, d.number || '', money(computeTotals(d, c.currencies).total, currencyOf(d.currency, c.currencies)), docLink(origin, d)] });
+  }
   const to = d.client.email;
   if (!to) return 'no_email';
   const integrations = await loadIntegrations();

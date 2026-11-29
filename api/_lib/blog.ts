@@ -1,3 +1,4 @@
+import { queueSocialPost } from './social.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { ConflictError, createDoc, deleteDoc, getDoc, getDocCached, getDocForUpdate, putDoc } from './store.js';
 import { HttpError } from './http.js';
@@ -129,6 +130,8 @@ export const savePost = async (input: any, source: BlogPost['source']): Promise<
   };
   await putDoc(postPath(post.id), post);
   await updateIndex(posts => [...posts.filter(p => p.id !== post.id), summary(post)]);
+  // Settings → Integrations → Social posting: a newly published article goes to the Facebook Page once (off unless set up)
+  if (post.status === 'published' && existing?.status !== 'published') queueSocialPost(post);
   return post;
 };
 

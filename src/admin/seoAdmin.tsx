@@ -1,11 +1,11 @@
 import React, { useRef, useState } from 'react';
-import { ImagePlus, Loader2, RotateCcw, Search } from 'lucide-react';
+import { BarChart3, ImagePlus, Loader2, RotateCcw, Search } from 'lucide-react';
+import { goSettings } from './settingsNav';
 import { Card, Field, PageHead, Pill, btnGhost, input } from './ui';
 import { uploadPhoto } from './mediaAdmin';
 import { useT } from './i18n';
 import type { SiteDocT } from './pages';
 import type { SiteSeo } from '../data/siteData';
-import { isGaId } from '../../shared/legal';
 import { SEO_DEFAULTS, SEO_LIMITS, cleanVerify, seoDescription, seoTitle } from '../../shared/seo';
 
 type P = { doc: SiteDocT; update: (patch: Partial<SiteDocT> | ((d: SiteDocT) => Partial<SiteDocT>)) => void; flash: (k: 'ok' | 'err', t: string) => void };
@@ -135,17 +135,8 @@ export const SeoPage = ({ doc, update, flash }: P) => {
           <p className="mt-4 text-xs text-a-muted">{t('Sitemap to submit:')} <code className="rounded bg-a-hover px-1.5 py-0.5" dir="ltr">{origin}/sitemap.xml</code></p>
         </Card>
 
-        <Card title={t('Visitor statistics (Google Analytics 4)')} hint={t('Counts visits on every host (Hostinger, Vercel, Google Cloud). Empty = off. Your private dashboard is never counted, and the Privacy Policy updates itself when this is on.')}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Measurement ID" hint={t('Google Analytics → Admin → Data streams → your website → Measurement ID.')}>
-              <input className={input} placeholder="G-XXXXXXXXXX" value={s.gaId || ''} onChange={e => update({ settings: { ...s, gaId: e.target.value.trim().toUpperCase() } })} />
-            </Field>
-            <div className="self-end pb-2 text-sm">
-              {!s.gaId ? <span className="text-a-muted">{t('Off')}</span>
-                : isGaId(s.gaId) ? <span className="text-emerald-500">{t('✓ On after you save')}</span>
-                : <span className="text-amber-500">{t('This does not look like a GA4 ID (it starts with G-).')}</span>}
-            </div>
-          </div>
+        <Card title={t('Visitor statistics')} hint={t('Google Analytics 4, Tag Manager, Meta Pixel, Microsoft Clarity and Google Ads are set in Settings → Integrations → Tracking.')}>
+          <button type="button" className={btnGhost} onClick={() => goSettings('integrations', 'tracking')}><BarChart3 size={14} />{t('Open tracking settings')}</button>
         </Card>
       </div>
     </>

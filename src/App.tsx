@@ -33,7 +33,9 @@ import { Background3D } from './components/Background3D';
 import { ToolkitRings, TechOrbit, Icon3D } from './components/Showcase';
 import { GreetingPill, ArabicSalam, WelcomePill, HeroStats, HeroCardFx } from './components/HeroExtras';
 import { ServicesSection, FaqSection } from './components/Services';
-import { useGoogleAnalytics } from './components/SiteAnalytics';
+import { setConversionTracking, useGoogleAnalytics, useSiteTracking } from './components/SiteAnalytics';
+import { AnnouncementBar, BAR_H, PromoPopup, useAnnouncement } from './components/Promotions';
+import { applyReviewDisplay, reviewDisplayOf, siteLangList } from '../shared/promotions';
 import { AtAGlance, ServiceFinder, FloatingBook, FreeGuide } from './components/HomeExtras';
 import type { SiteSettings } from './data/siteData';
 import { motion, useScroll, useSpring, animate, useInView, AnimatePresence, useReducedMotion } from 'motion/react';
@@ -1122,6 +1124,17 @@ export default function App() {
   // Arabic: every { en, bn } value also gets its Arabic (stored, else the built-in dictionary, else English)
   const site = useMemo(() => (language === 'ar' ? { ...rawSite, data: fillAr(rawSite.data), ctx: fillAr(rawSite.ctx) } : rawSite), [rawSite, language]);
   useGoogleAnalytics(rawSite.data.settings.gaId);
+  // Settings → Integrations → Tracking (Tag Manager, Meta Pixel, Clarity, Google Ads), same rules as Analytics
+  useSiteTracking(rawSite.data.settings.tracking);
+  setConversionTracking(rawSite.data.settings.tracking);
+  // Settings → Website → Languages: the language button offers only the languages switched on
+  const siteLangs = siteLangList(rawSite.data.settings);
+  const nextSiteLang = (l: Lang): Lang => siteLangs[(siteLangs.indexOf(l) + 1) % siteLangs.length] || 'en';
+  useEffect(() => { if (!siteLangs.includes(language)) setLanguageState('en'); }, [siteLangs.join(), language]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Settings → Promotions: announcement bar (moves the fixed menu down while it shows) and the offer pop-up
+  const promoTz = rawSite.ctx.appointments.timezone || 'Asia/Dhaka';
+  const bar = useAnnouncement(rawSite.data.settings, language, promoTz);
+  const reviewDisplay = reviewDisplayOf(rawSite.data.settings);
   const siteCtx = site.ctx;
   const page: PageKey = pageFromPath() ?? 'home';
   // Home page tab title and description in the visitor's language (Dashboard → Site settings & SEO).
@@ -1329,7 +1342,7 @@ export default function App() {
   const adminLabel = tl('Admin login', 'অ্যাডমিন লগইন');
   const toolsPill = (withAdmin: boolean) => (
     <div role="group" aria-label={tl('Display settings', 'প্রদর্শন সেটিংস')} className="flex items-center gap-1 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 p-1 backdrop-blur">
-      <button type="button" onClick={() => setLanguage(nextLang(language))} className={prefBtn} title={LANG_LABEL[nextLang(language)]} aria-label={`${tl('Language', 'ভাষা', 'اللغة')}: ${LANG_LABEL[language]} → ${LANG_LABEL[nextLang(language)]}`}><Languages size={15} className="text-amber-500 dark:text-amber-400" /></button>
+      <button type="button" onClick={() => setLanguage(nextSiteLang(language))} className={prefBtn} title={LANG_LABEL[nextSiteLang(language)]} aria-label={`${tl('Language', 'ভাষা', 'اللغة')}: ${LANG_LABEL[language]} → ${LANG_LABEL[nextSiteLang(language)]}`}><Languages size={15} className="text-amber-500 dark:text-amber-400" /></button>
       <button type="button" onClick={() => setFontSizeIndex((prev) => (prev + 1) % 3)} className={prefBtn} title={tl('Text size', 'লেখার আকার', 'حجم الخط')} aria-label={tl('Change text size', 'লেখার আকার বদলান', 'تغيير حجم الخط')}><Type size={15} className="text-fuchsia-600 dark:text-fuchsia-300" /></button>
       <button type="button" onClick={() => setIsDarkMode(!isDarkMode)} className={prefBtn} title={isDarkMode ? tl('Light mode', 'লাইট মোড', 'الوضع الفاتح') : tl('Dark mode', 'ডার্ক মোড', 'الوضع الداكن')} aria-label={tl('Toggle dark mode', 'ডার্ক মোড চালু/বন্ধ', 'تبديل الوضع الداكن')}>{isDarkMode ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-fuchsia-600" />}</button>
       {withAdmin && (
@@ -1366,13 +1379,14 @@ export default function App() {
 
   return (
     <SiteContext.Provider value={siteCtx}>
-    <div className={`min-h-screen bg-transparent text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${fontClass(language)} ${navOn ? mobileNavPad : ''}`}>
+    <div className={`min-h-screen bg-transparent text-slate-800 dark:text-slate-200 selection:bg-fuchsia-500/30 selection:text-fuchsia-200 ${fontClass(language)} ${navOn ? mobileNavPad : ''}`} style={bar.visible ? { paddingTop: BAR_H } : undefined}>
       
       <Background3D dark={isDarkMode} />
+      <AnnouncementBar {...bar} lang={language} />
       <motion.div className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-fuchsia-400 to-purple-600 z-[100] origin-left" style={{ scaleX }} />
       
       {/* Navigation */}
-      <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white dark:bg-[#05011a]/95 backdrop-blur-md border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 shadow-lg' : 'bg-transparent py-6'}`}>
+      <nav style={bar.visible ? { top: BAR_H } : undefined} className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white dark:bg-[#05011a]/95 backdrop-blur-md border-b border-fuchsia-200 dark:border-fuchsia-900/30 py-4 shadow-lg' : 'bg-transparent py-6'}`}>
         <div className="container-site gutter-x !max-w-[calc(var(--container)_+_2_*_var(--gutter))] flex justify-between items-center gap-4">
           <a href="#home" className="flex items-center gap-3 shrink-0 mr-2 sm:mr-6">
             <BrandMark b={brand} capOnPhone alt={`${currentLangData.hero.name} logo`} />
@@ -1660,7 +1674,7 @@ export default function App() {
       {page === 'media' && mod('media') && <Suspense fallback={<div className="min-h-[60vh]" />}><MediaSection lang={language} settings={site.data.settings} heading={<SectionHeading subtitle={tl('Media', 'মিডিয়া')} title={siteCtx.content.media.heading[language]} />} /></Suspense>}
 
       {/* ===== Social proof & answers ===== */}
-      {(page === 'home' || page === 'teaching' || page === 'projects') && mod('reviews') && <ReviewsCarousel lang={language} items={site.data.testimonials} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />}
+      {(page === 'home' || page === 'teaching' || page === 'projects') && reviewDisplay.pages.includes(page) && mod('reviews') && <ReviewsCarousel lang={language} items={applyReviewDisplay(site.data.testimonials, reviewDisplay)} heading={<SectionHeading subtitle={currentLangData.testimonials.subtitle} title={currentLangData.testimonials.title} />} />}
       {/* ===== Blog ===== */}
       {page === 'home' && mod('blog') && <BlogSection lang={language} heading={<SectionHeading subtitle={tl('Blog', 'ব্লগ')} title={tl('Articles & Insights', 'লেখা ও ভাবনা')} />} />}
 
@@ -1772,6 +1786,7 @@ export default function App() {
       </div>
       <FloatingBook enabled={mobileNavCfg.desktopButton} />
       <MobileNav cfg={mobileNavCfg} whatsapp={site.data.settings.whatsapp} onHome />
+      <PromoPopup settings={rawSite.data.settings} lang={language} tz={promoTz} bookingsOn={mod('bookings')} />
     </div>
     </SiteContext.Provider>
   );

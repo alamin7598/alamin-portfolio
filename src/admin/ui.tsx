@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { btnGhost, input, label } from './editors';
 import { useT } from './i18n';
@@ -22,7 +22,14 @@ export const Card = ({ title, hint, action, children, className = '' }: { title?
   </section>
 );
 
+/**
+ * True inside a Settings tab (src/admin/settingsHub.tsx): the tab already has its own header, so a page shown there
+ * keeps only its buttons, not its big title.
+ */
+export const EmbedCtx = createContext(false);
+
 export const PageHead = ({ title, sub, action, eyebrow }: { title: string; sub?: string; action?: React.ReactNode; eyebrow?: string }) => (
+  useContext(EmbedCtx) ? (action ? <div className="mb-4 flex flex-wrap justify-end gap-2">{action}</div> : null) :
   <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
     <div className="min-w-0">
       {eyebrow && <div className="mb-1 text-[0.7rem] font-bold uppercase tracking-[0.14em] text-fuchsia-600">{eyebrow}</div>}

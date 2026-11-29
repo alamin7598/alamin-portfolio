@@ -3,6 +3,7 @@ import { ConflictError, createDoc, getDoc, getDocForUpdate, putDoc } from './sto
 import { HttpError } from './http.js';
 import { loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
+import { queueWhatsApp } from './whatsapp.js';
 
 /** People who downloaded the free guide. One small document, updated with ETag checks so no row is ever lost. */
 export type Lead = { id: string; name: string; email: string; whatsapp: string; guide: string; lang: string; createdAt: string; count: number };
@@ -59,6 +60,7 @@ export const addLead = async (l: { name: string; email: string; whatsapp: string
     return [{ id: randomBytes(9).toString('hex'), ...l, guide, createdAt: now, count: 1 }, ...list];
   });
   if (!repeat) {
+    queueWhatsApp('owner_new_lead', { values: [l.name, guide, l.whatsapp, l.email] });
     const i = await loadIntegrations().catch(() => null);
     if (i?.resend?.from) void sendMail(i, i.resend.from.replace(/^.*<|>.*$/g, ''), `New guide download: ${l.name}`,
       `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px"><h2>New free-guide download</h2>

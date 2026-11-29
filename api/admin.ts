@@ -17,6 +17,8 @@ import type { AppointmentSettings, AppointmentType, Provider } from '../shared/a
 import { applySeeds } from '../shared/projectSeeds.js';
 import { approvePending, listPending, rejectPending } from './_lib/reviews.js';
 import { backupList, backupMeta, backupRead, backupWrite, markBackup } from './_lib/backup.js';
+import { hubAction } from './_lib/integrationsHub.js';
+import { cleanPromoSettings } from '../shared/promotions.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -176,7 +178,7 @@ export default handle(async (req: Req, res: Res) => {
     const curRev = cur?.data.rev || 0;
     if (baseRev !== null && baseRev !== curRev) throw stale();
     const seeds = [...new Set([...(cur?.data.seeds || []), ...(Array.isArray(site.seeds) ? site.seeds.filter((x: unknown) => typeof x === 'string') : [])])];
-    const settings = site.settings && typeof site.settings === 'object' ? { ...site.settings, modulesOff: cleanModulesOff(site.settings.modulesOff) } : site.settings;
+    const settings = site.settings && typeof site.settings === 'object' ? { ...site.settings, modulesOff: cleanModulesOff(site.settings.modulesOff), ...cleanPromoSettings(site.settings) } : site.settings;
     const clean: SiteDoc = { ...site, settings, seeds, rev: curRev + 1, savedAt: new Date().toISOString(), appointments: sanitizeAppointments(site.appointments) };
     if (JSON.stringify(clean).length > 950_000) throw new HttpError(413, 'Site data is too large (remove big images).', 'too_large');
     try {
@@ -244,6 +246,9 @@ export default handle(async (req: Req, res: Res) => {
     if (body.action === 'notes') { const nb = await saveBooking({ ...b, adminNotes: String(body.adminNotes || '').slice(0, 2000) }); return json(res, 200, { booking: nb }); }
     throw new HttpError(400, 'Unknown action', 'bad_action');
   }
+
+  /* ---- Settings → Integrations hub: status, WhatsApp automation, social posting (api/_lib/integrationsHub.ts) ---- */
+  if (action.startsWith('hub_')) return json(res, 200, await hubAction(action, String(req.method), req.method === 'POST' ? await readBody(req) : {}, origin(req)));
 
   if (action === 'integrations' && req.method === 'GET') {
     return json(res, 200, { integrations: maskIntegrations(await loadIntegrations()), redirectUri: `${origin(req)}/api/admin?action=google_callback` });
