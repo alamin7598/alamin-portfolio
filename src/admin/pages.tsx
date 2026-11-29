@@ -73,7 +73,7 @@ const OverviewHero = ({ go, docs, upcoming }: { go: (id: string) => void; docs: 
       <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
       <div className="relative">
         <div className="text-xs font-semibold text-white/70 sm:text-sm">{date}</div>
-        <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{greet(t)}, Al Amin</h2>
+        <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{t('{greeting}, {name}', { greeting: greet(t), name: 'Al Amin' })}</h2>
         <p className="mt-1 text-sm text-white/75 sm:text-[0.95rem]">{docs ? summary : t('Loading today…')}</p>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {chips.map(([l, icon, on]) => (

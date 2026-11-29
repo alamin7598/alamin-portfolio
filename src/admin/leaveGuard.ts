@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { translate, type AdminLang } from './i18n';
+import { isAdminLang, translate, type AdminLang } from './i18n';
 
 /**
  * Unsaved work outside the autosaved site content (an invoice or quotation being written, a blog post, billing
@@ -17,7 +17,7 @@ export const useLeaveGuard = (dirty: boolean) => {
   }, []);
 };
 export const hasUnsaved = () => [...guards].some(g => g());
-const lang = (): AdminLang => (typeof document !== 'undefined' && document.documentElement.lang === 'bn' ? 'bn' : 'en');
+const lang = (): AdminLang => { const l = typeof document !== 'undefined' ? document.documentElement.lang : ''; return isAdminLang(l) ? l : 'en'; };
 /** true when it is fine to leave: nothing unsaved, or the owner agreed to drop it. */
 export const confirmLeave = (dirty = hasUnsaved()) =>
   !dirty || window.confirm(translate(lang(), 'You have unsaved changes on this page. Leave without saving them?'));

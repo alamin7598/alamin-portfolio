@@ -27,7 +27,7 @@ const HEAD: Record<Tab, { group: string; title: string; sub: string }> = {
 const TABS: [Tab, string][] = [['clients', 'Clients'], ['quotations', 'Quotations'], ['invoices', 'Invoices'], ['receipts', 'Receipts'], ['renewals', 'Renewals'], ['settings', 'Settings']];
 
 /** Shortcuts from the Overview page (and the phone home screen) open Billing at the right place. */
-export const openBilling = (intent: 'new-quotation' | 'new-invoice' | 'new-client' | 'record-payment' | Tab) => { try { sessionStorage.setItem('billing-intent', intent); } catch { /* ignore */ } };
+export const openBilling = (intent: 'new-quotation' | 'new-invoice' | 'new-client' | 'record-payment' | Tab | `open:${string}`) => { try { sessionStorage.setItem('billing-intent', intent); } catch { /* ignore */ } };
 
 /** Dashboard → Billing: quotations, invoices, receipts, clients, renewals and settings. */
 export const BillingPage = ({ flash, site, tab: initialTab, onTab }: { flash: Flash; site: { email: string; phone: string; address: string; website: string }; tab?: Tab; onTab?: (t: Tab) => void }) => {
@@ -72,6 +72,7 @@ export const BillingPage = ({ flash, site, tab: initialTab, onTab }: { flash: Fl
     if (intent === 'new-invoice') create('invoice');
     if (intent === 'new-client') setNewClient(true);
     if (intent === 'record-payment') setFilter('unpaid'); // pick the invoice, then “Record payment”
+    if (intent?.startsWith('open:')) open(intent.slice(5)); // the bell or the search box opens one document
   }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!cfg || !docs) return <div className="flex justify-center py-24"><Loader2 className="animate-spin text-fuchsia-400" /></div>;
