@@ -153,7 +153,7 @@ export const AssignmentsPage = ({ flash, settings }: { flash: Flash; settings?: 
   };
   const thisMonth = data.today.slice(0, 7);
 
-  const TaskCard = ({ a, showMember = true }: { a: Task; showMember?: boolean }) => {
+  const TaskCard = ({ a, showMember = true, showStatus = true }: { a: Task; showMember?: boolean; showStatus?: boolean }) => {
     const m = memberOf(a.memberId);
     const wa = a.status === 'assigned' || a.status === 'in_progress' ? taskWaLink(a, m, owner) : '';
     return (
@@ -163,7 +163,7 @@ export const AssignmentsPage = ({ flash, settings }: { flash: Flash; settings?: 
             <span className="block font-semibold leading-snug text-a-ink">{a.title}</span>
             {a.source.label && <span className="mt-0.5 block truncate text-xs text-a-muted"><span className="font-semibold text-fuchsia-600">{sourceLabel(t, a.source.kind)}</span> · {a.source.label}</span>}
           </button>
-          <Pill tone={TASK_TONE[a.status]}>{taskStatusLabel(t, a.status)}</Pill>
+          {showStatus && <Pill tone={TASK_TONE[a.status]}>{taskStatusLabel(t, a.status)}</Pill>}
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-a-muted">
           {showMember && m && <span className="inline-flex items-center gap-1.5"><Avatar name={m.name} photo={m.photo} size={20} />{m.name}</span>}
@@ -243,7 +243,7 @@ export const AssignmentsPage = ({ flash, settings }: { flash: Flash; settings?: 
                 return (
                   <section key={s} className="rounded-2xl bg-a-soft/60 p-3" aria-label={taskStatusLabel(t, s)}>
                     <h3 className="mb-3 flex items-center justify-between px-1 text-sm font-bold text-a-ink-2"><span className="flex items-center gap-2"><Pill tone={TASK_TONE[s]}>{taskStatusLabel(t, s)}</Pill></span><span className="tabular-nums text-a-muted">{items.length}</span></h3>
-                    {items.length ? <ul className="space-y-2.5">{items.map(a => <TaskCard key={a.id} a={a} />)}</ul> : <p className="px-1 py-4 text-center text-xs text-a-faint">—</p>}
+                    {items.length ? <ul className="space-y-2.5">{items.map(a => <TaskCard key={a.id} a={a} showStatus={false} />)}</ul> : <p className="px-1 py-4 text-center text-xs text-a-faint">—</p>}
                   </section>
                 );
               })}
@@ -254,7 +254,7 @@ export const AssignmentsPage = ({ flash, settings }: { flash: Flash; settings?: 
                 <section key={m.id} aria-label={m.name}>
                   <h3 className="mb-2 flex items-center gap-2 font-bold text-a-ink"><Avatar name={m.name} photo={m.photo} size={32} />{m.name}
                     {m.role && <span className="text-sm font-semibold text-fuchsia-600">· {roleLabel(data.settings.roles, m.role, t)}</span>}
-                    <span className="ms-auto text-xs font-semibold text-a-muted">{t('{n} tasks', { n: tasks.length })}{tasks.some(x => x.overdue) && <b className="ms-1 text-rose-600">· {t('{n} overdue', { n: tasks.filter(x => x.overdue).length })}</b>}</span>
+                    <span className="ms-auto text-xs font-semibold text-a-muted">{tasks.length === 1 ? t('One task') : t('{n} tasks', { n: tasks.length })}{tasks.some(x => x.overdue) && <b className="ms-1 text-rose-600">· {t('{n} overdue', { n: tasks.filter(x => x.overdue).length })}</b>}</span>
                   </h3>
                   <ul className="grid gap-2.5 md:grid-cols-2">{tasks.map(a => <TaskCard key={a.id} a={a} showMember={false} />)}</ul>
                 </section>

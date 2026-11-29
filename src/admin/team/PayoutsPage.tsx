@@ -167,7 +167,7 @@ export const PayoutsPage = ({ flash }: { flash: Flash }) => {
 
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat icon={<FileText size={17} />} label={t('Owed for the month')} value={<span className="text-[0.8em]" dir="ltr">{perCur(data.totals.total, cfg, main, '0')}</span>} sub={t('salary, tasks, hours and commissions')} />
-        <Stat icon={<Wallet size={17} />} accent="green" label={t('Paid')} value={<span className="text-[0.8em]" dir="ltr">{perCur(data.totals.paid, cfg, main, '0')}</span>} sub={t('{n} payouts for this month', { n: monthPayouts.length })} />
+        <Stat icon={<Wallet size={17} />} accent="green" label={t('Paid')} value={<span className="text-[0.8em]" dir="ltr">{perCur(data.totals.paid, cfg, main, '0')}</span>} sub={monthPayouts.length === 1 ? t('One payout for this month') : t('{n} payouts for this month', { n: monthPayouts.length })} />
         <Stat icon={<HandCoins size={17} />} accent="amber" alert={Object.values(data.totals.due).some(v => v > 0)} label={t('Still due')} value={<span className="text-[0.8em]" dir="ltr">{perCur(Object.fromEntries(Object.entries(data.totals.due).filter(([, v]) => v > 0)), cfg, main, '0')}</span>} />
       </div>
 
@@ -178,7 +178,7 @@ export const PayoutsPage = ({ flash }: { flash: Flash }) => {
             const dueCodes = codes.filter(c => (pay.due[c] || 0) > 0);
             const lines: { label: string; value: string }[] = [];
             if (Object.keys(pay.salary).length) lines.push({ label: t('Monthly salary'), value: perCur(pay.salary, cfg, main) });
-            if (pay.tasks.count) lines.push({ label: t('{n} tasks done', { n: pay.tasks.count }), value: perCur(pay.tasks.amounts, cfg, main) });
+            if (pay.tasks.count) lines.push({ label: pay.tasks.count === 1 ? t('One task done') : t('{n} tasks done', { n: pay.tasks.count }), value: perCur(pay.tasks.amounts, cfg, main) });
             if (pay.hours.minutes) lines.push({ label: t('{h} hours × {rate}', { h: hoursText(pay.hours.minutes), rate: fmtMoney(m.pay.hourlyRate, m.pay.currency, cfg) }), value: perCur(pay.hours.amounts, cfg, main) });
             for (const c of pay.commissions) lines.push({ label: `${t('Commission')} ${c.pct}% × ${fmtMoney(c.base, c.currency, cfg)}${c.invoiceRef ? ` · ${c.invoiceRef}` : ''}${c.fromInvoice ? '' : ` (${t('typed')})`}`, value: fmtMoney(c.amount, c.currency, cfg) });
             return (

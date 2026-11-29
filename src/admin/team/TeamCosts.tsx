@@ -29,7 +29,7 @@ export const TeamCostsCard = ({ costs, received, code, codes, cfg, main, from, t
         <div className="lg:col-span-2"><BarChart data={months} scale={10 ** dec(code)} label={`${t('Team costs')} (${code})`} /></div>
         <dl className="space-y-3 self-center">
           <div className="flex items-start justify-between gap-3 border-b border-a-line pb-2"><dt className="text-sm text-a-ink-2">{t('Received')}</dt><dd className="text-end font-bold"><PerCur m={received} cfg={cfg} main={main} className="items-end" /></dd></div>
-          <div className="flex items-start justify-between gap-3 border-b border-a-line pb-2"><dt className="text-sm text-a-ink-2">{t('Team costs')}<span className="block text-xs text-a-muted">{t('{n} payouts', { n: costs.count })}</span></dt><dd className="text-end font-bold text-rose-600"><PerCur m={costs.total} cfg={cfg} main={main} className="items-end" /></dd></div>
+          <div className="flex items-start justify-between gap-3 border-b border-a-line pb-2"><dt className="text-sm text-a-ink-2">{t('Team costs')}<span className="block text-xs text-a-muted">{costs.count === 1 ? t('One payout') : t('{n} payouts', { n: costs.count })}</span></dt><dd className="text-end font-bold text-rose-600"><PerCur m={costs.total} cfg={cfg} main={main} className="items-end" /></dd></div>
           <div className="flex items-start justify-between gap-3"><dt className="font-bold text-a-ink">{t('Net (income − team costs)')}</dt><dd className="text-end font-extrabold text-a-ink"><PerCur m={costs.net} cfg={cfg} main={main} className="items-end" /></dd></div>
         </dl>
       </div>

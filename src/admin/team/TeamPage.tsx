@@ -223,7 +223,7 @@ export const TeamPage = ({ flash, settings, go }: { flash: Flash; settings?: Fea
                       {m.role && <span className="block text-sm font-semibold text-fuchsia-600">{roleLabel(data.settings.roles, m.role, t)}</span>}
                       {m.skills.length > 0 && <span className="mt-1.5 flex flex-wrap gap-1">{m.skills.slice(0, 6).map(s => <span key={s} className="rounded-full bg-a-hover px-2 py-0.5 text-[0.7rem] font-semibold text-a-ink-2">{s}</span>)}</span>}
                       <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-a-muted">
-                        {tasksOn && <span>{t('{n} open tasks', { n: m.open })}{m.overdue > 0 && <b className="ms-1 text-rose-600">· {t('{n} overdue', { n: m.overdue })}</b>}</span>}
+                        {tasksOn && <span>{m.open === 1 ? t('One open task') : t('{n} open tasks', { n: m.open })}{m.overdue > 0 && <b className="ms-1 text-rose-600">· {t('{n} overdue', { n: m.overdue })}</b>}</span>}
                         {payOn && Object.keys(due).length > 0 && <span>{t('Due this month')}: <b className="text-a-ink" dir="ltr">{perCur(due, cfg, data.defaultCurrency)}</b></span>}
                         {m.phone && <bdi dir="ltr">{m.phone}</bdi>}
                       </span>

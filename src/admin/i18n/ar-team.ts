@@ -191,4 +191,9 @@ export const ar: Record<string, string> = {
   "That invoice was not found in billing. Enter the amount the commission is worked out from.": "لم توجد هذه الفاتورة في الفوترة. أدخل المبلغ الذي تُحسب منه العمولة.",
   "Enter the amount paid.": "أدخل المبلغ المدفوع.",
   "Payout not found": "الدفعة غير موجودة",
+  "One task": "مهمة واحدة",
+  "One task done": "مهمة واحدة منجزة",
+  "One payout for this month": "دفعة واحدة لهذا الشهر",
+  "One open task": "مهمة مفتوحة واحدة",
+  "One payout": "دفعة واحدة",
 };

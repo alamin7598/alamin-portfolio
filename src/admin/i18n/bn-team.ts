@@ -191,4 +191,9 @@ export const bn: Record<string, string> = {
   "That invoice was not found in billing. Enter the amount the commission is worked out from.": "বিলিংয়ে ইনভয়েসটি পাওয়া যায়নি। যে টাকার ওপর কমিশন হিসাব হবে তা লিখুন।",
   "Enter the amount paid.": "পরিশোধিত টাকা লিখুন।",
   "Payout not found": "পরিশোধ পাওয়া যায়নি",
+  "One task": "১টি কাজ",
+  "One task done": "১টি কাজ শেষ",
+  "One payout for this month": "এ মাসের ১টি পরিশোধ",
+  "One open task": "১টি চলমান কাজ",
+  "One payout": "১টি পরিশোধ",
 };
