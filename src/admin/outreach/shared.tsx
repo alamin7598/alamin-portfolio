@@ -15,3 +15,17 @@ export const TriField = ({ label, value, onChange, rows }: { label: string; valu
 export const subStatusLabel = (t: T, s: SubStatus) => (s === 'confirmed' ? t('Confirmed') : s === 'pending' ? t('Waiting for confirmation') : t('Unsubscribed'));
 export const subTone = (s: SubStatus) => (s === 'confirmed' ? 'green' : s === 'pending' ? 'amber' : 'slate') as 'green' | 'amber' | 'slate';
 export const sourceLabel = (t: T, s: string) => (s === 'footer' ? t('Website footer') : s === 'page' ? t('Newsletter page') : s === 'manual' ? t('Added by you') : t('Chat'));
+
+/** Filter tabs with counts (readable in the light and dark dashboard themes). */
+export function Tabs<K extends string>({ value, onChange, items, label }: { value: K; onChange: (k: K) => void; items: { id: K; label: string; n?: number }[]; label?: string }) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
+      {items.map(x => (
+        <button key={x.id} type="button" aria-pressed={value === x.id} onClick={() => onChange(x.id)}
+          className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${value === x.id ? 'bg-fuchsia-500/15 text-fuchsia-600 ring-1 ring-inset ring-fuchsia-500/30' : 'bg-a-soft text-a-muted hover:text-a-ink'}`}>
+          {x.label}{x.n !== undefined && <span className="ms-1 opacity-70">{x.n}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}

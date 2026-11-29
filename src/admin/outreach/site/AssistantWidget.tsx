@@ -17,6 +17,15 @@ const U = {
   ar: { open: 'اسأل مساعد الموقع', close: 'إغلاق المساعد', title: 'مساعد الموقع', sub: 'إجابات من معلومات هذا الموقع', placeholder: 'اكتب سؤالك…', send: 'إرسال', wa: 'تحدّث مع شخص على واتساب', note: 'قد تخطئ إجابات الذكاء الاصطناعي — تواصل معنا مباشرة للتأكد.', thinking: 'جارٍ كتابة الإجابة…', fail: 'عذرًا، حدث خطأ. حاول مرة أخرى.', you: 'أنت', bot: 'المساعد', waText: 'السلام عليكم، كنت أتحدث مع مساعد الموقع ولدي سؤال:' },
 } satisfies Record<OutLang, Record<string, string>>;
 
+/** Server answers by code, in the visitor's language (the server's own text is English). */
+const ERR: Record<string, Record<OutLang, string>> = {
+  too_long: { en: 'Please keep your message under 600 characters.', bn: 'অনুগ্রহ করে বার্তা ৬০০ অক্ষরের মধ্যে রাখুন।', ar: 'يُرجى ألا تتجاوز رسالتك 600 حرف.' },
+  chat_visitor_limit: { en: 'You have reached today’s limit of questions. Please use the contact page or WhatsApp for more.', bn: 'আজকের প্রশ্নের সীমা পূর্ণ হয়েছে। আরও জানতে যোগাযোগ পাতা বা WhatsApp ব্যবহার করুন।', ar: 'بلغت حد الأسئلة لهذا اليوم. يُرجى استخدام صفحة التواصل أو واتساب للمزيد.' },
+  chat_daily_limit: { en: 'The assistant is resting for today. Please use the contact page or WhatsApp.', bn: 'সহকারী আজকের মতো বিশ্রামে। যোগাযোগ পাতা বা WhatsApp ব্যবহার করুন।', ar: 'المساعد في استراحة اليوم. يُرجى استخدام صفحة التواصل أو واتساب.' },
+  chat_too_long: { en: 'This conversation is long. Please contact us directly for more help.', bn: 'কথোপকথনটি দীর্ঘ হয়েছে। আরও সাহায্যের জন্য সরাসরি যোগাযোগ করুন।', ar: 'طالت هذه المحادثة. يُرجى التواصل معنا مباشرة لمزيد من المساعدة.' },
+  rate_limited: { en: 'Please slow down a little and try again in a minute.', bn: 'একটু ধীরে — এক মিনিট পর আবার চেষ্টা করুন।', ar: 'تمهّل قليلًا وحاول مرة أخرى بعد دقيقة.' },
+};
+
 const load = (): { id: string; msgs: Msg[] } => {
   try { const v = JSON.parse(sessionStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.msgs)) return { id: String(v.id || ''), msgs: v.msgs.slice(-40) }; } catch { /* private mode */ }
   return { id: '', msgs: [] };
@@ -58,7 +67,7 @@ export const AssistantWidget = ({ lang, whatsapp, greeting }: { lang: OutLang; w
         body: JSON.stringify({ id: id || undefined, message: q, lang, page: location.pathname + location.search }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.reply) { setErr(j.error || u.fail); return; }
+      if (!r.ok || !j.reply) { setErr(ERR[j.code]?.[lang] || u.fail); return; }
       const next = { id: String(j.id || id), msgs: [...before.msgs, { role: 'assistant' as const, text: String(j.reply) }] };
       setConv(next); store(next);
     } catch { setErr(u.fail); } finally { setBusy(false); setTimeout(() => field.current?.focus(), 0); }

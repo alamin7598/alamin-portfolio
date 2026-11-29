@@ -102,13 +102,18 @@ const form = (l: OutLang) => {
 <button class="btn" type="submit">${esc(u.send)}</button><p class="msg" id="nl-msg" role="status" aria-live="polite"></p>
 <p class="muted">${esc(u.privacy)} <a href="/privacy">${esc(u.privacyLink)}</a>.</p></form>`;
 };
+const FORM_ERR: Record<OutLang, Record<string, string>> = {
+  en: { bad_email: 'Please enter a valid email address.', rate_limited: 'Too many signups from here. Please try again later.', daily_limit: 'Signups are paused for today. Please try again tomorrow.' },
+  bn: { bad_email: 'সঠিক ইমেইল ঠিকানা দিন।', rate_limited: 'এখান থেকে অনেকবার চেষ্টা হয়েছে। পরে আবার চেষ্টা করুন।', daily_limit: 'আজকের মতো সাবস্ক্রিপশন বন্ধ। আগামীকাল চেষ্টা করুন।' },
+  ar: { bad_email: 'يُرجى إدخال بريد إلكتروني صحيح.', rate_limited: 'محاولات كثيرة من هنا. حاول لاحقًا.', daily_limit: 'الاشتراك متوقف اليوم. حاول غدًا.' },
+};
 const formScript = (l: OutLang) => {
   const u = UI[l];
   return `(function(){var f=document.getElementById('nl');if(!f)return;var m=document.getElementById('nl-msg');f.addEventListener('submit',function(e){e.preventDefault();var b=f.querySelector('button[type=submit]');
 if(!f.email.value||!f.email.checkValidity()){f.email.focus();f.email.reportValidity&&f.email.reportValidity();return}if(!f.consent.checked){f.consent.focus();f.consent.reportValidity&&f.consent.reportValidity();return}
 b.disabled=true;b.textContent=${JSON.stringify(u.sending)};m.className='msg';m.textContent='';
 fetch('/api/blog?action=newsletter_subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:f.email.value,name:f.name.value,website:f.website.value,consent:f.consent.checked,lang:${JSON.stringify(l)},source:'page'})})
-.then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){if(x.ok){m.className='msg ok';m.textContent=${JSON.stringify(u.sent)};f.reset()}else{m.className='msg bad';m.textContent=(x.j&&x.j.error)||${JSON.stringify(u.fail)}}})
+.then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){if(x.ok){m.className='msg ok';m.textContent=${JSON.stringify(u.sent)};f.reset()}else{m.className='msg bad';var E=${JSON.stringify(FORM_ERR[l])};m.textContent=(x.j&&E[x.j.code])||${JSON.stringify(u.fail)}}})
 .catch(function(){m.className='msg bad';m.textContent=${JSON.stringify(u.fail)}}).then(function(){b.disabled=false;b.textContent=${JSON.stringify(u.send)}})})})();`.replace(/<\//g, '<\\/');
 };
 

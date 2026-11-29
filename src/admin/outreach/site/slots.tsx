@@ -36,6 +36,13 @@ const F = {
   ar: { title: 'النشرة البريدية', text: 'مقالات وتحديثات جديدة بالبريد. ألغِ الاشتراك في أي وقت.', email: 'بريدك الإلكتروني', consent: 'أوافق على تلقي النشرة.', send: 'اشترك', sending: 'جارٍ الإرسال…', ok: 'بقيت خطوة — افتح بريدك واضغط الرابط للتأكيد.', fail: 'تعذّر الاشتراك. حاول مرة أخرى.', bad: 'أدخل بريدًا صحيحًا وضع علامة في المربع.' },
 };
 
+/** Server answers by code, in the visitor's language. */
+const FERR: Record<string, Record<OutLang, string>> = {
+  bad_email: { en: 'Please enter a valid email address.', bn: 'সঠিক ইমেইল ঠিকানা দিন।', ar: 'يُرجى إدخال بريد إلكتروني صحيح.' },
+  rate_limited: { en: 'Too many signups from here. Please try again later.', bn: 'এখান থেকে অনেকবার চেষ্টা হয়েছে। পরে আবার চেষ্টা করুন।', ar: 'محاولات كثيرة من هنا. حاول لاحقًا.' },
+  daily_limit: { en: 'Signups are paused for today. Please try again tomorrow.', bn: 'আজকের মতো সাবস্ক্রিপশন বন্ধ। আগামীকাল চেষ্টা করুন।', ar: 'الاشتراك متوقف اليوم. حاول غدًا.' },
+};
+
 /** The signup form in the website footer (source "footer"); the same server checks as /newsletter. */
 export const NewsletterFooter = ({ language }: { language: string }) => {
   const cfg = useOutreachConfig();
@@ -53,7 +60,7 @@ export const NewsletterFooter = ({ language }: { language: string }) => {
     try {
       const r = await fetch('/api/blog?action=newsletter_subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim(), consent, website: hp, lang: l, source: 'footer' }) });
       const j = await r.json().catch(() => ({}));
-      if (r.ok) { setState({ kind: 'ok', text: u.ok }); setEmail(''); setConsent(false); } else setState({ kind: 'err', text: j.error || u.fail });
+      if (r.ok) { setState({ kind: 'ok', text: u.ok }); setEmail(''); setConsent(false); } else setState({ kind: 'err', text: FERR[j.code]?.[l] || u.fail });
     } catch { setState({ kind: 'err', text: u.fail }); }
   };
   return (

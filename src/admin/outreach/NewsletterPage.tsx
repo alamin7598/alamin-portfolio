@@ -7,9 +7,9 @@ import { AlertTriangle, CheckCircle2, Download, FileText, Loader2, Mail, MailChe
 import { adminApi } from '../api';
 import { Card, Empty, Field, PageHead, Pill, Stat, btnGhost, btnPrimary, input } from '../ui';
 import { useT, dateLocale } from '../i18n';
-import { Chips, Modal, downloadText } from '../tutoring/shared';
+import { Modal, downloadText } from '../tutoring/shared';
 import { OUT_LANGS, type Issue, type IssueSummary, type NewsletterSettings, type OutLang, type SendTarget, type SubStatus, type SubscriberRow, type Tri3 } from '../../../shared/outreach';
-import { LANG_LABEL, TriField, sourceLabel, subStatusLabel, subTone, type Flash } from './shared';
+import { LANG_LABEL, Tabs, TriField, sourceLabel, subStatusLabel, subTone, type Flash } from './shared';
 
 type Overview = { settings: NewsletterSettings; subscribers: SubscriberRow[]; issues: IssueSummary[]; mailReady: boolean; sentToday: number; posts: { id: string; title: { en: string; bn: string; ar?: string }; publishAt: string }[] };
 type Counts = { total: number; sent: number; failed: number; skipped: number; waiting: number };
@@ -248,7 +248,7 @@ export const NewsletterPage = ({ flash, go }: Props) => {
         <Stat icon={<UserMinus size={17} />} label={t('Unsubscribed')} value={count('unsubscribed')} accent="rose" onClick={() => { setTab('subscribers'); setFilter('unsubscribed'); }} />
         <Stat icon={<Send size={17} />} label={t('Emails today')} value={data ? (data.settings.dailyLimit ? `${data.sentToday} / ${data.settings.dailyLimit}` : data.sentToday) : '—'} sub={t('daily limit in Settings')} accent="fuchsia" onClick={go ? () => go('settings', 'marketing') : undefined} />
       </div>
-      <div className="mb-4"><Chips<Tab> value={tab} onChange={setTab} items={[{ id: 'issues', label: t('Issues'), n: data?.issues.length }, { id: 'subscribers', label: t('Subscribers'), n: subs.length }]} /></div>
+      <div className="mb-4"><Tabs<Tab> value={tab} onChange={setTab} items={[{ id: 'issues', label: t('Issues'), n: data?.issues.length }, { id: 'subscribers', label: t('Subscribers'), n: subs.length }]} /></div>
 
       {!data ? <div className="flex justify-center py-10"><Loader2 className="animate-spin text-fuchsia-500" /></div> : tab === 'issues' ? (
         <Card>
@@ -294,7 +294,7 @@ export const NewsletterPage = ({ flash, go }: Props) => {
       ) : (
         <Card>
           <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
-            <Chips<SubFilter> value={filter} onChange={setFilter} items={[
+            <Tabs<SubFilter> value={filter} onChange={setFilter} items={[
               { id: 'confirmed', label: t('Confirmed'), n: count('confirmed') }, { id: 'pending', label: t('Waiting'), n: count('pending') },
               { id: 'unsubscribed', label: t('Unsubscribed'), n: count('unsubscribed') }, { id: 'all', label: t('All'), n: count('all') },
             ]} />
