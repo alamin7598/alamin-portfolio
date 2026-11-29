@@ -7,6 +7,7 @@ import { MoneyInput } from '../billing/shared';
 import { currencyOf } from '../../../shared/billing';
 import type { FeeDue, FeeStatus, TutoringSettings } from '../../../shared/tutoring';
 import { Chips, Modal, fmtDay, money, monthLabel, waLink, type PageProps } from './shared';
+import { PortalFeeClaims } from '../portal/PortalAccess';
 
 type Totals = Record<string, Record<string, { expected: number; received: number; outstanding: number; count: number; paid: number }>>;
 type Data = { today: string; dues: FeeDue[]; totals: Totals; months: string[]; settings: TutoringSettings; reminders: Record<string, { kind: string; at: string }[]> };
@@ -97,6 +98,7 @@ export const FeesPage = ({ doc, flash, go }: PageProps) => {
     <>
       <PageHead title={t('Fees & packages')} sub={t('Each student’s monthly fee and fee day make the dues below. Recording a payment issues the month’s receipt through billing.')}
         action={go ? <button className={btnGhost} onClick={() => go('students')}>{t('Students and fees')}</button> : undefined} />
+      <PortalFeeClaims doc={doc} flash={flash} onChanged={load} />
       {!d ? <div className="flex justify-center py-24"><Loader2 className="animate-spin text-fuchsia-500" /></div> : <>
         <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat icon={<Wallet size={17} />} label={t('Expected this month')} value={fmt(pick('expected'))} sub={monthLabel(month)} accent="purple" onClick={() => setFilter('month')} />

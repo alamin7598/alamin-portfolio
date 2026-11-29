@@ -17,7 +17,7 @@ import { featureOn } from '../../shared/features.js';
  * quotations a client accepted. Built from the records themselves; the only thing stored is what was already seen
  * (one small document, so "Mark all read" holds on every device).
  */
-export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry' | 'invitation' | 'question' | 'order' | 'order_payment';
+export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry' | 'invitation' | 'question' | 'order' | 'order_payment' | 'course_enrolment' | 'course_payment' | 'fee_claim';
 export type NoteItem = {
   key: string;
   kind: NoteKind;
@@ -41,6 +41,8 @@ export type Feed = { items: (NoteItem & { unread: boolean })[]; unread: number; 
  * Each gets the start of the window (ISO) and the time now; a source that fails is left out.
  */
 export const BELL_SOURCES: ((since: string, now: number) => Promise<NoteItem[]>)[] = [];
+/** Phase 2 and 3 areas add their own events here from their api/_lib/<area> files (read-only; one that fails is left out). */
+export const NOTE_SOURCES: ((since: string, now: number) => Promise<NoteItem[]>)[] = [];
 
 const SEEN = 'private/notifications-seen.json';
 type SeenDoc = { seenAt: string; keys: string[] };
@@ -116,6 +118,7 @@ export const collectEvents = async (now = Date.now(), fresh = false): Promise<No
   const site = (await loadSiteDoc().catch(() => null))?.data.settings;
   parts.push(newest(await knowledgeBellItems(since, { events: featureOn(site, 'knowledge.events'), qa: featureOn(site, 'knowledge.qa') }).catch(() => [])));
   for (const src of BELL_SOURCES) parts.push(newest((await src(since, now).catch(() => [])).filter(i => recent(i.at))));
+  for (const src of NOTE_SOURCES) parts.push(newest(await src(since, now).catch(() => [])));
   return parts.flat().sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key)).slice(0, MAX);
 };
 

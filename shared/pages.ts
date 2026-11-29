@@ -36,7 +36,7 @@ export type PagesIndex = { pages: PageSummary[]; menus?: Menus };
 
 /* ------------------------------------------------------------------ built-in pages */
 
-export type BuiltinId = 'about' | 'teaching' | 'programs' | 'shop' | 'books' | 'lectures' | 'events' | 'questions' | 'services' | 'projects' | 'media' | 'blog' | 'contact' | 'whats-new' | 'landing' | 'privacy' | 'terms';
+export type BuiltinId = 'about' | 'teaching' | 'programs' | 'shop' | 'courses' | 'books' | 'lectures' | 'events' | 'questions' | 'services' | 'projects' | 'media' | 'blog' | 'contact' | 'whats-new' | 'landing' | 'privacy' | 'terms';
 export type BuiltinPage = {
   id: BuiltinId;
   /** Website address; '' when the page has no single address (landing pages live at /lp/<slug>). */
@@ -59,6 +59,7 @@ export const BUILTIN_PAGES: BuiltinPage[] = [
   { id: 'lectures', path: '/lectures', name: tri('Lectures & talks', 'আলোচনা ও বয়ান', 'المحاضرات والدروس'), feature: 'knowledge.lectures', linkable: true },
   { id: 'events', path: '/events', name: tri('Events & speaking', 'অনুষ্ঠান ও দাওয়াত', 'الفعاليات والمحاضرات العامة'), feature: 'knowledge.events', linkable: true },
   { id: 'questions', path: '/questions', name: tri('Questions & answers', 'প্রশ্নোত্তর', 'سؤال وجواب'), feature: 'knowledge.qa', linkable: true },
+  { id: 'courses', path: '/courses', name: tri('Online courses', 'অনলাইন কোর্স', 'دورات إلكترونية'), feature: 'store.courses', linkable: true },
   { id: 'services', path: '/services', name: tri('Services', 'সার্ভিস', 'الخدمات'), feature: 'portfolio.services-showcase', linkable: true },
   { id: 'projects', path: '/projects', name: tri('Projects', 'প্রজেক্ট', 'المشاريع'), feature: 'portfolio.projects', linkable: true },
   { id: 'media', path: '/media', name: tri('Videos & photos', 'ভিডিও ও ছবি', 'فيديوهات وصور'), feature: 'marketing.media', linkable: true },

@@ -25,14 +25,15 @@ test('the bell lists new bookings, reviews, payments and overdue invoices, and "
   await putDoc('bookings/bk_shelltest01.json', booking('bk_shelltest01'));
   await savePending({ name: 'Karim', role: 'client', roleText: '', service: '', rating: 5, text: 'Great work, thank you very much.', photo: null } as any);
   const client = await saveClient({ name: 'Overdue Client', email: 'o@example.com' });
-  const inv = await issueDoc((await saveDoc({ kind: 'invoice', clientId: client.id, currency: 'BDT', dueDate: '2020-01-01', lines: [{ title: 'Site', qty: 1, price: 500_00 }] })).id);
+  const inv = await issueDoc((await saveDoc({ kind: 'invoice', clientId: client.id, currency: 'BDT', dueDate: new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10), lines: [{ title: 'Site', qty: 1, price: 500_00 }] })).id);
   const paid = await issueDoc((await saveDoc({ kind: 'invoice', clientId: client.id, currency: 'BDT', lines: [{ title: 'Hosting', qty: 1, price: 100_00 }] })).id);
   await addPayment(paid.id, { amount: 40_00, method: 'Cash' });
 
   const feed = await notificationFeed({ fresh: true });
   const kinds = new Set(feed.items.map(i => i.kind));
   for (const k of ['booking', 'review', 'overdue', 'payment']) assert.ok(kinds.has(k as any), `expected a ${k} event`);
-  // Other test files share the store and may leave overdue invoices of their own: look for ours.
+  // Other test files share the store and may leave overdue invoices of their own: look for ours. Its due date is recent,
+  // so older overdue invoices from other files (shown at the start of the 30-day window) cannot push it past the bell's limit.
   assert.ok(feed.items.some(i => i.kind === 'overdue' && i.docId === inv.id), 'the overdue invoice is listed');
   assert.equal(feed.unread, feed.items.length, 'everything is new before the bell was opened');
 

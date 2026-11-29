@@ -47,6 +47,15 @@ export const invoiceWithPayment = async (o: {
   /** The promo codes on it were already counted when the discount was granted (takePromo): do not count them again. */
   promosCounted?: boolean;
 }): Promise<ReceiptOut> => {
+  const issued = await issueInvoice(o);
+  return paymentOn(issued.id, o.payment, o.origin, o.email);
+};
+
+/** A new invoice, issued at once with its own reminders off, without a payment yet (paid online later). */
+export const issueInvoice = async (o: {
+  client: Client; currency: string; title: string; ref: string; period?: string;
+  lines: { title: string; price: number; promo?: string; detail?: string }[]; promosCounted?: boolean;
+}): Promise<BillingDoc> => {
   await needCurrency(o.currency);
   const draft = await saveDoc({
     kind: 'invoice', clientId: o.client.id, currency: o.currency, print: 'en',
@@ -57,7 +66,7 @@ export const invoiceWithPayment = async (o: {
   const issued = await issueDoc(draft.id);
   await mutateDoc(issued.id, d => { d.remindersOff = true; return d; });
   if (!o.promosCounted && issued.lines.some(l => l.promo)) await countInvoicePromos(issued).catch(() => undefined);
-  return paymentOn(issued.id, o.payment, o.origin, o.email);
+  return issued;
 };
 
 /** Another payment on an invoice made earlier (the rest of a month's fee). */

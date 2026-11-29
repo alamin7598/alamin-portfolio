@@ -6,6 +6,7 @@ import { loadSiteDoc } from './_lib/booking.js';
 import { agentsOf } from '../shared/controls.js';
 import { knowledgeTools, runKnowledgeTool } from './_lib/knowledge/mcp.js';
 import { SHOP_TOOLS, ShopToolError, runShopTool, shopToolsOn } from './_lib/shop/mcp.js';
+import { coursesForAgents } from './_lib/portal/route.js';
 
 /**
  * Read-only MCP server (Streamable HTTP, stateless, JSON responses) at /mcp, and its server card at
@@ -50,7 +51,8 @@ const answer = async (site: string, m: Rpc, settings?: unknown) => {
       const name = String(m.params?.name || '');
       const args = m.params?.arguments && typeof m.params.arguments === 'object' ? m.params.arguments : {};
       try {
-        const data = shop && SHOP_TOOLS.some(t => t.name === name) ? await runShopTool(site, name, args, settings) : (await runKnowledgeTool(site, name, args, settings)) ?? await runTool(site, name, args);
+        // Module tools: online courses (api/_lib/portal), the store (only while its shop is on), Knowledge; the rest from api/_lib/agent.ts
+        const data = name === 'list_online_courses' ? await coursesForAgents(site) : shop && SHOP_TOOLS.some(t => t.name === name) ? await runShopTool(site, name, args, settings) : (await runKnowledgeTool(site, name, args, settings)) ?? await runTool(site, name, args);
         const text = typeof (data as any)?.markdown === 'string' ? (data as any).markdown : JSON.stringify(data, null, 2);
         return ok(m.id, { content: [{ type: 'text', text }], structuredContent: Array.isArray(data) ? { items: data } : data, isError: false });
       } catch (e: any) {

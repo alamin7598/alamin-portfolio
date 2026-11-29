@@ -109,6 +109,16 @@
       "destination": "/api/blog?action=shop_item_md&slug=:slug&neg=1"
     },
     {
+      "source": "/courses",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=courses_md&neg=1"
+    },
+    {
+      "source": "/courses/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=course_md&slug=:slug&neg=1"
+    },
+    {
       "source": "/index.md",
       "destination": "/api/blog?action=md&p=home"
     },
@@ -179,6 +189,14 @@
     {
       "source": "/shop/:slug([a-z0-9-]+).md",
       "destination": "/api/blog?action=shop_item_md&slug=:slug"
+    },
+    {
+      "source": "/courses.md",
+      "destination": "/api/blog?action=courses_md"
+    },
+    {
+      "source": "/courses/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=course_md&slug=:slug"
     },
     {
       "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms).md",
@@ -309,6 +327,18 @@
       "destination": "/api/blog?action=shop_download&token=:token"
     },
     {
+      "source": "/courses",
+      "destination": "/api/blog?action=courses"
+    },
+    {
+      "source": "/courses/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=course&slug=:slug"
+    },
+    {
+      "source": "/portal",
+      "destination": "/api/blog?action=portal"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/blog?action=sitemap"
     },
@@ -418,10 +448,35 @@
       ]
     },
     {
+      "source": "/courses",
+      "headers": [
+        { "key": "Link", "value": "</courses.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
       "source": "/:p(books|lectures|questions)/:slug([a-z0-9-]+)",
       "headers": [
         { "key": "Link", "value": "</:p/:slug.md>; rel=\"alternate\"; type=\"text/markdown\"" },
         { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/courses/:slug([a-z0-9-]+)",
+      "headers": [
+        { "key": "Link", "value": "</courses/:slug.md>; rel=\"alternate\"; type=\"text/markdown\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+
+},
+{
+      "source": "/portal",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "private, no-store" }
       ]
     },
     {
@@ -482,6 +537,16 @@
     {
       "source": "/lp/:slug([a-z0-9-]+)/",
       "destination": "/lp/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/courses/",
+      "destination": "/courses",
+      "permanent": true
+    },
+    {
+      "source": "/portal/",
+      "destination": "/portal",
       "permanent": true
     },
     {

@@ -208,7 +208,7 @@ export type Student = {
   phone: string;
   plan: string;
   status: StudentStatus;
-  source: 'trial' | 'manual' | 'enquiry' | 'program';
+  source: 'trial' | 'manual' | 'enquiry' | 'program' | 'course';
   bookingId: string;
   trialAt: string;
   startedAt: string;
