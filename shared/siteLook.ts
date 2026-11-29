@@ -227,6 +227,7 @@ export const HOME_SECTIONS: HomeSectionMeta[] = [
   { key: 'services', on: true, feature: 'portfolio.services-showcase' },
   { key: 'teaching', on: true, feature: 'tutoring' },
   { key: 'programs', on: true, feature: 'tutoring.programs', upcoming: true },
+  { key: 'knowledge', on: true, feature: 'knowledge', upcoming: true },
   { key: 'projects', on: true, feature: 'portfolio.projects' },
   { key: 'about', on: false },
   { key: 'journey', on: false, feature: 'portfolio.journey' },

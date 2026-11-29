@@ -39,6 +39,14 @@ const PART: Record<string, string> = { book: 'knowledge.books', lecture: 'knowle
 const partOf = (action: string) => PART[action.replace(/^kn_/, '').replace(/_md$/, '').replace(/s$/, '')] || '';
 const backOf = (action: string): KnowledgePage => (action.includes('book') ? 'books' : action.includes('lecture') ? 'lectures' : action.includes('event') ? 'events' : 'questions');
 
+const FORM_ERRORS = {
+  en: { invite_name: 'Please write your name.', invite_contact: 'Please give a phone number or an email address.', invite_email: 'Please check the email address.', invite_topic: 'Please write the topic.',
+    ask_short: 'Please write your question (at least 10 letters).', closed: 'This form is closed right now.', rate_limited: 'Too many messages from here. Please try again later.' },
+  bn: { invite_name: 'আপনার নাম লিখুন।', invite_contact: 'একটি ফোন নম্বর বা ইমেইল দিন।', invite_email: 'ইমেইল ঠিকানাটি দেখে নিন।', invite_topic: 'বিষয় লিখুন।',
+    ask_short: 'আপনার প্রশ্ন লিখুন (অন্তত ১০ অক্ষর)।', closed: 'এই ফর্মটি এখন বন্ধ।', rate_limited: 'এখান থেকে অনেক বার্তা এসেছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' },
+  ar: { invite_name: 'اكتب اسمك من فضلك.', invite_contact: 'أدخل رقم هاتف أو بريدًا إلكترونيًا.', invite_email: 'تحقّق من البريد الإلكتروني.', invite_topic: 'اكتب الموضوع من فضلك.',
+    ask_short: 'اكتب سؤالك (10 أحرف على الأقل).', closed: 'هذا النموذج مغلق الآن.', rate_limited: 'رسائل كثيرة من هنا. حاول لاحقًا.' },
+};
 const forms = makeThrottle({ max: 5, windowMs: 60 * 60_000, globalMax: 200, message: 'Too many messages from here. Please try again later.' });
 
 const send = (res: Res, status: number, type: string, body: string, cache: string, head: boolean) => {
@@ -59,16 +67,23 @@ export const knowledgeRoute = async (req: Req, res: Res, action: string, origin:
   if (action === 'kn_ask' || action === 'kn_invite') {
     if (req.method !== 'POST') throw new HttpError(405, 'Use POST', 'method');
     if (!on(partOf(action))) throw new HttpError(404, 'This form is not available.', 'not_found');
-    const ks = await loadKnowledgeSettings();
-    if (action === 'kn_ask' ? !ks.qaOpen : !ks.inviteOpen) throw new HttpError(403, 'This form is closed right now.', 'closed');
-    forms(clientIp(req));
     const body = await readBody(req, 12_000);
-    const fl = kLang(body?.lang);
+    const fl = kLang(body?.ui ?? body?.lang);
     const message = action === 'kn_ask' ? ui(fl).askOk : ui(fl).inviteOk;
-    // A filled hidden field: a robot. It gets the same answer and nothing is saved.
-    if (String(body?.website || '').trim()) return json(res, 200, { ok: true, message });
-    if (action === 'kn_ask') await submitQuestion(body, ks.categories.map(c => c.id), origin);
-    else await submitInvitation(body, origin);
+    try {
+      const ks = await loadKnowledgeSettings();
+      if (action === 'kn_ask' ? !ks.qaOpen : !ks.inviteOpen) throw new HttpError(403, 'This form is closed right now.', 'closed');
+      forms(clientIp(req));
+      // A filled hidden field: a robot. It gets the same answer and nothing is saved.
+      if (String(body?.website || '').trim()) return json(res, 200, { ok: true, message });
+      if (action === 'kn_ask') await submitQuestion(body, ks.categories.map(c => c.id), origin);
+      else await submitInvitation(body, origin);
+    } catch (e) {
+      // The visitor reads the reason in the page's language.
+      const local = e instanceof HttpError ? FORM_ERRORS[fl][e.code as keyof typeof FORM_ERRORS.en] : '';
+      if (local && e instanceof HttpError) throw new HttpError(e.status, local, e.code);
+      throw e;
+    }
     return json(res, 200, { ok: true, message }, { 'Cache-Control': 'no-store' });
   }
 

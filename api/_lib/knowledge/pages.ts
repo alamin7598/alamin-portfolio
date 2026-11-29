@@ -399,7 +399,7 @@ const inviteForm = (c: PageCtx) => {
   const u = ui(c.l);
   const note = t3(c.ks.inviteNote, c.l);
   return `<section class="card" id="invite"><h2>${esc(u.invite)}</h2><p class="muted">${esc(note || u.inviteSub)}</p>
-<form data-action="kn_invite" data-fail="${esc(u.fail)}" novalidate><input type="hidden" name="lang" value="${c.l}" />
+<form data-action="kn_invite" data-fail="${esc(u.fail)}" novalidate><input type="hidden" name="lang" value="${c.l}" /><input type="hidden" name="ui" value="${c.l}" />
 <div class="two"><label>${esc(u.name)} *<input name="name" required minlength="2" maxlength="80" autocomplete="name" /></label><label>${esc(u.org)}<input name="org" maxlength="120" autocomplete="organization" /></label></div>
 <div class="two"><label>${esc(u.phone)} *<input name="phone" type="tel" required maxlength="30" autocomplete="tel" /></label><label>${esc(u.email)}<input name="email" type="email" maxlength="120" autocomplete="email" /></label></div>
 <label>${esc(u.topic)} *<input name="topic" required minlength="2" maxlength="200" /></label>
@@ -442,7 +442,7 @@ const askForm = (c: PageCtx) => {
   const u = ui(c.l);
   const note = t3(c.ks.qaNote, c.l);
   return `<section class="card" id="ask"><h2>${esc(u.ask)}</h2><p class="muted">${esc(note || u.askSub)}</p>
-<form data-action="kn_ask" data-fail="${esc(u.fail)}" novalidate>
+<form data-action="kn_ask" data-fail="${esc(u.fail)}" novalidate><input type="hidden" name="ui" value="${c.l}" />
 <label>${esc(u.yourQ)} *<textarea name="question" rows="5" required minlength="10" maxlength="2000"></textarea></label>
 <div class="two">${c.ks.categories.length ? `<label>${esc(u.category)}<select name="category"><option value="">${esc(u.anyCat)}</option>${c.ks.categories.map(x => `<option value="${esc(x.id)}">${esc(t3(x.name, c.l))}</option>`).join('')}</select></label>` : ''}
 <label>${esc(u.qLang)}<select name="lang">${K_LANGS.map(x => `<option value="${x}"${x === c.l ? ' selected' : ''}>${esc(LANG_NAME[x])}</option>`).join('')}</select></label></div>
