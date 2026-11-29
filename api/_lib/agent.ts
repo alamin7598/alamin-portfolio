@@ -6,6 +6,7 @@
  *  - /llms.txt
  *  - the read-only tools behind /mcp and the in-browser WebMCP tools (shared/agentTools.ts)
  */
+import { moduleOn, type ModuleId } from '../../shared/modules.js';
 import { isConfigured } from './store.js';
 import { loadSettings, loadSiteDoc, takenForOwnerRange } from './booking.js';
 import { loadPublicIndex, loadPublicPost } from './blog.js';
@@ -247,6 +248,10 @@ const PAGE_LINKS_L: Record<MdLang, [string, string, string][]> = {
   ],
 };
 const PAGE_LINKS = PAGE_LINKS_L.en;
+
+/** Pages of modules switched off in the dashboard (shared/modules.ts) are not advertised to agents or crawlers. */
+const PATH_MODULE: Record<string, ModuleId> = { '/teaching': 'teaching', '/media': 'media', '/blog': 'blog' };
+const shown = (d: AgentData, path: string) => !PATH_MODULE[path] || moduleOn(d.settings, PATH_MODULE[path]);
 const mdPath = (path: string) => (path === '/' ? '/index.md' : `${path}.md`);
 
 const contactLines = (origin: string, s: SiteSettings, sameAs: string[], l: MdLang = 'en') => {
@@ -302,10 +307,10 @@ export const pageMarkdown = (origin: string, page: MdPage, d: AgentData, posts: 
             const u = abs(origin, sv.link || '/services');
             return `- [${tx(sv.title, l)}](${/^https?:\/\//i.test(sv.link || '') ? u : inLang(u, l)}): ${tx(sv.desc, l)}`;
           }).join('\n')}`,
-          `## ${m.classes}\n\n${m.classesText} [${teaching}](${teaching})`,
-          posts.length ? `## ${m.latest}\n\n${posts.slice(0, 6).map(p => `- [${pick(p.title, l)}](${inLang(`${origin}/blog/${p.slug}`, l)})`).join('\n')}` : '',
+          moduleOn(d.settings, 'teaching') ? `## ${m.classes}\n\n${m.classesText} [${teaching}](${teaching})` : '',
+          posts.length && moduleOn(d.settings, 'blog') ? `## ${m.latest}\n\n${posts.slice(0, 6).map(p => `- [${pick(p.title, l)}](${inLang(`${origin}/blog/${p.slug}`, l)})`).join('\n')}` : '',
           contact,
-          `## ${m.pages}\n\n${PAGE_LINKS_L[l].map(([t, p, why]) => `- [${t}](${inLang(`${origin}${p}`, l)}): ${why}`).join('\n')}`,
+          `## ${m.pages}\n\n${PAGE_LINKS_L[l].filter(([, p]) => shown(d, p)).map(([t, p, why]) => `- [${t}](${inLang(`${origin}${p}`, l)}): ${why}`).join('\n')}`,
           d.content.faqs.length ? `## ${m.faq}\n\n${d.content.faqs.map(f => `### ${tx(f.q, l)}\n\n${tx(f.a, l)}`).join('\n\n')}` : '',
         ].filter(Boolean).join('\n\n'),
       };
@@ -382,11 +387,11 @@ export const llmsTxt = (origin: string, d: AgentData, posts: PostSummary[]) => [
   `# ${NAME}`,
   `> ${summaryOf(d.settings)}`,
   `This site is available in English, Bangla and Arabic. Every page below also has a Markdown version (append .md, or send "Accept: text/markdown"). Read-only tools for agents are served over MCP at ${origin}/mcp (server card: ${origin}/.well-known/mcp/server-card.json).`,
-  `## Pages\n\n${PAGE_LINKS.map(([t, p, why]) => `- [${t}](${origin}${mdPath(p)}): ${why}`).join('\n')}`,
+  `## Pages\n\n${PAGE_LINKS.filter(([, p]) => shown(d, p)).map(([t, p, why]) => `- [${t}](${origin}${mdPath(p)}): ${why}`).join('\n')}`,
   `## Services\n\n${d.content.services.map(withServiceExtras).map(sv => `- [${en(sv.title)}](${abs(origin, sv.link || '/services')}): ${en(sv.desc)}`).join('\n')}`,
   `## Contact\n\n${contactLines(origin, d.settings, d.sameAs).join('\n')}`,
-  posts.length ? `## Blog\n\n${posts.slice(0, 50).map(p => `- [${en(p.title)}](${origin}/blog/${p.slug}.md): ${en(p.excerpt)}`).join('\n')}` : '',
-  `## Optional\n\n- [Sitemap](${origin}/sitemap.xml)\n- [RSS feed](${origin}/rss.xml)\n- [MCP server card](${origin}/.well-known/mcp/server-card.json)`,
+  posts.length && moduleOn(d.settings, 'blog') ? `## Blog\n\n${posts.slice(0, 50).map(p => `- [${en(p.title)}](${origin}/blog/${p.slug}.md): ${en(p.excerpt)}`).join('\n')}` : '',
+  `## Optional\n\n- [Sitemap](${origin}/sitemap.xml)\n${moduleOn(d.settings, 'blog') ? `- [RSS feed](${origin}/rss.xml)\n` : ''}- [MCP server card](${origin}/.well-known/mcp/server-card.json)`,
 ].filter(Boolean).join('\n\n') + '\n';
 
 /* ---------------- read-only tools (MCP + WebMCP) ---------------- */

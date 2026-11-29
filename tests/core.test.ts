@@ -260,3 +260,14 @@ test('saving billing settings does not freeze the Branding logo or the profile c
   assert.equal(stored.company.logo || '', '');
   assert.notEqual(stored.company.phone, '+880 1722-222222');
 });
+
+test('llms.txt leaves out the pages and feed of switched-off modules', async () => {
+  const { llmsTxt, loadAgentData } = await import('../api/_lib/agent.js');
+  const d = await loadAgentData();
+  const posts = [{ slug: 'hello', title: { en: 'Hello' }, excerpt: { en: 'Hi' } }] as any;
+  const all = llmsTxt('https://x.example', { ...d, settings: { ...d.settings, modulesOff: [] } }, posts);
+  assert.match(all, /\/teaching\.md/); assert.match(all, /rss\.xml/); assert.match(all, /\/blog\/hello\.md/);
+  const off = llmsTxt('https://x.example', { ...d, settings: { ...d.settings, modulesOff: ['blog', 'teaching'] } }, posts);
+  assert.doesNotMatch(off, /\/teaching\.md/); assert.doesNotMatch(off, /rss\.xml/); assert.doesNotMatch(off, /\/blog\/hello\.md/);
+  assert.match(off, /\/services\.md/);
+});

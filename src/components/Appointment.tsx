@@ -238,7 +238,11 @@ export const PaymentPanel = ({ lang, booking, token, settings, onChange }: { lan
 };
 
 /** Open the booking flow from anywhere on the page with a service (and optionally a plan) already chosen. */
-export const startBooking = (typeId: string, plan = '') => window.dispatchEvent(new CustomEvent('start-booking', { detail: { typeId, plan } }));
+export const startBooking = (typeId: string, plan = '') => {
+  // Bookings switched off (or closed): no booking form on the page, so take the visitor to the contact details.
+  if (!document.getElementById('appointment')) { document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }); return; }
+  window.dispatchEvent(new CustomEvent('start-booking', { detail: { typeId, plan } }));
+};
 
 /* ---------- booking wizard: 1 service → 2 date & time → 3 details ---------- */
 const Steps = ({ step, bn, go, paid = false }: { step: number; bn: boolean; go: (n: number) => void; paid?: boolean }) => {

@@ -47,7 +47,7 @@ export default handle(async (req: Req, res: Res) => {
     if (pageOff(key)) return send(res, 404, 'text/html; charset=utf-8', notFoundPage(await loadShell(site), site), 'public, s-maxage=60');
     const [html, data] = await Promise.all([loadShell(site), loadAgentData()]);
     const lang = pageLang(req.query.lang);
-    if (key === 'home') return send(res, 200, 'text/html; charset=utf-8', homePage(html, site, data, await loadLivePosts(), lang), NEGOTIATED);
+    if (key === 'home') return send(res, 200, 'text/html; charset=utf-8', homePage(html, site, data, on('blog') ? await loadLivePosts() : [], lang), NEGOTIATED);
     return send(res, 200, 'text/html; charset=utf-8', sitePage(html, site, key, data, lang), NEGOTIATED);
   }
 
@@ -68,7 +68,7 @@ export default handle(async (req: Req, res: Res) => {
     }
     if (!(MD_PAGES as readonly string[]).includes(key)) throw new HttpError(404, 'Not found', 'not_found');
     const data = await loadAgentData();
-    const page = pageMarkdown(site, key as MdPage, data, key === 'home' ? await loadLivePosts() : []);
+    const page = pageMarkdown(site, key as MdPage, data, key === 'home' && on('blog') ? await loadLivePosts() : []);
     return send(res, 200, md, toMarkdown(site, key === 'home' ? '/' : `/${key}`, page.title, page.body), cache);
   }
 

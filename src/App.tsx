@@ -1,3 +1,4 @@
+import type { MobileNavKey } from './data/content';
 import { moduleOn, type ModuleId } from '../shared/modules';
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import profileImg from './profile.jpg';
@@ -1307,6 +1308,9 @@ export default function App() {
   const HREF_MODULE: Record<string, ModuleId> = { '/teaching': 'teaching', '/media': 'media', '/blog': 'blog', '#media': 'media', '#blog': 'blog', '#testimonials': 'reviews' };
   const linkOn = (href: string) => !HREF_MODULE[href] || mod(HREF_MODULE[href]);
   const nav = t.nav.filter(l => linkOn(l.href));
+  // The phone's bottom bar drops buttons of switched-off modules (and the floating "Book" button when bookings are off).
+  const NAV_KEY_MODULE: Partial<Record<MobileNavKey, ModuleId>> = { classes: 'teaching', book: 'bookings', blog: 'blog', media: 'media', reviews: 'reviews' };
+  const mobileNavCfg = { ...siteCtx.content.mobileNav, items: siteCtx.content.mobileNav.items.filter(k => !NAV_KEY_MODULE[k] || mod(NAV_KEY_MODULE[k]!)), desktopButton: siteCtx.content.mobileNav.desktopButton && mod('bookings') };
 
 
   const navLinks = [
@@ -1352,7 +1356,7 @@ export default function App() {
   }
   if (route.startsWith('#blog/') && moduleOn(site.data.settings as { modulesOff?: unknown }, 'blog')) {
     const toBlog = () => { window.location.href = '/#blog'; };
-    return <BlogPage route={route} lang={language} exit={toBlog} tools={prefTools} nav={navOn ? <MobileNav cfg={siteCtx.content.mobileNav} whatsapp={site.data.settings.whatsapp} onHome={false} activeKey="blog" /> : null} />;
+    return <BlogPage route={route} lang={language} exit={toBlog} tools={prefTools} nav={navOn ? <MobileNav cfg={mobileNavCfg} whatsapp={site.data.settings.whatsapp} onHome={false} activeKey="blog" /> : null} />;
   }
   if (route === '#review' && moduleOn(site.data.settings as { modulesOff?: unknown }, 'reviews')) {
     const toReviews = () => { window.location.hash = '#testimonials'; setTimeout(() => document.getElementById('testimonials')?.scrollIntoView(), 80); };
@@ -1767,7 +1771,7 @@ export default function App() {
         </AnimatePresence>
       </div>
       <FloatingBook enabled={siteCtx.content.mobileNav.desktopButton !== false} />
-      <MobileNav cfg={siteCtx.content.mobileNav} whatsapp={site.data.settings.whatsapp} onHome />
+      <MobileNav cfg={mobileNavCfg} whatsapp={site.data.settings.whatsapp} onHome />
     </div>
     </SiteContext.Provider>
   );
