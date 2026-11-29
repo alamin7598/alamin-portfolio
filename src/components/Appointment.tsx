@@ -324,6 +324,7 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
   const [plan, setPlan] = useState('');
   const tz = attendeeTz();
   const topRef = useRef<HTMLDivElement>(null);
+  const fromLink = useRef(false);
   const go = (n: number) => { setStep(n); requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })); };
 
   useEffect(() => {
@@ -334,6 +335,12 @@ export const AppointmentSection = ({ lang, settings, heading, bare }: { lang: La
       if (t) { setTypeId(t.id); setDate(''); setSlot(''); setDays({}); setCursor({ y: ty, m: tm }); go(2); } else go(1);
     };
     window.addEventListener('start-booking', onStart);
+    // A link from a landing page (/?book=<type>#appointment) opens that service's calendar once.
+    const want = new URLSearchParams(window.location.search).get('book');
+    if (want && types.some(x => x.id === want) && !fromLink.current) {
+      fromLink.current = true;
+      onStart(new CustomEvent('start-booking', { detail: { typeId: want, plan: '' } }));
+    }
     return () => window.removeEventListener('start-booking', onStart);
   }, [types, ty, tm]);
 

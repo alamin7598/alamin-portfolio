@@ -6,9 +6,9 @@
  *
  * Stored in the site settings as `modulesOff: ModuleId[]` (missing = everything on).
  */
-export type ModuleId = 'bookings' | 'teaching' | 'billing' | 'blog' | 'reviews' | 'leads' | 'media';
+export type ModuleId = 'bookings' | 'teaching' | 'billing' | 'blog' | 'reviews' | 'leads' | 'media' | 'landing';
 
-type Bi = { en: string; bn: string };
+type Bi = { en: string; bn: string; ar?: string };
 export type ModuleInfo = {
   id: ModuleId;
   name: Bi;
@@ -24,6 +24,7 @@ export const MODULES: ModuleInfo[] = [
   { id: 'blog', name: { en: 'Blog', bn: 'ব্লগ' }, what: { en: 'The blog pages, the articles section on the home page and the RSS feed.', bn: 'ব্লগ পেজ, হোম পেজের লেখার অংশ ও RSS ফিড।' }, pages: ['blog'] },
   { id: 'reviews', name: { en: 'Reviews', bn: 'রিভিউ' }, what: { en: 'Client reviews on the website and the "write a review" form.', bn: 'ওয়েবসাইটে ক্লায়েন্টদের রিভিউ ও “রিভিউ লিখুন” ফর্ম।' }, pages: ['reviews'] },
   { id: 'leads', name: { en: 'Free guide & leads', bn: 'ফ্রি গাইড ও লিড' }, what: { en: 'The free guide offer on the website and the leads list.', bn: 'ওয়েবসাইটের ফ্রি গাইড অফার ও লিডের তালিকা।' }, pages: ['leads'] },
+  { id: 'landing', name: { en: 'Landing pages', bn: 'ল্যান্ডিং পেজ', ar: 'صفحات الهبوط' }, what: { en: 'Campaign pages for ads and social posts (/lp/…), their visit counts and enquiry forms.', bn: 'বিজ্ঞাপন ও সোশ্যাল পোস্টের ক্যাম্পেইন পেজ (/lp/…), সেগুলোর ভিজিট গণনা ও যোগাযোগ ফর্ম।', ar: 'صفحات الحملات للإعلانات ومنشورات التواصل (/lp/…) مع عدد الزيارات ونماذج الاستفسار.' }, pages: ['landing'] },
   { id: 'media', name: { en: 'Videos & photos', bn: 'ভিডিও ও ছবি' }, what: { en: 'The media page with recitation and class videos and photos.', bn: 'তিলাওয়াত ও ক্লাসের ভিডিও আর ছবির মিডিয়া পেজ।' }, pages: ['media'] },
 ];
 

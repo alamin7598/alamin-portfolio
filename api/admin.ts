@@ -17,6 +17,8 @@ import type { AppointmentSettings, AppointmentType, Provider } from '../shared/a
 import { applySeeds } from '../shared/projectSeeds.js';
 import { approvePending, listPending, rejectPending } from './_lib/reviews.js';
 import { backupList, backupMeta, backupRead, backupWrite, markBackup } from './_lib/backup.js';
+import { duplicateLanding, listWithStats, loadLanding, loadStats, removeLanding, saveLanding, sanitizeLanding } from './_lib/landing.js';
+import { loadLandingCtx, renderLanding } from './_lib/landingPage.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -225,6 +227,24 @@ export default handle(async (req: Req, res: Res) => {
   if (action === 'blog_key' && req.method === 'POST') {
     if ((await readBody(req))?.revoke) { await revokeApiKey(); return json(res, 200, { key: '' }); }
     return json(res, 200, { key: await newApiKey() });
+  }
+
+  /* ---- landing pages (api/_lib/landing.ts; the public page is api/_lib/landingPage.ts) ---- */
+  if (action === 'landing_list' && req.method === 'GET') return json(res, 200, { pages: await listWithStats((await loadLandingCtx()).tz) });
+  if (action === 'landing_get' && req.method === 'GET') {
+    const page = await loadLanding(String(req.query.id || ''));
+    if (!page) throw new HttpError(404, 'Landing page not found', 'not_found');
+    return json(res, 200, { page, stats: await loadStats(page.id) });
+  }
+  if (action === 'landing_save' && req.method === 'POST') return json(res, 200, { page: await saveLanding((await readBody(req))?.page) });
+  if (action === 'landing_duplicate' && req.method === 'POST') return json(res, 200, { page: await duplicateLanding(String((await readBody(req))?.id || '')) });
+  if (action === 'landing_delete' && req.method === 'POST') { await removeLanding(String((await readBody(req))?.id || '')); return json(res, 200, { ok: true }); }
+  if (action === 'landing_preview' && req.method === 'POST') {
+    const b = await readBody(req);
+    const now = new Date().toISOString();
+    const page = { ...sanitizeLanding(b?.page), id: 'lp_000000000000', slug: String(b?.page?.slug || '').replace(/[^a-z0-9-]/g, '').slice(0, 60) || 'preview', createdAt: now, updatedAt: now };
+    const l = b?.lang === 'bn' || b?.lang === 'ar' ? b.lang : 'en';
+    return json(res, 200, { html: renderLanding(page, await loadLandingCtx(), origin(req), l, { preview: 'embed' }) });
   }
 
   /* ---- full backup / restore (the dashboard reads and writes it in small batches) ---- */

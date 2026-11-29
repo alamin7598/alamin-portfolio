@@ -6,6 +6,7 @@ import { isLive } from '../shared/blog.js';
 import { moduleOn, type ModuleId } from '../shared/modules.js';
 import { SITE_PAGES, archivePage, articlePage, homePage, loadShell, notFoundPage, pageLang, rss, sitemap, sitePage } from './_lib/seo.js';
 import { MD_PAGES, blogIndexMarkdown, llmsTxt, loadAgentData, loadLivePosts, pageMarkdown, postMarkdown, toMarkdown, type MdPage } from './_lib/agent.js';
+import { landingRoute, landingSitemapUrls, landingLlms } from './_lib/landingRoute.js';
 
 /**
  * Public blog:
@@ -38,6 +39,9 @@ export default handle(async (req: Req, res: Res) => {
   const on = (m: ModuleId) => moduleOn(settings, m);
   const PAGE_MODULE: Record<string, ModuleId> = { teaching: 'teaching', media: 'media', blog: 'blog', post: 'blog' };
   const pageOff = (key: string) => !!PAGE_MODULE[key] && !on(PAGE_MODULE[key]);
+
+  /* ---- landing pages: /lp/<slug>, /lp/<slug>.md, visit counting and the enquiry form (api/_lib/landingRoute.ts) ---- */
+  if (action.startsWith('landing')) return landingRoute(req, res, action, site, settings);
 
   // Home and detail pages (/, /about, /contact, /privacy …): the app's HTML with the page's own head, h1 and content.
   if (action === 'site' && read) {
@@ -73,8 +77,8 @@ export default handle(async (req: Req, res: Res) => {
   }
 
   if (action === 'llms' && read) {
-    const [data, posts] = await Promise.all([loadAgentData(), on('blog') ? loadLivePosts() : Promise.resolve([])]);
-    return send(res, 200, 'text/plain; charset=utf-8', llmsTxt(site, data, posts), 'public, max-age=0, s-maxage=300');
+    const [data, posts, offers] = await Promise.all([loadAgentData(), on('blog') ? loadLivePosts() : Promise.resolve([]), landingLlms(site, settings)]);
+    return send(res, 200, 'text/plain; charset=utf-8', llmsTxt(site, data, posts, offers), 'public, max-age=0, s-maxage=300');
   }
 
   if ((action === 'page' || action === 'sitemap' || action === 'rss') && read) {
@@ -84,7 +88,7 @@ export default handle(async (req: Req, res: Res) => {
       // When the dashboard content was last saved: the date of the pages built from it.
       const contentAt = isConfigured() ? (await loadSiteDoc().catch(() => null))?.data.savedAt : undefined;
       const hidden = Object.keys(PAGE_MODULE).filter(pageOff);
-      return send(res, 200, 'application/xml; charset=utf-8', sitemap(site, posts, contentAt, hidden));
+      return send(res, 200, 'application/xml; charset=utf-8', sitemap(site, posts, contentAt, hidden, await landingSitemapUrls(site, settings)));
     }
     if (action === 'rss' && !on('blog')) return send(res, 404, 'text/plain; charset=utf-8', 'Not found', 'public, s-maxage=60');
     if (action === 'rss') return send(res, 200, 'application/rss+xml; charset=utf-8', rss(site, posts));
