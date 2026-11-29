@@ -267,7 +267,7 @@ test('llms.txt leaves out the pages and feed of switched-off modules', async () 
   const posts = [{ slug: 'hello', title: { en: 'Hello' }, excerpt: { en: 'Hi' } }] as any;
   const all = llmsTxt('https://x.example', { ...d, settings: { ...d.settings, modulesOff: [] } }, posts);
   assert.match(all, /\/teaching\.md/); assert.match(all, /rss\.xml/); assert.match(all, /\/blog\/hello\.md/);
-  const off = llmsTxt('https://x.example', { ...d, settings: { ...d.settings, modulesOff: ['blog', 'teaching'] } }, posts);
-  assert.doesNotMatch(off, /\/teaching\.md/); assert.doesNotMatch(off, /rss\.xml/); assert.doesNotMatch(off, /\/blog\/hello\.md/);
+  const off = llmsTxt('https://x.example', { ...d, settings: { ...d.settings, modulesOff: ['blog', 'teaching', 'media'] } }, posts);
+  assert.doesNotMatch(off, /\/media\.md/); assert.doesNotMatch(off, /\/teaching\.md/); assert.doesNotMatch(off, /rss\.xml/); assert.doesNotMatch(off, /\/blog\/hello\.md/);
   assert.match(off, /\/services\.md/);
 });

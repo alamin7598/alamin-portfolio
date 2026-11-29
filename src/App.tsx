@@ -1310,7 +1310,7 @@ export default function App() {
   const nav = t.nav.filter(l => linkOn(l.href));
   // The phone's bottom bar drops buttons of switched-off modules (and the floating "Book" button when bookings are off).
   const NAV_KEY_MODULE: Partial<Record<MobileNavKey, ModuleId>> = { classes: 'teaching', book: 'bookings', blog: 'blog', media: 'media', reviews: 'reviews' };
-  const mobileNavCfg = { ...siteCtx.content.mobileNav, items: siteCtx.content.mobileNav.items.filter(k => !NAV_KEY_MODULE[k] || mod(NAV_KEY_MODULE[k]!)), desktopButton: siteCtx.content.mobileNav.desktopButton && mod('bookings') };
+  const mobileNavCfg = { ...siteCtx.content.mobileNav, items: siteCtx.content.mobileNav.items.filter(k => !NAV_KEY_MODULE[k] || mod(NAV_KEY_MODULE[k]!)), desktopButton: siteCtx.content.mobileNav.desktopButton !== false && mod('bookings') };
 
 
   const navLinks = [
@@ -1770,7 +1770,7 @@ export default function App() {
           )}
         </AnimatePresence>
       </div>
-      <FloatingBook enabled={siteCtx.content.mobileNav.desktopButton !== false} />
+      <FloatingBook enabled={mobileNavCfg.desktopButton} />
       <MobileNav cfg={mobileNavCfg} whatsapp={site.data.settings.whatsapp} onHome />
     </div>
     </SiteContext.Provider>
