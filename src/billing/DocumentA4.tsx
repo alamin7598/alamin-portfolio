@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  activePackage, amountInWords, computeTotals, currencyOf, docLang, formatAmount, labelRows, money, packageTotals, stagePlan,
+  activePackage, amountInWords, computeTotals, currencyOf, dueNowAmount, formatAmount, labelRows, money, packageTotals, primaryLang, printOf, secondLang, stagePlan, upfrontAmount,
   type BillingConfig, type BillingDoc, type Currency, type DocLang, type Payment,
 } from '../../shared/billing';
 import './document.css';
@@ -9,9 +9,11 @@ import './document.css';
 /**
  * The A4 document (invoice · quotation · receipt).
  *
- * One language per document: English, Bangla or Arabic. Every label, date, number and the amount in words
- * print in that language; only everyday terms that people use in English anyway stay in English (QR, VAT,
- * PDF, IP-PBX …). Long documents flow onto more A4 pages, the international way: the items table repeats
+ * Print languages (shared/billing.ts PrintLang): English (the default), Bangla or Arabic for the whole document,
+ * or English with a second language. In the whole-document languages every label, date, number and the amount in
+ * words print in that language; only everyday terms people use in English anyway stay in English (QR, VAT, PDF,
+ * IP-PBX …). A bilingual document keeps English labels and numbers, and prints the item names, details and terms
+ * in both languages (the second one smaller, underneath). Long documents flow onto more A4 pages, the international way: the items table repeats
  * its heading on every page, each page says "Page 2 of 3", and the totals, payment and signature close the
  * last page. The page breaks are measured from the real layout, so the screen, the PDF and the print match.
  */
@@ -88,6 +90,11 @@ const L = {
   continued: { en: 'continued', bn: 'চলমান', ar: 'تابع' },
   save: { en: 'save', bn: 'সাশ্রয়', ar: 'توفير' },
   cardFee: { en: 'card fee', bn: 'কার্ড চার্জ', ar: 'رسوم البطاقة' },
+  upfront: { en: 'Pay in advance', bn: 'অগ্রিম পরিশোধ', ar: 'يُدفع مقدماً' },
+  upfrontDue: { en: 'Due before work starts', bn: 'কাজ শুরুর আগে পরিশোধযোগ্য', ar: 'يُدفع قبل بدء العمل' },
+  upfrontNote: { en: 'Items marked “Pay in advance” are bought from suppliers before the work starts.', bn: '“অগ্রিম পরিশোধ” চিহ্নিত সেবাগুলো কাজ শুরুর আগে সরবরাহকারীর কাছ থেকে কিনতে হয়।', ar: 'البنود المعلَّمة «يُدفع مقدماً» تُشترى من المورّدين قبل بدء العمل.' },
+  payments: { en: 'Payments received', bn: 'প্রাপ্ত পেমেন্ট', ar: 'الدفعات المستلمة' },
+  refund: { en: 'Refund', bn: 'ফেরত', ar: 'استرداد' },
 } satisfies Record<string, T3>;
 
 const STAMP: Record<string, { cls: string; t: T3 }> = {
@@ -146,7 +153,10 @@ type Props = { doc: BillingDoc; cfg: BillingConfig; view?: DocView; viewUrl?: st
 /** Everything that goes on the pages, as separate pieces the paginator can place. */
 const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
   const v: DocView = view || { kind: doc.kind };
-  const lang = docLang(doc.alt);
+  const print = printOf(doc);
+  const lang = primaryLang(print);
+  /** Bilingual documents: Bangla or Arabic printed under the English item texts and terms. */
+  const second = secondLang(print);
   const tr = (x: T3) => x[lang];
   const n = (s: string) => (lang === 'bn' ? bnDigits(s) : s);
   const fmtDate = (ymd?: string | null) => fmtDateIn(lang, ymd);
@@ -165,19 +175,28 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
   const receipt = v.kind === 'receipt' ? v.payment : null;
   const kind = v.kind;
   const stamp = receipt ? STAMP[receipt.amount < 0 ? 'receipt:refund' : 'receipt:paid'] : STAMP[`${doc.kind}:${doc.status}`];
-  const words = amountInWords(receipt ? receipt.amount : t.total, cur, lang);
+  // Arabic words exist for riyals only; any other currency falls back to English words rather than an empty box.
+  const words = amountInWords(receipt ? receipt.amount : t.total, cur, lang) || amountInWords(receipt ? receipt.amount : t.total, cur, 'en');
   const qr = cfg.qrs[0];
   const acct = labelRows(cfg.bankDetails);
   const scope = (doc.scope || '').split('\n').map(l => l.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
   const timeline = labelRows(doc.timeline);
   const pkgs = doc.kind === 'quotation' && !receipt ? packageTotals(doc, cfg.currencies) : [];
   const active = pkgs.length ? activePackage(doc) : null;
-  const optional = doc.lines.map((l, i) => ({ l, i })).filter(x => x.l.optional);
+  // Optional add-ons the client has not taken: chosen ones are ordinary lines of the order.
+  const optional = doc.lines.map((l, i) => ({ l, i })).filter(x => x.l.optional && !t.lines[x.i].included);
   const stages = stagePlan(doc.schedule, t.total, doc.kind === 'invoice' ? t.paid : 0);
-  const dueNow = doc.kind === 'invoice' && stages.next ? Math.min(stages.next.remaining, Math.max(0, t.balance)) : Math.max(0, t.balance);
+  const upfront = upfrontAmount(doc, t);
+  const dueNow = doc.kind === 'invoice' ? dueNowAmount(doc, t) : Math.max(0, t.balance);
   const pkgNames = (id: string) => pkgs.filter(x => x.pkg.lineIds.includes(id)).map(x => inLang(lang, x.pkg.nameAlt, x.pkg.name)!);
   const lineTitle = (l: BillingDoc['lines'][number]) => inLang(lang, l.titleAlt, l.title)!;
   const lineDetail = (l: BillingDoc['lines'][number]) => inLang(lang, l.detailAlt, l.detail);
+  /** The second-language text of a bilingual document (only when it is really written in that script). */
+  const secondText = (alt: string | undefined) => (second && alt && SCRIPT[second].test(alt) ? alt : '');
+  const Second = ({ text, cls = '' }: { text?: string; cls?: string }) => {
+    const x = secondText(text);
+    return x ? <div className={`alt-text ${cls}`} lang={second!} dir={second === 'ar' ? 'rtl' : undefined}>{x}</div> : null;
+  };
   const unitOf = (u: string, qty: number) => { const k = UNITS[u.toLowerCase()]; return k ? (lang === 'en' && qty !== 1 ? `${k.en}s` : k[lang]) : u; };
   const groupOf = (g: string) => GROUPS[g]?.[lang] || g;
   const upTo = receipt ? doc.payments.findIndex(p => p.id === receipt.id) : -1;
@@ -275,10 +294,13 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
           <td className="idx">{n(String(i + 1).padStart(2, '0'))}</td>
           <td>
             <div className="ititle">{lineTitle(l)}</div>
+            <Second text={l.titleAlt} cls="ititle-alt" />
             {detail && <div className="idetail">{detail}</div>}
+            <Second text={l.detailAlt} cls="idetail-alt" />
             <div className="chips">
               {l.category && <span className="chip">{groupOf(l.category)}</span>}
-              {l.optional && <span className="chip opt">{tr(L.optional)}{lc.included ? ' ✓' : ''}</span>}
+              {l.optional && !lc.included && <span className="chip opt">{tr(L.optional)}</span>}
+              {l.upfront && lc.included && <span className="chip upfront">{tr(L.upfront)}</span>}
               {pkgs.length > 0 && pkgNames(l.id).length > 0 && <span className="chip pkg">{pkgNames(l.id).join(' · ')}</span>}
               {lc.converted && <span className="chip fx">{money(lc.converted.foreign, lc.converted.from, { bn: lang === 'bn' })} × {n(String(lc.converted.rate))}{lc.converted.fee ? ` + ${n(String(lc.converted.fee))}% ${tr(L.cardFee)}` : ''}</span>}
               {lc.saved > 0 && !lc.complimentary && <span className="chip save">−{n(String(pct))}% · {tr(L.save)} {fmt(lc.saved)}</span>}
@@ -295,10 +317,11 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
       );
     });
 
-  const termsText = doc.terms || doc.notes ? (
+  const termsText = doc.terms || doc.notes || (second && doc.termsAlt) ? (
     <div className="terms-text">
       <h5>{tr(L.terms)}</h5>
       {doc.terms && <p>{doc.terms}</p>}
+      {second && doc.termsAlt && <p className="alt-text" lang={second} dir={second === 'ar' ? 'rtl' : undefined}>{doc.termsAlt}</p>}
       {doc.notes && <p style={{ marginTop: '1.2mm' }}>{doc.notes}</p>}
       {doc.fx.note && t.lines.some(l => l.converted) && <p style={{ marginTop: '1.2mm' }}>{tr(L.rate)}: {doc.fx.note}</p>}
     </div>
@@ -343,7 +366,23 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
       </div>,
     );
     if (optional.length && doc.kind === 'quotation') blocks.push(
-      <p className="opt-note">{tr(L.addons)}: {optional.map(({ l, i }) => `${lineTitle(l)} (+${fmt(t.lines[i].amount)})`).join(' · ')}{optional.some(({ i }) => !t.lines[i].included) ? ` — ${tr(L.addonsNote)}` : ''}</p>,
+      <p className="opt-note">{tr(L.addons)}: {optional.map(({ l, i }) => `${lineTitle(l)} (+${fmt(t.lines[i].amount)})`).join(' · ')} — {tr(L.addonsNote)}</p>,
+    );
+    // Invoices list every payment so far (date, receipt, method, amount): the client sees what came in and when.
+    if (doc.kind === 'invoice' && doc.payments.length) blocks.push(
+      <div className="sched pays">
+        <h5>{tr(L.payments)}</h5>
+        <table><tbody>
+          {doc.payments.map(p => (
+            <tr key={p.id} className={p.amount < 0 ? 'refund' : 'paid'}>
+              <td className="when">{fmtDate(p.paidAt)}</td>
+              <td className="num">{n(p.number)}</td>
+              <td>{p.amount < 0 ? tr(L.refund) : method(p.method)}{p.reference ? <span className="when"> · {n(p.reference)}</span> : null}</td>
+              <td className="r num"><b>{fmt(p.amount)}</b></td>
+            </tr>
+          ))}
+        </tbody></table>
+      </div>,
     );
     if (scope.length || timeline.length) blocks.push(
       <div className={`plan ${scope.length && timeline.length ? 'two' : ''}`}>
@@ -370,7 +409,7 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
     );
     blocks.push(
       <div className="bottom">
-        <div>{wordsBlock}{termsText}</div>
+        <div>{wordsBlock}{upfront > 0 && t.balance > 0 && <p className="upfront-note">{tr(L.upfrontNote)}</p>}{termsText}</div>
         <div className="totals">
           <div><span>{tr(L.subtotal)}</span><span className="num">{fmt(t.subtotal)}</span></div>
           {t.lineSavings > 0 && <div className="save"><span>{tr(L.saved)}</span><span className="num">{fmt(t.lineSavings)}</span></div>}
@@ -381,13 +420,15 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
           {doc.kind === 'invoice' && <>
             <div><span>{tr(L.paid)}</span><span className="num">{fmt(t.paid)}</span></div>
             <div className={`due ${t.balance <= 0 ? 'zero' : ''}`}><span>{tr(L.balance)}</span><span className="num">{fmt(Math.max(0, t.balance))}</span></div>
-            {stages.next && dueNow > 0 && dueNow < t.balance && <div className="due"><span>{tr(L.dueNow)}</span><span className="num">{fmt(dueNow)}</span></div>}
+            {dueNow > 0 && dueNow < t.balance && <div className="due now"><span>{tr(L.dueNow)}</span><span className="num">{fmt(dueNow)}</span></div>}
           </>}
+          {doc.kind === 'quotation' && upfront > 0 && upfront < t.total && <div className="upfront-due"><span>{tr(L.upfrontDue)}</span><span className="num">{fmt(upfront)}</span></div>}
           {doc.kind === 'quotation' && doc.acceptance && <div className="accepted-by"><span>{tr(L.accepted)}</span><b>{doc.acceptance.name} · {fmtDate(doc.acceptance.at)}</b></div>}
         </div>
       </div>,
     );
-    if (doc.kind === 'invoice') blocks.push(
+    // Nothing left to pay (paid in full, or void): no "Pay ৳0.00" box, only the signature.
+    if (doc.kind === 'invoice' && t.balance > 0 && doc.status !== 'void') blocks.push(
       <div className="pay">
         {qr && <div className="qr"><img src={qr.image} alt="Bangla QR" />{qr.caption && <span>{qr.caption}</span>}</div>}
         <div className="pay-acct">
@@ -409,7 +450,7 @@ const usePieces = ({ doc, cfg, view, verifyUrl }: Props) => {
     else blocks.push(<div className="terms"><div />{signBlock}</div>);
   }
 
-  const cls = `ab-doc lang-${lang}`;
+  const cls = `ab-doc lang-${lang}${second ? ` bi bi-${second}` : ''}`;
   return { header, contHeader, footer, intro, thead, rows, blocks, cls, dir: lang === 'ar' ? 'rtl' as const : 'ltr' as const };
 };
 

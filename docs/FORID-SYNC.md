@@ -35,9 +35,10 @@ Then:
 
 ## Planned next steps (agreed with the owner)
 
-1. Invoice and quotation print languages: English by default; English + Bangla (two lines),
-   Bangla only, or Arabic, chosen in Settings and per document. Optional add-ons marked only
-   where the owner chooses them.
+1. Done in the print-languages PR: English by default; English + Bangla (two lines), Bangla only,
+   English + Arabic or Arabic, chosen in Billing settings, per client and per document; optional
+   add-ons marked only until chosen; "Pay in advance" items with their own total; payments listed
+   on the invoice.
 2. One **Settings** button in the dashboard with tabs (profile and business, branding, billing and tax,
    terms, payments, reminders, languages, social links, SEO, integrations, security, backup), one
    source for contact details, logo and payment methods. Old menu entries lead to the new place.

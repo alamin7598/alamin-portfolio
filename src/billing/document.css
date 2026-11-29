@@ -102,6 +102,16 @@
 .ab-doc table.items tr.excl .amt { text-decoration: line-through; text-decoration-color: #d8cfe8; }
 .ab-doc .chip.opt { background: #fef3c7; color: #b45309; }
 .ab-doc .chip.pkg { background: #ede9fe; color: #5b21b6; }
+.ab-doc .chip.upfront { background: #fee2e2; color: #b91c1c; }
+/* Bilingual documents: the second language sits under the English text, a little smaller and lighter. */
+.ab-doc .alt-text { font-family: 'Hind Siliguri', 'Noto Kufi Arabic', sans-serif; color: #4b3a6b; }
+.ab-doc .alt-text[lang="ar"] { font-family: 'Noto Kufi Arabic', sans-serif; }
+.ab-doc .ititle-alt { font-weight: 600; font-size: 8.6pt; margin-top: .3mm; }
+.ab-doc .idetail-alt { color: var(--muted); font-size: 7.8pt; margin-top: .3mm; }
+.ab-doc .terms-text p.alt-text { margin-top: 1mm; }
+.ab-doc .upfront-note { margin-top: 2mm; font-size: 7.6pt; color: #b91c1c; }
+.ab-doc .sched.pays tr.paid td { color: inherit; }
+.ab-doc .sched.pays tr.refund td { color: #be123c; }
 .ab-doc .pkgs { margin-top: 3.5mm; break-inside: avoid; }
 .ab-doc .pkgs h5, .ab-doc .sched h5 { font-size: 7.3pt; letter-spacing: 1.2px; text-transform: uppercase; color: var(--purple); margin-bottom: 1.8mm; }
 .ab-doc .pkgs h5 .alt, .ab-doc .sched h5 .alt { font-size: 8.6pt; letter-spacing: 0; text-transform: none; }
@@ -184,6 +194,8 @@
 .ab-doc .totals .equiv { background: #fffbeb; font-size: 8pt; color: #92400e; }
 .ab-doc .totals .due { background: #fff1f2; color: #be123c; font-weight: 800; }
 .ab-doc .totals .due.zero { background: #f0fdf4; color: #15803d; }
+.ab-doc .totals .due.now { background: #fef3c7; color: #b45309; }
+.ab-doc .totals .upfront-due { background: #fef3c7; color: #b45309; font-weight: 800; }
 
 .ab-doc .terms { margin-top: 5mm; display: grid; grid-template-columns: 1fr 56mm; gap: 8mm; align-items: end; }
 .ab-doc .terms h5 { font-size: 8.4pt; margin-bottom: 1mm; }

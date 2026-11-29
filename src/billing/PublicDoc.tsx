@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, Loader2, Receipt, SearchCheck, ShieldCheck, XCircle } from 'lucide-react';
-import { computeTotals, currencyOf, docLang, money, packageTotals, type BillingConfig, type BillingDoc, type DocLang, type Payment } from '../../shared/billing';
+import { computeTotals, currencyOf, money, primaryLang, printOf, packageTotals, type BillingConfig, type BillingDoc, type DocLang, type Payment } from '../../shared/billing';
 import { DocumentA4 } from './DocumentA4';
 import { usePrint } from './print';
 import './document.css';
@@ -150,7 +150,7 @@ export const PublicDoc = ({ docKey }: { docKey: string }) => {
   const verify = `${window.location.host}/verify`;
   const cur = currencyOf(doc.currency, cfg.currencies);
   const t = computeTotals(doc, cfg.currencies);
-  const lang = docLang(doc.alt);
+  const lang = primaryLang(printOf(doc));
   const tx = (k: keyof typeof P) => P[k][lang];
   const today = new Date().toISOString().slice(0, 10);
   const canAccept = doc.kind === 'quotation' && doc.status === 'sent' && !receipt;

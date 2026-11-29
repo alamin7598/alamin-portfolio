@@ -5,7 +5,7 @@ import { uploadPhoto } from '../mediaAdmin';
 import { dateLocale, useT } from '../i18n';
 import { useLeaveGuard } from '../leaveGuard';
 import { Card, Field, Toggle, btnGhost, btnPrimary, input, label } from '../ui';
-import { MoneyInput, billingApi, type Flash } from './shared';
+import { MoneyInput, PRINT_HINT, PRINT_OPTIONS, billingApi, type Flash } from './shared';
 
 /** Services and products for the "Add from catalog" picker in quotations and invoices. */
 const CatalogEditor = ({ c, set }: { c: BillingConfig; set: (p: Partial<BillingConfig>) => void }) => {
@@ -251,6 +251,16 @@ export const BillingSettings = ({ cfg, onSaved, flash, site }: { cfg: BillingCon
 
       <RemindersCard c={c} set={set} saveBtn={saveBtn} flash={flash} />
       <Card title={t('Numbers, dates & default text')} action={saveBtn}>
+        <Field label={t('Language of new documents')} className="mb-4" hint={`${t(PRINT_HINT[c.defaultPrint || 'en'])} ${t('A client can have its own language, and each document can be changed in its editor.')}`}>
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('Language of new documents')}>
+            {PRINT_OPTIONS.map(o => (
+              <button key={o.id} type="button" role="radio" aria-checked={(c.defaultPrint || 'en') === o.id} onClick={() => set({ defaultPrint: o.id })}
+                className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${(c.defaultPrint || 'en') === o.id ? 'border-fuchsia-500 bg-fuchsia-500/15 font-semibold text-a-ink' : 'border-a-line text-a-muted hover:bg-a-hover'}`}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </Field>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label={t('Quotation prefix')} hint="QT-2026-0001"><input className={input} value={c.prefixes.quotation} onChange={e => set({ prefixes: { ...c.prefixes, quotation: e.target.value.toUpperCase() } })} /></Field>
           <Field label={t('Invoice prefix')} hint="INV-2026-0001"><input className={input} value={c.prefixes.invoice} onChange={e => set({ prefixes: { ...c.prefixes, invoice: e.target.value.toUpperCase() } })} /></Field>

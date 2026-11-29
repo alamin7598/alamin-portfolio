@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowLeft, ChevronDown, Copy, Eye, Loader2, Plus, Save, Send, Sparkles, Trash2 } from 'lucide-react';
-import { PLAN_50_30_20, amountsLocked, computeTotals, defaultTerms, docLang, lineFromCatalog, money, packageTotals, stageAmounts, type BillingConfig, type BillingDoc, type CatalogItem, type Line, type Pkg, type Stage } from '../../../shared/billing';
+import { PLAN_50_30_20, altOfPrint, amountsLocked, computeTotals, defaultTerms, docLang, primaryLang, printOf, secondLang, type PrintLang, lineFromCatalog, money, packageTotals, stageAmounts, type BillingConfig, type BillingDoc, type CatalogItem, type Line, type Pkg, type Stage } from '../../../shared/billing';
 import { DocumentA4 } from '../../billing/DocumentA4';
 import { FitA4 } from '../../billing/PublicDoc';
 import { useT } from '../i18n';
 import { confirmLeave, useLeaveGuard } from '../leaveGuard';
 import { Card, Field, Toggle, btnGhost, btnPrimary, input, label } from '../ui';
-import { MoneyInput, billingApi, curOf, today, type Client, type Flash } from './shared';
+import { MoneyInput, PRINT_HINT, PRINT_OPTIONS, billingApi, curOf, today, type Client, type Flash } from './shared';
 import { ClientForm } from './Clients';
 
 const newLineId = () => Math.random().toString(36).slice(2, 10);
@@ -17,6 +17,7 @@ const nextYear = (ymd: string) => { const d = new Date(`${ymd}T00:00:00Z`); d.se
 const PLAN_TEMPLATE = 'Requirements & content collection: Week 1\nDesign approval: Week 2\nDevelopment & setup: Week 3–4\nTesting & staff training: Week 5\nHandover & go-live: Week 6';
 
 type Draft = Partial<BillingDoc> & { kind: BillingDoc['kind']; lines: Line[] };
+
 
 /** Catalog picker: a native select (best on phones), grouped by category. */
 export const CatalogPicker = ({ catalog, onPick, className = '' }: { catalog: CatalogItem[]; onPick: (c: CatalogItem) => void; className?: string }) => {
@@ -65,7 +66,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
   const preview: BillingDoc = useMemo(() => ({
     id: d.id || 'preview', kind: d.kind, number: d.number || null, status: d.status || 'draft', clientId: d.clientId || '',
     client: client ? { name: client.name, company: client.company, phone: client.phone, email: client.email, address: client.address, country: client.country } : d.client || { name: '—' },
-    currency: d.currency || cfg.defaultCurrency, alt: d.alt ?? 'bn', issueDate: d.issueDate || null, dueDate: d.dueDate || null, project: d.project,
+    currency: d.currency || cfg.defaultCurrency, alt: d.alt ?? '', print: d.print, termsAlt: d.termsAlt, issueDate: d.issueDate || null, dueDate: d.dueDate || null, project: d.project,
     lines: d.lines.filter(l => l.title), discount: d.discount || { type: 'amount', value: 0 }, tax: d.tax || cfg.tax, fx: d.fx || cfg.fx,
     showBdt: d.showBdt !== false, notes: d.notes, terms: d.terms, scope: d.scope, timeline: d.timeline, payments: d.payments || [], token: '', createdAt: '', updatedAt: '',
     packages: d.kind === 'quotation' ? d.packages?.map(p => ({ ...p, lineIds: p.lineIds.filter(id => d.lines.some(l => l.id === id && l.title)) })) : undefined,
@@ -81,24 +82,44 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
 
   const pickClient = (id: string) => {
     const c = clients.find(x => x.id === id);
-    set({ clientId: id, ...(c && !d.id ? { currency: c.currency || d.currency, alt: c.alt ?? d.alt } : {}) });
+    // A new document takes the client's currency and print language (missing = the default from Billing settings).
+    if (c && !d.id) { set({ clientId: id, currency: c.currency || d.currency }); changeLang(c.print || cfg.defaultPrint || 'en'); }
+    else set({ clientId: id });
   };
 
   /** Adds a catalog item; an empty first line is replaced instead of left behind. */
   const addFromCatalog = (c: CatalogItem) => {
-    const l = lineFromCatalog(c, d.currency || cfg.defaultCurrency, newLineId(), docLang(d.alt ?? 'bn'));
+    const l = lineFromCatalog(c, d.currency || cfg.defaultCurrency, newLineId(), docLang(d.alt ?? ''));
     if (c.yearly) l.renewsOn = nextYear(d.issueDate || today());
     setTouched(true);
     setD(x => ({ ...x, lines: [...x.lines.filter(y => y.title.trim() || y.price), l] }));
     flash('ok', t('Added: {title}', { title: c.title }));
   };
 
-  /** Switching the language also switches the default terms (unless you wrote your own). */
-  const changeLang = (alt: Draft['alt']) => {
-    const before = defaultTerms(cfg, d.kind, docLang(d.alt ?? 'bn'));
-    set({ alt, ...(!d.terms || d.terms === before ? { terms: defaultTerms(cfg, d.kind, docLang(alt)) } : {}) });
+  /** The print language now (documents from before print languages follow their old language). */
+  const print = printOf({ print: d.print, alt: d.alt });
+  /**
+   * Switching the language also switches the default terms (unless you wrote your own): the main terms follow
+   * the main language, and a bilingual document gets the second language's default terms underneath.
+   */
+  const changeLang = (next: PrintLang) => {
+    setTouched(true);
+    setD(x => {
+      const was = printOf({ print: x.print, alt: x.alt });
+      const mainBefore = defaultTerms(cfg, x.kind, primaryLang(was));
+      const s2 = secondLang(next);
+      const altBefore = secondLang(was) ? defaultTerms(cfg, x.kind, secondLang(was)!) : '';
+      return {
+        ...x, print: next, alt: altOfPrint(next),
+        ...(!x.terms || x.terms === mainBefore ? { terms: defaultTerms(cfg, x.kind, primaryLang(next)) } : {}),
+        ...(!x.termsAlt || x.termsAlt === altBefore ? { termsAlt: s2 ? defaultTerms(cfg, x.kind, s2) : undefined } : {}),
+      };
+    });
   };
-  const altLang = docLang(d.alt ?? 'bn');
+  /** Language of the second texts typed on lines (Bangla or Arabic boxes appear for it). */
+  const altLang = docLang(d.alt ?? '');
+  const second = secondLang(print);
+  const allOptional = d.lines.filter(l => l.title.trim()).length > 0 && d.lines.filter(l => l.title.trim()).every(l => l.optional);
   const buildScope = () => set({ scope: preview.lines.map(l => l.title).join('\n') });
 
   const save = async (then?: 'issue') => {
@@ -115,7 +136,14 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
     setBusy('');
   };
 
-  useEffect(() => { if (!d.fx) setD(x => ({ ...x, fx: cfg.fx, tax: cfg.tax, terms: x.terms ?? defaultTerms(cfg, x.kind, docLang(x.alt ?? 'bn')) })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (d.fx) return;
+    setD(x => {
+      const p = printOf({ print: x.print, alt: x.alt });
+      const s2 = secondLang(p);
+      return { ...x, fx: cfg.fx, tax: cfg.tax, terms: x.terms ?? defaultTerms(cfg, x.kind, primaryLang(p)), termsAlt: x.termsAlt ?? (s2 ? defaultTerms(cfg, x.kind, s2) : undefined) };
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isNew = !d.id;
   const inv = d.kind === 'invoice';
@@ -156,10 +184,15 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                 </select>
               </Field>
               <Field label={t('Project')} className="sm:col-span-2"><input className={input} value={d.project?.title || ''} onChange={e => set({ project: { ...d.project, title: e.target.value } })} placeholder={t('Website, accounts system & IP-PBX')} /></Field>
-              <Field label={t('Document language')} hint={t('Everything on the document prints in this one language.')}>
-                <select className={input} value={d.alt ?? 'bn'} onChange={e => changeLang(e.target.value as Draft['alt'])}>
-                  <option value="bn">বাংলা</option><option value="">English</option><option value="ar">العربية (Arabic)</option>
-                </select>
+              <Field label={t('Document language')} className="sm:col-span-2" hint={t(PRINT_HINT[print])}>
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('Document language')}>
+                  {PRINT_OPTIONS.map(o => (
+                    <button key={o.id} type="button" role="radio" aria-checked={print === o.id} onClick={() => changeLang(o.id)}
+                      className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${print === o.id ? 'border-fuchsia-500 bg-fuchsia-500/15 font-semibold text-a-ink' : 'border-a-line text-a-muted hover:bg-a-hover'}`}>
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
               </Field>
               <Field label={t('Issue date')} hint={t('Empty = the day you issue it.')}><input type="date" className={input} value={d.issueDate || ''} disabled={!!d.status && d.status !== 'draft'} onChange={e => set({ issueDate: e.target.value || null })} /></Field>
               <Field label={d.kind === 'invoice' ? t('Due date') : t('Valid until')} hint={t('Empty = {n} days after issue.', { n: d.kind === 'invoice' ? cfg.dueDays : cfg.validDays })}><input type="date" className={input} value={d.dueDate || ''} onChange={e => set({ dueDate: e.target.value || null })} /></Field>
@@ -218,13 +251,15 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
                         <Toggle checked={showList} onChange={on => setLine(i, { listPrice: on ? Math.max(l.price, 1) : undefined })}>{t('Show original price (discount)')}</Toggle>
                         {showList && <div className="flex items-center gap-2"><span className="text-a-muted">{t('Original')}</span><MoneyInput className="w-36" value={l.listPrice} currency={lc} onChange={v => setLine(i, { listPrice: v })} /></div>}
                         {l.priceCurrency && l.priceCurrency !== cur.code && <Toggle checked={!!l.cardPurchase} onChange={cardPurchase => setLine(i, { cardPurchase })}>{t('Bought with my card (+ bank card fee)')}</Toggle>}
-                        <Toggle checked={!!l.optional} onChange={optional => setLine(i, { optional: optional || undefined })}>{t('Optional add-on (the client can choose it)')}</Toggle>
+                        <Toggle checked={!!l.upfront} onChange={upfront => setLine(i, { upfront: upfront || undefined })}>{t('Pay in advance (hosting, domain, licences…)')}</Toggle>
+                        <Toggle checked={!!l.optional} onChange={optional => setLine(i, { optional: optional || undefined })}>{t('Optional: the client decides (not in the total until chosen)')}</Toggle>
                         {l.optional && <Toggle checked={!!d.addons?.includes(l.id)} onChange={on => set({ addons: on ? [...(d.addons || []), l.id] : (d.addons || []).filter(x => x !== l.id) })}>{t('Client chose it (counts in the total)')}</Toggle>}
                       </div>
                     </div>}
                   </div>
                 );
               })}
+              {allOptional && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">{t('Every item is marked optional, so nothing is required. Turn “Optional” off on the items the client must take.')}</p>}
               {!locked && <button className={btnGhost} onClick={() => set({ lines: [...d.lines, blankLine()] })}><Plus size={14} />{t('Add your own item')}</button>}
               <datalist id="bill-units">{['month', 'year', 'page', 'extension', 'set', 'mailbox', 'design', 'visit', 'hour'].map(u => <option key={u} value={u} />)}</datalist>
             </div>
@@ -348,6 +383,7 @@ export const DocEditor = ({ cfg, clients, initial, onClients, onDone, flash }: {
           <Card title={t('Terms & notes (printed)')}>
             <div className="grid gap-4 md:grid-cols-2">
               <Field label={t('Terms')}><textarea rows={4} className={input} value={d.terms || ''} onChange={e => set({ terms: e.target.value })} /></Field>
+              {second && <Field label={second === 'ar' ? t('Terms in Arabic (printed under the English)') : t('Terms in Bangla (printed under the English)')}><textarea rows={4} className={input} dir={second === 'ar' ? 'rtl' : undefined} value={d.termsAlt || ''} onChange={e => set({ termsAlt: e.target.value })} /></Field>}
               <Field label={t('Note to the client')}><textarea rows={4} className={input} value={d.notes || ''} onChange={e => set({ notes: e.target.value })} /></Field>
             </div>
           </Card>

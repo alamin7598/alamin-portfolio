@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useT } from '../i18n';
 import { Card, Empty, Field, btnGhost, btnPrimary, input } from '../ui';
-import { billingApi, type Client, type Flash, type Summary } from './shared';
+import { PRINT_OPTIONS, billingApi, type Client, type Flash, type Summary } from './shared';
 
 const COUNTRIES = ['Bangladesh', 'Qatar', 'Saudi Arabia', 'United Arab Emirates', 'Kuwait', 'Oman', 'Bahrain', 'Malaysia', 'United Kingdom', 'United States', 'Canada'];
 
 export const ClientForm = ({ initial, flash, onSaved, onCancel }: { initial?: Partial<Client>; flash: Flash; onSaved: (c: Client, all: Client[]) => void; onCancel: () => void }) => {
   const t = useT();
-  const [c, setC] = useState<Partial<Client>>(initial || { alt: 'bn', country: 'Bangladesh', currency: 'BDT' });
+  const [c, setC] = useState<Partial<Client>>(initial || { country: 'Bangladesh', currency: 'BDT' });
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<Client>) => setC(x => ({ ...x, ...p }));
   const save = async () => {
@@ -31,11 +31,14 @@ export const ClientForm = ({ initial, flash, onSaved, onCancel }: { initial?: Pa
         <Field label={t('Address')}><input className={input} value={c.address || ''} onChange={e => set({ address: e.target.value })} /></Field>
         <Field label={t('Country')}><input className={input} list="bill-countries" value={c.country || ''} onChange={e => {
           const country = e.target.value;
-          set({ country, ...(country === 'Qatar' ? { currency: 'QAR', alt: 'ar' } : country === 'Bangladesh' ? { currency: 'BDT', alt: 'bn' } : {}) });
+          set({ country, ...(country === 'Qatar' ? { currency: 'QAR' } : country === 'Bangladesh' ? { currency: 'BDT' } : {}) });
         }} /><datalist id="bill-countries">{COUNTRIES.map(x => <option key={x} value={x} />)}</datalist></Field>
         <Field label={t('Usual currency')}><input className={input} value={c.currency || ''} onChange={e => set({ currency: e.target.value.toUpperCase().slice(0, 3) })} placeholder="BDT / QAR / USD" /></Field>
-        <Field label={t('Second language')}>
-          <select className={input} value={c.alt ?? 'bn'} onChange={e => set({ alt: e.target.value as Client['alt'] })}><option value="bn">বাংলা</option><option value="ar">العربية</option><option value="">{t('English only')}</option></select>
+        <Field label={t('Document language')} hint={t('Default = the language set in Billing settings.')}>
+          <select className={input} value={c.print || ''} onChange={e => set({ print: (e.target.value || undefined) as Client['print'] })}>
+            <option value="">{t('Default (from Billing settings)')}</option>
+            {PRINT_OPTIONS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+          </select>
         </Field>
         <Field label={t('Private note')}><input className={input} value={c.notes || ''} onChange={e => set({ notes: e.target.value })} /></Field>
       </div>
@@ -46,7 +49,7 @@ export const ClientForm = ({ initial, flash, onSaved, onCancel }: { initial?: Pa
 
 export const ClientsTab = ({ clients, docs, flash, onClients, startNew }: { clients: Client[]; docs: Summary[]; flash: Flash; onClients: (c: Client[]) => void; startNew?: boolean }) => {
   const t = useT();
-  const [edit, setEdit] = useState<Partial<Client> | null>(startNew ? { alt: 'bn', country: 'Bangladesh', currency: 'BDT' } : null);
+  const [edit, setEdit] = useState<Partial<Client> | null>(startNew ? { country: 'Bangladesh', currency: 'BDT' } : null);
   const del = async (c: Client) => {
     if (!confirm(t('Delete {name}?', { name: c.name }))) return;
     try { await billingApi('client_delete', { id: c.id }); onClients(clients.filter(x => x.id !== c.id)); flash('ok', t('Deleted.')); } catch (e: any) { flash('err', e.message); }
@@ -54,7 +57,7 @@ export const ClientsTab = ({ clients, docs, flash, onClients, startNew }: { clie
   return (
     <div className="space-y-5">
       {edit ? <Card title={edit.id ? t('Edit {name}', { name: edit.name || '' }) : t('New client')}><ClientForm initial={edit} flash={flash} onCancel={() => setEdit(null)} onSaved={(_, all) => { onClients(all); setEdit(null); }} /></Card>
-        : <button className={btnPrimary} onClick={() => setEdit({ alt: 'bn', country: 'Bangladesh', currency: 'BDT' })}><Plus size={14} />{t('New client')}</button>}
+        : <button className={btnPrimary} onClick={() => setEdit({ country: 'Bangladesh', currency: 'BDT' })}><Plus size={14} />{t('New client')}</button>}
       <Card>
         {!clients.length ? <Empty>{t('No clients yet.')}</Empty> : (
           <div className="overflow-x-auto">

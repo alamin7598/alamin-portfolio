@@ -129,3 +129,64 @@ test('links in emails ignore a forged X-Forwarded-Host', () => {
     assert.equal(origin(req), 'https://portfolio.example.com');
   } finally { if (saved !== undefined) process.env.SITE_URL = saved; }
 });
+
+/* ---------- print languages, advance payments, optional add-ons ---------- */
+import { dueNowAmount, computeTotals as totalsOf, printOf, upfrontAmount } from '../shared/billing.js';
+import { convertQuotation, setQuotationStatus } from '../api/_lib/billing.js';
+
+test('new documents print in English; documents from before keep their language', async () => {
+  const client = await saveClient({ name: 'Language Client', alt: 'bn' }); // clients used to default to Bangla
+  const fresh = await saveDoc({ kind: 'invoice', clientId: client.id, currency: 'BDT', lines: [line(10_00)] });
+  assert.equal(fresh.print, 'en');
+  assert.equal(fresh.alt, '');
+  // A document saved before print languages existed (alt: bn, no print) stays Bangla when edited.
+  await createDoc(`billing/docs/${'ab'.repeat(8)}.json`, { ...fresh, id: 'ab'.repeat(8), print: undefined, alt: 'bn' });
+  const old = await saveDoc({ ...fresh, id: 'ab'.repeat(8), print: undefined, alt: 'bn', notes: 'edited' });
+  assert.equal(printOf(old), 'bn');
+  // Picking a bilingual print keeps the Bangla line texts and adds Bangla terms under the English ones.
+  const bi = await saveDoc({ ...fresh, print: 'en-bn', termsAlt: 'শর্ত', lines: [{ ...line(10_00), titleAlt: 'ওয়েবসাইট' }] });
+  assert.equal(bi.alt, 'bn');
+  assert.equal(bi.termsAlt, 'শর্ত');
+  assert.equal(bi.lines[0].titleAlt, 'ওয়েবসাইট');
+  // The Billing settings default applies to new documents.
+  await saveConfig({ defaultPrint: 'en-ar' });
+  const ar = await saveDoc({ kind: 'quotation', clientId: client.id, currency: 'BDT', lines: [line(10_00)] });
+  assert.equal(ar.print, 'en-ar');
+  await saveConfig({ defaultPrint: 'en' });
+});
+
+test('advance items: what is due before work starts and what is due now', () => {
+  const doc: any = {
+    currency: 'BDT', fx: { rates: {}, cardFeePct: 0 }, discount: { type: 'amount', value: 0 }, tax: { rate: 0, label: 'VAT' }, payments: [],
+    lines: [
+      { id: 'a', title: 'Website', qty: 1, price: 50_000_00 },
+      { id: 'b', title: 'Hosting', qty: 1, price: 6_000_00, upfront: true },
+      { id: 'c', title: 'Domain', qty: 1, price: 1_500_00, upfront: true },
+      { id: 'd', title: 'Extra page', qty: 1, price: 5_000_00, optional: true, upfront: true }, // not chosen: not counted
+    ],
+  };
+  let t = totalsOf(doc);
+  assert.equal(upfrontAmount(doc, t), 7_500_00);
+  assert.equal(dueNowAmount(doc, t), 7_500_00);
+  doc.payments = [{ id: 'p', number: 'R-1', amount: 5_000_00, method: 'Cash', paidAt: '2026-11-29T00:00:00Z' }];
+  t = totalsOf(doc);
+  assert.equal(dueNowAmount(doc, t), 2_500_00); // the rest of the advance
+  doc.payments.push({ id: 'q', number: 'R-2', amount: 2_500_00, method: 'Cash', paidAt: '2026-11-30T00:00:00Z' });
+  t = totalsOf(doc);
+  assert.equal(dueNowAmount(doc, t), t.balance); // advance paid: the rest is due (no payment plan)
+  // With a 50 % discount the advance takes its share, so the parts still add up to the total.
+  doc.discount = { type: 'percent', value: 50 };
+  doc.payments = [];
+  t = totalsOf(doc);
+  assert.equal(upfrontAmount(doc, t), 3_750_00);
+});
+
+test('an accepted bilingual quotation becomes an invoice with both languages of terms', async () => {
+  const client = await saveClient({ name: 'Bilingual Client' });
+  const q = await issueDoc((await saveDoc({ kind: 'quotation', clientId: client.id, currency: 'BDT', print: 'en-bn', lines: [{ ...line(10_00), upfront: true }] })).id);
+  await setQuotationStatus(q.id, 'accepted'); // accepted by the owner after a call
+  const inv = await convertQuotation(q.id);
+  assert.equal(inv.kind, 'invoice');
+  assert.equal(inv.print, 'en-bn');
+  assert.equal(inv.lines[0].upfront, true);
+});

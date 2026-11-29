@@ -2,11 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { dateLocale } from '../i18n';
 import { AdminError, uiLang } from '../api';
 import { translate } from '../i18n';
-import { currencyOf, toMajor, toMinor, type BillingConfig, type BillingDoc, type Currency } from '../../../shared/billing';
+import { currencyOf, toMajor, toMinor, type BillingConfig, type BillingDoc, type Currency, type PrintLang } from '../../../shared/billing';
 import { input } from '../ui';
 
 export type Flash = (k: 'ok' | 'err', t: string) => void;
-export type Client = { id: string; name: string; company?: string; phone?: string; email?: string; address?: string; country?: string; currency?: string; alt?: 'bn' | 'ar' | ''; notes?: string; createdAt: string };
+export type Client = { id: string; name: string; company?: string; phone?: string; email?: string; address?: string; country?: string; currency?: string; alt?: 'bn' | 'ar' | ''; print?: PrintLang; notes?: string; createdAt: string };
 export type Summary = {
   id: string; kind: 'invoice' | 'quotation'; number: string | null; status: string; clientId: string; clientName: string;
   currency: string; total: number; paid: number; issueDate: string | null; dueDate: string | null; title: string; updatedAt: string;
@@ -75,3 +75,16 @@ export const MoneyInput = ({ value, currency, onChange, placeholder, className =
 };
 
 export const curOf = (code: string, cfg: BillingConfig) => currencyOf(code, cfg.currencies);
+
+/** The five print languages, in the order they are offered (labels stay in their own script). */
+export const PRINT_OPTIONS: { id: PrintLang; label: string }[] = [
+  { id: 'en', label: 'English' }, { id: 'en-bn', label: 'English + বাংলা' }, { id: 'bn', label: 'বাংলা' },
+  { id: 'en-ar', label: 'English + العربية' }, { id: 'ar', label: 'العربية' },
+];
+export const PRINT_HINT: Record<PrintLang, string> = {
+  en: 'Everything prints in English.',
+  'en-bn': 'English, with the item names, details and terms also in Bangla underneath.',
+  bn: 'Everything prints in Bangla, with Bangla digits.',
+  'en-ar': 'English, with the item names, details and terms also in Arabic underneath.',
+  ar: 'Everything prints in Arabic.',
+};

@@ -7,7 +7,7 @@ import { isTestCopy, loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
 import { ownerDateOf } from './schedule.js';
 import { bnNum, docLink, escHtml, listIndex, loadConfig, loadDoc, mailFrame, mutateDoc } from './billing.js';
-import { computeTotals, currencyOf, lineIncluded, money, waNumber, type BillingConfig, type BillingDoc, type ReminderLog } from '../../shared/billing.js';
+import { computeTotals, currencyOf, lineIncluded, money, primaryLang, printOf, waNumber, type BillingConfig, type BillingDoc, type ReminderLog } from '../../shared/billing.js';
 
 /**
  * Automatic reminders:
@@ -62,7 +62,7 @@ const T: Record<string, Record<Lang, string>> = {
   ignore: { en: 'If you have already paid, please ignore this message. Thank you.', bn: 'ইতিমধ্যে পরিশোধ করে থাকলে এই বার্তাটি উপেক্ষা করুন। ধন্যবাদ।', ar: 'إن كنتم قد دفعتم بالفعل فتجاهلوا هذه الرسالة. شكراً لكم.' },
 };
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
-const langOf = (d: BillingDoc): Lang => (d.alt === 'bn' ? 'bn' : d.alt === 'ar' ? 'ar' : 'en');
+const langOf = (d: BillingDoc): Lang => primaryLang(printOf(d)); // English for bilingual documents
 
 /** The client's reminder email, in the document's language. */
 const clientMail = (d: BillingDoc, cfg: BillingConfig, origin: string, kind: ReminderLog['kind'], item?: { title: string; date: string }) => {

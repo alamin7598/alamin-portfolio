@@ -5,7 +5,7 @@ import { loadSiteDoc } from './booking.js';
 import { loadIntegrations } from './integrations.js';
 import { sendMail } from './mail.js';
 import {
-  DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, activePackage, amountsLocked, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
+  DEFAULT_BILLING, DEFAULT_CURRENCIES, DEFAULT_REMINDERS, activePackage, altOfPrint, amountsLocked, defaultTerms as defaultTermsFor, isPrintLang, primaryLang, printOf, secondLang, type PrintLang, computeTotals, currencyOf, lineIncluded, money, formatDocNumber, mergeBilling, paymentStatus,
   type BillingConfig, type BillingDoc, type CatalogItem, type Pkg, type Stage, type Currency, type Line, type NumberScope, type Party, type Payment, type ReminderSettings,
 } from '../../shared/billing.js';
 
@@ -158,13 +158,15 @@ const buildConfig = (cur: BillingConfig, input: any): BillingConfig => {
     dueDays: int(body?.dueDays, 0, 365, 7),
     validDays: int(body?.validDays, 0, 365, 15),
     reminders: cleanReminders(body?.reminders),
+    defaultPrint: isPrintLang(body?.defaultPrint) ? body.defaultPrint : 'en',
   };
   return cfg;
 };
 
 /* ------------------------------------------------------------------ clients */
 
-export type Client = Party & { id: string; currency?: string; alt?: 'bn' | 'ar' | ''; notes?: string; createdAt: string };
+/** `print`: this client's document language; missing = the default from Billing settings. (`alt` is from before and is not used for new documents.) */
+export type Client = Party & { id: string; currency?: string; alt?: 'bn' | 'ar' | ''; print?: PrintLang; notes?: string; createdAt: string };
 type ClientList = { clients: Client[] };
 
 export const listClients = async () => (await getDoc<ClientList>(CLIENTS))?.data.clients || [];
@@ -181,7 +183,7 @@ export const saveClient = async (body: any): Promise<Client> => {
   let saved: Client | null = null;
   await update<ClientList>(CLIENTS, { clients: [] }, cur => {
     const old = cur.clients.find(c => c.id === id);
-    saved = { ...p, id, currency: clean(body?.currency, 3).toUpperCase() || undefined, alt: ['bn', 'ar', ''].includes(body?.alt) ? body.alt : 'bn', notes: clean(body?.notes, 600, true), createdAt: old?.createdAt || new Date().toISOString() };
+    saved = { ...p, id, currency: clean(body?.currency, 3).toUpperCase() || undefined, alt: ['bn', 'ar', ''].includes(body?.alt) ? body.alt : old?.alt, print: isPrintLang(body?.print) ? body.print : undefined, notes: clean(body?.notes, 600, true), createdAt: old?.createdAt || new Date().toISOString() };
     return { clients: old ? cur.clients.map(c => (c.id === id ? saved! : c)) : [saved, ...cur.clients].slice(0, 5000) };
   });
   return saved!;
@@ -313,6 +315,7 @@ const cleanLine = (l: any, currencies: string[]): Line => {
     renewsOn: ymd(l?.renewsOn) || undefined,
     unit: clean(l?.unit, 20) || undefined,
     optional: l?.optional ? true : undefined,
+    upfront: l?.upfront ? true : undefined,
   };
 };
 
@@ -372,7 +375,14 @@ const buildDoc = (body: any, existing: BillingDoc | null, cfg: BillingConfig, cl
     clientId: issued ? existing!.clientId : client?.id || existing!.clientId,
     client: issued ? existing!.client : cleanParty(client || existing!.client),
     currency: locked ? existing!.currency : currency,
-    alt: ['bn', 'ar', ''].includes(body?.alt) ? body.alt : (client?.alt ?? 'bn'),
+    ...(() => {
+      // New documents: English unless the editor, the client or Billing settings say otherwise.
+      // A document saved before print languages existed keeps printing as it did until a language is picked.
+      const print: PrintLang | undefined = isPrintLang(body?.print) ? body.print : existing ? existing.print : (client?.print || cfg.defaultPrint || 'en');
+      return print
+        ? { print, alt: altOfPrint(print) }
+        : { print: undefined, alt: (['bn', 'ar', ''].includes(body?.alt) ? body.alt : existing!.alt) as BillingDoc['alt'] };
+    })(),
     issueDate: issued ? existing!.issueDate : ymd(body?.issueDate) || existing?.issueDate || null,
     dueDate: ymd(body?.dueDate) || existing?.dueDate || null,
     project: { title: clean(body?.project?.title, 160) || undefined, ref: clean(body?.project?.ref, 60) || undefined, period: clean(body?.project?.period, 80) || undefined },
@@ -383,6 +393,7 @@ const buildDoc = (body: any, existing: BillingDoc | null, cfg: BillingConfig, cl
     showBdt: body?.showBdt !== false,
     notes: clean(body?.notes, 1500, true) || undefined,
     terms: clean(body?.terms, 1500, true) || undefined,
+    termsAlt: clean(body?.termsAlt, 1500, true) || undefined,
     scope: clean(body?.scope, 3000, true) || undefined,
     timeline: clean(body?.timeline, 1500, true) || undefined,
     ...(() => {
@@ -464,7 +475,8 @@ export const convertQuotation = async (id: unknown): Promise<BillingDoc> => {
     packages: undefined, chosenPackage: undefined, addons: undefined, acceptance: undefined,
     project: { ...q.project, ref: q.project?.ref || q.number || undefined, title: q.project?.title ? `${q.project.title}${pkg ? ` · ${pkg.name}` : ''}` : pkg?.name },
     token: randomBytes(18).toString('base64url'), quotationId: q.id, convertedInvoiceId: undefined,
-    terms: cfg.terms.invoice || q.terms,
+    terms: (q.print ? defaultTermsFor(cfg, 'invoice', primaryLang(q.print)) : cfg.terms.invoice) || q.terms,
+    termsAlt: (q.print && secondLang(q.print) ? defaultTermsFor(cfg, 'invoice', secondLang(q.print)!) : '') || q.termsAlt,
     createdAt: now, updatedAt: now, issuedAt: undefined, reminders: undefined, remindersOff: undefined,
   };
   try {
@@ -689,7 +701,8 @@ const ML: Record<string, Record<Lang, string>> = {
   part: { en: 'Partly paid', bn: 'আংশিক পরিশোধিত', ar: 'مدفوعة جزئياً' },
   rest: { en: 'The remaining amount can be paid with the Bangla QR on the invoice.', bn: 'বাকি টাকা ইনভয়েসের বাংলা QR দিয়ে পরিশোধ করা যাবে।', ar: 'يمكن دفع المبلغ المتبقي عبر رمز QR في الفاتورة.' },
 };
-const langOf = (d: BillingDoc): Lang => (d.alt === 'bn' ? 'bn' : d.alt === 'ar' ? 'ar' : 'en');
+/** Emails and messages go in the document's main language (English for bilingual documents). */
+const langOf = (d: BillingDoc): Lang => primaryLang(printOf(d));
 export const bnNum = (s: string) => s.replace(/\d/g, x => '০১২৩৪৫৬৭৮৯'[Number(x)]);
 
 /** The shared email frame: brand header, a table of facts, one button. */

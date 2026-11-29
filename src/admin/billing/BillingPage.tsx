@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FilePlus2, FileText, Loader2, Plus, RefreshCw, RotateCcw, Search, Send, Wallet } from 'lucide-react';
-import { DEFAULT_BILLING, currencyOf, money, type BillingConfig, type BillingDoc } from '../../../shared/billing';
+import { DEFAULT_BILLING, altOfPrint, currencyOf, money, type BillingConfig, type BillingDoc } from '../../../shared/billing';
 import { useT } from '../i18n';
 import { Card, Empty, PageHead, Pill, Stat, btnGhost, btnPrimary, input } from '../ui';
 import { BillingSettings } from './Settings';
@@ -62,7 +62,7 @@ export const BillingPage = ({ flash, site, tab: initialTab, onTab }: { flash: Fl
 
   const open = async (id: string) => { try { setScreen({ kind: 'view', doc: (await billingApi<{ doc: BillingDoc }>('get', undefined, `&id=${id}`)).doc }); } catch (e: any) { flash('err', e.message); } };
   const back = () => { setScreen({ kind: 'list' }); setReceipts(null); load(); };
-  const create = (kind: BillingDoc['kind']) => setScreen({ kind: 'edit', doc: { kind, currency: cfg?.defaultCurrency, alt: 'bn', lines: [{ id: 'l1', title: '', qty: 1, price: 0 }] } });
+  const create = (kind: BillingDoc['kind']) => setScreen({ kind: 'edit', doc: { kind, currency: cfg?.defaultCurrency, print: cfg?.defaultPrint || 'en', alt: altOfPrint(cfg?.defaultPrint || 'en'), lines: [{ id: 'l1', title: '', qty: 1, price: 0 }] } });
   // A shortcut asked for a new quotation or invoice: open the editor once the settings are in
   useEffect(() => {
     if (!cfg) return;

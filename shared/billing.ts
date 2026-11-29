@@ -8,6 +8,23 @@
 
 export type LangAlt = 'bn' | 'ar' | '';
 
+/**
+ * How a document prints. English is the default; a second language can go under the English item texts and
+ * terms (en-bn, en-ar), or the whole document can be in Bangla or Arabic. Documents saved before this existed
+ * have no `print` and keep printing in the language of their `alt` (see printOf).
+ */
+export type PrintLang = 'en' | 'en-bn' | 'bn' | 'en-ar' | 'ar';
+export const PRINT_LANGS: PrintLang[] = ['en', 'en-bn', 'bn', 'en-ar', 'ar'];
+export const isPrintLang = (v: unknown): v is PrintLang => PRINT_LANGS.includes(v as PrintLang);
+/** The language of headings, labels, dates, numbers and the amount in words. */
+export const primaryLang = (p: PrintLang): 'en' | 'bn' | 'ar' => (p === 'bn' ? 'bn' : p === 'ar' ? 'ar' : 'en');
+/** The language printed under the English item texts and terms (bilingual documents only). */
+export const secondLang = (p: PrintLang): 'bn' | 'ar' | null => (p === 'en-bn' ? 'bn' : p === 'en-ar' ? 'ar' : null);
+/** The language of the second texts typed on lines (titleAlt, detailAlt): Bangla or Arabic, or none. */
+export const altOfPrint = (p: PrintLang): LangAlt => (p === 'en-bn' || p === 'bn' ? 'bn' : p === 'en-ar' || p === 'ar' ? 'ar' : '');
+/** A document's print language; older documents follow their `alt` (bn → Bangla, ar → Arabic, else English). */
+export const printOf = (d: { print?: PrintLang; alt?: LangAlt }): PrintLang => d.print ?? (d.alt === 'bn' ? 'bn' : d.alt === 'ar' ? 'ar' : 'en');
+
 export type Currency = {
   code: string;            // ISO code: BDT, USD, QAR …
   symbol: string;          // ৳, $, QAR
@@ -51,6 +68,8 @@ export type Line = {
   unit?: string;
   /** Add-on the client may choose: not in the total unless it is in `addons`. */
   optional?: boolean;
+  /** Paid before the work starts (hosting, domain, licences bought from a supplier). */
+  upfront?: boolean;
 };
 
 /** A package in a quotation (Basic / Standard / Premium). Lines in no package belong to every package. */
@@ -98,8 +117,12 @@ export type BillingDoc = {
   clientId: string;
   client: Party;
   currency: string;
-  /** Second language printed next to English. */
+  /** Language of the second texts on lines (titleAlt, detailAlt); follows `print` when that is set. */
   alt: LangAlt;
+  /** How the document prints (see PrintLang). Missing on documents saved before it existed. */
+  print?: PrintLang;
+  /** Terms in the second language of a bilingual document, printed under the English terms. */
+  termsAlt?: string;
   issueDate: string | null; // YYYY-MM-DD
   dueDate: string | null;   // invoice: due date · quotation: valid until
   project?: { title?: string; ref?: string; period?: string };
@@ -283,6 +306,28 @@ export const computeTotals = (doc: Pick<BillingDoc, 'currency' | 'fx' | 'lines' 
     bdtTotal: bdt !== null && Number.isFinite(bdt) ? bdt : null,
     missingRates: [...missing].filter(c => c !== BDT),
   };
+};
+
+/**
+ * What must be paid before the work starts: the included lines marked `upfront`, with their share of the
+ * document discount and tax (so the amounts add up to the total). 0 when no line is marked.
+ */
+export const upfrontAmount = (doc: Pick<BillingDoc, 'lines'>, t: Totals): number => {
+  const base = doc.lines.reduce((s, l, i) => s + (l.upfront && t.lines[i]?.included ? t.lines[i].amount : 0), 0);
+  if (base <= 0 || t.subtotal <= 0) return 0;
+  return Math.min(t.total, Math.round((t.total * base) / t.subtotal));
+};
+
+/**
+ * What the client should pay now on an invoice: what is left of the advance (upfront lines), or of the
+ * next payment-plan step, whichever is more; never more than the balance.
+ */
+export const dueNowAmount = (doc: Pick<BillingDoc, 'lines' | 'schedule'>, t: Totals): number => {
+  const balance = Math.max(0, t.balance);
+  const upfrontLeft = Math.max(0, upfrontAmount(doc, t) - Math.max(0, t.paid));
+  const next = stagePlan(doc.schedule, t.total, t.paid).next;
+  if (!upfrontLeft && !next) return balance;
+  return Math.min(balance, Math.max(upfrontLeft, next ? next.remaining : 0));
 };
 
 /** Invoice status from its payments (draft and void stay as they are). */
@@ -496,6 +541,8 @@ export type BillingConfig = {
   dueDays: number;
   validDays: number;
   reminders: ReminderSettings;
+  /** Print language for new documents (a client can have its own). */
+  defaultPrint?: PrintLang;
 };
 
 export const DEFAULT_BILLING: BillingConfig = {
@@ -532,6 +579,7 @@ export const DEFAULT_BILLING: BillingConfig = {
   dueDays: 7,
   validDays: 15,
   reminders: DEFAULT_REMINDERS,
+  defaultPrint: 'en',
 };
 
 /** Saved settings over the defaults (missing parts fall back). */

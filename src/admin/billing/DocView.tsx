@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Ban, BellRing, Check, Copy, CopyPlus, FileText, Link2, Loader2, Mail, MessageCircle, Pencil, Printer, Receipt, Trash2, X } from 'lucide-react';
-import { activePackage, computeTotals, docLang, money, stagePlan, waNumber, type BillingConfig, type BillingDoc, type Payment } from '../../../shared/billing';
+import { activePackage, computeTotals, dueNowAmount, money, primaryLang, printOf, stagePlan, waNumber, type BillingConfig, type BillingDoc, type Payment } from '../../../shared/billing';
 import { DocumentA4 } from '../../billing/DocumentA4';
 import { usePrint } from '../../billing/print';
 import { FitA4 } from '../../billing/PublicDoc';
@@ -39,9 +39,12 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
   const WaBtn = ({ text, className, children, label }: { text: string; className: string; children: React.ReactNode; label?: string }) => phone
     ? <a className={className} href={wa(text)} target="_blank" rel="noopener" aria-label={label}>{children}</a>
     : <button type="button" className={`${className} cursor-not-allowed opacity-50`} disabled title={noPhone} aria-label={label ? `${label} — ${noPhone}` : noPhone}>{children}</button>;
-  const lang = docLang(d.alt);
+  const lang = primaryLang(printOf(d)); // messages go in the document's main language (English for bilingual ones)
   const m = (x: number) => money(x, cur, { bn: lang === 'bn' });
-  const plan = stagePlan(d.schedule, tot.total, d.kind === 'invoice' ? tot.paid : 0);
+  const now = d.kind === 'invoice' ? dueNowAmount(d, tot) : 0;
+  const steps = stagePlan(d.schedule, tot.total, d.kind === 'invoice' ? tot.paid : 0);
+  // "Due now" in messages: the advance or the next plan step (shared/billing.ts dueNowAmount)
+  const plan = { ...steps, next: now > 0 && now < tot.balance ? { remaining: now } : null };
   const pkg = activePackage(d);
   const proj = d.project?.title || '';
   /** The message to the client, written in the document's language only. */
