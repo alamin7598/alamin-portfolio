@@ -9,7 +9,7 @@
   },
   "scripts": {
     "preinstall": "node -e \"require('fs').writeFileSync('.build-started',String(Date.now()))\"",
-    "dev": "vite --port=3000 --host=0.0.0.0",
+    "dev": "node scripts/dev-server.mjs",
     "build": "node scripts/build-stamp.mjs start && vite build && node server/build.mjs && node scripts/build-stamp.mjs",
     "postinstall": "node scripts/postinstall.mjs",
     "preview": "vite preview",

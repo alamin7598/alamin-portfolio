@@ -28,7 +28,6 @@ export default defineConfig(() => {
       },
     },
     server: {
-      proxy: { '/api': 'http://localhost:3001' },
       // HMR can be disabled with DISABLE_HMR=true.
       hmr: process.env.DISABLE_HMR !== 'true',
     },
