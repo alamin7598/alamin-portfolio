@@ -9,6 +9,7 @@
  *
  * Storage: outreach/chats.json (summaries), outreach/chats/<id>.json (one conversation), outreach/usage/<day>.json.
  */
+import { GoogleGenAI } from '@google/genai';
 import { deleteDoc, getDoc } from '../store.js';
 import { HttpError } from '../http.js';
 import { loadAgentData, loadLivePosts, pageMarkdown, type MdPage } from '../agent.js';
@@ -17,7 +18,7 @@ import { featureOn } from '../../../shared/features.js';
 import { pick } from '../../../shared/blog.js';
 import { insertLead } from '../leads.js';
 import {
-  CHAT_ID_RE, MAX_CHAT_MESSAGE, MAX_CHAT_TURNS, EMAIL_RE, chatSummary, cleanEmail, inLang, line, outLang,
+  CHAT_ID_RE, DEFAULT_GEMINI_MODEL, MAX_CHAT_MESSAGE, MAX_CHAT_TURNS, EMAIL_RE, chatSummary, cleanEmail, inLang, line, outLang,
   type AssistantSettings, type Chat, type ChatMsg, type ChatSummary, type OutLang,
 } from '../../../shared/outreach.js';
 import { casUpdate, hashIp, loadOutreachSettings, newId, siteName, today } from './common.js';
@@ -29,10 +30,31 @@ const MAX_CHATS = 2000;
 /** The site's information given to the model, at most (characters). */
 const MAX_CONTEXT = 60_000;
 
-/** The key for the assistant: the server's ANTHROPIC_API_KEY (never stored, never sent to the browser). */
-export const assistantKey = (env: Record<string, string | undefined> = process.env) => String(env.ANTHROPIC_API_KEY || '').trim();
+export type AssistantProvider = 'gemini' | 'anthropic';
 
-/** Shown on the website: the part is on, the owner left it on, and the key is set. */
+/** Selects the active server-side AI provider based on configured model preference and available env keys. */
+export const assistantProvider = (
+  env: Record<string, string | undefined> = process.env,
+  preferredModel = '',
+): AssistantProvider | null => {
+  const geminiKey = String(env.GEMINI_API_KEY || '').trim();
+  const anthropicKey = String(env.ANTHROPIC_API_KEY || '').trim();
+  if (preferredModel.startsWith('claude-') && anthropicKey) return 'anthropic';
+  if (preferredModel.startsWith('gemini-') && geminiKey) return 'gemini';
+  if (geminiKey) return 'gemini';
+  if (anthropicKey) return 'anthropic';
+  return null;
+};
+
+/** The key for the assistant: server-side GEMINI_API_KEY or ANTHROPIC_API_KEY (never stored, never sent to the browser). */
+export const assistantKey = (env: Record<string, string | undefined> = process.env, preferredModel = '') => {
+  const provider = assistantProvider(env, preferredModel);
+  if (provider === 'gemini') return String(env.GEMINI_API_KEY || '').trim();
+  if (provider === 'anthropic') return String(env.ANTHROPIC_API_KEY || '').trim();
+  return '';
+};
+
+/** Shown on the website: the part is on, the owner left it on, and at least one AI key is set. */
 export const assistantOn = async (settings: unknown, env: Record<string, string | undefined> = process.env) =>
   featureOn(settings as any, 'communication.assistant') && !!assistantKey(env) && (await loadOutreachSettings()).assistant.on;
 
@@ -130,6 +152,55 @@ export const callClaude = async (key: string, model: string, system: string, mes
   return text ? text.slice(0, 4000) : FALLBACK[lang];
 };
 
+/** One call to the Google Gemini API (@google/genai). Uses free-tier gemini-4-hydrogen by default. */
+export const callGemini = async (
+  key: string,
+  model: string,
+  system: string,
+  messages: { role: 'user' | 'assistant'; content: string }[],
+  lang: OutLang,
+): Promise<string> => {
+  const geminiModel = model.startsWith('gemini-') ? model : DEFAULT_GEMINI_MODEL;
+  const ai = new GoogleGenAI({
+    apiKey: key,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+  const contents = messages.map(m => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: m.content }],
+  }));
+  try {
+    const response = await ai.models.generateContent({
+      model: geminiModel,
+      contents,
+      config: { systemInstruction: system },
+    });
+    const text = String(response.text || '').trim();
+    return text ? text.slice(0, 4000) : FALLBACK[lang];
+  } catch (err: any) {
+    const status = Number(err?.status || err?.code || 0);
+    console.error('Assistant: Gemini API error', status || 'network', String(err?.message || '').slice(0, 120));
+    throw new HttpError(
+      status === 429 ? 429 : 502,
+      'The assistant cannot answer right now. Please try again, or use the contact page or WhatsApp.',
+      status === 429 ? 'ai_failed' : 'ai_unreachable',
+    );
+  }
+};
+
+const callAssistantModel = (
+  env: Record<string, string | undefined>,
+  model: string,
+  system: string,
+  messages: { role: 'user' | 'assistant'; content: string }[],
+  lang: OutLang,
+): Promise<string> => {
+  const provider = assistantProvider(env, model);
+  const key = assistantKey(env, model);
+  if (provider === 'gemini') return callGemini(key, model, system, messages, lang);
+  return callClaude(key, model, system, messages, lang);
+};
+
 /* ------------------------------------------------------------------ conversations */
 
 export const listChats = async (): Promise<ChatSummary[]> => (await getDoc<{ chats: ChatSummary[] }>(INDEX))?.data.chats || [];
@@ -194,7 +265,7 @@ export const assistantReply = async (input: any, ip: string, origin: string, set
     site: siteName(settings), origin, lang, context: await buildContext(origin, lang, settings),
     facts: inLang(s.facts, lang), whatsapp: !!String(site.whatsapp || '').replace(/\D/g, ''),
   });
-  const reply = await callClaude(key, s.model, system, turns, lang);
+  const reply = await callAssistantModel(env, s.model, system, turns, lang);
   const next: Chat = { ...chat, lang, updatedAt: new Date().toISOString(), messages: [...history, { role: 'assistant', text: reply, at: new Date().toISOString() }] };
   await saveChat(next);
   return { id: next.id, reply, left: MAX_CHAT_TURNS - next.messages.filter(m => m.role === 'user').length };
@@ -203,13 +274,13 @@ export const assistantReply = async (input: any, ip: string, origin: string, set
 /** Settings → "Try the assistant": the same answer a visitor would get (counted, not stored). */
 export const tryAssistant = async (input: any, origin: string, settings: unknown, env: Record<string, string | undefined> = process.env) => {
   const key = assistantKey(env);
-  if (!key) throw new HttpError(400, 'Add the Claude key (ANTHROPIC_API_KEY) to the server first.', 'no_key');
+  if (!key) throw new HttpError(400, 'Add GEMINI_API_KEY or ANTHROPIC_API_KEY to the server first.', 'no_key');
   const s = (await loadOutreachSettings(true)).assistant;
   const text = cleanMessage(input?.message);
   const lang = outLang(input?.lang);
   await countChatMessage('owner', s);
   const system = systemPrompt({ site: siteName(settings), origin, lang, context: await buildContext(origin, lang, settings), facts: inLang(s.facts, lang), whatsapp: !!String((settings as any)?.whatsapp || '').replace(/\D/g, '') });
-  return { reply: await callClaude(key, s.model, system, [{ role: 'user', content: text }], lang) };
+  return { reply: await callAssistantModel(env, s.model, system, [{ role: 'user', content: text }], lang) };
 };
 
 /** "Make a lead": the visitor's details (from the conversation) go to Leads with the conversation as the note. */

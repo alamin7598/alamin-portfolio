@@ -4,6 +4,7 @@ import { mergeContent } from './content';
 import { defaultAppointmentSettings, type AppointmentSettings } from '../../shared/appointments';
 import type { SiteCtx } from './siteContext';
 import type { PublicMember } from '../../shared/team';
+import { fetchPublicSiteFromFirestore } from '../lib/firebaseSync';
 
 type Remote = { configured: boolean; maintenance?: { message: { en: string; bn: string; ar: string } }; site: (Partial<SiteData> & { categories?: ProjectCategory[]; content?: unknown; appointments?: Partial<AppointmentSettings>; team?: PublicMember[] }) | null };
 
@@ -11,9 +12,21 @@ export const fetchSite = async (): Promise<Remote> => {
   // The owner's browser remembers the last revision it saved, so it asks for that exact version (fresh, not a cached copy).
   let v = '';
   try { v = localStorage.getItem('admin-site-rev') || ''; } catch { /* private mode */ }
-  const r = await fetch(v ? `/api/site?v=${encodeURIComponent(v)}` : '/api/site', { headers: { Accept: 'application/json' } });
-  if (!r.ok) throw new Error('site');
-  return r.json();
+  try {
+    const r = await fetch(v ? `/api/site?v=${encodeURIComponent(v)}` : '/api/site', { headers: { Accept: 'application/json' } });
+    if (r.ok) {
+      const payload: Remote = await r.json();
+      if (payload.site) return payload;
+      const cloudSite = await fetchPublicSiteFromFirestore().catch(() => null);
+      if (cloudSite) {
+        return { ...payload, configured: true, site: cloudSite as Remote['site'] };
+      }
+      return payload;
+    }
+  } catch { /* offline or static host: try Firestore fallback */ }
+  const cloudSite = await fetchPublicSiteFromFirestore().catch(() => null);
+  if (cloudSite) return { configured: true, site: cloudSite as Remote['site'] };
+  throw new Error('site');
 };
 
 /** Public site data: built-in defaults, overridden by whatever the owner saved from the dashboard. */

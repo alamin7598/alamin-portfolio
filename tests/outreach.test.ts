@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 // Integrations are read from the store in this file (a test copy would hide the email set-up): fetch is faked below.
 delete process.env.TEST_COPY;
 delete process.env.ANTHROPIC_API_KEY;
+delete process.env.GEMINI_API_KEY;
 
 import blog from '../api/blog.js';
 import { deleteDoc, getDoc, putDoc } from '../api/_lib/store.js';
@@ -19,9 +20,9 @@ import { savePost } from '../api/_lib/blog.js';
 import {
   addSubscriber, autoSendPosts, issueTextFromPost, listSubscribers, loadSend, runBatch, saveIssue, setSendGapForTests, startSend,
 } from '../api/_lib/outreach/newsletter.js';
-import { buildContext, chatToLead, loadChat, systemPrompt } from '../api/_lib/outreach/assistant.js';
+import { assistantKey, assistantProvider, buildContext, chatToLead, loadChat, systemPrompt } from '../api/_lib/outreach/assistant.js';
 import { outreachAdmin } from '../api/_lib/outreach/index.js';
-import { DEFAULT_OUTREACH, STALE_CLAIM_MS, cleanNewsletterSettings, nextBatch, subscribersCsv, type SendRecord } from '../shared/outreach.js';
+import { DEFAULT_GEMINI_MODEL, DEFAULT_OUTREACH, STALE_CLAIM_MS, cleanAssistantSettings, cleanNewsletterSettings, nextBatch, subscribersCsv, type SendRecord } from '../shared/outreach.js';
 
 setSendGapForTests(0);
 const ORIGIN = 'https://example.com';
@@ -363,6 +364,7 @@ test('the signup form is rate limited per address', async () => {
 test('the assistant is off (widget hidden, endpoint 404) without a key or with the part off', async () => {
   await setSite();
   delete process.env.ANTHROPIC_API_KEY;
+  delete process.env.GEMINI_API_KEY;
   let cfg = JSON.parse((await call({ action: 'outreach_config' })).body);
   assert.equal(cfg.assistant.on, false);
   assert.equal((await call({ action: 'assistant_chat' }, { method: 'POST', body: { message: 'hi' } })).status, 404);
@@ -489,4 +491,23 @@ test('auto-send reaches the fourth and later posts: posts already sent do not us
   await autoSendPosts(ORIGIN);
   for (const id of ids) assert.ok(await getDoc(`outreach/auto/${id}.json`), `post ${id} was handled`);
   await saveNewsletterSettings({ autoSend: false });
+});
+
+test('assistant supports GEMINI_API_KEY and gemini-* model names without leaking keys', async () => {
+  await setSite();
+  await saveAssistantSettings({ ...DEFAULT_OUTREACH.assistant, on: true, model: DEFAULT_GEMINI_MODEL });
+  assert.equal(cleanAssistantSettings({ model: DEFAULT_GEMINI_MODEL }).model, DEFAULT_GEMINI_MODEL);
+  assert.equal(assistantProvider({ GEMINI_API_KEY: 'gem-secret' }), 'gemini');
+  assert.equal(assistantProvider({ ANTHROPIC_API_KEY: 'sk-ant' }), 'anthropic');
+  assert.equal(assistantProvider({ GEMINI_API_KEY: 'gem-secret', ANTHROPIC_API_KEY: 'sk-ant' }, 'claude-haiku-5-5'), 'anthropic');
+  assert.equal(assistantProvider({ GEMINI_API_KEY: 'gem-secret', ANTHROPIC_API_KEY: 'sk-ant' }, DEFAULT_GEMINI_MODEL), 'gemini');
+  assert.equal(assistantKey({ GEMINI_API_KEY: 'gem-secret' }), 'gem-secret');
+
+  delete process.env.ANTHROPIC_API_KEY;
+  process.env.GEMINI_API_KEY = 'gem-secret-test';
+  const cfg = JSON.parse((await call({ action: 'outreach_config' })).body);
+  assert.equal(cfg.assistant.on, true);
+  assert.ok(!JSON.stringify(cfg).includes('gem-secret'), 'Gemini key never reaches the browser');
+  delete process.env.GEMINI_API_KEY;
+  await saveAssistantSettings(DEFAULT_OUTREACH.assistant);
 });

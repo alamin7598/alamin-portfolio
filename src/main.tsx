@@ -1,6 +1,7 @@
 import {StrictMode, Suspense, lazy} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
 import { registerWebMcp } from './agent/webmcp';
 import { initialLang, loadAr } from './i18n';
@@ -24,8 +25,10 @@ const VercelAnalytics = __ON_VERCEL__ ? lazy(() => import('./components/VercelAn
 
 const start = () => createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
-    {VercelAnalytics && <Suspense fallback={null}><VercelAnalytics /></Suspense>}
+    <ErrorBoundary>
+      <App />
+      {VercelAnalytics && <Suspense fallback={null}><VercelAnalytics /></Suspense>}
+    </ErrorBoundary>
   </StrictMode>,
 );
 // An Arabic visit waits for the Arabic dictionary, so the page never flashes English first.

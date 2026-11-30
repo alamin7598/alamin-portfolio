@@ -23,6 +23,7 @@ import { ModulesStore } from './settings/ModulesStore';
 import { CallMenuCard, IdentityCard, NameCard, TimeZoneCard } from './settings/ProfileTab';
 import { NotificationsCard } from './settings/NotificationsTab';
 import { AgentsCard, LegalPagesCard, MaintenanceCard } from './settings/SiteControls';
+import { FirebaseSyncCard } from './settings/FirebaseSyncCard';
 
 /**
  * Settings: the Control Center (tab 'home': search, setup progress, quick switches, health and the settings as
@@ -136,7 +137,7 @@ export const SettingsPage = ({ tab: rawTab, onTab, onLogout, go, extra, allowTab
       case 'notifications:notify': return <NotificationsCard {...p} status={status} openTab={open} />;
       case 'audit:audit': return <AuditLogPage flash={p.flash} />;
       case 'security:password': return <SecurityPage flash={p.flash} onLogout={onLogout} />;
-      case 'security:backup': return <BackupPage {...p} />;
+      case 'security:backup': return <><BackupPage {...p} /><FirebaseSyncCard {...p} /></>;
       case 'maintenance:maintenance': return <MaintenanceCard {...p} />;
     }
     return null;

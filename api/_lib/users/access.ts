@@ -1,4 +1,4 @@
-import { COOKIE, assertNotLocked, clearFails, isAdmin, makePasswordHash, recordFail, startUserSession, verifyPassword, verifyToken, SESSION_TTL } from '../auth.js';
+import { COOKIE, assertAdminCsrf, assertNotLocked, clearFails, isAdmin, makePasswordHash, recordFail, startUserSession, verifyPassword, verifyToken, SESSION_TTL } from '../auth.js';
 import { clientIp, getCookie, HttpError, type Req, type Res } from '../http.js';
 import { getDoc } from '../store.js';
 import { audit } from '../audit.js';
@@ -81,9 +81,7 @@ export const staffFromRequest = async (req: Req): Promise<StaffActor | null> => 
   return staffActor(u, s.id);
 };
 
-const csrf = (req: Req) => {
-  if (req.method && req.method !== 'GET' && req.headers['x-requested-with'] !== 'portfolio-admin') throw new HttpError(403, 'Forbidden', 'csrf');
-};
+const csrf = (req: Req) => assertAdminCsrf(req);
 
 /** Signed in as the owner (exactly as requireAdmin) or as an active staff member; 401 otherwise. Writes need the CSRF header. */
 export const requireActor = async (req: Req): Promise<Actor> => {
@@ -131,7 +129,7 @@ const startSession = async (req: Req, res: Res, u: Account): Promise<string> => 
   const now = new Date().toISOString();
   const exp = Date.now() + SESSION_TTL * 1000;
   await mutate<Session>('sessions', list => pruneSessions([{ id: sid, uid: u.id, createdAt: now, lastSeen: now, exp, ip: maskIp(clientIp(req)), ua: shortUa(String(req.headers['user-agent'] || '')) }, ...list]));
-  await startUserSession(res, u.id, sid);
+  await startUserSession(res, u.id, sid, req);
   return sid;
 };
 

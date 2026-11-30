@@ -84,7 +84,52 @@ export const verifyToken = async <T = Record<string, any>>(token: string): Promi
   } catch { return null; }
 };
 
-const secure = () => (process.env.INSECURE_COOKIES ? '' : '; Secure');
+/** Detects whether the client reached the app over HTTPS (including behind Cloud Run / AI Studio / Vercel / Hostinger proxies). */
+export const isHttpsRequest = (req?: Req): boolean => {
+  if (!req) return !process.env.INSECURE_COOKIES;
+  const proto = String(req.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  if (proto === 'https') return true;
+  if (proto === 'http') return false;
+  const originHeader = String(req.headers?.origin || '').trim().toLowerCase();
+  if (originHeader.startsWith('https://')) return true;
+  const referer = String(req.headers?.referer || '').trim().toLowerCase();
+  if (referer.startsWith('https://')) return true;
+  if ((req.socket as { encrypted?: boolean } | undefined)?.encrypted) return true;
+  return !process.env.INSECURE_COOKIES;
+};
+
+/**
+ * Cookie attributes for admin/staff sessions:
+ * - Over HTTPS (AI Studio preview iframe, Cloud Run, Vercel, Hostinger): HttpOnly; Secure; SameSite=None; Partitioned
+ *   so logins work both in embedded HTTPS iframes and first-party domains.
+ * - Over plain HTTP localhost dev: HttpOnly; SameSite=Lax (browsers reject SameSite=None without Secure).
+ */
+export const sessionCookieFlags = (req?: Req): string =>
+  isHttpsRequest(req)
+    ? '; HttpOnly; Secure; SameSite=None; Partitioned'
+    : '; HttpOnly; SameSite=Lax';
+
+/**
+ * Verifies CSRF defenses for cookie-authenticated mutations:
+ * 1) Custom X-Requested-With: portfolio-admin header (forces CORS preflight cross-site).
+ * 2) When Origin is sent by the browser, its host must match X-Forwarded-Host or Host.
+ */
+export const assertAdminCsrf = (req: Req) => {
+  if (!req.method || req.method === 'GET' || req.method === 'HEAD') return;
+  if (req.headers['x-requested-with'] !== 'portfolio-admin') throw new HttpError(403, 'Forbidden', 'csrf');
+  const originHeader = String(req.headers.origin || '').trim();
+  if (!originHeader) return;
+  const expectedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase();
+  if (!expectedHost) return;
+  try {
+    if (new URL(originHeader).host.toLowerCase() !== expectedHost) {
+      throw new HttpError(403, 'Forbidden', 'csrf');
+    }
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(403, 'Forbidden', 'csrf');
+  }
+};
 
 /**
  * The admin session cookie lives on /api only. A second cookie (VIEW_COOKIE, the whole site) lets the signed-in owner
@@ -92,33 +137,36 @@ const secure = () => (process.env.INSECURE_COOKIES ? '' : '; Secure');
  * like the session (signature, expiry, password epoch) and can never be used as the session itself.
  */
 export const VIEW_COOKIE = 'pf_view';
-export const startSession = async (res: Res, epoch: number) => {
+export const startSession = async (res: Res, epoch: number, req?: Req) => {
   const exp = Math.floor(Date.now() / 1000) + TTL;
   const token = await signToken({ v: 1, epoch, exp });
   const view = await signToken({ v: 1, epoch, exp, use: 'view' });
+  const flags = sessionCookieFlags(req);
   res.setHeader('Set-Cookie', [
-    `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${TTL}${secure()}`,
-    `${VIEW_COOKIE}=${view}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${TTL}${secure()}`,
+    `${COOKIE}=${token}; Path=/api; Max-Age=${TTL}${flags}`,
+    `${VIEW_COOKIE}=${view}; Path=/; Max-Age=${TTL}${flags}`,
   ]);
 };
 /**
- * A staff login (api/_lib/users): the same HttpOnly SameSite=Strict session cookie on /api, holding a token with the
+ * A staff login (api/_lib/users): the same HttpOnly session cookie on /api, holding a token with the
  * user and session id. The owner's view cookie is cleared, so a staff member never passes maintenance mode with it.
  */
-export const startUserSession = async (res: Res, uid: string, sid: string) => {
+export const startUserSession = async (res: Res, uid: string, sid: string, req?: Req) => {
   const exp = Math.floor(Date.now() / 1000) + TTL;
   const token = await signToken({ v: 1, uid, sid, exp });
+  const flags = sessionCookieFlags(req);
   res.setHeader('Set-Cookie', [
-    `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${TTL}${secure()}`,
-    `${VIEW_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure()}`,
+    `${COOKIE}=${token}; Path=/api; Max-Age=${TTL}${flags}`,
+    `${VIEW_COOKIE}=; Path=/; Max-Age=0${flags}`,
   ]);
   return exp;
 };
 export const SESSION_TTL = TTL;
-export const endSession = (res: Res) => {
+export const endSession = (res: Res, req?: Req) => {
+  const flags = sessionCookieFlags(req);
   res.setHeader('Set-Cookie', [
-    `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0${secure()}`,
-    `${VIEW_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure()}`,
+    `${COOKIE}=; Path=/api; Max-Age=0${flags}`,
+    `${VIEW_COOKIE}=; Path=/; Max-Age=0${flags}`,
   ]);
 };
 
@@ -138,10 +186,10 @@ export const isAdmin = (req: Req): Promise<boolean> => validToken(req, COOKIE);
 /** The signed-in owner looking at the website (the session cookie on /api, or the view cookie on the pages). */
 export const isAdminViewer = async (req: Req): Promise<boolean> => (await validToken(req, VIEW_COOKIE, 'view')) || isAdmin(req);
 
-/** Throws 401 unless the caller holds a valid admin session. Mutations also need the custom header (CSRF guard). */
+/** Throws 401 unless the caller holds a valid admin session. Mutations also need CSRF verification. */
 export const requireAdmin = async (req: Req) => {
   if (!(await isAdmin(req))) throw new HttpError(401, 'Not signed in', 'unauthorized');
-  if (req.method && req.method !== 'GET' && req.headers['x-requested-with'] !== 'portfolio-admin') throw new HttpError(403, 'Forbidden', 'csrf');
+  assertAdminCsrf(req);
 };
 
 /* ---------- brute-force protection ---------- */

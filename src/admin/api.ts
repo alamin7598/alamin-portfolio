@@ -10,7 +10,7 @@ export const adminApi = async <T = any>(action: string, body?: unknown, query = 
   const post = body !== undefined;
   const r = await fetch(`/api/admin?action=${action}${query}`, {
     method: post ? 'POST' : 'GET',
-    credentials: 'same-origin',
+    credentials: 'include',
     headers: { 'X-Requested-With': 'portfolio-admin', ...(post ? { 'Content-Type': 'application/json' } : {}) },
     body: post ? JSON.stringify(body) : undefined,
   });

@@ -25,7 +25,8 @@ export const cleanEmail = (v: unknown) => line(v, 160).toLowerCase();
 /* ------------------------------------------------------------------ settings */
 
 export const DEFAULT_MODEL = 'claude-haiku-5-5';
-export const MODEL_RE = /^claude-[a-z0-9][a-z0-9.-]{2,60}$/;
+export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
+export const MODEL_RE = /^(claude|gemini)-[a-z0-9][a-z0-9.-]{2,60}$/;
 
 export type NewsletterSettings = {
   /** Name shown as the sender ("Al Amin"); the address is the one set in Settings → Integrations → Email. */

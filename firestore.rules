@@ -1,0 +1,159 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Reusable hardened primitives
+    // ------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerified() && request.auth.token.email == 'alamin7598@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'alamin7598@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ------------------------------------------------------------------
+    // Standalone Entity Validation Blueprints (Anti-Update-Gap)
+    // ------------------------------------------------------------------
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role is string && data.role.size() == 5 && data.role == 'admin'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicConfig(data) {
+      return data.keys().hasAll([
+          'version', 'brandName', 'updatedBy', 'updatedAt',
+          'settings', 'projects', 'testimonials', 'categories', 'content', 'appointments'
+        ])
+        && data.keys().hasOnly([
+          'version', 'brandName', 'updatedBy', 'updatedAt',
+          'settings', 'projects', 'testimonials', 'categories', 'content', 'appointments'
+        ])
+        && data.version is int && data.version == 1
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 120
+        && data.updatedBy is string && data.updatedBy == request.auth.uid && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp
+        && data.settings is map && data.settings.size() <= 80
+        && data.projects is list && data.projects.size() <= 200
+        && (data.projects.size() == 0 || data.projects[0] is map)
+        && data.testimonials is list && data.testimonials.size() <= 200
+        && (data.testimonials.size() == 0 || data.testimonials[0] is map)
+        && data.categories is list && data.categories.size() <= 50
+        && (data.categories.size() == 0 || data.categories[0] is map)
+        && data.content is map && data.content.size() <= 60
+        && data.appointments is map && data.appointments.size() <= 40;
+    }
+
+    function isValidCloudBackup(data) {
+      return data.keys().hasAll(['ownerId', 'label', 'appVersion', 'createdAt', 'updatedAt', 'siteSnapshot'])
+        && data.keys().hasOnly(['ownerId', 'label', 'appVersion', 'createdAt', 'updatedAt', 'siteSnapshot'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.appVersion is string && data.appVersion.size() >= 1 && data.appVersion.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.siteSnapshot is map && data.siteSnapshot.size() <= 20;
+    }
+
+    // ------------------------------------------------------------------
+    // Collection Rules (all collections from firebase-blueprint.json)
+    // ------------------------------------------------------------------
+
+    // 1. Trusted Administrators (/admins/{userId}) — strict PII isolation, bootstrap-only writes
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isVerified() && isValidId(userId) && (
+        request.auth.uid == userId || isBootstrapAdmin()
+      );
+      allow list: if false;
+      allow create: if isSignedIn() && isVerified() && isValidId(userId)
+        && isValidAdmin(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isBootstrapAdmin();
+      allow update: if isSignedIn() && isVerified() && isValidId(userId)
+        && isValidAdmin(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isBootstrapAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      allow delete: if isSignedIn() && isVerified() && isValidId(userId) && isBootstrapAdmin();
+    }
+
+    // 2. Public Portfolio Configuration (/public_config/{docId}) — single-doc public get, admin-only writes
+    match /public_config/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create: if isSignedIn() && isVerified() && isValidId(docId)
+        && isValidPublicConfig(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn() && isVerified() && isValidId(docId)
+        && isValidPublicConfig(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'version', 'brandName', 'updatedBy', 'updatedAt',
+          'settings', 'projects', 'testimonials', 'categories', 'content', 'appointments'
+        ]);
+      allow delete: if isSignedIn() && isVerified() && isValidId(docId) && isAdmin();
+    }
+
+    // 3. Owner Cloud Backups (/cloud_backups/{backupId}) — strict owner isolation + secure query list
+    match /cloud_backups/{backupId} {
+      allow get: if isSignedIn() && isVerified() && isValidId(backupId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isVerified() && isValidId(backupId)
+        && isValidCloudBackup(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn() && isVerified() && isValidId(backupId)
+        && isValidCloudBackup(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          (isBootstrapAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'appVersion', 'siteSnapshot', 'updatedAt'])) ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'updatedAt']))
+        );
+      allow delete: if isSignedIn() && isVerified() && isValidId(backupId)
+        && isAdmin()
+        && (existing().ownerId == request.auth.uid || isBootstrapAdmin());
+    }
+  }
+}

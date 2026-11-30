@@ -165,7 +165,7 @@ export default handle(async (req: Req, res: Res) => {
     if (!safeEqual(String(body.key || '').trim(), key)) { await recordFail(); throw new HttpError(403, 'Wrong setup key.', 'bad_key'); }
     const pw = String(body.password || '');
     if (pw.length < MIN_PASSWORD) throw new HttpError(400, `Use a password of at least ${MIN_PASSWORD} characters.`, 'weak_password');
-    try { const doc = await createFirstPassword(pw); await clearFails(ip); await startSession(res, doc.epoch); }
+    try { const doc = await createFirstPassword(pw); await clearFails(ip); await startSession(res, doc.epoch, req); }
     catch (e) { if (e instanceof ConflictError) throw new HttpError(409, 'An admin password already exists.', 'already_setup'); throw e; }
     return json(res, 200, { ok: true });
   }
@@ -180,11 +180,11 @@ export default handle(async (req: Req, res: Res) => {
     if (!auth) throw new HttpError(409, 'Setup is not finished yet.', 'setup_required');
     if (!(await verifyPassword(String(body.password || ''), auth))) { await recordFail(); throw new HttpError(401, 'Wrong password.', 'bad_password'); }
     await clearFails(ip);
-    await startSession(res, auth.epoch);
+    await startSession(res, auth.epoch, req);
     return json(res, 200, { ok: true });
   }
 
-  if (action === 'logout') { await endStaffSession(req).catch(() => undefined); endSession(res); return json(res, 200, { ok: true }); }
+  if (action === 'logout') { await endStaffSession(req).catch(() => undefined); endSession(res, req); return json(res, 200, { ok: true }); }
 
   /* ---- Users & roles: the one-time set-password link (before sign-in; api/_lib/users/index.ts) ---- */
   if (action === 'usr_invite_info' || action === 'usr_invite_accept') return json(res, 200, await usersPreAuth(req, res, action, await readBody(req, 4_000)));
@@ -411,7 +411,7 @@ export default handle(async (req: Req, res: Res) => {
     const pw = String(body.password || '');
     if (pw.length < MIN_PASSWORD) throw new HttpError(400, `Use a password of at least ${MIN_PASSWORD} characters.`, 'weak_password');
     const doc = await setPassword(pw, auth.epoch + 1);
-    await startSession(res, doc.epoch);
+    await startSession(res, doc.epoch, req);
     return json(res, 200, { ok: true });
   }
 
@@ -419,7 +419,7 @@ export default handle(async (req: Req, res: Res) => {
     const auth = await loadAuth();
     if (!auth) throw new HttpError(409, 'Setup required', 'setup_required');
     await putDoc('private/auth.json', { ...auth, epoch: auth.epoch + 1 });
-    await startSession(res, auth.epoch + 1);
+    await startSession(res, auth.epoch + 1, req);
     return json(res, 200, { ok: true });
   }
 
