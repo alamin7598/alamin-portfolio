@@ -460,13 +460,18 @@ export const autoSendPosts = async (origin: string) => {
   const ns = (await loadOutreachSettings(true)).newsletter;
   if (!ns.autoSend || !ns.autoSince || !(await mailConfig())) return [];
   const since = Date.parse(ns.autoSince);
-  const posts = (await loadIndex()).filter(p => isLive(p) && Date.parse(p.publishAt) > since).sort((a, b) => a.publishAt.localeCompare(b.publishAt)).slice(0, 3);
+  const posts = (await loadIndex()).filter(p => isLive(p) && Date.parse(p.publishAt) > since).sort((a, b) => a.publishAt.localeCompare(b.publishAt));
   const made: string[] = [];
+  // At most three new issues per run, counted after posts already sent are skipped (their marker exists), so the
+  // fourth and later posts are reached too.
+  let taken = 0;
   for (const p of posts) {
+    if (taken >= 3) break;
     try { await createDoc(autoPath(p.id), { postId: p.id, at: new Date().toISOString() }); } catch (e) {
       if (e instanceof ConflictError) continue;
       throw e;
     }
+    taken++;
     const issue = await issueFromPost(p.id, origin, true);
     try { await startSend(issue.id, 'all'); } catch (e) {
       if (e instanceof HttpError && e.code === 'no_subscribers') continue; // stays a draft

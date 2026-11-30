@@ -195,6 +195,11 @@ export const ADMIN_EXACT: Record<string, Rule> = {
   team_pay: r('payouts'), team_hours_log: r('payouts'), team_hours_delete: r('payouts'), team_commission_save: r('payouts'),
   team_commission_delete: r('payouts'), team_payout_save: r('payouts'), team_payout_delete: r('payouts'), team_payout_slip: r('payouts'),
   tut_fees: r('fees'),
+  // Student portal and online courses: fee claims are money (Fees), course work belongs to the Store (Online courses).
+  portal_claims: r('fees'), portal_claim_verify: r('fees'), portal_claim_reject: r('fees'),
+  portal_courses: r('store'), portal_course: r('store'), portal_course_save: r('store'), portal_course_delete: r('store'),
+  portal_enrol_verify: r('store'), portal_enrol_status: r('store'), portal_enrol_add: r('store'), portal_enrol_cert: r('store'),
+  portal_enrol_link: r('store'),
 };
 /** api/admin.ts: action prefixes, longest first wins. */
 export const ADMIN_PREFIX: [string, Rule][] = [

@@ -436,3 +436,37 @@ test('staff bell and search show only what the role may open; the owner\'s "read
   const search = await call(admin, { action: 'search', q: 'client' }, { cookie: s });
   assert.deepEqual(search.json.groups, []);
 });
+
+/* ------------------------------------------------------------------ review fixes */
+
+test('portal actions follow their own area: fee claims need Fees, courses need the Store', () => {
+  const teacher = rolePerms('teacher');
+  const accountant = rolePerms('accountant');
+  assert.equal(decide(teacher, 'admin', 'portal_claim_verify', 'POST').ok, false, 'a Teacher cannot record fee payments');
+  assert.equal(decide(accountant, 'admin', 'portal_claim_verify', 'POST').ok, true, 'an Accountant can');
+  assert.equal(decide(accountant, 'admin', 'portal_claims', 'GET').ok, true);
+  const storeEditor = { store: 'edit' } as const;
+  assert.equal(decide(storeEditor, 'admin', 'portal_course_save', 'POST').ok, true, 'a Store editor manages online courses');
+  assert.equal(decide(storeEditor, 'admin', 'portal_courses', 'GET').ok, true);
+  assert.equal(decide(teacher, 'admin', 'portal_link_create', 'POST').ok, true, 'portal links stay with Tutoring');
+});
+
+test('Team access without Pay & payouts: no pay terms or amounts, and a save keeps the pay terms', async () => {
+  await setFeatures(ON);
+  const owner = await ownerCookie();
+  const m = await call(admin, { action: 'team_member_save' }, { body: { member: { name: 'Paid Person', pay: { types: ['salary'], currency: 'BDT', salary: 25_000_00 } } }, cookie: owner });
+  assert.equal(m.status, 200, m.body);
+  const id = m.json.member.id;
+  const role = await call(admin, { action: 'usr_role_save' }, { body: { role: { name: 'Team editor', perms: { team: 'edit' } } }, cookie: owner });
+  const s = await invite({ name: 'Tahmid Team', email: 'tahmid@example.com', role: role.json.role.id });
+  const ov = await call(admin, { action: 'team_overview' }, { cookie: s.cookie });
+  assert.equal(ov.status, 200, ov.body);
+  const seen = ov.json.members.find((x: any) => x.id === id);
+  assert.equal(seen.pay.salary, 0, 'salary hidden');
+  assert.equal(seen.due, undefined, 'amount due hidden');
+  const save = await call(admin, { action: 'team_member_save' }, { body: { member: { id, name: 'Paid Person Renamed', pay: { types: ['salary'], currency: 'BDT', salary: 1 } } }, cookie: s.cookie });
+  assert.equal(save.status, 200, save.body);
+  const after = (await call(admin, { action: 'team_overview' }, { cookie: owner })).json.members.find((x: any) => x.id === id);
+  assert.equal(after.name, 'Paid Person Renamed');
+  assert.equal(after.pay.salary, 25_000_00, 'pay terms unchanged by someone without payout rights');
+});

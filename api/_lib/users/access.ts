@@ -8,7 +8,7 @@ import { calendarData } from '../calendar.js';
 import { notificationFeed, splitUnread } from '../notifications.js';
 import { searchEverything } from '../search.js';
 import { listPending } from '../reviews.js';
-import { assignmentsData, listAssignments, setAssignmentStatus } from '../team.js';
+import { assignmentsData, listAssignments, listMembers, saveMember, setAssignmentStatus, teamOverview } from '../team.js';
 import { featureOn, type FeatureSettings } from '../../../shared/features.js';
 import { applySeeds } from '../../../shared/projectSeeds.js';
 import { bookingCategory } from '../../../shared/appointments.js';
@@ -219,10 +219,24 @@ export const setOwnStatus = async (req: Req, a: StaffActor, id: unknown, status:
  * can see, and checks that need the record (a booking's or review's business). Returns undefined to let
  * api/admin.ts run the action as usual.
  */
+/** Pay terms without amounts, dates or notes (the kind and currency only, so the Team page still renders). */
+const hidePay = (p: any) => ({ types: [], currency: p?.currency || '', salary: 0, hourlyRate: 0, commissionPct: 0, payoutDay: 0, contractStart: '', contractEnd: '', note: '' });
+
 export const staffAdminAction = async (req: Req, res: Res, a: StaffActor, action: string, body: () => Promise<any>): Promise<unknown> => {
   const get = req.method === 'GET' || req.method === 'HEAD';
   const ip = clientIp(req);
   switch (action) {
+    // Team members without Pay & payouts: no one's pay terms or amount due, and a save keeps the pay terms as they are.
+    case 'team_overview': if (get && !can(a.perms, 'payouts', 'view')) {
+      const data = await teamOverview();
+      return { ...data, members: data.members.map(({ due: _due, ...m }) => ({ ...m, pay: hidePay(m.pay) })) };
+    } break;
+    case 'team_member_save': if (!get && !can(a.perms, 'payouts', 'edit')) {
+      const input = (await body())?.member || {};
+      const prev = input.id ? (await listMembers()).find(m => m.id === input.id) : undefined;
+      const member = await saveMember(req, { ...input, pay: prev ? prev.pay : undefined });
+      return { member: can(a.perms, 'payouts', 'view') ? member : { ...member, pay: hidePay(member.pay) } };
+    } break;
     case 'site': if (get) {
       const doc = await getDoc<SiteDoc>(SITE);
       const site = doc ? applySeeds({ ...doc.data, rev: doc.data.rev || 0, appointments: normalizeSettings(doc.data.appointments) }) : null;

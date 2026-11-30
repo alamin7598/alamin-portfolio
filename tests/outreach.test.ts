@@ -15,8 +15,9 @@ import { saveIntegrations } from '../api/_lib/integrations.js';
 import { insertLead, listLeads } from '../api/_lib/leads.js';
 import { saveStudent } from '../api/_lib/students.js';
 import { saveAssistantSettings, saveNewsletterSettings } from '../api/_lib/outreach/common.js';
+import { savePost } from '../api/_lib/blog.js';
 import {
-  addSubscriber, issueTextFromPost, listSubscribers, loadSend, runBatch, saveIssue, setSendGapForTests, startSend,
+  addSubscriber, autoSendPosts, issueTextFromPost, listSubscribers, loadSend, runBatch, saveIssue, setSendGapForTests, startSend,
 } from '../api/_lib/outreach/newsletter.js';
 import { buildContext, chatToLead, loadChat, systemPrompt } from '../api/_lib/outreach/assistant.js';
 import { outreachAdmin } from '../api/_lib/outreach/index.js';
@@ -474,4 +475,18 @@ test('a refusal from the model becomes a polite answer; admin actions need their
   const ov = await admin('nl_overview');
   assert.equal(ov.mailReady, true);
   assert.ok(ov.subscribers.every((s: any) => !('token' in s) && !('confirmToken' in s)), 'no tokens in the dashboard');
+});
+
+test('auto-send reaches the fourth and later posts: posts already sent do not use up the three per run', async () => {
+  await setSite(); await mailOn();
+  await saveNewsletterSettings({ autoSend: true });
+  const ids: string[] = [];
+  for (let k = 0; k < 5; k++) {
+    const p = await savePost({ title: { en: `Auto post ${k}` }, slug: `auto-post-${Date.now()}-${k}`, body: { en: 'Text' }, status: 'published', publishAt: new Date(Date.now() + k).toISOString() }, 'manual');
+    ids.push(p.id);
+  }
+  await autoSendPosts(ORIGIN);
+  await autoSendPosts(ORIGIN);
+  for (const id of ids) assert.ok(await getDoc(`outreach/auto/${id}.json`), `post ${id} was handled`);
+  await saveNewsletterSettings({ autoSend: false });
 });
