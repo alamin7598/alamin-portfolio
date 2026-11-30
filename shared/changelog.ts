@@ -31,6 +31,27 @@ export type Change = {
 
 export const CHANGELOG: Change[] = [
   {
+    version: '0.7.0', date: '2026-11-30', time: '07:10', kind: 'feature', public: true,
+    title: {
+      en: 'Knowledge, community work, an online shop, courses, a student portal and online payments',
+      bn: 'জ্ঞানভান্ডার, কমিউনিটি কাজ, অনলাইন দোকান, কোর্স, শিক্ষার্থী পোর্টাল আর অনলাইন পেমেন্ট',
+      ar: 'المعرفة والعمل المجتمعي ومتجر إلكتروني ودورات وبوابة للطلاب والدفع الإلكتروني',
+    },
+    summary: {
+      en: 'New modules you can switch on in the Modules Store: books, lectures, events and Q&A; campaigns and donations with a separate zakat fund; a shop with delivery and secure downloads; online courses and a private student portal; and online payment next to the manual methods and Bangla QR.',
+      bn: 'মডিউল স্টোর থেকে চালু করার মতো নতুন মডিউল: বই, আলোচনা, অনুষ্ঠান ও প্রশ্নোত্তর; আলাদা যাকাত তহবিলসহ কর্মসূচি ও অনুদান; ডেলিভারি ও নিরাপদ ডাউনলোডসহ দোকান; অনলাইন কোর্স ও শিক্ষার্থীর নিজস্ব পোর্টাল; আর ম্যানুয়াল পদ্ধতি ও বাংলা কিউআরের পাশাপাশি অনলাইন পেমেন্ট।',
+      ar: 'وحدات جديدة تُفعَّل من متجر الوحدات: الكتب والمحاضرات والفعاليات والأسئلة؛ الحملات والتبرعات مع صندوق زكاة منفصل؛ متجر مع التوصيل والتنزيل الآمن؛ دورات إلكترونية وبوابة خاصة للطالب؛ والدفع الإلكتروني إلى جانب الطرق اليدوية ورمز بنغلا QR.',
+    },
+    items: [
+      { en: 'Knowledge: books, lectures and talks, events with invitation requests, and published answers to questions.', bn: 'জ্ঞানভান্ডার: বই, আলোচনা ও বয়ান, দাওয়াতের অনুরোধসহ অনুষ্ঠান, আর প্রশ্নের প্রকাশিত উত্তর।', ar: 'المعرفة: الكتب والمحاضرات والفعاليات مع طلبات الدعوة والأجوبة المنشورة على الأسئلة.' },
+      { en: 'Community work: campaigns, donations with receipts, a zakat fund kept apart, volunteers and impact reports.', bn: 'কমিউনিটি কাজ: কর্মসূচি, রসিদসহ অনুদান, আলাদা যাকাত তহবিল, স্বেচ্ছাসেবক আর প্রভাবের রিপোর্ট।', ar: 'العمل المجتمعي: الحملات والتبرعات مع الإيصالات وصندوق زكاة منفصل والمتطوعون وتقارير الأثر.' },
+      { en: 'Shop: products from the catalog, cart, orders, delivery charges, cash on delivery and secure downloads.', bn: 'দোকান: ক্যাটালগের পণ্য, কার্ট, অর্ডার, ডেলিভারি চার্জ, ক্যাশ অন ডেলিভারি আর নিরাপদ ডাউনলোড।', ar: 'المتجر: منتجات الكتالوج والسلة والطلبات ورسوم التوصيل والدفع عند الاستلام والتنزيل الآمن.' },
+      { en: 'Online courses with lessons and progress, and a private portal where each student sees classes, fees and certificates.', bn: 'পাঠ ও অগ্রগতিসহ অনলাইন কোর্স, আর গোপন পোর্টাল যেখানে প্রত্যেক শিক্ষার্থী নিজের ক্লাস, ফি ও সার্টিফিকেট দেখে।', ar: 'دورات إلكترونية بالدروس والتقدّم، وبوابة خاصة يرى فيها كل طالب حصصه ورسومه وشهاداته.' },
+      { en: 'Online payment through SSLCommerz (bKash, Nagad, Rocket, cards) and Stripe, always next to the manual methods and Bangla QR.', bn: 'SSLCommerz (বিকাশ, নগদ, রকেট, কার্ড) ও Stripe দিয়ে অনলাইন পেমেন্ট, সবসময় ম্যানুয়াল পদ্ধতি ও বাংলা কিউআরের পাশে।', ar: 'الدفع الإلكتروني عبر SSLCommerz (bKash وNagad وRocket والبطاقات) وStripe، دائمًا إلى جانب الطرق اليدوية ورمز بنغلا QR.' },
+      { en: 'Newsletter with confirmed sign-ups, and a website assistant that answers from the site’s public information.', bn: 'নিশ্চিত সাবস্ক্রিপশনসহ নিউজলেটার, আর সাইটের প্রকাশ্য তথ্য থেকে উত্তর দেওয়া ওয়েবসাইট সহকারী।', ar: 'نشرة بريدية باشتراك مؤكَّد، ومساعد للموقع يجيب من المعلومات العامة للموقع.' },
+    ],
+  },
+  {
     version: '0.6.0', date: '2026-11-29', time: '22:40', kind: 'feature', public: true,
     title: {
       en: 'Master platform: modules, tutoring programs, services, team and a new website look',
