@@ -528,9 +528,6 @@
         { "key": "Vary", "value": "Accept" }
       ]
     },
-    {
-
-},
 {
       "source": "/portal",
       "headers": [
