@@ -130,15 +130,17 @@ export const lookCss = (look: Look): string => {
 
 export type LinkKind = 'page' | 'section' | 'url';
 /** Pages of the site a menu link can open (src/data/pages.ts plus the blog, contact and legal pages). */
-export const LINK_PAGES = ['home', 'about', 'teaching', 'services', 'projects', 'media', 'blog', 'contact', 'privacy', 'terms'] as const;
+export const LINK_PAGES = ['home', 'about', 'teaching', 'services', 'projects', 'media', 'blog', 'books', 'lectures', 'events', 'questions', 'contact', 'privacy', 'terms'] as const;
 export type LinkPage = typeof LINK_PAGES[number];
 export const LINK_PAGE_HREF: Record<LinkPage, string> = {
   home: '/', about: '/about', teaching: '/teaching', services: '/services', projects: '/projects', media: '/media', blog: '/blog',
+  books: '/books', lectures: '/lectures', events: '/events', questions: '/questions',
   contact: '#contact', privacy: '/privacy', terms: '/terms',
 };
 /** The module part each page needs (missing = always there). */
 export const LINK_PAGE_FEATURE: Partial<Record<LinkPage, string>> = {
   teaching: 'tutoring', services: 'portfolio.services-showcase', projects: 'portfolio.projects', media: 'marketing.media', blog: 'marketing.blog',
+  books: 'knowledge.books', lectures: 'knowledge.lectures', events: 'knowledge.events', questions: 'knowledge.qa',
 };
 /** Sections of the site a link can jump to; the site moves to the page that holds it (src/data/pages.ts). */
 export const LINK_SECTIONS = ['contact', 'appointment', 'testimonials', 'faq', 'blog', 'projects', 'services', 'teaching', 'profile', 'resume', 'journey', 'skills', 'media', 'platforms', 'automations'] as const;
@@ -225,6 +227,7 @@ export const HOME_SECTIONS: HomeSectionMeta[] = [
   { key: 'services', on: true, feature: 'portfolio.services-showcase' },
   { key: 'teaching', on: true, feature: 'tutoring' },
   { key: 'programs', on: true, feature: 'tutoring.programs', upcoming: true },
+  { key: 'knowledge', on: true, feature: 'knowledge', upcoming: true },
   { key: 'projects', on: true, feature: 'portfolio.projects' },
   { key: 'about', on: false },
   { key: 'journey', on: false, feature: 'portfolio.journey' },

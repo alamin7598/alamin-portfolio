@@ -4,8 +4,11 @@ import { adminApi } from './api';
 import { Dashboard } from './Dashboard';
 import { btnPrimary, input, label } from './ui';
 import { ADMIN_LANGS, AdminLangProvider, isAdminLang, translate, useT, type AdminLang } from './i18n';
+import type { Me } from '../../shared/users';
+import { InviteScreen, takeInviteToken } from './users/InviteScreen';
 
-type Status = { configured: boolean; setupRequired: boolean; authed: boolean; setupKeySet: boolean };
+/** `staffLogins`: Users & roles is on (the form asks for an email too); `user`: a staff member is signed in. */
+type Status = { configured: boolean; setupRequired: boolean; authed: boolean; setupKeySet: boolean; staffLogins?: boolean; user?: Me };
 
 /* The dashboard language lives in the same 'admin-prefs' JSON the dashboard uses, so a choice made here carries over. */
 const PREFS_KEY = 'admin-prefs';
@@ -56,6 +59,9 @@ export const AdminApp = ({ exit }: { exit: () => void }) => {
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [key, setKey] = useState('');
+  const [email, setEmail] = useState('');
+  // A set-password link (/index.html?invite=…#admin): read once, then taken out of the address bar
+  const [invite, setInvite] = useState<string>(takeInviteToken);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [lang, setLangState] = useState<AdminLang>(readLang);
@@ -79,7 +85,7 @@ export const AdminApp = ({ exit }: { exit: () => void }) => {
     }
     setBusy(true);
     try {
-      await adminApi(status?.setupRequired ? 'setup' : 'login', status?.setupRequired ? { key, password: pw } : { password: pw });
+      await adminApi(status?.setupRequired ? 'setup' : 'login', status?.setupRequired ? { key, password: pw } : { password: pw, ...(status?.staffLogins && email.trim() ? { email: email.trim() } : {}) });
       setPw(''); setPw2(''); setKey('');
       await refresh();
     } catch (e2) { setErr((e2 as Error).message); } finally { setBusy(false); }
@@ -107,7 +113,9 @@ export const AdminApp = ({ exit }: { exit: () => void }) => {
       </>);
     }
 
-    if (status.authed) return <Dashboard exit={exit} onLogout={async () => { await adminApi('logout', {}).catch(() => undefined); await refresh(); setLangState(readLang()); }} />;
+    if (invite && !status.setupRequired) return shell(<InviteScreen token={invite} onDone={async () => { setInvite(''); await refresh(); }} onCancel={() => setInvite('')} />);
+
+    if (status.authed) return <Dashboard key={status.user?.kind === 'staff' ? status.user.id : 'owner'} me={status.user} exit={exit} onLogout={async () => { await adminApi('logout', {}).catch(() => undefined); await refresh(); setLangState(readLang()); }} />;
 
     if (status.setupRequired && !status.setupKeySet) {
       return shell(<>
@@ -120,9 +128,10 @@ export const AdminApp = ({ exit }: { exit: () => void }) => {
     const setup = status.setupRequired;
     return shell(<>
       <Icon>{setup ? <ShieldCheck size={22} /> : <LockKeyhole size={22} />}</Icon>
-      <h1 className="font-display text-xl font-bold text-a-ink">{setup ? t('Create the owner account') : t('Owner sign in')}</h1>
-      <p className="mt-1 text-sm text-a-muted">{setup ? t('One-time setup. Only the person with the setup key can do this, and it works only once.') : t('This dashboard is private. Enter the owner password to continue.')}</p>
+      <h1 className="font-display text-xl font-bold text-a-ink">{setup ? t('Create the owner account') : status.staffLogins ? t('Sign in') : t('Owner sign in')}</h1>
+      <p className="mt-1 text-sm text-a-muted">{setup ? t('One-time setup. Only the person with the setup key can do this, and it works only once.') : status.staffLogins ? t('Team members sign in with their email and password. The owner leaves the email empty.') : t('This dashboard is private. Enter the owner password to continue.')}</p>
       <form onSubmit={submit} className="mt-5 space-y-4">
+        {!setup && status.staffLogins && <div><label className={label} htmlFor="login-email">{t('Email (team members)')}</label><input id="login-email" className={input} type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder={t('Leave empty for the owner')} data-testid="login-email" /></div>}
         {setup && <div><label className={label}>{t('Setup key')}</label><input className={input} type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} required /></div>}
         <div><label className={label}>{setup ? t('New password (min 10 characters)') : t('Password')}</label><input className={input} type="password" autoComplete={setup ? 'new-password' : 'current-password'} value={pw} onChange={e => setPw(e.target.value)} required autoFocus /></div>
         {setup && <div><label className={label}>{t('Repeat password')}</label><input className={input} type="password" autoComplete="new-password" value={pw2} onChange={e => setPw2(e.target.value)} required /></div>}

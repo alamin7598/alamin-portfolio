@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, UserPlus, CalendarCheck, ClipboardList, CheckCheck, CircleDollarSign, FileCheck2, Gift, Loader2, MessageSquareQuote, RotateCcw, TriangleAlert, Wallet, type LucideIcon } from 'lucide-react';
+import { Bell, HandHeart, Handshake, ShoppingBag, UserPlus, Mic, MessageCircleQuestion, CalendarCheck, ClipboardList, CheckCheck, CircleDollarSign, FileCheck2, Gift, Loader2, MessageSquareQuote, RotateCcw, TriangleAlert, Wallet, type LucideIcon } from 'lucide-react';
 import { adminApi } from '../api';
 import { useT, type T } from '../i18n';
 import { currencyOf, money } from '../../../shared/billing';
 import { HoverMenu } from './HoverMenu';
 
 /** One event from the server (api/_lib/notifications.ts). */
-export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry';
+export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry' | 'invitation' | 'question' | 'order' | 'order_payment' | 'course_enrolment' | 'course_payment' | 'fee_claim' | 'donation' | 'volunteer';
 export type Note = { key: string; kind: NoteKind; name: string; ref: string; page: string; docId?: string; amount?: number; currency?: string; at: string; unread: boolean };
 type Feed = { items: Note[]; unread: number };
 
@@ -21,6 +21,15 @@ const ICON: Record<NoteKind, [LucideIcon, string]> = {
   assignment_overdue: [ClipboardList, 'bg-rose-500/12 text-rose-600'],
   amc_renewal: [RotateCcw, 'bg-amber-500/12 text-amber-600'],
   enquiry: [UserPlus, 'bg-sky-500/12 text-sky-600'],
+  invitation: [Mic, 'bg-indigo-500/12 text-indigo-600'],
+  question: [MessageCircleQuestion, 'bg-teal-500/12 text-teal-600'],
+  order: [ShoppingBag, 'bg-emerald-500/12 text-emerald-600'],
+  order_payment: [Wallet, 'bg-amber-500/12 text-amber-600'],
+  course_enrolment: [UserPlus, 'bg-purple-500/12 text-purple-600'],
+  course_payment: [Wallet, 'bg-amber-500/12 text-amber-600'],
+  fee_claim: [Wallet, 'bg-amber-500/12 text-amber-600'],
+  donation: [HandHeart, 'bg-emerald-500/12 text-emerald-600'],
+  volunteer: [Handshake, 'bg-orange-500/12 text-orange-600'],
 };
 
 const amountOf = (n: Note) => (n.amount !== undefined && n.currency ? money(n.amount, currencyOf(n.currency)) : '');
@@ -37,6 +46,15 @@ export const noteText = (n: Note, t: T) => {
     case 'assignment_overdue': return t('Task "{ref}" for {name} is past its due date', v);
     case 'amc_renewal': return t('Maintenance plan {ref} for {name} is ending soon', v);
     case 'enquiry': return t('New enquiry from {name} ({ref})', v);
+    case 'invitation': return t('{name} invited you to speak: {ref}', v);
+    case 'question': return t('New question: {ref}', v);
+    case 'order': return t('New order {ref} from {name} ({amount})', v);
+    case 'order_payment': return t('{name} sent a payment for order {ref} to check', v);
+    case 'course_enrolment': return t('{name} enrolled in the course {ref}', v);
+    case 'course_payment': return t('{name} sent a course payment to check ({amount})', v);
+    case 'fee_claim': return t('{name} says a fee is paid ({amount}): check it', v);
+    case 'donation': return t('{name} sent a donation to check ({amount}, {ref})', v);
+    case 'volunteer': return t('New volunteer: {name}', v);
   }
 };
 

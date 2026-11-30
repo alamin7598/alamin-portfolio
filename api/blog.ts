@@ -14,6 +14,7 @@ import { teamSitemapUrls } from './_lib/team.js';
 import { keepPrivate, maintenanceGate } from './_lib/maintenance.js';
 import { agentsOf, robotsTxt } from '../shared/controls.js';
 import { isTutoringAction, programLlms, programSitemapUrls, tutoringRoute } from './_lib/tutoring/route.js';
+import { moduleLlms, moduleSitemapUrls, publicModuleFor } from './_lib/modulesApi.js';
 
 /**
  * Public blog:
@@ -71,6 +72,9 @@ export default handle(async (req: Req, res: Res) => {
   if (action.startsWith('landing')) return landingRoute(req, res, action, site, settings);
   /* ---- tutoring: /programs, /programs/<slug>, registration, /certificates/<number> (api/_lib/tutoring/route.ts) ---- */
   if (isTutoringAction(action)) return tutoringRoute(req, res, action, site, settings);
+  /* ---- phase 2 and 3 modules: knowledge, community, shop, portal, newsletter, assistant, payments … (api/_lib/modulesApi.ts) ---- */
+  const pub = publicModuleFor(action);
+  if (pub) return pub.route(req, res, action, site, settings);
 
   // Home and detail pages (/, /about, /contact, /privacy …): the app's HTML with the page's own head, h1 and content.
   if (action === 'site' && read) {
@@ -106,8 +110,8 @@ export default handle(async (req: Req, res: Res) => {
   }
 
   if (action === 'llms' && read) {
-    const [data, posts, offers, pages, programs] = await Promise.all([loadAgentData(), on('blog') ? loadLivePosts() : Promise.resolve([]), landingLlms(site, settings), pagesLlms(site, settings), programLlms(site, settings)]);
-    return send(res, 200, 'text/plain; charset=utf-8', llmsTxt(site, data, posts, [...programs, ...offers], pages), 'public, max-age=0, s-maxage=300');
+    const [data, posts, offers, pages, programs, modules] = await Promise.all([loadAgentData(), on('blog') ? loadLivePosts() : Promise.resolve([]), landingLlms(site, settings), pagesLlms(site, settings), programLlms(site, settings), moduleLlms(site, settings)]);
+    return send(res, 200, 'text/plain; charset=utf-8', llmsTxt(site, data, posts, [...programs, ...modules, ...offers], pages), 'public, max-age=0, s-maxage=300');
   }
 
   if ((action === 'page' || action === 'sitemap' || action === 'rss') && read) {
@@ -117,7 +121,7 @@ export default handle(async (req: Req, res: Res) => {
       // When the dashboard content was last saved: the date of the pages built from it.
       const contentAt = isConfigured() ? (await loadSiteDoc().catch(() => null))?.data.savedAt : undefined;
       const hidden = Object.keys(PAGE_MODULE).filter(pageOff);
-      const more = [...await landingSitemapUrls(site, settings), ...await pagesSitemapUrls(site, settings), ...teamSitemapUrls(site, settings, contentAt), ...await programSitemapUrls(site, settings)];
+      const more = [...await landingSitemapUrls(site, settings), ...await pagesSitemapUrls(site, settings), ...teamSitemapUrls(site, settings, contentAt), ...await programSitemapUrls(site, settings), ...await moduleSitemapUrls(site, settings)];
       return send(res, 200, 'application/xml; charset=utf-8', sitemap(site, posts, contentAt, hidden, more));
     }
     if (action === 'rss' && !on('blog')) return send(res, 404, 'text/plain; charset=utf-8', 'Not found', 'public, s-maxage=60');

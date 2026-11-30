@@ -12,7 +12,9 @@ import { CatalogPage } from './money/Catalog';
 import { PromosPage } from './money/Promos';
 import { LeadsPage } from './leadsAdmin';
 import { BillingPage, openBilling, type BillingTab } from './billing/BillingPage';
-import { pageOn as featurePageOn } from '../../shared/features';
+import { featureOn, pageOn as featurePageOn } from '../../shared/features';
+import type { Me } from '../../shared/users';
+import { MeContext, OWNER_ME, meCan, meCanPage, meCanTab, meSavesSite } from './users/access';
 import { bookingCategory, type Booking } from '../../shared/appointments';
 import { CURRENT_VERSION } from '../../shared/changelog';
 import { SEEN_KEY, WhatsNewPage } from './whatsNew';
@@ -51,6 +53,14 @@ import {
   type NavGroup, type NavGroupId, type NavItem, type PageId,
 } from './shell/nav';
 
+import { KNOWLEDGE_PAGES } from './knowledge/module';
+import { COMMUNITY_PAGES } from './community/module';
+import { SHOP_PAGES } from './shop/module';
+import { USERS_PAGES } from './users/module';
+import { PORTAL_PAGES } from './portal/module';
+import { CONNECT_PAGES } from './connect/module';
+import { OUTREACH_PAGES } from './outreach/module';
+import { EXPORT_PAGES } from './export/module';
 export type { PageId, NavItem } from './shell/nav';
 /** The menu (groups by business, labels, icons) lives in src/admin/shell/nav.tsx. */
 export { NAV_GROUPS as NAV } from './shell/nav';
@@ -74,6 +84,8 @@ export type PageCtx = {
   settingsTab: SettingsTab;
   onSettingsTab: (tab: SettingsTab) => void;
   onLogout: () => void;
+  /** Settings tabs the signed-in user may open (Users & roles; always true for the owner). */
+  allowTab: (tab: string) => boolean;
 };
 type PageDef = {
   render: (c: PageCtx) => React.ReactNode;
@@ -141,6 +153,11 @@ export const PAGE_COMPONENTS: Record<Exclude<PageId, 'account' | 'search'>, Page
   /* Store (orders: phase 2, hidden until store.orders exists) */
   catalog: { render: c => <CatalogPage flash={c.flash} go={(id, tab) => c.go(id, tab as SettingsTab | undefined)} /> },
   orders: soon('orders', ['catalog']),
+  courses: soon('courses', ['catalog', 'teaching']),
+  /* Knowledge */
+  books: soon('books'), lectures: soon('lectures'), events: soon('events'), questions: soon('questions'),
+  /* Community */
+  campaigns: soon('campaigns'), donations: soon('donations'), volunteers: soon('volunteers'), impact: soon('impact'),
   /* Money */
   payments: { render: c => <PaymentsPage flash={c.flash} /> },
   reports: { render: c => <ReportsPage flash={c.flash} /> },
@@ -150,13 +167,19 @@ export const PAGE_COMPONENTS: Record<Exclude<PageId, 'account' | 'search'>, Page
   pages: { render: c => <PagesManagerPage doc={c.doc} update={c.update} flash={c.flash} /> },
   landing: { render: c => <LandingAdminPage doc={c.doc} flash={c.flash} /> },
   promos: { render: c => <PromosPage flash={c.flash} /> },
+  newsletter: soon('newsletter', ['blog']),
+  chats: soon('chats', ['leads']),
   /* Team */
   team: { render: c => <TeamPage flash={c.flash} settings={c.doc.settings} go={c.go as (id: string) => void} /> },
   assignments: { render: c => <AssignmentsPage flash={c.flash} settings={c.doc.settings} /> },
   payouts: { render: c => <PayoutsPage flash={c.flash} /> },
+  users: soon('users', ['team']),
+  'my-work': soon('my-work'),
   /* Pinned and top-bar pages */
-  settings: { render: c => <SettingsPage doc={c.doc} update={c.update} flash={c.flash} tab={c.settingsTab} onTab={c.onSettingsTab} onLogout={c.onLogout} go={id => c.go(id)} /> },
+  settings: { render: c => <SettingsPage doc={c.doc} update={c.update} flash={c.flash} tab={c.settingsTab} onTab={c.onSettingsTab} onLogout={c.onLogout} go={id => c.go(id)} allowTab={c.allowTab} /> },
   'whats-new': { render: c => <WhatsNewPage doc={c.doc} /> },
+  // Phase 2 and 3 areas (src/admin/<area>/module.tsx): their pages replace the soon(…) cards above.
+  ...KNOWLEDGE_PAGES, ...COMMUNITY_PAGES, ...SHOP_PAGES, ...USERS_PAGES, ...PORTAL_PAGES, ...CONNECT_PAGES, ...OUTREACH_PAGES, ...EXPORT_PAGES,
 };
 
 const initialDoc = (saved: any): SiteDocT => {
@@ -179,7 +202,12 @@ const REV_KEY = 'admin-site-rev';
 const readRev = () => { try { return Number(localStorage.getItem(REV_KEY)) || 0; } catch { return 0; } };
 const rememberRev = (r: number) => { try { localStorage.setItem(REV_KEY, String(r)); } catch { /* ignore */ } };
 
-export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () => void }) => {
+/**
+ * `me`: who is signed in (src/admin/AdminApp.tsx, from the admin status). The owner sees everything as before; a staff
+ * login (Users & roles) sees only the pages, Settings tabs and buttons of its role, and cannot change the site document
+ * unless the role may save it (the server checks every request on its own).
+ */
+export const Dashboard = ({ exit, onLogout, me = OWNER_ME }: { exit: () => void; onLogout: () => void; me?: Me }) => {
   const [page, setPage] = useState<PageId>(() => {
     let p = '';
     try { p = localStorage.getItem('admin-page') || ''; } catch { /* private mode */ }
@@ -271,12 +299,15 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
   useEffect(() => { try { localStorage.setItem('admin-page', page); } catch { /* ignore */ } }, [page]);
 
   /** A patch, or a function that builds it from the latest doc (for changes that land after an await, e.g. an upload). */
+  const savesSite = meSavesSite(me);
   const update = useCallback((patch: Partial<SiteDocT> | ((d: SiteDocT) => Partial<SiteDocT>)) => {
+    // Users & roles: only the owner and roles that may save the website change the site document
+    if (!savesSite) { flash('err', translate(langRef.current, 'You can look at this, but only the owner or a Manager can change the website.')); return; }
     setDoc(d => (d ? { ...d, ...(typeof patch === 'function' ? patch(d) : patch) } : d));
     editSeq.current++;
     setDirty(true);
     setPaused(false);
-  }, []);
+  }, [savesSite, flash]);
 
   const save = useCallback(async () => {
     const d = docRef.current;
@@ -344,7 +375,16 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
 
   const settings = doc?.settings || null;
   /** Is this page switched on (Settings → Modules, shared/features.ts)? Old ids (appointments, reviews) count as their business pages. */
-  const pageOn = (id: string) => !doc || featurePageOn(settings, resolvePage(id, settings));
+  const pageOn = (id: string) => {
+    const p = resolvePage(id, settings);
+    // Users & roles: the role's pages only ("My work" only while Staff logins is on, and never for the owner)
+    if (!meCanPage(me, p) || (p === 'my-work' && doc && !featureOn(settings, 'team.logins'))) return false;
+    return !doc || featurePageOn(settings, p);
+  };
+  /** The menu: switched-on pages the signed-in user may open. */
+  const menuGroups = () => visibleGroups(settings).map(g => ({ ...g, items: g.items.filter(x => meCanPage(me, x.id)) })).filter(g => g.items.length);
+  /** Where a user lands when the page they had is not theirs (a staff login without the Overview). */
+  const firstPage = (): PageId => (pageOn('overview') ? 'overview' : (menuGroups().flatMap(g => g.items)[0]?.id as PageId) || 'account');
 
   const go = (id: string, settingsTabFor?: SettingsTab) => {
     const target = resolvePage(id, settings);
@@ -379,10 +419,13 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
   const [toVerify, setToVerify] = useState<Booking[]>([]);
   const [pendingReviews, setPendingReviews] = useState<{ role?: string }[]>([]);
   useEffect(() => {
-    billingApi<{ docs: Summary[] }>('list').then(r => setDocs(r.docs)).catch(() => undefined);
-    adminApi<{ bookings: Booking[] }>('bookings').then(r => setToVerify(r.bookings.filter(b => b.status === 'pending_payment' && b.payment?.txId))).catch(() => undefined);
-    adminApi<{ reviews: { role?: string }[] }>('reviews_pending').then(r => setPendingReviews(r.reviews)).catch(() => undefined);
-  }, [page]);
+    // Only what the signed-in user's role may read (the owner reads all of it, as before)
+    if (meCan(me, 'billing')) billingApi<{ docs: Summary[] }>('list').then(r => setDocs(r.docs)).catch(() => undefined);
+    if (meCan(me, 'tutoring') || meCan(me, 'services')) {
+      adminApi<{ bookings: Booking[] }>('bookings').then(r => setToVerify(r.bookings.filter(b => b.status === 'pending_payment' && b.payment?.txId))).catch(() => undefined);
+      adminApi<{ reviews: { role?: string }[] }>('reviews_pending').then(r => setPendingReviews(r.reviews)).catch(() => undefined);
+    }
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
   const types = doc?.appointments.types || [];
   const payTutoring = toVerify.filter(b => bookingCategory(b, types) === 'tutoring').length, payService = toVerify.length - payTutoring;
   const studentReviews = pendingReviews.filter(r => r.role === 'student' || r.role === 'parent').length, clientReviews = pendingReviews.length - studentReviews;
@@ -399,7 +442,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
   };
 
   // A page whose module part was switched off (or a saved page that is off) falls back to the Overview.
-  useEffect(() => { if (doc && !pageOn(page)) setPage('overview'); }, [doc, page]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (doc && !pageOn(page)) setPage(firstPage()); }, [doc, page]); // eslint-disable-line react-hooks/exhaustive-deps
   const newItems: { label: string; icon: React.ReactNode; on: () => void; page: PageId }[] = ([
     { label: 'New quotation', icon: <FileText size={17} />, on: () => { openBilling('new-quotation'); go('quotations'); }, page: 'quotations' },
     { label: 'New invoice', icon: <FilePlus2 size={17} />, on: () => { openBilling('new-invoice'); go('invoices'); }, page: 'invoices' },
@@ -429,9 +472,9 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
 
   /** What the search box can jump to: every menu page, each Settings tab and the top-bar pages (in the current language). */
   const pageEntries: PageEntry[] = useMemo(() => [
-    ...visibleGroups(settings).flatMap(g => g.items.map(i => ({ key: i.id, label: t(i.label), en: i.label, group: g.id === 'settings' ? '' : t(g.label), icon: i.icon, open: () => go(i.id) }))),
-    ...SETTINGS_TABS.map(x => ({ key: `settings:${x.id}`, label: t(x.label), en: x.label, group: t('Settings'), icon: x.icon, open: () => go('settings', x.id) })),
-    { key: 'profile', label: t(words.profile), en: words.profile, group: t('Settings'), icon: <Building2 size={15} />, open: () => go('settings', 'profile') },
+    ...menuGroups().flatMap(g => g.items.map(i => ({ key: i.id, label: t(i.label), en: i.label, group: g.id === 'settings' ? '' : t(g.label), icon: i.icon, open: () => go(i.id) }))),
+    ...SETTINGS_TABS.filter(x => meCanTab(me, x.id)).map(x => ({ key: `settings:${x.id}`, label: t(x.label), en: x.label, group: t('Settings'), icon: x.icon, open: () => go('settings', x.id) })),
+    ...(meCanTab(me, 'profile') ? [{ key: 'profile', label: t(words.profile), en: words.profile, group: t('Settings'), icon: <Building2 size={15} />, open: () => go('settings', 'profile') }] : []),
     { key: 'whats-new', label: t("What's new"), en: "What's new", group: '', icon: <History size={15} />, open: () => { markVersionSeen(); go('whats-new'); } },
     { key: 'account', label: t('Account'), en: 'Account', group: '', icon: <UserRound size={15} />, open: () => go('account') },
   ], [prefs.lang, doc?.settings, page, settingsTab]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -502,7 +545,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
     return list.length ? { n: list.reduce((a, x) => a + x.n, 0), alert: list.some(x => x.alert) } : null;
   };
 
-  const groups = visibleGroups(settings);
+  const groups = menuGroups();
   const bodyGroups = groups.filter(g => g.id !== 'settings');
   const firstOfSection = new Set(['mine', 'shared'].map(sec => bodyGroups.find(g => g.section === sec)?.id).filter(Boolean) as string[]);
 
@@ -534,7 +577,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
     <nav aria-label={t('Menu')} className="admin-sidebar flex h-full flex-col text-white">
       <div className={`flex h-16 shrink-0 items-center gap-3 ${mini ? 'justify-center px-2' : 'px-4'}`}>
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 font-display text-base font-bold text-white shadow-lg shadow-fuchsia-900/40" aria-hidden>{initials(name)}</span>
-        {!mini && <div className="min-w-0"><div className="truncate font-display text-[1.02rem] font-bold" dir="auto">{name}</div><div className="text-[0.66rem] font-bold uppercase tracking-[0.14em] text-white/45">{t(words.dashboard)}</div></div>}
+        {!mini && <div className="min-w-0"><div className="truncate font-display text-[1.02rem] font-bold" dir="auto">{name}</div><div className="truncate text-[0.66rem] font-bold uppercase tracking-[0.14em] text-white/45" data-testid="dashboard-role">{me.kind === 'staff' ? t(me.roleLabel) : t(words.dashboard)}</div></div>}
         {drawer && <button type="button" onClick={() => setMenu(false)} aria-label={t('Close menu')} className="ms-auto rounded-lg p-2 text-white/70 hover:bg-white/10 hover:text-white"><X size={18} /></button>}
       </div>
       <div className={`admin-scroll flex-1 overflow-y-auto pb-4 pt-1 ${mini ? 'space-y-1 px-2' : 'space-y-1.5 px-3'}`} onScroll={() => { setTip(null); setFly(null); }}>
@@ -613,28 +656,30 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
   );
 
   const ctx: PageCtx | null = doc ? {
-    doc, update, flash, go, openTarget, openGroupSettings, billingNonce, settingsTab, onLogout,
+    doc, update, flash, go, openTarget, openGroupSettings, billingNonce, settingsTab, onLogout, allowTab: tb => meCanTab(me, tb),
     onSettingsTab: tb => { if (tb !== settingsTab && confirmLeave()) { setSettingsTab(tb); window.scrollTo(0, 0); } },
   } : null;
   const body = () => {
     if (loadErr) return <p className="text-sm text-red-300">{loadErr}</p>;
     if (page === 'account') return <AccountPage info={account} onName={n => setAccount(a => (a ? { ...a, displayName: n } : a))} prefs={prefs} setPrefs={setPrefs} flash={flash} onLogout={leave(onLogout)} />;
     if (page === 'search') return <SearchPage initial={searchQ} pages={pageEntries} show={pageOn} onHit={openTarget} />;
-    if (!ctx) return <div className="flex justify-center py-24"><Loader2 className="animate-spin text-fuchsia-400" /></div>;
+    // A page the user may not open (a saved last page, a staff login) is never mounted: the effect above moves on
+    if (!ctx || !pageOn(page)) return <div className="flex justify-center py-24"><Loader2 className="animate-spin text-fuchsia-400" /></div>;
     return PAGE_COMPONENTS[page].render(ctx);
   };
 
   const def = page === 'account' || page === 'search' ? undefined : PAGE_COMPONENTS[page];
-  const noSave = page === 'settings' ? !SETTINGS_TABS.find(x => x.id === settingsTab)?.site : !def?.saves;
+  const noSave = !savesSite || (page === 'settings' ? !SETTINGS_TABS.find(x => x.id === settingsTab)?.site : !def?.saves);
   const tool = 'relative grid h-8 w-8 place-items-center rounded-full text-a-ink-2 outline-none transition-colors hover:bg-a-surface focus-visible:ring-2 focus-visible:ring-fuchsia-500/40';
   const roundBtn = 'relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-a-ink-2 outline-none transition-colors hover:bg-a-hover hover:text-fuchsia-600 focus-visible:ring-2 focus-visible:ring-fuchsia-500/40';
-  const name = account?.displayName || 'Al Amin';
+  const name = account?.displayName || (me.kind === 'staff' ? me.name : 'Al Amin');
   const sizeNow = TEXT_SIZES.find(s => s.id === prefs.size)!;
 
   // Dates read the page language while rendering, so set it before the children render (not in an effect)
   if (typeof document !== 'undefined') document.documentElement.lang = prefs.lang;
   return (
     <AdminLangProvider value={prefs.lang}>
+    <MeContext.Provider value={me}>
     <div lang={prefs.lang} dir={dir} className={`admin-ui min-h-screen bg-a-page text-a-ink ${dark ? '' : 'a-light'} ${prefs.lang === 'bn' ? 'admin-bn' : ''} ${prefs.lang === 'ar' ? 'admin-ar' : ''}`}>
       <aside className={`fixed inset-y-0 start-0 z-40 hidden transition-[width] duration-200 lg:block ${prefs.collapsed ? 'w-[4.75rem]' : 'w-[17rem]'}`} data-collapsed={prefs.collapsed}>{sidebar(prefs.collapsed)}</aside>
       {tip && prefs.collapsed && (
@@ -663,7 +708,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
                 ? <span role="status" title={t('Unsaved changes')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600"><AlertTriangle size={15} /><span className="sr-only xl:not-sr-only">{t('Unsaved changes')}</span></span>
                 : <span role="status" title={t('All changes saved')} className="inline-flex items-center gap-1.5 text-xs text-emerald-600"><CheckCircle2 size={15} /><span className="sr-only xl:not-sr-only">{t('All changes saved')}</span></span>)}
             {!noSave && <button onClick={save} disabled={!dirty || saving || conflict} className={`${btnPrimary} !h-9 !px-3.5 disabled:opacity-40`} aria-label={t('Save now')}>{saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}<span className="hidden 2xl:inline">{t('Save now')}</span></button>}
-            <div className="relative hidden sm:block">
+            {newItems.length > 0 && <div className="relative hidden sm:block">
               <button onClick={() => setNewMenu(v => !v)} className={`${btnPrimary} !h-9 !rounded-full`} aria-expanded={newMenu}><Plus size={15} />{t('New')}</button>
               {newMenu && <>
                 <div className="fixed inset-0 z-40" onClick={() => setNewMenu(false)} />
@@ -672,7 +717,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
                   {newList}
                 </div>
               </>}
-            </div>
+            </div>}
             <NotificationBell show={pageOn} onOpen={(n: Note) => openTarget(n)} buttonClassName={roundBtn} />
             <button type="button" className={`${roundBtn} md:hidden`} onClick={() => openSearch('')} aria-label={t('Search')} title={t('Search')}><Search size={18} /></button>
             {canInstall && <button type="button" className={`${roundBtn} hidden sm:grid`} onClick={install} aria-label={t('Install app')} title={t('Install app')} data-testid="install-app"><Download size={18} /></button>}
@@ -724,7 +769,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
                 {close => <>
                   <div className="flex items-center gap-3 px-3 py-2">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-purple-600 via-fuchsia-600 to-amber-400 text-xs font-extrabold text-white" aria-hidden>{initials(name)}</span>
-                    <div className="min-w-0"><p className="truncate font-semibold text-a-ink" dir="auto">{name}</p><p className="truncate text-xs text-a-muted">{t(words.role)}</p></div>
+                    <div className="min-w-0"><p className="truncate font-semibold text-a-ink" dir="auto">{name}</p><p className="truncate text-xs text-a-muted" data-testid="menu-role">{me.kind === 'staff' ? t(me.roleLabel) : t(words.role)}</p></div>
                   </div>
                   {/* Phones: the theme lives here (the top bar has no room for it) */}
                   <div role="group" aria-label={t('Theme')} className="mx-1.5 mb-1 grid grid-cols-3 gap-1 rounded-xl bg-a-hover p-1 sm:hidden">
@@ -770,7 +815,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
           {([['overview', 'Home', <LayoutDashboard size={20} />], ['calendar', 'Calendar', <CalendarDays size={20} />]] as [PageId, string, React.ReactNode][]).filter(([id]) => pageOn(id)).map(([id, l, icon]) => (
             <button key={id} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined} className={`flex flex-col items-center gap-0.5 text-[0.7rem] font-semibold ${page === id ? 'text-fuchsia-600' : 'text-a-muted'}`}>{icon}<span className="max-w-full truncate px-1">{t(l)}</span></button>
           ))}
-          <div className="flex justify-center"><button onClick={() => setNewMenu(true)} aria-label={t('New')} className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-600/40 ring-4 ring-[var(--a-page)]"><Plus size={26} /></button></div>
+          <div className="flex justify-center">{newItems.length > 0 && <button onClick={() => setNewMenu(true)} aria-label={t('New')} className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-600/40 ring-4 ring-[var(--a-page)]"><Plus size={26} /></button>}</div>
           {([['invoices', 'Invoices', <Receipt size={20} />], ['students', 'Students', <GraduationCap size={20} />]] as [PageId, string, React.ReactNode][]).filter(([id]) => pageOn(id)).slice(0, 1).map(([id, l, icon]) => (
             <button key={id} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined} className={`relative flex flex-col items-center gap-0.5 text-[0.7rem] font-semibold ${page === id ? 'text-fuchsia-600' : 'text-a-muted'}`}>{icon}<span>{t(l)}</span>{(badges.invoices?.n || 0) > 0 && <span className="absolute end-3 top-0 h-2 w-2 rounded-full bg-rose-500" />}</button>
           ))}
@@ -791,6 +836,7 @@ export const Dashboard = ({ exit, onLogout }: { exit: () => void; onLogout: () =
         <div role="status" className={`fixed bottom-24 left-1/2 z-[400] -translate-x-1/2 rounded-xl px-5 py-3 text-sm font-semibold shadow-2xl lg:bottom-6 ${toast.kind === 'ok' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>{toast.text}</div>
       )}
     </div>
+    </MeContext.Provider>
     </AdminLangProvider>
   );
 };

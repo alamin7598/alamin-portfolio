@@ -52,15 +52,22 @@ const BillingPart = ({ section, doc, flash }: { section: BillingSection; doc: Si
 
 type Section = SectionInfo & { body: React.ReactNode };
 
-export const SettingsPage = ({ tab: rawTab, onTab, onLogout, go, extra, ...p }: P & {
+export const SettingsPage = ({ tab: rawTab, onTab, onLogout, go, extra, allowTab, ...p }: P & {
   tab: SettingsTab | string; onTab: (t: SettingsTab) => void; onLogout: () => void;
   /** Opens another dashboard page (Reviews, What's new …). */
   go?: (page: string) => void;
   /** Extra sections from other areas, e.g. { profile: [{ id, label, body }] } (shown at the end of that tab). */
   extra?: Partial<Record<SettingsTab, { id: string; label: string; body: React.ReactNode }[]>>;
+  /** Users & roles: the tabs the signed-in user may open (missing = all, the owner). */
+  allowTab?: (tab: string) => boolean;
 }) => {
   const t = useT();
-  const tab = normalizeSettingsTab(rawTab);
+  const allowed = (id: string) => !allowTab || allowTab(id);
+  // A tab this user may not open: the Control Center when they have it (it shows a lock card), else their first tab
+  const asked = normalizeSettingsTab(rawTab);
+  const firstTab = SETTINGS_TABS.find(x => allowed(x.id))?.id;
+  const tab: SettingsTab = allowed(asked) || allowed('home') || !firstTab ? asked : firstTab;
+  const locked = !allowed(tab);
   const cur = SETTINGS_TABS.find(x => x.id === tab) || SETTINGS_TABS[0];
   const needHub = tab === 'home' || tab === 'integrations' || tab === 'assistant' || tab === 'notifications';
   const hub = useHubStatus(needHub);
@@ -126,7 +133,6 @@ export const SettingsPage = ({ tab: rawTab, onTab, onLogout, go, extra, ...p }: 
       case 'integrations:social': return status ? <SocialPostingCard status={status} flash={p.flash} onSaved={hub.reload} /> : wait;
       case 'integrations:callbacks': return status ? <CallbacksCard status={status} flash={p.flash} /> : wait;
       case 'assistant:whatsapp': return status ? <WhatsAppSection status={status} doc={p.doc} flash={p.flash} onSaved={hub.reload} /> : wait;
-      case 'assistant:website-assistant': return <ComingCard items={[t('An AI chat helper on the website'), t('Answers from your own pages, services and FAQs')]} phase={3} />;
       case 'notifications:notify': return <NotificationsCard {...p} status={status} openTab={open} />;
       case 'audit:audit': return <AuditLogPage flash={p.flash} />;
       case 'security:password': return <SecurityPage flash={p.flash} onLogout={onLogout} />;
@@ -147,7 +153,7 @@ export const SettingsPage = ({ tab: rawTab, onTab, onLogout, go, extra, ...p }: 
   })();
 
   // Search entries for the Control Center: every tab and its sections, in the current language
-  const entries: SearchEntry[] = useMemo(() => SETTINGS_TABS.filter(x => x.id !== 'home').flatMap(x => {
+  const entries: SearchEntry[] = useMemo(() => SETTINGS_TABS.filter(x => x.id !== 'home' && allowed(x.id)).flatMap(x => {
     const where = x.group ? `${t(SETTINGS_GROUPS.find(g => g.id === x.group)!.label)} › ${t(x.label)}` : t(x.label);
     const secs = [...BUILTIN[x.id], ...SETTINGS_SECTIONS[x.id]];
     return [
@@ -167,6 +173,17 @@ export const SettingsPage = ({ tab: rawTab, onTab, onLogout, go, extra, ...p }: 
     els.forEach(e => io.observe(e));
     return () => io.disconnect();
   }, [tab, list.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (locked) {
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-dashed border-fuchsia-400/50 bg-fuchsia-500/[0.05] p-6 text-center" data-testid="settings-locked">
+        <Lock size={22} className="mx-auto text-fuchsia-600" aria-hidden />
+        <p className="mt-2 font-bold text-a-ink">{t(cur.label)}</p>
+        <p className="mt-1 text-sm text-a-muted">{t('Only the owner can open this part of Settings.')}</p>
+        {allowed('home') && <button type="button" onClick={() => open('home')} className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-a-line bg-a-surface px-3 py-1 text-sm font-semibold text-a-ink-2 hover:border-fuchsia-400/60"><ArrowLeft size={14} className="rtl:rotate-180" aria-hidden />{t('Control Center')}</button>}
+      </div>
+    );
+  }
 
   if (tab === 'home') {
     return (
@@ -189,9 +206,9 @@ export const SettingsPage = ({ tab: rawTab, onTab, onLogout, go, extra, ...p }: 
   return (
     <div>
       <nav aria-label={t('Breadcrumb')} className="mb-3 flex flex-wrap items-center gap-1.5 text-sm">
-        <button type="button" onClick={() => open('home')} className="inline-flex items-center gap-1.5 rounded-full border border-a-line bg-a-surface px-3 py-1 font-semibold text-a-ink-2 hover:border-fuchsia-400/60 hover:text-fuchsia-600">
+        {allowed('home') && <button type="button" onClick={() => open('home')} className="inline-flex items-center gap-1.5 rounded-full border border-a-line bg-a-surface px-3 py-1 font-semibold text-a-ink-2 hover:border-fuchsia-400/60 hover:text-fuchsia-600">
           <ArrowLeft size={14} className="rtl:rotate-180" aria-hidden />{t('Control Center')}
-        </button>
+        </button>}
         {group && <span className="text-a-faint">{t(group.label)} ›</span>}
         <span className="font-semibold text-a-ink">{t(cur.label)}</span>
       </nav>

@@ -32,6 +32,12 @@ export const AGENT_TOOLS: AgentTool[] = [
     inputSchema: noInput,
   },
   {
+    name: 'list_online_courses',
+    title: 'Self-paced online courses',
+    description: 'Published online (self-paced) courses: title, summary, level, language, number of lessons and length, fee or free, and the page link where a visitor can enrol. Lesson content is only for enrolled learners.',
+    inputSchema: noInput,
+  },
+  {
     name: 'get_faqs',
     title: 'Frequently asked questions',
     description: 'Common questions and answers about services, appointments, languages, location and work examples.',

@@ -8,6 +8,8 @@ import { amcBellEvents } from './amc.js';
 import type { Booking } from '../../shared/appointments.js';
 import type { PendingReview } from '../../shared/reviews.js';
 import { listEnquiries } from './tutoring/enquiries.js';
+import { knowledgeBellItems } from './knowledge/items.js';
+import { featureOn } from '../../shared/features.js';
 
 /**
  * The dashboard bell (like the owner's other project): what happened lately that needs a look — new bookings,
@@ -15,7 +17,7 @@ import { listEnquiries } from './tutoring/enquiries.js';
  * quotations a client accepted. Built from the records themselves; the only thing stored is what was already seen
  * (one small document, so "Mark all read" holds on every device).
  */
-export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry';
+export type NoteKind = 'booking' | 'booking_payment' | 'lead' | 'review' | 'overdue' | 'payment' | 'quote_accepted' | 'assignment_overdue' | 'amc_renewal' | 'enquiry' | 'invitation' | 'question' | 'order' | 'order_payment' | 'course_enrolment' | 'course_payment' | 'fee_claim' | 'donation' | 'volunteer';
 export type NoteItem = {
   key: string;
   kind: NoteKind;
@@ -33,6 +35,18 @@ export type NoteItem = {
   at: string;
 };
 export type Feed = { items: (NoteItem & { unread: boolean })[]; unread: number; seenAt: string };
+
+/**
+ * Events other modules add to the bell from their own files (e.g. the store's new orders, api/_lib/shop/index.ts).
+ * Each gets the start of the window (ISO) and the time now; a source that fails is left out.
+ */
+export const BELL_SOURCES: ((since: string, now: number) => Promise<NoteItem[]>)[] = [];
+/** Phase 2 and 3 areas add their own events here from their api/_lib/<area> files (read-only; one that fails is left out). */
+export const NOTE_SOURCES: ((since: string, now: number) => Promise<NoteItem[]>)[] = [];
+/** Community and other areas register sources that take a context object (registerNoteSource). */
+export type NoteSource = (ctx: { now: number; since: string; today: string }) => Promise<NoteItem[]>;
+const REGISTERED_SOURCES: NoteSource[] = [];
+export const registerNoteSource = (fn: NoteSource) => { REGISTERED_SOURCES.push(fn); };
 
 const SEEN = 'private/notifications-seen.json';
 type SeenDoc = { seenAt: string; keys: string[] };
@@ -104,6 +118,12 @@ export const collectEvents = async (now = Date.now(), fresh = false): Promise<No
   parts.push(newest(amc.map(a => ({ key: `a:${a.id}:${a.endDate}`, kind: 'amc_renewal' as const, name: a.clientName, ref: `${a.number} · ${a.endDate}`, page: 'amc', at: dayIso(a.from) < since ? since : dayIso(a.from) }))));
   // Tutoring: a new enquiry (a trial class booked, a program registration, or one added by hand); `ref` says where from
   parts.push(newest(enquiries.filter(e => e.status === 'new' && recent(e.createdAt)).map(e => ({ key: `e:${e.id}`, kind: 'enquiry' as const, name: e.name, ref: e.sourceTitle || e.source, page: 'enquiries', at: e.createdAt }))));
+  // Knowledge: a new invitation to speak, a new question from the website (api/_lib/knowledge/items.ts)
+  const site = (await loadSiteDoc().catch(() => null))?.data.settings;
+  parts.push(newest(await knowledgeBellItems(since, { events: featureOn(site, 'knowledge.events'), qa: featureOn(site, 'knowledge.qa') }).catch(() => [])));
+  for (const src of BELL_SOURCES) parts.push(newest((await src(since, now).catch(() => [])).filter(i => recent(i.at))));
+  for (const src of NOTE_SOURCES) parts.push(newest(await src(since, now).catch(() => [])));
+  for (const src of REGISTERED_SOURCES) parts.push(newest((await src({ now, since, today }).catch(() => [] as NoteItem[])).filter(i => recent(i.at))));
   return parts.flat().sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key)).slice(0, MAX);
 };
 

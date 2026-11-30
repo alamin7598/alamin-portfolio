@@ -6,8 +6,17 @@ import { AttendanceSection, CertificatesSection, ClassTimesSection, EnrolmentSec
 import {
   Bell, BellRing, Bot, Briefcase, Building2, CreditCard, FileText, GraduationCap, History, House, Languages, LayoutTemplate,
   Megaphone, PanelsTopLeft, Palette, Plug, Puzzle, Scale, ScrollText, Settings2, ShieldCheck, ShoppingBag, UserRound, UsersRound, Wrench,
+  Library, HeartHandshake, KeyRound, FileDown,
 } from 'lucide-react';
 import type { SiteDocT } from '../pages';
+import { KNOWLEDGE_SETTINGS } from '../knowledge/module';
+import { COMMUNITY_SETTINGS } from '../community/module';
+import { SHOP_SETTINGS } from '../shop/module';
+import { USERS_SETTINGS } from '../users/module';
+import { PORTAL_SETTINGS } from '../portal/module';
+import { CONNECT_SETTINGS } from '../connect/module';
+import { OUTREACH_SETTINGS } from '../outreach/module';
+import { EXPORT_SETTINGS } from '../export/module';
 
 /**
  * Settings: the tabs, the groups the Control Center shows them in, and the registry other areas add their sections to.
@@ -18,10 +27,10 @@ import type { SiteDocT } from '../pages';
 export type SettingsTab =
   | 'home' | 'profile' | 'modules'
   | 'site-look' | 'header-footer' | 'home-portfolio' | 'search-languages' | 'legal' | 'version'
-  | 'tutoring' | 'services' | 'team' | 'store' | 'marketing'
+  | 'tutoring' | 'services' | 'knowledge' | 'community' | 'team' | 'store' | 'marketing'
   | 'documents' | 'payments' | 'reminders'
   | 'integrations' | 'assistant' | 'notifications'
-  | 'audit' | 'security' | 'maintenance';
+  | 'users' | 'design-export' | 'audit' | 'security' | 'maintenance';
 
 export type SettingsGroup = 'workspace' | 'website' | 'mywork' | 'money' | 'connections' | 'admin';
 export const SETTINGS_GROUPS: { id: SettingsGroup; label: string }[] = [
@@ -50,6 +59,8 @@ export const SETTINGS_TABS: TabInfo[] = [
   { id: 'version', group: 'website', label: 'Version', desc: 'What’s new on the website and the version badge.', icon: <History size={15} />, site: true },
   { id: 'tutoring', group: 'mywork', feature: 'tutoring', label: 'Tutoring', desc: 'Classes and programs: enrolment, booking hours and session types.', icon: <GraduationCap size={15} />, site: true },
   { id: 'services', group: 'mywork', feature: 'services', label: 'Services', desc: 'Service bookings, leads and client work.', icon: <Briefcase size={15} />, site: true },
+  { id: 'knowledge', group: 'mywork', feature: 'knowledge', label: 'Knowledge', desc: 'Books, lectures and talks, events and invitations, and questions and answers.', icon: <Library size={15} />, site: true },
+  { id: 'community', group: 'mywork', feature: 'community', label: 'Community', desc: 'Campaigns, donations and the zakat fund, volunteers and impact reports.', icon: <HeartHandshake size={15} />, site: true },
   { id: 'team', group: 'mywork', feature: 'team', label: 'Team', desc: 'Team members, assignments and pay.', icon: <UsersRound size={15} />, site: true },
   { id: 'store', group: 'mywork', feature: 'store', label: 'Store', desc: 'Shop pages, orders and delivery.', icon: <ShoppingBag size={15} />, site: true },
   { id: 'marketing', group: 'mywork', feature: 'marketing', label: 'Marketing', desc: 'Announcement bar, offer pop-up, how reviews show, and your pages.', icon: <Megaphone size={15} />, site: true },
@@ -59,16 +70,15 @@ export const SETTINGS_TABS: TabInfo[] = [
   { id: 'integrations', group: 'connections', label: 'Integrations', desc: 'Email, meetings, AI, tracking and social accounts. Keys stay on the server and are never shown.', icon: <Plug size={15} />, site: true },
   { id: 'assistant', group: 'connections', label: 'Assistant & WhatsApp', desc: 'Automatic WhatsApp messages and alerts, and the website assistant.', icon: <Bot size={15} />, site: true },
   { id: 'notifications', group: 'connections', label: 'Notifications', desc: 'Which events alert you, and how: the dashboard bell, email or WhatsApp.', icon: <Bell size={15} />, site: true },
+  { id: 'users', group: 'admin', feature: 'team.logins', label: 'Users & roles', desc: 'Staff logins and what each role may see and change.', icon: <KeyRound size={15} />, site: false },
+  { id: 'design-export', group: 'admin', label: 'Design export', desc: 'A master prompt and a settings template for a new site, made from the modules you chose.', icon: <FileDown size={15} />, site: false },
   { id: 'audit', group: 'admin', label: 'Audit log', desc: 'Sign-ins, settings saves and deletes, with who and when.', icon: <ScrollText size={15} />, site: false },
   { id: 'security', group: 'admin', label: 'Security & backup', desc: 'Your password, signed-in devices and backups of all your data.', icon: <ShieldCheck size={15} />, site: true },
   { id: 'maintenance', group: 'admin', label: 'Maintenance mode', desc: 'Show visitors a polite “Back soon” page while you work on the site.', icon: <Wrench size={15} />, site: true },
 ];
 
 /** Cards shown in the Control Center that open nothing yet (later phases). */
-export const LATER_CARDS: { group: SettingsGroup; label: string; desc: string; icon: React.ReactNode; phase: 2 | 3 }[] = [
-  { group: 'admin', label: 'Users & roles', desc: 'Staff logins that see only their own work.', icon: <Building2 size={15} />, phase: 3 },
-  { group: 'admin', label: 'Design export', desc: 'A master prompt for a new site from the modules you chose.', icon: <LayoutTemplate size={15} />, phase: 2 },
-];
+export const LATER_CARDS: { group: SettingsGroup; label: string; desc: string; icon: React.ReactNode; phase: 2 | 3 }[] = [];
 
 export const isSettingsTab = (v: unknown): v is SettingsTab => SETTINGS_TABS.some(x => x.id === v);
 
@@ -113,6 +123,7 @@ export const BUILTIN: Record<SettingsTab, SectionInfo[]> = {
   version: [{ id: 'whatsnew', label: "What's new" }],
   tutoring: [],
   services: [],
+  knowledge: [], community: [], users: [], 'design-export': [],
   team: [], store: [],
   marketing: [{ id: 'ticker', label: 'Announcement bar' }, { id: 'popup', label: 'Offer pop-up' }, { id: 'reviews', label: 'Reviews display' }],
   documents: [{ id: 'documents', group: true, label: 'Invoices & documents' }],
@@ -122,7 +133,7 @@ export const BUILTIN: Record<SettingsTab, SectionInfo[]> = {
     { id: 'email', label: 'Email' }, { id: 'meet', group: true, label: 'Google Meet & Zoom' }, { id: 'ai', label: 'AI keys' },
     { id: 'tracking', label: 'Tracking & ads' }, { id: 'social', label: 'Social posting' }, { id: 'callbacks', label: 'Callbacks & webhooks' },
   ],
-  assistant: [{ id: 'whatsapp', group: true, label: 'WhatsApp' }, { id: 'website-assistant', label: 'Website assistant' }],
+  assistant: [{ id: 'whatsapp', group: true, label: 'WhatsApp' }], // 'website-assistant': src/admin/outreach/module.tsx
   notifications: [{ id: 'notify', label: 'Notifications', group: true }],
   audit: [{ id: 'audit', group: true, label: 'Audit log' }],
   security: [{ id: 'password', group: true, label: 'Password & sessions' }, { id: 'backup', group: true, label: 'Backup' }],
@@ -186,12 +197,21 @@ export const SETTINGS_SECTIONS: Record<SettingsTab, RegisteredSection[]> = {
     { id: 'pay', label: 'Team pay', component: TeamPayCard, feature: 'team.pay' },
     { id: 'notify', label: 'Notify on new assignment', component: TeamNotifyCard, feature: 'team.assignments' },
   ],
-  store: [], // STORE (phase 2): shop pages, delivery, downloads
+  knowledge: [], community: [], users: [], 'design-export': [],
+  store: [], // STORE: shop pages, delivery, downloads (src/admin/shop/module.tsx)
   marketing: [], // MARKETING: pages manager, blog and media categories
   documents: [], payments: [], reminders: [], integrations: [], assistant: [], notifications: [], audit: [], security: [], maintenance: [],
 };
 
 /** What each empty slot is waiting for (English, shown through t()). */
 export const COMING: Partial<Record<SettingsTab, string[]>> = {
-  store: ['Shop pages and cart', 'Delivery charges and areas', 'Secure downloads'],
+  knowledge: ['Books', 'Lectures & talks', 'Events and invitations', 'Questions and answers'],
+  community: ['Campaigns', 'Donations and the zakat fund', 'Volunteers', 'Impact reports'],
+  users: ['Staff logins', 'Roles and permissions'],
+  'design-export': ['Master prompt', 'Settings template'],
 };
+
+/* Phase 2 and 3 areas add their sections from src/admin/<area>/module.tsx (after each tab's own sections). */
+for (const extra of [KNOWLEDGE_SETTINGS, COMMUNITY_SETTINGS, SHOP_SETTINGS, USERS_SETTINGS, PORTAL_SETTINGS, CONNECT_SETTINGS, OUTREACH_SETTINGS, EXPORT_SETTINGS]) {
+  for (const [tab, list] of Object.entries(extra) as [SettingsTab, RegisteredSection[]][]) SETTINGS_SECTIONS[tab].push(...list);
+}

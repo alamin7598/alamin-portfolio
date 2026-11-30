@@ -1,5 +1,5 @@
 import { cleanModulesOff } from '../shared/modules.js';
-import { cleanFeaturesOff } from '../shared/features.js';
+import { cleanFeatures } from '../shared/features.js';
 import { cleanControlSettings } from '../shared/controls.js';
 import { cleanLegal } from '../shared/legal.js';
 import { deleteLead, listLeads } from './_lib/leads.js';
@@ -7,7 +7,7 @@ import { clientIp, handle, json, readBody, origin, HttpError, type Req, type Res
 import { isConfigured, getDoc, getDocForUpdate, putDoc, createDoc, ConflictError } from './_lib/store.js';
 import { randomBytes } from 'node:crypto';
 import {
-  assertNotLocked, clearFails, createFirstPassword, endSession, isAdmin, loadAuth, recordFail, requireAdmin,
+  assertNotLocked, clearFails, createFirstPassword, endSession, isAdmin, loadAuth, recordFail,
   safeEqual, setPassword, signToken, startSession, verifyPassword, verifyToken,
 } from './_lib/auth.js';
 import { SITE, cancelBooking, listBookings, loadBookingById, loadBookingByToken, normalizeSettings, saveBooking, verifyPayment, type SiteDoc } from './_lib/booking.js';
@@ -45,6 +45,10 @@ import { servicesAction } from './_lib/services.js';
 import { cleanServicesSettings } from '../shared/services.js';
 import { tutoringAction } from './_lib/tutoring/actions.js';
 import { siteCtx } from './_lib/tutoring/common.js';
+import { adminModuleFor } from './_lib/modulesApi.js';
+import { maybeSyncGcal } from './_lib/connect/gcal.js';
+import { authorizeRequest, endStaffSession, loginsOn, meOf, staffAdminAction, staffFromRequest, staffLogin } from './_lib/users/access.js';
+import { usersPreAuth } from './_lib/users/index.js';
 
 const MIN_PASSWORD = 10;
 /** One restore request; must match RESTORE_MAX_BYTES in src/admin/pages.tsx. Stays under Vercel's 4.5 MB request limit. */
@@ -120,7 +124,11 @@ export default handle(async (req: Req, res: Res) => {
   if (action === 'status') {
     if (!configured) return json(res, 200, { configured: false, setupRequired: false, authed: false, setupKeySet: !!process.env.ADMIN_SETUP_KEY });
     const auth = await loadAuth();
-    return json(res, 200, { configured: true, setupRequired: !auth, authed: await isAdmin(req), setupKeySet: !!process.env.ADMIN_SETUP_KEY });
+    // Users & roles: a staff login is signed in too (only while Staff logins is on); `staffLogins` adds the email field
+    const owner = await isAdmin(req);
+    const staff = owner ? null : await staffFromRequest(req).catch(() => null);
+    const staffLogins = !!auth && await loginsOn().catch(() => false);
+    return json(res, 200, { configured: true, setupRequired: !auth, authed: owner || !!staff, setupKeySet: !!process.env.ADMIN_SETUP_KEY, ...(staffLogins ? { staffLogins } : {}), ...(staff ? { user: meOf(staff) } : {}) });
   }
   if (!configured) throw new HttpError(503, 'Storage is not connected yet.', 'not_configured');
 
@@ -164,6 +172,8 @@ export default handle(async (req: Req, res: Res) => {
 
   if (action === 'login' && req.method === 'POST') {
     const body = await readBody(req);
+    // Users & roles: with Staff logins on, an email signs in that staff member; without one it is the owner, as before
+    if (typeof body?.email === 'string' && body.email.trim() && await loginsOn()) return json(res, 200, await staffLogin(req, res, body.email, body.password));
     const ip = clientIp(req);
     await assertNotLocked(ip);
     const auth = await loadAuth();
@@ -174,10 +184,19 @@ export default handle(async (req: Req, res: Res) => {
     return json(res, 200, { ok: true });
   }
 
-  if (action === 'logout') { endSession(res); return json(res, 200, { ok: true }); }
+  if (action === 'logout') { await endStaffSession(req).catch(() => undefined); endSession(res); return json(res, 200, { ok: true }); }
 
-  /* ---- everything below needs an admin session ---- */
-  await requireAdmin(req);
+  /* ---- Users & roles: the one-time set-password link (before sign-in; api/_lib/users/index.ts) ---- */
+  if (action === 'usr_invite_info' || action === 'usr_invite_accept') return json(res, 200, await usersPreAuth(req, res, action, await readBody(req, 4_000)));
+
+  /* ---- everything below needs a session: the owner (requireAdmin, unchanged) or a staff login ---- */
+  // Central permission check (shared/users.ts): the owner may do everything; a staff member only what their role
+  // allows, and actions that are not mapped are owner-only. Staff get their own account and filtered lists here.
+  const actor = await authorizeRequest(req, 'admin', action);
+  if (actor.kind === 'staff') {
+    const own = await staffAdminAction(req, res, actor, action, () => readBody(req, 200_000));
+    if (own !== undefined) return json(res, 200, own);
+  }
 
   /* ---- money: payments, reports, promo codes, audit log (api/_lib/reports.ts, promo.ts, audit.ts) ---- */
   const read = req.method === 'GET' || req.method === 'HEAD';
@@ -225,7 +244,7 @@ export default handle(async (req: Req, res: Res) => {
     const settings = site.settings && typeof site.settings === 'object' ? { ...site.settings, modulesOff: cleanModulesOff(site.settings.modulesOff), ...cleanPromoSettings(site.settings) } : site.settings;
     // Modules Store (shared/features.ts): only known module / part ids; who the site is for
     if (settings && typeof settings === 'object') {
-      if ('features' in settings) settings.features = { off: cleanFeaturesOff(settings.features?.off) };
+      if ('features' in settings) settings.features = cleanFeatures(settings.features);
       if ('identity' in settings) settings.identity = settings.identity === 'organization' ? 'organization' : 'person';
       // Settings → Team: roles, pay kinds, payout day, notify on new task (shared/team.ts)
       if ('team' in settings) settings.team = cleanTeamSettings(settings.team);
@@ -345,6 +364,9 @@ export default handle(async (req: Req, res: Res) => {
   if (action.startsWith('svc_')) return json(res, 200, await servicesAction(req, action, String(req.method), req.method === 'POST' ? await readBody(req, 200_000) : {}));
   /* ---- Tutoring: enquiries, programs, attendance, schedule, fees, certificates (api/_lib/tutoring/actions.ts) ---- */
   if (action.startsWith('tut_')) return json(res, 200, await tutoringAction(action, req));
+  // Phase 2 and 3 modules (knowledge, community, shop, users, portal, connect, outreach, export): api/_lib/modulesApi.ts
+  const mod = adminModuleFor(action);
+  if (mod) return json(res, 200, await mod.run(req, action, String(req.method), req.method === 'POST' ? await readBody(req, mod.maxBody ?? 200_000) : {}, req.query as Record<string, unknown>));
 
   /* ---- Settings → Integrations hub: status, WhatsApp automation, social posting (api/_lib/integrationsHub.ts) ---- */
   if (action.startsWith('hub_')) return json(res, 200, await hubAction(action, String(req.method), req.method === 'POST' ? await readBody(req) : {}, origin(req)));
@@ -408,7 +430,7 @@ export default handle(async (req: Req, res: Res) => {
   const readOnly = req.method === 'GET' || req.method === 'HEAD';
   if (action === 'account' && readOnly) return json(res, 200, { account: await accountInfo(clientIp(req)) });
   if (action === 'account_save' && req.method === 'POST') return json(res, 200, { displayName: await saveDisplayName((await readBody(req, 4_000))?.displayName) });
-  if (action === 'notifications' && readOnly) return json(res, 200, await notificationFeed());
+  if (action === 'notifications' && readOnly) { maybeSyncGcal(); return json(res, 200, await notificationFeed()); } // the bell's minute poll also keeps Google Calendar in step
   if (action === 'notifications_read' && req.method === 'POST') { await markAllRead(); return json(res, 200, await notificationFeed()); }
   if (action === 'search' && readOnly) return json(res, 200, { groups: await searchEverything(req.query.q, { limit: Number(req.query.limit) || 6 }) });
 

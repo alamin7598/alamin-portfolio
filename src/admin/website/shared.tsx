@@ -63,7 +63,8 @@ export const usePlaceNames = () => {
   const t = useT();
   const pages: Record<string, string> = {
     home: t('Home'), about: t('About'), teaching: t('Teaching (tutoring)'), services: t('Services'), projects: t('Projects (portfolio)'),
-    media: t('Videos & photos'), blog: t('Blog'), contact: t('Contact'), privacy: t('Privacy policy'), terms: t('Terms & conditions'),
+    media: t('Videos & photos'), blog: t('Blog'), books: t('Books'), lectures: t('Lectures & talks'), events: t('Events & speaking'), questions: t('Questions & answers'),
+    contact: t('Contact'), privacy: t('Privacy policy'), terms: t('Terms & conditions'),
   };
   const sections: Record<string, string> = {
     contact: t('Contact'), appointment: t('Booking form'), testimonials: t('Reviews'), faq: t('FAQ'), blog: t('Blog'), projects: t('Projects'),

@@ -14,6 +14,7 @@ import { billingApi, isOverdue, type Summary as BillingSummary } from './billing
 import { openBilling } from './billing/BillingPage';
 import { useT, type T, dateLocale } from './i18n';
 import { DashboardSky } from './sky';
+import { meCan, useMe } from './users/access';
 
 export type SiteDocT = {
   version: 1;
@@ -97,7 +98,9 @@ export const OverviewPage = ({ doc, go, below }: P & { go: (id: string) => void;
   const t = useT();
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [bill, setBill] = useState<BillingSummary[] | null>(null);
-  useEffect(() => { billingApi<{ docs: BillingSummary[] }>('list').then(r => setBill(r.docs)).catch(() => setBill([])); }, []);
+  // Users & roles: a staff login reads only what its role may (the owner reads everything, as before)
+  const me = useMe();
+  useEffect(() => { if (meCan(me, 'billing')) billingApi<{ docs: BillingSummary[] }>('list').then(r => setBill(r.docs)).catch(() => setBill([])); else setBill([]); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const openInv = (bill || []).filter(d => d.kind === 'invoice' && (d.status === 'issued' || d.status === 'partially_paid'));
   const overdueInv = openInv.filter(d => isOverdue(d));
   const acceptedQ = (bill || []).filter(d => d.kind === 'quotation' && d.status === 'accepted');
@@ -109,11 +112,13 @@ export const OverviewPage = ({ doc, go, below }: P & { go: (id: string) => void;
   const [integ, setInteg] = useState<any>(null);
   const [pendingReviews, setPendingReviews] = useState(0);
   useEffect(() => {
-    adminApi<{ bookings: Booking[] }>('bookings').then(r => setBookings(r.bookings)).catch(() => setBookings([]));
-    adminApi<{ reviews: unknown[] }>('reviews_pending').then(r => setPendingReviews(r.reviews.length)).catch(() => undefined);
-    adminApi<{ integrations: any }>('integrations').then(r => setInteg(r.integrations)).catch(() => undefined);
-  }, []);
-  const backup = useBackupAge();
+    if (meCan(me, 'tutoring') || meCan(me, 'services')) {
+      adminApi<{ bookings: Booking[] }>('bookings').then(r => setBookings(r.bookings)).catch(() => setBookings([]));
+      adminApi<{ reviews: unknown[] }>('reviews_pending').then(r => setPendingReviews(r.reviews.length)).catch(() => undefined);
+    } else setBookings([]);
+    if (meCan(me, 'integrations')) adminApi<{ integrations: any }>('integrations').then(r => setInteg(r.integrations)).catch(() => undefined);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const backup = useBackupAge(meCan(me, 'security'));
   const backupLate = backup.meta !== undefined && (backup.days === null || backup.days > BACKUP_EVERY_DAYS);
   const now = Date.now();
   const upcoming = (bookings || []).filter(b => b.status === 'confirmed' && new Date(b.end).getTime() > now).sort((a, b) => a.start.localeCompare(b.start));
@@ -1030,9 +1035,9 @@ const RESTORE_MAX_BYTES = 4_000_000;
 const heavy = (p: string) => p.startsWith('gallery/') || p.startsWith('reviews/');
 
 /** Days since the last full backup the owner downloaded (null = never). */
-export const useBackupAge = () => {
+export const useBackupAge = (enabled = true) => {
   const [meta, setMeta] = useState<{ lastAt: string; items: number } | null | undefined>(undefined);
-  const load = useCallback(() => { adminApi<{ meta: { lastAt: string; items: number } | null }>('backup_meta').then(r => setMeta(r.meta)).catch(() => setMeta(undefined)); }, []);
+  const load = useCallback(() => { if (!enabled) return; adminApi<{ meta: { lastAt: string; items: number } | null }>('backup_meta').then(r => setMeta(r.meta)).catch(() => setMeta(undefined)); }, [enabled]);
   useEffect(() => { load(); }, [load]);
   const days = meta ? Math.floor((Date.now() - Date.parse(meta.lastAt)) / 86_400_000) : null;
   return { meta, days, reload: load };

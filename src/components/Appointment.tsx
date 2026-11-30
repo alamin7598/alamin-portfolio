@@ -7,6 +7,7 @@ import type { Lang, SiteSettings } from '../data/siteData';
 import { useSite } from '../data/siteContext';
 import { capturePromo } from '../promoLink';
 import { isPaidType, typeCategory, type AppointmentType, type BookingCategory, type Provider, type PublicBooking } from '../../shared/appointments';
+import { PayOnline } from '../connect/PayOnline';
 
 const providerLabel = (p: Provider, bn: boolean) =>
   p === 'google_meet' ? 'Google Meet' : p === 'zoom' ? 'Zoom' : p === 'static' ? (tl('Online meeting', 'অনলাইন মিটিং')) : (tl('Video call', 'ভিডিও কল'));
@@ -665,6 +666,7 @@ export const BookingPage = ({ token, lang, exit, settings }: { token: string; la
                 </div>
               </>
             )}
+            {b.status === 'pending_payment' && !b.payment?.txId && <PayOnline purpose="booking" k={token} lang={lang === 'bn' ? 'bn' : lang === 'ar' ? 'ar' : 'en'} tone="dark" className="mt-5" />}
             {b.status === 'pending_payment' && <PaymentPanel lang={lang} booking={b} token={token} settings={settings} onChange={setB} />}
             {b.cancelledBy === 'expired' && <p className="mt-5 text-sm text-slate-400">{tl('The hold ended because no payment was received in time. You are welcome to book again.', 'নির্ধারিত সময়ে পেমেন্ট না হওয়ায় সময়টি ছেড়ে দেওয়া হয়েছে। চাইলে আবার বুক করুন।')}</p>}
             {over && b.status === 'confirmed' && <p className="mt-5 text-xs text-slate-500">{tl('This session has ended.', 'এই সেশনের সময় শেষ হয়েছে।')}</p>}

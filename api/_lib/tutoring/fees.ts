@@ -8,7 +8,7 @@ import { notifyWhatsApp } from '../whatsapp.js';
 import { currencyOf, money } from '../../../shared/billing.js';
 import { addMonths, computeDues, daysBetween, feeKey, isYm, studentState, type FeeDue, type FeeRecord } from '../../../shared/tutoring.js';
 import { P, clean, loadTutoringSettings, mutate, newId, siteCtx } from './common.js';
-import { clientFor, invoiceWithPayment, paymentOn } from './money.js';
+import { clientFor, invoiceWithPayment, issueInvoice, paymentOn } from './money.js';
 
 /**
  * Fees & packages (Tutoring): each student's monthly fee and fee day give one due per month, worked out when the page
@@ -110,6 +110,56 @@ export const recordFeePayment = async (body: any, origin: string) => {
     return { key, ...out };
   } catch (e) {
     // Nothing was issued: the month goes back to what it was (no record, or the link to the voided invoice)
+    await mutate<Doc>(P.fees, empty, cur => {
+      if (cur.records[key]?.claim !== claim) return cur;
+      const records = { ...cur.records };
+      if (before?.invoiceId) records[key] = before;
+      else delete records[key];
+      return { ...cur, records };
+    }).catch(() => undefined);
+    throw e;
+  }
+};
+
+/**
+ * The month's invoice for a student, issued now without a payment when there is none yet (the student portal pays it
+ * online). Claimed first like recordFeePayment, so a payment recorded at the same time cannot issue a second one.
+ */
+export const ensureFeeInvoice = async (studentId: string, month: string): Promise<string> => {
+  if (!isYm(month)) throw new HttpError(400, 'Choose the month.', 'bad_month');
+  const st = (await listStudents()).find(s => s.id === studentId);
+  if (!st) throw new HttpError(404, 'Student not found', 'not_found');
+  const key = feeKey(st.id, month);
+  const existing = (await loadFeesDoc()).records[key];
+  if (existing?.invoiceId && (await invoiceLive(existing.invoiceId))) return existing.invoiceId;
+  const stale = existing?.invoiceId || '';
+  const claim = newId('fc');
+  let before: Rec | undefined;
+  const doc = await mutate<Doc>(P.fees, empty, cur => {
+    const r = cur.records[key];
+    before = r;
+    if (r?.invoiceId && r.invoiceId !== stale) return cur;
+    if (r?.claim && r.claim !== claim) throw new HttpError(409, 'Another payment for this month is being recorded. Try again in a moment.', 'busy');
+    const voided = [...(r?.voided || []), ...(r?.invoiceId ? [r.invoiceId] : [])].slice(-10);
+    return { ...cur, records: { ...cur.records, [key]: { invoiceId: '', total: 0, currency: '', paid: 0, claim, ...(voided.length ? { voided } : {}) } } };
+  });
+  if (doc.records[key]?.invoiceId) return doc.records[key].invoiceId;
+  const voided = doc.records[key]?.voided;
+  try {
+    const cfg = await loadTutoringSettings();
+    const currency = st.currency || cfg.currency;
+    const fee = st.fee || 0;
+    if (fee <= 0) throw new HttpError(400, 'This student has no monthly fee.', 'no_fee');
+    const client = await clientFor({ name: st.guardian || st.name, email: st.email, phone: st.phone }, currency, st.billingClientId);
+    if (client.id !== st.billingClientId) await patchStudent(st.id, { billingClientId: client.id }).catch(() => undefined);
+    const label = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));
+    const doc2 = await issueInvoice({
+      client, currency, title: `Tutoring fee · ${label}`, ref: st.id, period: label,
+      lines: [{ title: `Monthly fee — ${st.plan || 'Classes'} — ${label}`, detail: st.guardian ? `Student: ${st.name}` : undefined, price: fee }],
+    });
+    await mutate<Doc>(P.fees, empty, cur => ({ ...cur, records: { ...cur.records, [key]: { invoiceId: doc2.id, total: fee, currency, paid: 0, ...(voided ? { voided } : {}) } } }));
+    return doc2.id;
+  } catch (e) {
     await mutate<Doc>(P.fees, empty, cur => {
       if (cur.records[key]?.claim !== claim) return cur;
       const records = { ...cur.records };

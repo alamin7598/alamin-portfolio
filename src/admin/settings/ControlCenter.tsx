@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AlertTriangle, ArrowRight, Building2, CheckCircle2, ChevronDown, Circle, Lock, Search, ShieldCheck, Sparkles, UserRound, X } from 'lucide-react';
 import { Toggle } from '../ui';
 import { useT } from '../i18n';
-import { featureOn, featuresOff, cleanFeaturesOff, identityOf } from '../../../shared/features';
+import { featureOn, featuresOff, cleanFeaturesOff, FEATURES_VERSION, identityOf } from '../../../shared/features';
 import { cleanSetup } from '../../../shared/controls';
 import { cleanLegal } from '../../../shared/legal';
 import { useBackupAge, BACKUP_EVERY_DAYS } from '../pages';
@@ -56,7 +56,7 @@ export const ControlCenter = ({ doc, update, open, status, entries }: SectionPro
   const setWaBtn = (v: boolean) => {
     const n = new Set(off);
     if (v) { n.delete('communication.whatsapp-button'); n.delete('communication'); } else n.add('communication.whatsapp-button');
-    update({ settings: { ...s, features: { off: cleanFeaturesOff([...n]) } } });
+    update({ settings: { ...s, features: { off: cleanFeaturesOff([...n]), v: FEATURES_VERSION } } });
   };
   const bookingsAvail = featureOn(s, 'tutoring.class-bookings', off) || featureOn(s, 'services.service-bookings', off);
   const switches: { id: string; label: string; hint: string; on: boolean; set?: (v: boolean) => void; disabled?: string }[] = [

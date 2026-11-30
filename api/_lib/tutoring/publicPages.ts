@@ -73,12 +73,12 @@ const UI = {
 } satisfies Record<TLang, Record<string, string>>;
 type U = typeof UI.en;
 
-const fonts = (l: TLang) => {
+export const fonts = (l: TLang) => {
   const fam = ['Outfit:wght@600;700;800', 'Plus+Jakarta+Sans:wght@400;600;700', ...(l === 'bn' ? ['Hind+Siliguri:wght@400;500;600;700'] : []), ...(l === 'ar' ? ['Noto+Kufi+Arabic:wght@400;600;700'] : [])];
   return `<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fam.map(f => `family=${f}`).join('&')}&display=swap" />`;
 };
 
-const CSS = `:root{--bg:#030014;--card:rgba(18,4,43,.8);--line:rgba(255,255,255,.1);--ink:#fff;--ink2:#e2e8f0;--muted:#a5a3c4;--f:#d946ef;--p:#9333ea;--ok:#34d399;--warn:#fbbf24;--bad:#fb7185;--r:20px}
+export const CSS = `:root{--bg:#030014;--card:rgba(18,4,43,.8);--line:rgba(255,255,255,.1);--ink:#fff;--ink2:#e2e8f0;--muted:#a5a3c4;--f:#d946ef;--p:#9333ea;--ok:#34d399;--warn:#fbbf24;--bad:#fb7185;--r:20px}
 *{box-sizing:border-box}html{overflow-x:hidden}body{margin:0;background:var(--bg);color:var(--ink2);font:400 17px/1.7 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:hidden}
 :lang(bn) body,body:lang(bn){font-family:"Hind Siliguri","Plus Jakarta Sans",system-ui,sans-serif}
 body:lang(ar),body:lang(ar) h1,body:lang(ar) h2,body:lang(ar) h3{font-family:"Noto Kufi Arabic",system-ui,sans-serif;letter-spacing:0!important}
@@ -257,8 +257,9 @@ if(g.join)h+='<p>'+esc(L.join)+': <a href="'+esc(g.join)+'" target="_blank" rel=
 if(g.payment){h+='<p class="muted">'+esc(g.payment.amount)+(g.payment.receipt?' · '+esc(L.receipt)+' '+esc(g.payment.receipt):'')+'</p>';
 if(g.status==='pending_payment'&&!g.payment.txId){h+='<p class="muted">'+esc(L.holdUntil)+' '+esc(new Date(g.payment.expiresAt).toLocaleString())+'</p><h3>'+esc(L.payTitle)+'</h3>'+g.payment.methods.map(function(m){return '<p><b>'+esc(m.label)+':</b> '+esc(m.account)+'</p>'}).join('')+'<form id="pay"><label>'+esc(L.method)+'<select name="method">'+g.payment.methods.map(function(m){return '<option value="'+esc(m.id)+'">'+esc(m.label)+'</option>'}).join('')+'</select></label><label>'+esc(L.tx)+'<input name="txId" required maxlength="40"></label><label>'+esc(L.sender)+'<input name="sender" maxlength="40"></label><button class="btn" type="submit">'+esc(L.submit)+'</button><div id="paymsg" role="status"></div></form>'}
 else if(g.status==='pending_payment')h+='<p class="msg ok">'+esc(L.submitted)+'</p>'}
-mine.innerHTML=h;mine.hidden=false;var pf=$('#pay');if(pf)pf.addEventListener('submit',function(e){e.preventDefault();var d=Object.fromEntries(new FormData(pf));d.token=tok;post('program_pay',d).then(function(){show(tok)}).catch(function(x){$('#paymsg').innerHTML='<p class="msg bad">'+esc(x.message)+'</p>'})});
+mine.innerHTML=h;mine.hidden=false;if(g.status==='pending_payment'&&g.payment&&!g.payment.txId)payOnline(tok);var pf=$('#pay');if(pf)pf.addEventListener('submit',function(e){e.preventDefault();var d=Object.fromEntries(new FormData(pf));d.token=tok;post('program_pay',d).then(function(){show(tok)}).catch(function(x){$('#paymsg').innerHTML='<p class="msg bad">'+esc(x.message)+'</p>'})});
 if(location.hash!=='#register')mine.scrollIntoView({behavior:'smooth',block:'start'})})}
+function payOnline(tok){var lg=document.documentElement.lang||'en';fetch('/api/blog?action=pay_offer&purpose=program&lang='+lg+'&k='+encodeURIComponent(tok)).then(function(r){return r.ok?r.json():null}).then(function(o){if(!o||!o.on||$('#payon'))return;var d=document.createElement('div');d.id='payon';d.innerHTML='<p><button class="btn" type="button">'+esc(o.label)+' · '+esc(o.amount)+'</button></p><p class="muted">'+esc(o.methods)+(o.test?' · '+esc(o.test_note):'')+'</p><p class="muted">'+esc(o.manual)+'</p><div role="status"></div>';var at=mine.querySelector('h3');mine.insertBefore(d,at);var b=d.querySelector('button');b.addEventListener('click',function(){b.disabled=true;b.textContent=o.busy;fetch('/api/blog?action=pay_start',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'portfolio-pay'},body:JSON.stringify({purpose:'program',k:tok,lang:lg})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Error');location.href=j.url})}).catch(function(x){b.disabled=false;b.textContent=o.label+' · '+o.amount;d.querySelector('[role=status]').innerHTML='<p class="msg bad">'+esc(x.message)+'</p>'})})}).catch(function(){})}
 if(token)show(token);
 var f=$('#reg');if(f)f.addEventListener('submit',function(e){e.preventDefault();var m=$('#regmsg');if(!f.reportValidity())return;var b=f.querySelector('button');var label=b.textContent;b.disabled=true;b.textContent=b.getAttribute('data-busy');
 var d=Object.fromEntries(new FormData(f));d.slug=f.getAttribute('data-slug');d.lang=f.getAttribute('data-lang');d.consent=!!d.consent;

@@ -3,6 +3,7 @@ import { isConfigured } from './_lib/store.js';
 import { cancelBooking, createBooking, icsFor, loadBookingByToken, loadSettings, submitPayment, takenForOwnerDate, takenForOwnerRange, toPublic } from './_lib/booking.js';
 import { isDateStr, ownerDateOf, slotsForDate } from './_lib/schedule.js';
 import { clientIp } from './_lib/http.js';
+import './_lib/connect/gcalBusy.js'; // optional: busy times in the owner's Google Calendar hide booking slots
 
 // in-memory rate limit per address and overall (see makeThrottle)
 const throttle = makeThrottle({ max: 8, windowMs: 10 * 60_000, globalMax: 120 });

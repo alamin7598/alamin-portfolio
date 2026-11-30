@@ -59,6 +59,86 @@
       "destination": "/api/blog?action=program_md&slug=:slug&neg=1"
     },
     {
+      "source": "/newsletter",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=newsletter_md&neg=1"
+    },
+    {
+      "source": "/books",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_books_md&neg=1"
+    },
+    {
+      "source": "/books/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_book_md&slug=:slug&neg=1"
+    },
+    {
+      "source": "/lectures",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_lectures_md&neg=1"
+    },
+    {
+      "source": "/lectures/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_lecture_md&slug=:slug&neg=1"
+    },
+    {
+      "source": "/events",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_events_md&neg=1"
+    },
+    {
+      "source": "/questions",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_questions_md&neg=1"
+    },
+    {
+      "source": "/questions/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=kn_question_md&slug=:slug&neg=1"
+    },
+    {
+      "source": "/shop",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=shop_md&neg=1"
+    },
+    {
+      "source": "/shop/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=shop_item_md&slug=:slug&neg=1"
+    },
+    {
+      "source": "/courses",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=courses_md&neg=1"
+    },
+    {
+      "source": "/courses/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=course_md&slug=:slug&neg=1"
+    },
+    {
+      "source": "/campaigns",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=campaigns_md&neg=1"
+    },
+    {
+      "source": "/campaigns/:slug([a-z0-9-]+)",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=campaign_md&slug=:slug&neg=1"
+    },
+    {
+      "source": "/donate",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=donate_md&neg=1"
+    },
+    {
+      "source": "/volunteer",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/api/blog?action=volunteer_md&neg=1"
+    },
+    {
       "source": "/index.md",
       "destination": "/api/blog?action=md&p=home"
     },
@@ -89,6 +169,70 @@
     {
       "source": "/programs/:slug([a-z0-9-]+).md",
       "destination": "/api/blog?action=program_md&slug=:slug"
+    },
+    {
+      "source": "/newsletter.md",
+      "destination": "/api/blog?action=newsletter_md"
+    },
+    {
+      "source": "/books.md",
+      "destination": "/api/blog?action=kn_books_md"
+    },
+    {
+      "source": "/books/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=kn_book_md&slug=:slug"
+    },
+    {
+      "source": "/lectures.md",
+      "destination": "/api/blog?action=kn_lectures_md"
+    },
+    {
+      "source": "/lectures/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=kn_lecture_md&slug=:slug"
+    },
+    {
+      "source": "/events.md",
+      "destination": "/api/blog?action=kn_events_md"
+    },
+    {
+      "source": "/questions.md",
+      "destination": "/api/blog?action=kn_questions_md"
+    },
+    {
+      "source": "/questions/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=kn_question_md&slug=:slug"
+    },
+    {
+      "source": "/shop.md",
+      "destination": "/api/blog?action=shop_md"
+    },
+    {
+      "source": "/shop/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=shop_item_md&slug=:slug"
+    },
+    {
+      "source": "/courses.md",
+      "destination": "/api/blog?action=courses_md"
+    },
+    {
+      "source": "/courses/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=course_md&slug=:slug"
+    },
+    {
+      "source": "/campaigns.md",
+      "destination": "/api/blog?action=campaigns_md"
+    },
+    {
+      "source": "/campaigns/:slug([a-z0-9-]+).md",
+      "destination": "/api/blog?action=campaign_md&slug=:slug"
+    },
+    {
+      "source": "/donate.md",
+      "destination": "/api/blog?action=donate_md"
+    },
+    {
+      "source": "/volunteer.md",
+      "destination": "/api/blog?action=volunteer_md"
     },
     {
       "source": "/:p(about|teaching|services|projects|media|contact|privacy|terms).md",
@@ -135,8 +279,124 @@
       "destination": "/api/blog?action=program&slug=:slug"
     },
     {
+      "source": "/newsletter",
+      "destination": "/api/blog?action=newsletter"
+    },
+    {
+      "source": "/newsletter/confirm",
+      "destination": "/api/blog?action=newsletter_confirm"
+    },
+    {
+      "source": "/newsletter/unsubscribe",
+      "destination": "/api/blog?action=newsletter_unsub"
+    },
+    {
+      "source": "/books",
+      "destination": "/api/blog?action=kn_books"
+    },
+    {
+      "source": "/books/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=kn_book&slug=:slug"
+    },
+    {
+      "source": "/lectures",
+      "destination": "/api/blog?action=kn_lectures"
+    },
+    {
+      "source": "/lectures/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=kn_lecture&slug=:slug"
+    },
+    {
+      "source": "/events",
+      "destination": "/api/blog?action=kn_events"
+    },
+    {
+      "source": "/questions",
+      "destination": "/api/blog?action=kn_questions"
+    },
+    {
+      "source": "/questions/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=kn_question&slug=:slug"
+    },
+    {
+      "source": "/campaigns",
+      "destination": "/api/blog?action=campaigns"
+    },
+    {
+      "source": "/campaigns/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=campaign&slug=:slug"
+    },
+    {
+      "source": "/campaigns/:slug([a-z0-9-]+)/report",
+      "destination": "/api/blog?action=campaign_report&slug=:slug"
+    },
+    {
+      "source": "/donate",
+      "destination": "/api/blog?action=donate_page"
+    },
+    {
+      "source": "/volunteer",
+      "destination": "/api/blog?action=volunteer_page"
+    },
+    {
+      "source": "/donation",
+      "destination": "/api/blog?action=donation_page"
+    },
+    {
       "source": "/certificates/:n(CERT-[0-9]{4}-[0-9]{4,6})",
       "destination": "/api/blog?action=certificate&n=:n"
+    },
+    {
+      "source": "/pay/ipn",
+      "destination": "/api/blog?action=pay_ipn"
+    },
+    {
+      "source": "/pay/stripe-webhook",
+      "destination": "/api/blog?action=pay_webhook"
+    },
+    {
+      "source": "/pay/:id(pay_[a-f0-9]{20}).md",
+      "destination": "/api/blog?action=pay_page&id=:id&md=1"
+    },
+    {
+      "source": "/pay/:id(pay_[a-f0-9]{20})",
+      "destination": "/api/blog?action=pay_page&id=:id"
+    },
+    {
+      "source": "/shop",
+      "destination": "/api/blog?action=shop"
+    },
+    {
+      "source": "/shop/cart",
+      "destination": "/api/blog?action=shop_cart"
+    },
+    {
+      "source": "/shop/checkout",
+      "destination": "/api/blog?action=shop_checkout"
+    },
+    {
+      "source": "/shop/order/:token([A-Za-z0-9._-]+)",
+      "destination": "/api/blog?action=shop_order_page&token=:token"
+    },
+    {
+      "source": "/shop/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=shop_item&slug=:slug"
+    },
+    {
+      "source": "/download/:token([A-Za-z0-9._-]+)",
+      "destination": "/api/blog?action=shop_download&token=:token"
+    },
+    {
+      "source": "/courses",
+      "destination": "/api/blog?action=courses"
+    },
+    {
+      "source": "/courses/:slug([a-z0-9-]+)",
+      "destination": "/api/blog?action=course&slug=:slug"
+    },
+    {
+      "source": "/portal",
+      "destination": "/api/blog?action=portal"
     },
     {
       "source": "/sitemap.xml",
@@ -241,10 +501,76 @@
       ]
     },
     {
+      "source": "/:p(books|lectures|events|questions)",
+      "headers": [
+        { "key": "Link", "value": "</:p.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/courses",
+      "headers": [
+        { "key": "Link", "value": "</courses.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/:p(books|lectures|questions)/:slug([a-z0-9-]+)",
+      "headers": [
+        { "key": "Link", "value": "</:p/:slug.md>; rel=\"alternate\"; type=\"text/markdown\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/courses/:slug([a-z0-9-]+)",
+      "headers": [
+        { "key": "Link", "value": "</courses/:slug.md>; rel=\"alternate\"; type=\"text/markdown\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+{
+      "source": "/portal",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "private, no-store" }
+      ]
+    },
+    {
       "source": "/p/:slug([a-z0-9-]+)",
       "headers": [
         { "key": "Link", "value": "</p/:slug.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
         { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/shop",
+      "headers": [
+        { "key": "Link", "value": "</shop.md>; rel=\"alternate\"; type=\"text/markdown\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/shop/:slug([a-z0-9-]+)",
+      "headers": [
+        { "key": "Link", "value": "</shop/:slug.md>; rel=\"alternate\"; type=\"text/markdown\"" },
+        { "key": "Vary", "value": "Accept" }
+      ]
+    },
+    {
+      "source": "/shop/order/:token([A-Za-z0-9._-]+)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/download/:token([A-Za-z0-9._-]+)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "no-store" }
       ]
     }
   ],
@@ -271,8 +597,23 @@
       "permanent": true
     },
     {
+      "source": "/courses/",
+      "destination": "/courses",
+      "permanent": true
+    },
+    {
+      "source": "/portal/",
+      "destination": "/portal",
+      "permanent": true
+    },
+    {
       "source": "/whats-new/",
       "destination": "/whats-new",
+      "permanent": true
+    },
+    {
+      "source": "/shop/",
+      "destination": "/shop",
       "permanent": true
     },
     {

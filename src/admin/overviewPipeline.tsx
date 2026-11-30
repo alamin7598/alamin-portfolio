@@ -86,7 +86,7 @@ export const PipelineCards = ({ settings, go, openSettings }: {
     const steps: Step[] = [
       { page: 'payments', label: t("Today's income"), value: p ? amounts(p.sales.today.amounts) || '0' : v(undefined), sub: p ? (p.sales.today.count === 1 ? t('{n} payment', { n: 1 }) : t('{n} payments', { n: p.sales.today.count })) : undefined, testid: 'pipe-today' },
       { page: 'reports', label: t('This month'), value: p ? amounts(p.sales.month.amounts) || '0' : v(undefined), sub: p ? (p.sales.month.count === 1 ? t('{n} payment', { n: 1 }) : t('{n} payments', { n: p.sales.month.count })) : undefined, testid: 'pipe-month' },
-      ...(featureOn(settings, 'store') ? [{ page: 'catalog', label: t('Store orders'), value: p?.sales.orders ? p.sales.orders.count : dash, sub: p?.sales.orders ? undefined : t('Online orders come later'), testid: 'pipe-orders' }] : []),
+      ...(featureOn(settings, 'store') ? [{ page: featureOn(settings, 'store.orders') ? 'orders' : 'catalog', label: t('Store orders'), value: p?.sales.orders ? p.sales.orders.count : dash, sub: p?.sales.orders ? amounts(p.sales.orders.amounts) || undefined : t('Online orders come later'), testid: 'pipe-orders' }] : []),
     ].filter(s => on(s.page));
     if (steps.length) cards.push(<Card key="sales" testid="pipeline-sales" icon={<TrendingUp size={17} />} tint="bg-emerald-500/10 text-emerald-600" title={t('Sales')} steps={steps} go={go} settingsLabel="" />);
   }
