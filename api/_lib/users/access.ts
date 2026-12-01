@@ -1,5 +1,5 @@
-import { COOKIE, assertAdminCsrf, assertNotLocked, clearFails, isAdmin, makePasswordHash, recordFail, startUserSession, verifyPassword, verifyToken, SESSION_TTL } from '../auth.js';
-import { clientIp, getCookie, HttpError, type Req, type Res } from '../http.js';
+import { assertAdminCsrf, assertNotLocked, clearFails, isAdmin, makePasswordHash, readSessionToken, recordFail, startUserSession, verifyPassword, verifyToken, SESSION_TTL } from '../auth.js';
+import { clientIp, HttpError, type Req, type Res } from '../http.js';
 import { getDoc } from '../store.js';
 import { audit } from '../audit.js';
 import { maskIp } from '../account.js';
@@ -64,7 +64,7 @@ const SEEN_EVERY = 10 * 60 * 1000;
 
 /** The staff member signed in on this request, or null (no staff cookie, logins off, disabled, session ended). */
 export const staffFromRequest = async (req: Req): Promise<StaffActor | null> => {
-  const token = getCookie(req, COOKIE);
+  const token = readSessionToken(req);
   if (!token) return null;
   const p = await verifyToken<{ uid?: unknown; sid?: unknown; use?: unknown }>(token);
   if (!p || typeof p.uid !== 'string' || typeof p.sid !== 'string' || p.use !== undefined) return null;
@@ -123,14 +123,14 @@ const dummyHash = async () => (dummy ||= await makePasswordHash(`no-user-${Math.
 
 const pushSignIn = (list: SignIn[], s: SignIn) => [s, ...(list || [])].slice(0, 20);
 
-/** Starts a session for the user (a new session record + the cookie). */
-const startSession = async (req: Req, res: Res, u: Account): Promise<string> => {
+/** Starts a session for the user (a new session record + the cookie/token). */
+const startSession = async (req: Req, res: Res, u: Account): Promise<{ sid: string; token: string }> => {
   const sid = newId('ss');
   const now = new Date().toISOString();
   const exp = Date.now() + SESSION_TTL * 1000;
   await mutate<Session>('sessions', list => pruneSessions([{ id: sid, uid: u.id, createdAt: now, lastSeen: now, exp, ip: maskIp(clientIp(req)), ua: shortUa(String(req.headers['user-agent'] || '')) }, ...list]));
-  await startUserSession(res, u.id, sid, req);
-  return sid;
+  const token = await startUserSession(res, u.id, sid, req);
+  return { sid, token };
 };
 
 /**
@@ -156,14 +156,14 @@ export const staffLogin = async (req: Req, res: Res, rawEmail: unknown, rawPassw
   await clearAccountFails(email);
   await clearFails(ip, false);
   const fresh = await updateAccount(u.id, a => ({ ...a, lastSignIn: at, signIns: pushSignIn(a.signIns, { at, ip: maskIp(ip), ok: true }) })) || u;
-  const sid = await startSession(req, res, fresh);
+  const { sid, token } = await startSession(req, res, fresh);
   setActor(req, await staffActor(fresh, sid));
-  return { ok: true };
+  return { ok: true, token };
 };
 
 /** Sign out: the staff session record is deleted too (the owner's sign-out is unchanged). */
 export const endStaffSession = async (req: Req) => {
-  const token = getCookie(req, COOKIE);
+  const token = readSessionToken(req);
   if (!token) return;
   const p = await verifyToken<{ uid?: unknown; sid?: unknown }>(token);
   if (!p || typeof p.uid !== 'string' || typeof p.sid !== 'string') return;

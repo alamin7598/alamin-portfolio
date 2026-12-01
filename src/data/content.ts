@@ -159,7 +159,23 @@ export const defaultLeadMagnet: LeadMagnet = {
   enabled: false,
   title: { en: 'Free guide: learn Quran recitation the right way', bn: 'ফ্রি গাইড: সঠিকভাবে কুরআন তিলাওয়াত শেখার পথ', ar: 'دليل مجاني: تعلّم تلاوة القرآن بالطريقة الصحيحة' },
   desc: { en: 'A short PDF with a step-by-step plan. Enter your details and the download opens right away.', bn: 'ধাপে ধাপে পরিকল্পনাসহ একটি ছোট PDF। আপনার তথ্য দিন, সাথে সাথে ডাউনলোড খুলে যাবে।', ar: 'ملف PDF قصير بخطة خطوة بخطوة. أدخل بياناتك ويبدأ التنزيل فورًا.' },
-  points: { en: [], bn: [], ar: [] },
+  points: {
+    en: [
+      'Common pronunciation mistakes and how to fix them',
+      'A practical 15-minute daily Tajweed practice routine',
+      'How to choose the right Qaida, Nazera or Hifz track',
+    ],
+    bn: [
+      'তিলাওয়াতের সাধারণ ভুলগুলো ও তা সংশোধনের সহজ উপায়',
+      'প্রতিদিন মাত্র ১৫ মিনিটের কার্যকর তাজবীদ অনুশীলন রুটিন',
+      'কায়দা, নাজেরা বা হিফজ—সঠিক ধাপ বেছে নেওয়ার নির্দেশনা',
+    ],
+    ar: [
+      'أكثر أخطاء التلاوة شيوعًا وكيفية تصحيحها بسهولة',
+      'خطة عملية يومية للتدريب على التجويد في 15 دقيقة',
+      'كيف تختار المسار الأنسب: القاعدة أو الناظرة أو الحفظ',
+    ],
+  },
   button: { en: 'Get the free guide', bn: 'ফ্রি গাইডটি নিন', ar: 'احصل على الدليل المجاني' },
   fileUrl: '',
   cover: '',
@@ -294,7 +310,7 @@ export const defaultContent: SiteContent = {
   },
   teaching: {
     settings: {
-      open: false,
+      open: true,
       profileUrl: 'https://www.teacheron.com/tutor/9uzX',
       currency: '$',
       courseNote: b('3 months · 36 live classes · certificate included · group of 6–10', '৩ মাস · ৩৬ লাইভ ক্লাস · সার্টিফিকেটসহ · গ্রুপ ৬–১০ জন'),

@@ -17,11 +17,11 @@ export type ProjectCategory = { id: CategoryId; label: Bi; icon: string };
 export const CATEGORY_ICONS = ['passport', 'plane', 'sparkles', 'shopping', 'book', 'graduation', 'building', 'code', 'heart', 'briefcase', 'moon', 'globe'] as const;
 
 export const categories: ProjectCategory[] = [
-  { id: 'immigration', label: { en: 'Immigration & Consular', bn: 'ইমিগ্রেশন ও কনস্যুলার' }, icon: 'passport' },
-  { id: 'travel-realestate', label: { en: 'Travel & Real Estate', bn: 'ট্রাভেল ও রিয়েল এস্টেট' }, icon: 'plane' },
-  { id: 'saas-ai', label: { en: 'SaaS & AI Tools', bn: 'সাস ও এআই টুলস' }, icon: 'sparkles' },
-  { id: 'print-ecommerce', label: { en: 'Print & E-commerce', bn: 'প্রিন্ট ও ই-কমার্স' }, icon: 'shopping' },
-  { id: 'education', label: { en: 'Education & Presentation', bn: 'শিক্ষা ও প্রেজেন্টেশন' }, icon: 'book' },
+  { id: 'immigration', label: { en: 'Immigration & Consular', bn: 'ইমিগ্রেশন ও কনস্যুলার', ar: 'الهجرة والخدمات القنصلية' }, icon: 'passport' },
+  { id: 'travel-realestate', label: { en: 'Travel & Real Estate', bn: 'ট্রাভেল ও রিয়েল এস্টেট', ar: 'السفر والعقارات' }, icon: 'plane' },
+  { id: 'saas-ai', label: { en: 'SaaS & AI Tools', bn: 'সাস ও এআই টুলস', ar: 'تطبيقات SaaS وأدوات الذكاء الاصطناعي' }, icon: 'sparkles' },
+  { id: 'print-ecommerce', label: { en: 'Print & E-commerce', bn: 'প্রিন্ট ও ই-কমার্স', ar: 'الطباعة والتجارة الإلكترونية' }, icon: 'shopping' },
+  { id: 'education', label: { en: 'Education & Presentation', bn: 'শিক্ষা ও প্রেজেন্টেশন', ar: 'التعليم والعروض التقديمية' }, icon: 'book' },
 ];
 
 export type Project = {
@@ -142,11 +142,39 @@ export type Testimonial = {
 export type SiteData = { version: 1; settings: SiteSettings; projects: Project[]; testimonials: Testimonial[]; categories: ProjectCategory[] };
 
 export const defaultSettings: SiteSettings = {
+  identity: 'person',
+  profileName: 'Al Amin',
+  profileTitle: {
+    en: 'Hafez, Educator & AI Technologist',
+    bn: 'হাফেজ, শিক্ষক ও এআই প্রযুক্তিবিদ',
+    ar: 'حافظ ومعلّم وتقني ذكاء اصطناعي',
+  },
   email: 'alaminbd7598@gmail.com',
   phone: '+880 1850-539299',
   whatsapp: '8801850539299',
   website: 'https://portfolio.alamin.us',
   address: 'H-30, R-16, S-12, Uttara, Dhaka-1230',
+  addressBn: 'বাড়ি-৩০, রোড-১৬, সেক্টর-১২, উত্তরা, ঢাকা-১২৩০',
+  addressAr: 'منزل 30، شارع 16، قطاع 12، أُتّارا، دكا-1230',
+  seo: {
+    title: {
+      en: 'Al Amin | Hafez, Educator & AI Technologist',
+      bn: 'আল আমিন | হাফেজ, শিক্ষক ও এআই প্রযুক্তিবিদ',
+      ar: 'الأمين | حافظ ومعلّم وتقني ذكاء اصطناعي',
+    },
+    description: {
+      en: 'Al Amin — Hafez, educator and AI technologist in Dhaka: AI-driven websites, automation and IT operations, plus online Quran & Tajweed classes.',
+      bn: 'আল আমিন — ঢাকার হাফেজ, শিক্ষক ও এআই প্রযুক্তিবিদ। এআই-চালিত ওয়েবসাইট, এআই অটোমেশন ও আইটি অপারেশনস, সাথে কুরআন ও তাজবীদ শিক্ষা। লাইভ প্রজেক্ট দেখুন এবং যোগাযোগ করুন।',
+      ar: 'الأمين — حافظ ومعلّم وتقني ذكاء اصطناعي في دكا، بنغلاديش. تطوير مواقع بالذكاء الاصطناعي، وأتمتة، وعمليات تقنية المعلومات، مع تعليم القرآن والتجويد.',
+    },
+    image: 'https://portfolio.alamin.us/og-image.jpg',
+  },
+  callMenu: {
+    items: [
+      { label: { en: 'Phone', bn: 'ফোন', ar: 'هاتف' }, type: 'phone', value: '+8801850539299' },
+      { label: { en: 'WhatsApp', bn: 'হোয়াটসঅ্যাপ', ar: 'واتساب' }, type: 'whatsapp', value: '+8801850539299' },
+    ],
+  },
   facebook: '',
   linkedin: '',
   github: '',
@@ -452,4 +480,45 @@ export const defaultSiteData: SiteData = {
   projects: defaultProjects,
   testimonials: defaultTestimonials,
   categories,
+};
+
+const nonEmpty = (v: string | undefined, fallback: string) => (typeof v === 'string' && v.trim() ? v : fallback);
+
+/** Merge saved site settings over defaults, backfilling empty profile, trilingual address and SEO defaults. */
+export const mergeSiteSettings = (saved?: Partial<SiteSettings> | null): SiteSettings => {
+  const s = saved || {};
+  const d = defaultSettings;
+  const ds = d.seo!;
+  const ss = s.seo || {};
+  const dt = d.profileTitle!;
+  const st = s.profileTitle || { en: '', bn: '', ar: '' };
+  return {
+    ...d,
+    ...s,
+    profileName: nonEmpty(s.profileName, d.profileName || 'Al Amin'),
+    profileTitle: {
+      en: nonEmpty(st.en, dt.en),
+      bn: nonEmpty(st.bn, dt.bn),
+      ar: nonEmpty(st.ar, dt.ar),
+    },
+    address: nonEmpty(s.address, d.address),
+    addressBn: nonEmpty(s.addressBn, d.addressBn || ''),
+    addressAr: nonEmpty(s.addressAr, d.addressAr || ''),
+    seo: {
+      ...ds,
+      ...ss,
+      title: {
+        en: nonEmpty(ss.title?.en, ds.title!.en!),
+        bn: nonEmpty(ss.title?.bn, ds.title!.bn!),
+        ar: nonEmpty(ss.title?.ar, ds.title!.ar!),
+      },
+      description: {
+        en: nonEmpty(ss.description?.en, ds.description!.en!),
+        bn: nonEmpty(ss.description?.bn, ds.description!.bn!),
+        ar: nonEmpty(ss.description?.ar, ds.description!.ar!),
+      },
+      image: nonEmpty(ss.image, ds.image || ''),
+    },
+    callMenu: s.callMenu?.items?.length ? s.callMenu : d.callMenu,
+  };
 };

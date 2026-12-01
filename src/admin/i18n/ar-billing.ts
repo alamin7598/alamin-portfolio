@@ -207,6 +207,8 @@ export const ar: Record<string, string> = {
   'Issue invoice': 'إصدار الفاتورة',
   'Mark as sent': 'تحديد كمُرسل',
   'Share with the client': 'مشاركة مع العميل',
+  'Mark this quotation as sent to create its private online link, WhatsApp and Email buttons. Your client can view, comment and accept online without logging in.': 'حدّد عرض السعر كمُرسل لإنشاء الرابط الخاص وأزرار واتساب والبريد. يمكن للعميل العرض والتعليق والموافقة عبر الإنترنت دون تسجيل دخول.',
+  'Issue this invoice to create its private online link, WhatsApp and Email buttons. Your client can view balances, pay via QR and download receipts online.': 'أصدر الفاتورة لإنشاء الرابط الخاص وأزرار واتساب والبريد. يمكن للعميل متابعة الرصيد والدفع عبر QR وتنزيل الإيصالات عبر الإنترنت.',
   'The link shows this document with a Download PDF button. It is private: only people with the link can open it.': 'يعرض الرابط هذا المستند مع زر تنزيل PDF. وهو خاص: لا يفتحه إلا من لديه الرابط.',
   'Link copied.': 'تم نسخ الرابط.',
   'Copy link': 'نسخ الرابط',

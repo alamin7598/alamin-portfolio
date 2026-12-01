@@ -252,4 +252,10 @@ export const ar: Record<string, string> = {
   "robots.txt, the sitemap and the RSS feed": "robots.txt وخريطة الموقع وموجز RSS",
   "{done} of {total} steps done": "اكتملت {done} من {total} خطوات",
   "{n} parts planned": "{n} أجزاء مخطط لها",
+  "Auto-save": "حفظ تلقائي",
+  "Auto-save settings": "الحفظ التلقائي للإعدادات",
+  "Save changes automatically after editing. Turn off to save manually with the Save button.": "حفظ التغييرات تلقائيًا بعد التعديل. أوقفه للحفظ يدويًا بزر الحفظ.",
+  "Manual save mode: click Save changes when ready.": "وضع الحفظ اليدوي: اضغط «حفظ التغييرات» عندما تنتهي.",
+  "Save changes": "حفظ التغييرات",
+  "Discard": "تجاهل",
 };

@@ -252,4 +252,10 @@ export const bn: Record<string, string> = {
   "robots.txt, the sitemap and the RSS feed": "robots.txt, সাইটম্যাপ ও RSS ফিড",
   "{done} of {total} steps done": "{total}টির মধ্যে {done}টি ধাপ সম্পন্ন",
   "{n} parts planned": "{n}টি অংশ পরিকল্পনায়",
+  "Auto-save": "অটো-সেভ",
+  "Auto-save settings": "সেটিংস অটো-সেভ",
+  "Save changes automatically after editing. Turn off to save manually with the Save button.": "পরিবর্তনের পর নিজে থেকেই সেভ হবে। বন্ধ করলে সেভ বাটনে ক্লিক করে ম্যানুয়ালি সেভ করতে পারবেন।",
+  "Manual save mode: click Save changes when ready.": "ম্যানুয়াল সেভ মোড: কাজ শেষে “পরিবর্তন সংরক্ষণ করুন” চাপুন।",
+  "Save changes": "পরিবর্তন সংরক্ষণ করুন",
+  "Discard": "বাতিল",
 };

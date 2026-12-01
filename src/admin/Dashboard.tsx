@@ -29,7 +29,7 @@ import { OLD_PAGE_TAB, SETTINGS_TABS, SettingsPage, isSettingsTab, normalizeSett
 import { billingApi, isOverdue, type Summary } from './billing/shared';
 import { btnGhost, btnPrimary, useDialog } from './ui';
 import { ADMIN_LANGS, AdminLangProvider, translate } from './i18n';
-import { defaultSiteData } from '../data/siteData';
+import { defaultSiteData, mergeSiteSettings } from '../data/siteData';
 import { mergeContent } from '../data/content';
 import { defaultAppointmentSettings } from '../../shared/appointments';
 import type { SiteDocT } from './pages';
@@ -86,6 +86,8 @@ export type PageCtx = {
   onLogout: () => void;
   /** Settings tabs the signed-in user may open (Users & roles; always true for the owner). */
   allowTab: (tab: string) => boolean;
+  autoSave: boolean;
+  onAutoSave: (v: boolean) => void;
 };
 type PageDef = {
   render: (c: PageCtx) => React.ReactNode;
@@ -176,7 +178,7 @@ export const PAGE_COMPONENTS: Record<Exclude<PageId, 'account' | 'search'>, Page
   users: soon('users', ['team']),
   'my-work': soon('my-work'),
   /* Pinned and top-bar pages */
-  settings: { render: c => <SettingsPage doc={c.doc} update={c.update} flash={c.flash} tab={c.settingsTab} onTab={c.onSettingsTab} onLogout={c.onLogout} go={id => c.go(id)} allowTab={c.allowTab} /> },
+  settings: { render: c => <SettingsPage doc={c.doc} update={c.update} flash={c.flash} tab={c.settingsTab} onTab={c.onSettingsTab} onLogout={c.onLogout} go={id => c.go(id)} allowTab={c.allowTab} autoSave={c.autoSave} onAutoSave={c.onAutoSave} /> },
   'whats-new': { render: c => <WhatsNewPage doc={c.doc} /> },
   // Phase 2 and 3 areas (src/admin/<area>/module.tsx): their pages replace the soon(…) cards above.
   ...KNOWLEDGE_PAGES, ...COMMUNITY_PAGES, ...SHOP_PAGES, ...USERS_PAGES, ...PORTAL_PAGES, ...CONNECT_PAGES, ...OUTREACH_PAGES, ...EXPORT_PAGES,
@@ -186,7 +188,7 @@ const initialDoc = (saved: any): SiteDocT => {
   const a = saved?.appointments || defaultAppointmentSettings;
   return {
     version: 1,
-    settings: { ...defaultSiteData.settings, ...(saved?.settings || {}) },
+    settings: mergeSiteSettings(saved?.settings),
     projects: Array.isArray(saved?.projects) ? saved.projects : defaultSiteData.projects,
     testimonials: Array.isArray(saved?.testimonials) ? saved.testimonials : defaultSiteData.testimonials,
     categories: Array.isArray(saved?.categories) && saved.categories.length ? saved.categories : defaultSiteData.categories,
@@ -329,12 +331,12 @@ export const Dashboard = ({ exit, onLogout, me = OWNER_ME }: { exit: () => void;
     } finally { savingRef.current = false; setSaving(false); }
   }, [flash]);
 
-  // Changes save on their own a moment after you stop editing.
+  // Changes save on their own when Auto-save is on; when off, the user saves manually with the Save button or Ctrl+S.
   useEffect(() => {
-    if (!dirty || saving || paused || conflict) return;
+    if (!prefs.autoSave || !dirty || saving || paused || conflict) return;
     const timer = setTimeout(save, 1200);
     return () => clearTimeout(timer);
-  }, [doc, dirty, saving, paused, conflict, save]);
+  }, [doc, dirty, saving, paused, conflict, save, prefs.autoSave]);
 
   /** Coming back to this tab: pick up anything saved elsewhere, or flag the clash if this tab has unsaved edits. */
   useEffect(() => {
@@ -657,6 +659,8 @@ export const Dashboard = ({ exit, onLogout, me = OWNER_ME }: { exit: () => void;
 
   const ctx: PageCtx | null = doc ? {
     doc, update, flash, go, openTarget, openGroupSettings, billingNonce, settingsTab, onLogout, allowTab: tb => meCanTab(me, tb),
+    autoSave: prefs.autoSave,
+    onAutoSave: v => setPrefs({ autoSave: v }),
     onSettingsTab: tb => { if (tb !== settingsTab && confirmLeave()) { setSettingsTab(tb); window.scrollTo(0, 0); } },
   } : null;
   const body = () => {
@@ -701,7 +705,16 @@ export const Dashboard = ({ exit, onLogout, me = OWNER_ME }: { exit: () => void;
           </div>
           <SearchBox pages={pageEntries} show={pageOn} onHit={openTarget} onSeeAll={openSearch} inputRef={searchRef} />
           <div className="ms-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
-            {/* Save status: icon only on phones (the text from xl up), always announced to screen readers */}
+            {/* Auto-save toggle + save status */}
+            {!noSave && (
+              <button type="button" role="switch" aria-checked={prefs.autoSave} data-testid="autosave-toggle"
+                onClick={() => setPrefs({ autoSave: !prefs.autoSave })}
+                title={prefs.autoSave ? t('Auto-save') : t('Manual save mode: click Save changes when ready.')}
+                className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition sm:inline-flex ${prefs.autoSave ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 [.admin-ui:not(.a-light)_&]:text-emerald-300' : 'border-amber-500/40 bg-amber-500/10 text-amber-700 [.admin-ui:not(.a-light)_&]:text-amber-300'}`}>
+                <span className={`h-2 w-2 rounded-full ${prefs.autoSave ? 'bg-emerald-500' : 'bg-amber-500'}`} aria-hidden />
+                <span>{t('Auto-save')}</span>
+              </button>
+            )}
             {!noSave && (saving
               ? <span role="status" title={t('Saving…')} className="inline-flex items-center gap-1.5 text-xs text-a-muted"><Loader2 size={15} className="animate-spin" /><span className="sr-only xl:not-sr-only">{t('Saving…')}</span></span>
               : dirty
@@ -829,6 +842,21 @@ export const Dashboard = ({ exit, onLogout, me = OWNER_ME }: { exit: () => void;
           <div className="absolute inset-x-0 bottom-0 rounded-t-[1.75rem] border-t border-a-line bg-a-surface-2 p-4 pb-8 shadow-2xl" style={{ paddingBottom: 'max(2rem, env(safe-area-inset-bottom))' }}>
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-a-track" />
             {newList}
+          </div>
+        </div>
+      )}
+      {!noSave && !prefs.autoSave && dirty && !conflict && (
+        <div role="region" aria-label={t('Save changes')} data-testid="manual-save-bar"
+          className="fixed bottom-20 left-1/2 z-[350] flex w-[min(92vw,34rem)] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-a-surface-2 px-4 py-3 shadow-2xl lg:bottom-6">
+          <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-a-ink">
+            <AlertTriangle size={16} className="shrink-0 text-amber-500" aria-hidden />
+            <span className="truncate">{t('Manual save mode: click Save changes when ready.')}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button type="button" onClick={reloadLatest} disabled={saving} className={`${btnGhost} !h-9 !px-3`}>{t('Discard')}</button>
+            <button type="button" onClick={save} disabled={saving} className={`${btnPrimary} !h-9 !px-4`}>
+              {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}{t('Save changes')}
+            </button>
           </div>
         </div>
       )}

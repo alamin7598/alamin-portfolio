@@ -53,7 +53,7 @@ const BillingPart = ({ section, doc, flash }: { section: BillingSection; doc: Si
 
 type Section = SectionInfo & { body: React.ReactNode };
 
-export const SettingsPage = ({ tab: rawTab, onTab, onLogout, go, extra, allowTab, ...p }: P & {
+export const SettingsPage = ({ tab: rawTab, onTab, onLogout, go, extra, allowTab, autoSave, onAutoSave, ...p }: P & {
   tab: SettingsTab | string; onTab: (t: SettingsTab) => void; onLogout: () => void;
   /** Opens another dashboard page (Reviews, What's new …). */
   go?: (page: string) => void;
@@ -61,6 +61,9 @@ export const SettingsPage = ({ tab: rawTab, onTab, onLogout, go, extra, allowTab
   extra?: Partial<Record<SettingsTab, { id: string; label: string; body: React.ReactNode }[]>>;
   /** Users & roles: the tabs the signed-in user may open (missing = all, the owner). */
   allowTab?: (tab: string) => boolean;
+  /** Dashboard auto-save preference toggle (Control Center → Quick switches). */
+  autoSave?: boolean;
+  onAutoSave?: (v: boolean) => void;
 }) => {
   const t = useT();
   const allowed = (id: string) => !allowTab || allowTab(id);
@@ -196,7 +199,7 @@ export const SettingsPage = ({ tab: rawTab, onTab, onLogout, go, extra, allowTab
             <p className="text-sm text-a-muted">{t(cur.desc)}</p>
           </div>
         </header>
-        <ControlCenter {...p} open={open} status={status} entries={entries} />
+        <ControlCenter {...p} open={open} status={status} entries={entries} autoSave={autoSave} onAutoSave={onAutoSave} />
       </div>
     );
   }

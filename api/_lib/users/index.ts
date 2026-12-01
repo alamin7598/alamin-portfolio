@@ -126,10 +126,10 @@ export const usersPreAuth = async (req: Req, res: Res, action: string, body: any
   await clearFails(ip, false);
   const sid = newId('ss');
   await mutate<Session>('sessions', list => pruneSessions([{ id: sid, uid: u.id, createdAt: now, lastSeen: now, exp: Date.now() + SESSION_TTL * 1000, ip: maskIp(ip), ua: '' }, ...list]));
-  await startUserSession(res, u.id, sid, req);
+  const token = await startUserSession(res, u.id, sid, req);
   (req as Req & { auditWho?: string }).auditWho = `${u.name} · ${roleLabelOf(u.role, await listRoles())}`.slice(0, 40);
   await audit(req, 'auth.password_set', { entity: 'user', id: u.id, summary: hit.inv.kind === 'invite' ? 'Invitation accepted; password set' : 'New password set from the reset link' });
-  return { ok: true };
+  return { ok: true, token };
 };
 
 /* ------------------------------------------------------------------ owner: users */

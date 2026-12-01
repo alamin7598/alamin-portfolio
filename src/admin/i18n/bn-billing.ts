@@ -207,6 +207,8 @@ export const bn: Record<string, string> = {
   'Issue invoice': 'ইনভয়েস ইস্যু করুন',
   'Mark as sent': 'পাঠানো হয়েছে হিসেবে চিহ্নিত করুন',
   'Share with the client': 'ক্লায়েন্টকে পাঠান',
+  'Mark this quotation as sent to create its private online link, WhatsApp and Email buttons. Your client can view, comment and accept online without logging in.': 'গোপন অনলাইন লিংক, WhatsApp ও ইমেইল বোতাম তৈরি করতে কোটেশনটি “পাঠানো হয়েছে” হিসেবে চিহ্নিত করুন। ক্লায়েন্ট লগইন ছাড়াই অনলাইনে দেখতে, মন্তব্য করতে ও গ্রহণ করতে পারবেন।',
+  'Issue this invoice to create its private online link, WhatsApp and Email buttons. Your client can view balances, pay via QR and download receipts online.': 'গোপন অনলাইন লিংক, WhatsApp ও ইমেইল বোতাম তৈরি করতে ইনভয়েসটি ইস্যু করুন। ক্লায়েন্ট অনলাইনে বকেয়া দেখতে, QR-এ পেমেন্ট করতে এবং রসিদ ডাউনলোড করতে পারবেন।',
   'The link shows this document with a Download PDF button. It is private: only people with the link can open it.': 'লিংকে এই ডকুমেন্টটি PDF ডাউনলোডের বোতামসহ দেখা যায়। এটি গোপন: যাদের কাছে লিংক আছে, শুধু তারাই খুলতে পারবেন।',
   'Link copied.': 'লিংক কপি হয়েছে।',
   'Copy link': 'লিংক কপি করুন',

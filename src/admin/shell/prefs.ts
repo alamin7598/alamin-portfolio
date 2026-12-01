@@ -7,7 +7,7 @@ import { isAdminLang, type AdminLang } from '../i18n';
  */
 export type TextSize = 'm' | 'l' | 'xl';
 export type ThemeChoice = 'light' | 'dark' | 'system';
-export type Prefs = { lang: AdminLang; size: TextSize; theme: ThemeChoice; collapsed: boolean };
+export type Prefs = { lang: AdminLang; size: TextSize; theme: ThemeChoice; collapsed: boolean; autoSave: boolean };
 
 export const PREFS_KEY = 'admin-prefs';
 export const TEXT_SIZES: { id: TextSize; label: string; px: string; cls: string }[] = [
@@ -31,6 +31,7 @@ export const loadPrefs = (): Prefs => {
     // Older saves stored only 'light' or 'dark'; nothing saved yet → light (the dashboard's look so far).
     theme: p.theme === 'dark' || p.theme === 'system' ? p.theme : 'light',
     collapsed: p.collapsed === true,
+    autoSave: p.autoSave !== false,
   };
 };
 /** Saves the given fields, keeping anything else stored there. */

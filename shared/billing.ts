@@ -599,16 +599,29 @@ export type BillingConfig = {
 
 export const DEFAULT_BILLING: BillingConfig = {
   company: {
-    name: 'Al Amin', nameAlt: 'আল আমিন',
-    tagline: 'Web · AI · IT · Quran teaching', taglineAlt: 'ওয়েব · এআই · আইটি · কুরআন শিক্ষা',
-    phone: '', email: '', website: '', address: '',
+    name: 'Al Amin', nameAlt: 'আল আমিন', nameAr: 'الأمين',
+    tagline: 'Web · AI · IT · Quran teaching',
+    taglineAlt: 'ওয়েব · এআই · আইটি · কুরআন শিক্ষা',
+    taglineAr: 'تطوير مواقع · أتمتة بالذكاء الاصطناعي · تقنية المعلومات · تعليم القرآن',
+    phone: '+880 1850-539299',
+    email: 'alaminbd7598@gmail.com',
+    website: 'https://portfolio.alamin.us',
+    address: 'H-30, R-16, S-12, Uttara, Dhaka-1230',
+    addressAlt: 'বাড়ি-৩০, রোড-১৬, সেক্টর-১২, উত্তরা, ঢাকা-১২৩০',
+    addressAr: 'منزل 30، شارع 16، قطاع 12، أُتّارا، دكا-1230',
     logo: '', initials: 'AA', signature: '',
   },
   currencies: DEFAULT_CURRENCIES,
   defaultCurrency: 'BDT',
   fx: { rates: { USD: 0, QAR: 0 }, cardFeePct: 0, note: '' },
   prefixes: { ...DEFAULT_PREFIX },
-  methods: [{ id: 'bangla-qr', label: 'Bangla QR', labelAlt: 'বাংলা কিউআর', active: true }],
+  methods: [
+    { id: 'bangla-qr', label: 'Bangla QR', labelAlt: 'বাংলা কিউআর', active: true },
+    { id: 'bkash', label: 'bKash', labelAlt: 'বিকাশ', active: true },
+    { id: 'nagad', label: 'Nagad', labelAlt: 'নগদ', active: true },
+    { id: 'bank', label: 'Bank transfer', labelAlt: 'ব্যাংক ট্রান্সফার', active: true },
+    { id: 'cash', label: 'Cash', labelAlt: 'নগদ টাকা', active: true },
+  ],
   qrs: [],
   bankDetails: '',
   catalog: DEFAULT_CATALOG,
@@ -638,13 +651,30 @@ export const DEFAULT_BILLING: BillingConfig = {
 export const mergeBilling = (s?: Partial<BillingConfig> | null): BillingConfig => {
   const d = DEFAULT_BILLING;
   if (!s || typeof s !== 'object') return d;
+  const sc = s.company || ({} as Partial<BillingConfig['company']>);
+  const company = {
+    ...d.company,
+    ...sc,
+    name: sc.name || d.company.name,
+    nameAlt: sc.nameAlt || d.company.nameAlt,
+    nameAr: sc.nameAr || d.company.nameAr,
+    tagline: sc.tagline || d.company.tagline,
+    taglineAlt: sc.taglineAlt || d.company.taglineAlt,
+    taglineAr: sc.taglineAr || d.company.taglineAr,
+    phone: sc.phone || d.company.phone,
+    email: sc.email || d.company.email,
+    website: sc.website || d.company.website,
+    address: sc.address || d.company.address,
+    addressAlt: sc.addressAlt || d.company.addressAlt,
+    addressAr: sc.addressAr || d.company.addressAr,
+  };
   return {
     ...d, ...s,
-    company: { ...d.company, ...(s.company || {}) },
+    company,
     currencies: Array.isArray(s.currencies) && s.currencies.length ? s.currencies : d.currencies,
     fx: { ...d.fx, ...(s.fx || {}), rates: { ...d.fx.rates, ...(s.fx?.rates || {}) } },
     prefixes: { ...d.prefixes, ...(s.prefixes || {}) },
-    methods: Array.isArray(s.methods) ? s.methods : d.methods,
+    methods: Array.isArray(s.methods) && s.methods.length ? s.methods : d.methods,
     qrs: Array.isArray(s.qrs) ? s.qrs : d.qrs,
     // Kinds saved before digital products existed ('product') are read as physical products.
     catalog: (Array.isArray(s.catalog) ? s.catalog : d.catalog).map(it => (it && it.kind && normKind(it.kind) !== it.kind ? { ...it, kind: normKind(it.kind) } : it)),
@@ -783,6 +813,45 @@ export const PLAN_50_30_20: Stage[] = [
 /** The document's language: '' = English, 'bn' = Bangla, 'ar' = Arabic. Every label prints in that one language. */
 export type DocLang = 'en' | 'bn' | 'ar';
 export const docLang = (alt: LangAlt | undefined): DocLang => (alt === 'bn' ? 'bn' : alt === 'ar' ? 'ar' : 'en');
+
+export type PublicInvoiceSummary = {
+  state: 'paid' | 'partial' | 'unpaid' | 'void';
+  total: number;
+  paid: number;
+  remaining: number;
+  dueNow: number;
+  latestReceipt: Payment | null;
+  notifyWhatsAppUrl: string | null;
+};
+
+/** Live payment status & 1-click WhatsApp payment notification URL for the client's public invoice link (/i/...). */
+export const publicInvoiceSummary = (doc: BillingDoc, cfg: BillingConfig, lang: DocLang): PublicInvoiceSummary => {
+  const cur = currencyOf(doc.currency, cfg.currencies);
+  const tot = computeTotals(doc, cfg.currencies);
+  const remaining = Math.max(0, tot.balance);
+  const dueNow = doc.kind === 'invoice' ? Math.max(0, dueNowAmount(doc, tot)) : 0;
+  const state: PublicInvoiceSummary['state'] = doc.status === 'void'
+    ? 'void'
+    : (doc.status === 'paid' || remaining <= 0)
+      ? 'paid'
+      : tot.paid > 0
+        ? 'partial'
+        : 'unpaid';
+  const positivePayments = (doc.payments || []).filter(p => p.amount > 0);
+  const latestReceipt = positivePayments.length ? positivePayments[positivePayments.length - 1] : null;
+  const ownerWa = waNumber(cfg.company.phone);
+  let notifyWhatsAppUrl: string | null = null;
+  if (ownerWa && state !== 'paid' && state !== 'void') {
+    const amt = money(dueNow > 0 ? dueNow : remaining, cur, { bn: lang === 'bn' });
+    const text = lang === 'bn'
+      ? `আসসালামু আলাইকুম, আমি ইনভয়েস ${doc.number} (${doc.client.name}) এর জন্য ${amt} পরিশোধ করেছি। পেমেন্টের স্ক্রিনশট/তথ্য এখানে পাঠাচ্ছি।`
+      : lang === 'ar'
+        ? `السلام عليكم، قمت بدفع مبلغ ${amt} للفاتورة ${doc.number} (${doc.client.name}). أرسل لكم إيصال الدفع هنا.`
+        : `Assalamu alaikum, I have made a payment of ${amt} for invoice ${doc.number} (${doc.client.name}). Sending the payment screenshot/reference here.`;
+    notifyWhatsAppUrl = `https://wa.me/${ownerWa}?text=${encodeURIComponent(text)}`;
+  }
+  return { state, total: tot.total, paid: tot.paid, remaining, dueNow, latestReceipt, notifyWhatsAppUrl };
+};
 
 /** Default terms in the document's language. */
 export const defaultTerms = (cfg: BillingConfig, kind: DocKind, lang: DocLang) => (lang === 'bn' ? cfg.termsBn : lang === 'ar' ? cfg.termsAr : cfg.terms)[kind];

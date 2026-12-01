@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { defaultSiteData, type ProjectCategory, type SiteData } from './siteData';
+import { defaultSiteData, mergeSiteSettings, type ProjectCategory, type SiteData } from './siteData';
 import { mergeContent } from './content';
 import { defaultAppointmentSettings, type AppointmentSettings } from '../../shared/appointments';
 import type { SiteCtx } from './siteContext';
@@ -44,7 +44,7 @@ export const useSiteData = () => {
     if (!s) return defaultSiteData;
     return {
       ...defaultSiteData,
-      settings: { ...defaultSiteData.settings, ...(s.settings || {}) },
+      settings: mergeSiteSettings(s.settings),
       projects: Array.isArray(s.projects) ? s.projects : defaultSiteData.projects,
       testimonials: Array.isArray(s.testimonials) ? s.testimonials : defaultSiteData.testimonials,
       categories: Array.isArray(s.categories) && s.categories.length ? s.categories : defaultSiteData.categories,

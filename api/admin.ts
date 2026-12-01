@@ -165,9 +165,10 @@ export default handle(async (req: Req, res: Res) => {
     if (!safeEqual(String(body.key || '').trim(), key)) { await recordFail(); throw new HttpError(403, 'Wrong setup key.', 'bad_key'); }
     const pw = String(body.password || '');
     if (pw.length < MIN_PASSWORD) throw new HttpError(400, `Use a password of at least ${MIN_PASSWORD} characters.`, 'weak_password');
-    try { const doc = await createFirstPassword(pw); await clearFails(ip); await startSession(res, doc.epoch, req); }
+    let token = '';
+    try { const doc = await createFirstPassword(pw); await clearFails(ip); token = await startSession(res, doc.epoch, req); }
     catch (e) { if (e instanceof ConflictError) throw new HttpError(409, 'An admin password already exists.', 'already_setup'); throw e; }
-    return json(res, 200, { ok: true });
+    return json(res, 200, { ok: true, token });
   }
 
   if (action === 'login' && req.method === 'POST') {
@@ -180,8 +181,8 @@ export default handle(async (req: Req, res: Res) => {
     if (!auth) throw new HttpError(409, 'Setup is not finished yet.', 'setup_required');
     if (!(await verifyPassword(String(body.password || ''), auth))) { await recordFail(); throw new HttpError(401, 'Wrong password.', 'bad_password'); }
     await clearFails(ip);
-    await startSession(res, auth.epoch, req);
-    return json(res, 200, { ok: true });
+    const token = await startSession(res, auth.epoch, req);
+    return json(res, 200, { ok: true, token });
   }
 
   if (action === 'logout') { await endStaffSession(req).catch(() => undefined); endSession(res, req); return json(res, 200, { ok: true }); }
@@ -411,16 +412,16 @@ export default handle(async (req: Req, res: Res) => {
     const pw = String(body.password || '');
     if (pw.length < MIN_PASSWORD) throw new HttpError(400, `Use a password of at least ${MIN_PASSWORD} characters.`, 'weak_password');
     const doc = await setPassword(pw, auth.epoch + 1);
-    await startSession(res, doc.epoch, req);
-    return json(res, 200, { ok: true });
+    const token = await startSession(res, doc.epoch, req);
+    return json(res, 200, { ok: true, token });
   }
 
   if (action === 'sessions_revoke' && req.method === 'POST') {
     const auth = await loadAuth();
     if (!auth) throw new HttpError(409, 'Setup required', 'setup_required');
     await putDoc('private/auth.json', { ...auth, epoch: auth.epoch + 1 });
-    await startSession(res, auth.epoch + 1, req);
-    return json(res, 200, { ok: true });
+    const token = await startSession(res, auth.epoch + 1, req);
+    return json(res, 200, { ok: true, token });
   }
 
   /* ---- team: members, assignments, hours, commissions, payouts (api/_lib/team.ts; each change is audited there) ---- */

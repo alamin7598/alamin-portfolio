@@ -125,6 +125,16 @@ export const DocView = ({ doc: initial, cfg, onBack, onEdit, onOpen, flash }: {
         <div className="order-2 min-w-0 rounded-xl bg-[#e9e4f5] p-2 sm:p-5 xl:order-1"><FitA4>{doc()}</FitA4></div>
 
         <div className="order-1 min-w-0 space-y-5 xl:order-2">
+          {!link && d.status === 'draft' && (
+            <Card title={t('Share with the client')} hint={d.kind === 'quotation'
+              ? t('Mark this quotation as sent to create its private online link, WhatsApp and Email buttons. Your client can view, comment and accept online without logging in.')
+              : t('Issue this invoice to create its private online link, WhatsApp and Email buttons. Your client can view balances, pay via QR and download receipts online.')}>
+              <button className={btnPrimary} disabled={!!busy} onClick={() => act('issue', () => call('issue', { id: d.id }), d.kind === 'invoice' ? t('Invoice issued.') : t('Quotation sent.'))}>
+                {busy === 'issue' && <Loader2 size={14} className="animate-spin" />}
+                <Check size={14} />{d.kind === 'invoice' ? t('Issue invoice') : t('Mark as sent')}
+              </button>
+            </Card>
+          )}
           {link && (
             <Card title={t('Share with the client')} hint={t('The link shows this document with a Download PDF button. It is private: only people with the link can open it.')}>
               <div className="flex gap-2"><input className={`${input} text-xs`} readOnly value={link} onFocus={e => e.target.select()} /><button className={btnGhost} onClick={() => { navigator.clipboard?.writeText(link); flash('ok', t('Link copied.')); }} aria-label={t('Copy link')}><Copy size={14} /></button></div>

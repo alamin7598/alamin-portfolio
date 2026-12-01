@@ -20,7 +20,7 @@ type Open = (tab: SettingsTab, section?: string) => void;
 
 type Step = { id: string; label: string; done: boolean; tab: SettingsTab; section?: string; manual?: boolean };
 
-export const ControlCenter = ({ doc, update, open, status, entries }: SectionProps & { open: Open; status: HubStatus | null; entries: SearchEntry[] }) => {
+export const ControlCenter = ({ doc, update, open, status, entries, autoSave, onAutoSave }: SectionProps & { open: Open; status: HubStatus | null; entries: SearchEntry[]; autoSave?: boolean; onAutoSave?: (v: boolean) => void }) => {
   const t = useT();
   const s = doc.settings;
   const backup = useBackupAge();
@@ -59,12 +59,20 @@ export const ControlCenter = ({ doc, update, open, status, entries }: SectionPro
     update({ settings: { ...s, features: { off: cleanFeaturesOff([...n]), v: FEATURES_VERSION } } });
   };
   const bookingsAvail = featureOn(s, 'tutoring.class-bookings', off) || featureOn(s, 'services.service-bookings', off);
+  const storeModuleOn = featureOn(s, 'store', off);
+  const storeOrdersOn = featureOn(s, 'store.orders', off);
+  const setStoreOpen = (v: boolean) => {
+    const n = new Set(off);
+    if (v) { n.delete('store'); n.delete('store.orders'); } else n.add('store.orders');
+    update({ settings: { ...s, features: { off: cleanFeaturesOff([...n]), v: FEATURES_VERSION } } });
+  };
   const switches: { id: string; label: string; hint: string; on: boolean; set?: (v: boolean) => void; disabled?: string }[] = [
     { id: 'bookings', label: t('Bookings open'), hint: t('The booking form on the website.'), on: doc.appointments.enabled && bookingsAvail, set: bookingsAvail ? v => update({ appointments: { ...doc.appointments, enabled: v } }) : undefined, disabled: bookingsAvail ? undefined : t('Turn on in Modules') },
     { id: 'enrol', label: t('Enrolment open'), hint: t('Classes show “enrolment open” and take new students.'), on: !!teaching.settings.open && featureOn(s, 'tutoring', off), set: featureOn(s, 'tutoring', off) ? v => update({ content: { ...doc.content, teaching: { ...teaching, settings: { ...teaching.settings, open: v } } } }) : undefined, disabled: featureOn(s, 'tutoring', off) ? undefined : t('Turn on in Modules') },
-    { id: 'store', label: t('Store open'), hint: t('Online orders from the shop pages.'), on: false, disabled: t('Coming in phase {n}', { n: 2 }) },
+    { id: 'store', label: t('Store open'), hint: t('Online orders from the shop pages.'), on: storeOrdersOn, set: storeModuleOn ? setStoreOpen : undefined, disabled: storeModuleOn ? undefined : t('Turn on in Modules') },
     { id: 'wa', label: t('WhatsApp button'), hint: t('The floating WhatsApp button on the website.'), on: waBtn, set: setWaBtn },
     { id: 'maint', label: t('Maintenance mode'), hint: t('Visitors see a “Back soon” page.'), on: maint.on, set: maint.set },
+    ...(onAutoSave ? [{ id: 'autosave', label: t('Auto-save settings'), hint: t('Save changes automatically after editing. Turn off to save manually with the Save button.'), on: autoSave !== false, set: onAutoSave }] : []),
   ];
 
   // Health: what needs a look, each with the place to fix it
@@ -74,7 +82,7 @@ export const ControlCenter = ({ doc, update, open, status, entries }: SectionPro
   if (backup.meta !== undefined && !backupOk) health.push({ id: 'backup', text: backup.days === null ? t('No full backup yet.') : t('Last full backup was {n} days ago.', { n: backup.days }), tab: 'security', section: 'backup', tone: 'amber' });
   if (!String(s.whatsapp || '').trim()) health.push({ id: 'wa', text: t('WhatsApp number is not set: the WhatsApp button and alerts have nowhere to go.'), tab: 'profile', section: 'contact', tone: 'amber' });
   if (!String(s.seo?.description?.en || '').trim() || !String(s.seo?.image || '').trim()) health.push({ id: 'seo', text: t('Search & sharing text or image is missing: Google and shared links use the built-in text.'), tab: 'search-languages', section: 'seo', tone: 'amber' });
-  if (doc.appointments.enabled && bookingsAvail && !Object.values(doc.appointments.weekly || {}).some(w => w && w.length)) health.push({ id: 'hours', text: t('Bookings are open but no weekly hours are set.'), tab: 'tutoring', section: 'availability', tone: 'amber' });
+  if (doc.appointments.enabled && bookingsAvail && !Object.values(doc.appointments.weekly || {}).some(w => w && w.length)) health.push({ id: 'hours', text: t('Bookings are open but no weekly hours are set.'), tab: 'tutoring', section: 'class-times', tone: 'amber' });
   if (!named) health.push({ id: 'name', text: t('Your name is not set in My profile.'), tab: 'profile', section: 'names', tone: 'amber' });
 
   // Search over every tab and section

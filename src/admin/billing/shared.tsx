@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { dateLocale } from '../i18n';
-import { AdminError, uiLang } from '../api';
+import { AdminError, getSessionToken, uiLang } from '../api';
 import { translate } from '../i18n';
 import { currencyOf, toMajor, toMinor, type BillingConfig, type BillingDoc, type Currency, type PrintLang } from '../../../shared/billing';
 import { input } from '../ui';
@@ -17,10 +17,15 @@ export type Summary = {
 /** Calls /api/billing (same login cookie and CSRF header as the rest of the dashboard). */
 export const billingApi = async <T = any,>(action: string, body?: unknown, query = ''): Promise<T> => {
   const post = body !== undefined;
+  const token = getSessionToken();
   const r = await fetch(`/api/billing?action=${action}${query}`, {
     method: post ? 'POST' : 'GET',
     credentials: 'include',
-    headers: { 'X-Requested-With': 'portfolio-admin', ...(post ? { 'Content-Type': 'application/json' } : {}) },
+    headers: {
+      'X-Requested-With': 'portfolio-admin',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(post ? { 'Content-Type': 'application/json' } : {}),
+    },
     body: post ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({}));
